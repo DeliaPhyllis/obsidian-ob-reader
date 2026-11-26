@@ -1,0 +1,8 @@
+// Every icon Ob Reader uses lives here, in one place.
+// The names come from the Lucide icon set (lucide.dev), which Obsidian uses.
+// Obsidian's own reading/editing switch uses "book-open" and "pencil",
+// so Ob Reader uses different icons to avoid mixing them up.
+export const ICONS = {
+	reader: "graduation-cap", // 🎓 Ob Reader: the note button, the tab, the right-click item, the ribbon
+	backToNote: "x", // ✕ in the Reader: back to the normal note
+};

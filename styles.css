@@ -1,1 +1,42 @@
-/* Ob Reader's looks (样式表). Empty for now: colors for Words come in step 3. */
+/* Ob Reader's looks (样式表).
+   The var(--…) names are Obsidian's own sizes and colors,
+   so the Reader follows your theme (light or dark). */
+
+/* The reading page: as wide as a normal note, in the middle. */
+.ob-reader-page {
+	max-width: var(--file-line-width);
+	margin: 0 auto;
+	padding: var(--size-4-6) var(--size-4-4);
+	font-size: var(--font-text-size);
+	line-height: 1.7;
+	user-select: text;
+}
+
+/* The title: the file name. */
+.ob-reader-title {
+	margin: 0 0 1em;
+}
+
+/* Headings from the Text: bigger and bold. */
+.ob-reader-heading {
+	font-weight: var(--font-bold);
+	line-height: 1.3;
+	margin: 1.4em 0 0.6em;
+}
+.ob-reader-h1 { font-size: 1.6em; }
+.ob-reader-h2 { font-size: 1.4em; }
+.ob-reader-h3 { font-size: 1.25em; }
+.ob-reader-h4,
+.ob-reader-h5,
+.ob-reader-h6 { font-size: 1.1em; }
+
+/* Paragraphs and list items. */
+.ob-reader-paragraph {
+	margin: 0 0 1em;
+}
+.ob-reader-list-item {
+	margin: 0 0 0.4em;
+}
+.ob-reader-empty {
+	color: var(--text-muted);
+}
