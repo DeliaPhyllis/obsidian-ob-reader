@@ -22,6 +22,14 @@ export default tseslint.config(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	// The test files (tests/): Node's test() starts each check by itself and waits for it,
+	// so "await" in front of test() isn't needed there.
+	{
+		files: ["tests/**/*.ts"],
+		rules: {
+			"@typescript-eslint/no-floating-promises": "off",
+		},
+	},
 	globalIgnores([
 		"node_modules",
 		"dist",
