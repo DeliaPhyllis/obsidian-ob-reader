@@ -5,6 +5,8 @@ import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } fro
 import { ReaderView, VIEW_TYPE_READER } from "./reader-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
+import type { Status } from "./statuses";
+import { VocabularyFile } from "./vocabulary-file";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -14,6 +16,9 @@ export default class ObReaderPlugin extends Plugin {
 	// The settings from data.json (step 4). Loaded first, before anything else.
 	settings: ObReaderSettings = settingsFrom(null);
 
+	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
+	private vocabularyFile = new VocabularyFile(this.app);
+
 	// The 🎓 buttons we added to normal notes, so we can remove them when the plugin stops.
 	private noteButtons = new Map<MarkdownView, HTMLElement>();
 
@@ -22,7 +27,8 @@ export default class ObReaderPlugin extends Plugin {
 		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
 		this.settings = settingsFrom(await this.loadData());
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
-
+		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
+		await this.vocabularyFile.load();
 
 		// The "hello" icon from step 1, in the left ribbon (功能区).
 		this.addRibbonIcon(ICONS.reader, TEXTS.ribbonTooltip, () => {
@@ -34,7 +40,7 @@ export default class ObReaderPlugin extends Plugin {
 		//    The Reader gets "this" (the plugin), so it can read the settings.
 		this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
 		//    The same for our second view, the Word card in the right sidebar (step 5).
-		this.registerView(VIEW_TYPE_WORD_CARD, (leaf) => new WordCardView(leaf));
+		this.registerView(VIEW_TYPE_WORD_CARD, (leaf) => new WordCardView(leaf, this));
 
 		// 2. Teach Obsidian the .txt file type: every .txt file opens in the Reader.
 		try {
@@ -74,7 +80,7 @@ export default class ObReaderPlugin extends Plugin {
 		//    "layout-change" also catches ✕ (the same tab turns back into a normal note).
 		//    Wait until Obsidian has finished starting, so the Reader tabs exist.
 		this.app.workspace.onLayoutReady(() => {
-			this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.followFrontTab()));
+			this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.followFrontTab(leaf)));
 			this.registerEvent(this.app.workspace.on("layout-change", () => this.closeWordCardIfNoReader()));
 		});
 
@@ -88,6 +94,27 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
+		// A save still waiting (you clicked less than a moment ago)? Do it now.
+		this.vocabularyFile.flush();
+	}
+
+	// --- Statuses and the Vocabulary (step 6) ---
+
+	// The Status of a Word: from the Vocabulary, or New if it isn't saved.
+	statusOf(word: string): Status {
+		return this.vocabularyFile.statusOf(word);
+	}
+
+	// The Word card says "this Word now has this Status". Save it (the file follows a moment
+	// later), then repaint the Word in every open Reader and redraw the card.
+	setStatus(word: string, status: Status): void {
+		if (!this.vocabularyFile.setStatus(word, status)) return;
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
+			if (leaf.view instanceof ReaderView) leaf.view.recolorWords();
+		});
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
+			if (leaf.view instanceof WordCardView) leaf.view.refresh();
+		});
 	}
 
 	// --- The Word card (step 5) ---
@@ -112,7 +139,14 @@ export default class ObReaderPlugin extends Plugin {
 
 	// You clicked into another tab. A Reader? Bring the card back, with the Word you
 	// clicked last in that Reader. Anything else? Close the card.
-	private followFrontTab(): void {
+	// "leaf" is the tab or panel you clicked into.
+	private followFrontTab(leaf: WorkspaceLeaf | null): void {
+		// A click into a sidebar (such as the Word card itself) doesn't change the tab in
+		// front, so there's nothing to do. Redrawing the card here would replace the button
+		// you are pressing, and the click would be lost (fixed in step 6).
+		const root = leaf?.getRoot();
+		if (root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit) return;
+
 		const front = this.app.workspace.getMostRecentLeaf();
 		if (front?.view instanceof ReaderView) {
 			void this.showWordCard(front.view.getSelectedWord());

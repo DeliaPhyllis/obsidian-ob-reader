@@ -2,6 +2,7 @@
 // so a later stage can translate them (spec §1, §17).
 // "export" (导出) lets the other files use this list.
 import type { Status } from "./statuses";
+import type { ReadProblem } from "./vocabulary";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -38,4 +39,22 @@ export const TEXTS = {
 		known: "Known",
 		ignored: "Ignored",
 	} satisfies Record<Status, string>,
+
+	// Step 6: the Vocabulary file (spec §9)
+	vocabularyProblem: (problem: ReadProblem) => {
+		const file = "English Vocabulary.csv";
+		const what =
+			problem.kind === "missing-column"
+				? `${file} has no "${problem.column}" column.`
+				: problem.kind === "unknown-status"
+					? `Row ${problem.row} of ${file} has a Status Ob Reader doesn't know: "${problem.status}".`
+					: problem.kind === "no-word"
+						? `Row ${problem.row} of ${file} has no Word.`
+						: `"${problem.word}" is in ${file} twice (the second time in row ${problem.row}).`;
+		return `${what} Ob Reader won't save your words until the file is fixed.`;
+	},
+	vocabularyUnreadable:
+		"Ob Reader couldn't read English Vocabulary.csv. It won't save your words until the file can be read.",
+	vocabularyNotSaved:
+		"Ob Reader couldn't save English Vocabulary.csv. Your words are kept, and the next click tries again. (Is the file open in Excel?)",
 };

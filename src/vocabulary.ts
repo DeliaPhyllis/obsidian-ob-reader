@@ -1,0 +1,269 @@
+// The Vocabulary (词汇表): every Word you gave a Status, kept in memory (内存)
+// while Obsidian runs (spec §9).
+//
+// This file only knows about Words and tables. It never touches a file on disk:
+// vocabulary-file.ts reads and writes the real file. That way the automatic tests
+// (tests/vocabulary.test.ts) can check everything here without Obsidian.
+
+import type { Status } from "./statuses";
+// The ".ts" at the end lets the tests (run by Node, not by the build) find these files.
+import { formatCsv, parseCsv } from "./csv.ts";
+import { normalize } from "./tokenizer.ts";
+
+// Every Status except New: New is never saved (a New Word has no row).
+export type SavedStatus = Exclude<Status, "new">;
+
+// How each Status is written in the file. These never change with the interface
+// language, so the file always reads the same.
+const STATUS_IN_FILE: Record<SavedStatus, string> = {
+	"learning-1": "Learning 1",
+	"learning-2": "Learning 2",
+	"learning-3": "Learning 3",
+	known: "Known",
+	ignored: "Ignored",
+};
+
+// The column names (列名) at the start of the file (spec §9.2).
+const WORD = "Word";
+const STATUS = "Status";
+const ADDED = "Added";
+const STATUS_CHANGED = "Status changed";
+
+// A Sentence saved with a Word, and the Text it came from (filled from step 12).
+export interface SavedSentence {
+	sentence: string;
+	text: string;
+}
+
+// One row of the file: one Word.
+export interface VocabularyEntry {
+	word: string; // small letters, straight ' ("teacher", "don't")
+	status: SavedStatus;
+	added: string; // the day it was first saved: "2026-11-26"
+	statusChanged: string; // the day its Status last changed
+	sentences: SavedSentence[]; // up to 5, oldest first (step 12)
+	meanings: string[]; // in the order you picked them (step 10)
+	ownCells: string[]; // the cells of your own columns, in the same order as ownColumns
+}
+
+// Something in the file that Ob Reader can't read safely.
+// "row" counts like Excel: the column names are row 1.
+export type ReadProblem =
+	| { kind: "missing-column"; column: string }
+	| { kind: "unknown-status"; row: number; status: string }
+	| { kind: "no-word"; row: number }
+	| { kind: "twice"; row: number; word: string };
+
+export class Vocabulary {
+	// Word → its row. A Map (映射) finds a Word fast, and keeps the rows in order:
+	// the order of the file, then new Words at the end.
+	private entries = new Map<string, VocabularyEntry>();
+	// Columns you added by hand (spec §9.5 rule 4). They're kept, after the Meanings.
+	private ownColumns: string[] = [];
+
+	// How many Words are saved.
+	get size(): number {
+		return this.entries.size;
+	}
+
+	// The Status of a Word. A Word that isn't saved is New.
+	statusOf(word: string): Status {
+		return this.entries.get(normalize(word))?.status ?? "new";
+	}
+
+	// The saved row of a Word, or undefined for a New Word.
+	entryOf(word: string): VocabularyEntry | undefined {
+		return this.entries.get(normalize(word));
+	}
+
+	// Give a Word a Status. "today" is the date to write ("2026-11-26").
+	// Returns true if anything changed (false: it already had that Status).
+	// - New takes the Word out at once, with everything saved with it.
+	//   (Undo for this comes in step 8.)
+	// - A New Word gets a row; Added and Status changed are today.
+	// - A saved Word keeps its Added date; Status changed becomes today.
+	setStatus(word: string, status: Status, today: string): boolean {
+		const key = normalize(word);
+		const entry = this.entries.get(key);
+
+		if (status === "new") return this.entries.delete(key);
+
+		if (!entry) {
+			this.entries.set(key, {
+				word: key,
+				status,
+				added: today,
+				statusChanged: today,
+				sentences: [],
+				meanings: [],
+				ownCells: this.ownColumns.map(() => ""),
+			});
+			return true;
+		}
+		if (entry.status === status) return false;
+		entry.status = status;
+		entry.statusChanged = today;
+		return true;
+	}
+
+	// --- Reading and writing the file's text ---
+
+	// Read the text of English Vocabulary.csv.
+	// Rows with a problem are left out, and the problems are listed, so the plugin
+	// knows not to save over the file (it would lose those rows).
+	static fromCsv(text: string): { vocabulary: Vocabulary; problems: ReadProblem[] } {
+		const vocabulary = new Vocabulary();
+		const problems: ReadProblem[] = [];
+		const rows = parseCsv(text);
+
+		// The first row that isn't empty has the column names.
+		const headerIndex = rows.findIndex((row) => !isEmptyRow(row));
+		const header = rows[headerIndex];
+		if (!header) return { vocabulary, problems }; // an empty file: no Words yet
+
+		// Find which column is which. The names don't care about capitals or spaces around.
+		const columns = readHeader(header);
+		if (columns.word < 0) problems.push({ kind: "missing-column", column: WORD });
+		if (columns.status < 0) problems.push({ kind: "missing-column", column: STATUS });
+		if (problems.length > 0) return { vocabulary, problems };
+		vocabulary.ownColumns = columns.own.map((index) => header[index] ?? "");
+
+		for (let index = headerIndex + 1; index < rows.length; index++) {
+			const row = rows[index] ?? [];
+			if (isEmptyRow(row)) continue; // Excel sometimes leaves empty rows: skip them
+			const rowNumber = index + 1;
+			const cell = (column: number) => (column < 0 ? "" : (row[column] ?? "").trim());
+
+			const word = normalize(cell(columns.word));
+			const status = statusFromFile(cell(columns.status));
+			if (word === "") {
+				problems.push({ kind: "no-word", row: rowNumber });
+				continue;
+			}
+			if (status === null) {
+				problems.push({ kind: "unknown-status", row: rowNumber, status: cell(columns.status) });
+				continue;
+			}
+			if (vocabulary.entries.has(word)) {
+				problems.push({ kind: "twice", row: rowNumber, word });
+				continue;
+			}
+
+			// Sentences: each with its Text. An empty Sentence cell is skipped, so there are no gaps.
+			const sentences: SavedSentence[] = [];
+			for (const pair of columns.sentences) {
+				const sentence = cell(pair.sentence);
+				if (sentence !== "") sentences.push({ sentence, text: cell(pair.text) });
+			}
+			const meanings = columns.meanings.map(cell).filter((meaning) => meaning !== "");
+
+			vocabulary.entries.set(word, {
+				word,
+				status,
+				// Dates are kept exactly as written. (Reading Excel's own date styles comes in step 13.)
+				added: cell(columns.added),
+				statusChanged: cell(columns.statusChanged),
+				sentences,
+				meanings,
+				// Your own cells are kept exactly, spaces too.
+				ownCells: columns.own.map((column) => row[column] ?? ""),
+			});
+		}
+		return { vocabulary, problems };
+	}
+
+	// Write the Vocabulary as CSV text (without the BOM; vocabulary-file.ts adds it).
+	// Columns, in order (spec §9.2): Word, Status, Added, Status changed,
+	// then Sentence 1, Text 1 … (as many as the Word with the most Sentences),
+	// then Meaning 1, Meaning 2 … (as many as the Word with the most Meanings),
+	// then your own columns.
+	toCsv(): string {
+		const entries = [...this.entries.values()];
+		const sentenceCount = Math.max(0, ...entries.map((entry) => entry.sentences.length));
+		const meaningCount = Math.max(0, ...entries.map((entry) => entry.meanings.length));
+
+		const header = [WORD, STATUS, ADDED, STATUS_CHANGED];
+		for (let i = 1; i <= sentenceCount; i++) header.push(`Sentence ${i}`, `Text ${i}`);
+		for (let i = 1; i <= meaningCount; i++) header.push(`Meaning ${i}`);
+		header.push(...this.ownColumns);
+
+		const rows = entries.map((entry) => {
+			const row = [entry.word, STATUS_IN_FILE[entry.status], entry.added, entry.statusChanged];
+			for (let i = 0; i < sentenceCount; i++) {
+				const saved = entry.sentences[i];
+				row.push(saved?.sentence ?? "", saved?.text ?? "");
+			}
+			for (let i = 0; i < meaningCount; i++) row.push(entry.meanings[i] ?? "");
+			row.push(...this.ownColumns.map((_, i) => entry.ownCells[i] ?? ""));
+			return row;
+		});
+		return formatCsv([header, ...rows]);
+	}
+}
+
+// Today's date on this computer, written the way the file keeps dates: "2026-11-26".
+export function todayString(now: Date = new Date()): string {
+	const month = String(now.getMonth() + 1).padStart(2, "0");
+	const day = String(now.getDate()).padStart(2, "0");
+	return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// --- Helpers ---
+
+// Which column is which, by its number (0 = the first column). -1 = not there.
+interface Columns {
+	word: number;
+	status: number;
+	added: number;
+	statusChanged: number;
+	sentences: { sentence: number; text: number }[]; // Sentence 1 + Text 1, Sentence 2 + Text 2 …
+	meanings: number[]; // Meaning 1, Meaning 2 …
+	own: number[]; // every other column
+}
+
+function readHeader(header: string[]): Columns {
+	const columns: Columns = { word: -1, status: -1, added: -1, statusChanged: -1, sentences: [], meanings: [], own: [] };
+	const sentenceAt = new Map<number, number>(); // Sentence number → column
+	const textAt = new Map<number, number>(); // Text number → column
+	const meaningAt = new Map<number, number>(); // Meaning number → column
+
+	header.forEach((rawName, index) => {
+		const name = rawName.trim().toLowerCase().replace(/\s+/g, " ");
+		const numbered = /^(sentence|text|meaning) (\d+)$/.exec(name);
+		if (name === WORD.toLowerCase() && columns.word < 0) columns.word = index;
+		else if (name === STATUS.toLowerCase() && columns.status < 0) columns.status = index;
+		else if (name === ADDED.toLowerCase() && columns.added < 0) columns.added = index;
+		else if (name === STATUS_CHANGED.toLowerCase() && columns.statusChanged < 0) columns.statusChanged = index;
+		else if (numbered && numbered[1] && numbered[2]) {
+			const number = Number(numbered[2]);
+			const at = numbered[1] === "sentence" ? sentenceAt : numbered[1] === "text" ? textAt : meaningAt;
+			if (at.has(number)) columns.own.push(index);
+			else at.set(number, index);
+		} else columns.own.push(index);
+	});
+
+	// Put the numbered columns in number order (Meaning 1 before Meaning 2), wherever they stand.
+	const byNumber = (map: Map<number, number>) => [...map.entries()].sort((a, b) => a[0] - b[0]);
+	for (const [number, sentence] of byNumber(sentenceAt)) {
+		columns.sentences.push({ sentence, text: textAt.get(number) ?? -1 });
+		textAt.delete(number);
+	}
+	// A "Text 3" without a "Sentence 3" isn't ours: keep it as your own column.
+	columns.own.push(...textAt.values());
+	columns.own.sort((a, b) => a - b);
+	columns.meanings = byNumber(meaningAt).map(([, column]) => column);
+	return columns;
+}
+
+// "Learning 1", "learning 1" or " LEARNING  1 " → "learning-1". null = not a Status we save.
+function statusFromFile(written: string): SavedStatus | null {
+	const name = written.trim().toLowerCase().replace(/\s+/g, " ");
+	for (const [status, inFile] of Object.entries(STATUS_IN_FILE)) {
+		if (inFile.toLowerCase() === name) return status as SavedStatus;
+	}
+	return null;
+}
+
+function isEmptyRow(row: string[]): boolean {
+	return row.every((cell) => cell.trim() === "");
+}

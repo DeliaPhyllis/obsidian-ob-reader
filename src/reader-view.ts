@@ -10,6 +10,7 @@ import { pageWithBlock, splitIntoPages } from "./pages";
 import { WORDS_PER_PAGE } from "./settings";
 import { TextBlock, readTextBlocks } from "./text-blocks";
 import { Token, tokenize } from "./tokenizer";
+import { STATUS_CLASSES, statusClass } from "./statuses";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -208,18 +209,31 @@ export class ReaderView extends FileView {
 	}
 
 	// Put each Word of a block in its own small box: a <span> element with CSS classes (类).
-	// The classes decide its color in styles.css. Plain text (numbers, links, spaces,
-	// Chinese) is added as it is.
+	// The classes decide its color in styles.css: one for every Word, one for its Status
+	// in the Vocabulary (step 6). Plain text (numbers, links, spaces, Chinese) is added as it is.
 	private drawWords(blockEl: HTMLElement, tokens: Token[]): void {
 		for (const token of tokens) {
 			if (token.word === null) {
 				blockEl.appendText(token.text);
 			} else {
-				const wordEl = blockEl.createSpan({ text: token.text, cls: "ob-reader-word ob-reader-new" });
+				const status = this.plugin.statusOf(token.word);
+				const wordEl = blockEl.createSpan({ text: token.text, cls: ["ob-reader-word", statusClass(status)] });
 				// Remember which Word this box belongs to ("Teacher's" → "teacher").
 				wordEl.dataset.word = token.word;
 			}
 		}
+	}
+
+	// A Status changed: paint every Word box on this Page again, with its Status now.
+	// The rest of the Text is painted when you turn to its Page, so the new color
+	// shows everywhere. Only the classes change, so the outline and the scroll place stay.
+	recolorWords(): void {
+		this.contentEl.querySelectorAll<HTMLElement>(".ob-reader-word").forEach((wordEl) => {
+			const word = wordEl.dataset.word;
+			if (!word) return;
+			wordEl.removeClasses(STATUS_CLASSES);
+			wordEl.addClass(statusClass(this.plugin.statusOf(word)));
+		});
 	}
 
 	// A click anywhere on the page. If it was on a Word: give it the thin outline,

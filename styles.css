@@ -46,9 +46,13 @@
    Obsidian puts "theme-light" or "theme-dark" on the page, so each theme gets its own color. */
 .theme-light .ob-reader-page {
 	--ob-reader-new: #cde5ff;
+	--ob-reader-learning-1: #ffd257;
+	--ob-reader-learning-2: #ffebb3;
 }
 .theme-dark .ob-reader-page {
 	--ob-reader-new: #1e4c7c;
+	--ob-reader-learning-1: #7d5d00;
+	--ob-reader-learning-2: #56461f;
 }
 
 /* Every Word: a small box you can click. */
@@ -61,6 +65,22 @@
 .ob-reader-word.ob-reader-new {
 	background-color: var(--ob-reader-new);
 }
+
+/* Learning 1: strong yellow. Learning 2: pale yellow (step 6). */
+.ob-reader-word.ob-reader-learning-1 {
+	background-color: var(--ob-reader-learning-1);
+}
+.ob-reader-word.ob-reader-learning-2 {
+	background-color: var(--ob-reader-learning-2);
+}
+
+/* Learning 3: no background, a dashed underline in the text color. */
+.ob-reader-word.ob-reader-learning-3 {
+	text-decoration: underline dashed;
+	text-underline-offset: 0.2em;
+}
+
+/* Known and Ignored: no color at all, so they need no rule here. */
 
 /* ---- Pages (step 4) ----
    The row under the Text: ←  Page 1 of 3  → */
