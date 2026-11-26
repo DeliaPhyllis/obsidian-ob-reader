@@ -1,19 +1,28 @@
 // Ob Reader: the main file. Obsidian starts the plugin from here.
 
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
-import { MarkdownView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./reader-view";
+import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
 // Our plugin is a class (类): a blueprint for an object.
 // "extends Plugin" means "Ob Reader is a kind of Obsidian plugin".
 export default class ObReaderPlugin extends Plugin {
+	// The settings from data.json (step 4). Loaded first, before anything else.
+	settings: ObReaderSettings = settingsFrom(null);
+
 	// The 🎓 buttons we added to normal notes, so we can remove them when the plugin stops.
 	private noteButtons = new Map<MarkdownView, HTMLElement>();
 
 	// onload runs once, when Obsidian turns the plugin on.
 	async onload() {
+		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
+		this.settings = settingsFrom(await this.loadData());
+		this.addSettingTab(new ObReaderSettingTab(this.app, this));
+
+
 		// The "hello" icon from step 1, in the left ribbon (功能区).
 		this.addRibbonIcon(ICONS.reader, TEXTS.ribbonTooltip, () => {
 			new Notice(TEXTS.helloMessage);
@@ -21,7 +30,8 @@ export default class ObReaderPlugin extends Plugin {
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
-		this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf));
+		//    The Reader gets "this" (the plugin), so it can read the settings.
+		this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
 
 		// 2. Teach Obsidian the .txt file type: every .txt file opens in the Reader.
 		try {
@@ -51,6 +61,10 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => this.addNoteButtons());
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.addNoteButtons()));
 
+		// 5. Keep reading places right when a Text is renamed, moved or deleted.
+		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onFileRenamed(file, oldPath)));
+		this.registerEvent(this.app.vault.on("delete", (file) => void this.onFileDeleted(file)));
+
 		// Write a line in the developer console (控制台, Ctrl+Shift+I).
 		// eslint-disable-next-line no-console -- we want to see this line (step 1 check)
 		console.log(TEXTS.loadedLog);
@@ -61,6 +75,47 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
+	}
+
+	// --- Settings and reading places (step 4) ---
+
+	// Write the settings to data.json.
+	async saveSettings(): Promise<void> {
+		await this.saveData(this.settings);
+	}
+
+	// Where did you stop in this Text? (The number of the first block on your Page; 0 = the start.)
+	getReadingPlace(path: string): number {
+		return this.settings.readingPlaces[path] ?? 0;
+	}
+
+	async setReadingPlace(path: string, blockIndex: number): Promise<void> {
+		if (this.settings.readingPlaces[path] === blockIndex) return;
+		this.settings.readingPlaces[path] = blockIndex;
+		await this.saveSettings();
+	}
+
+	// Draw every open Reader again (after a setting changed).
+	redrawReaders(): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
+			if (leaf.view instanceof ReaderView) void leaf.view.redraw();
+		});
+	}
+
+	// A file was renamed or moved: its reading place moves with it.
+	private async onFileRenamed(file: TAbstractFile, oldPath: string): Promise<void> {
+		const place = this.settings.readingPlaces[oldPath];
+		if (place === undefined) return;
+		delete this.settings.readingPlaces[oldPath];
+		this.settings.readingPlaces[file.path] = place;
+		await this.saveSettings();
+	}
+
+	// A file was deleted: forget its reading place.
+	private async onFileDeleted(file: TAbstractFile): Promise<void> {
+		if (this.settings.readingPlaces[file.path] === undefined) return;
+		delete this.settings.readingPlaces[file.path];
+		await this.saveSettings();
 	}
 
 	// Show a file in the Reader, in the given tab (leaf).

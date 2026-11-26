@@ -61,3 +61,21 @@
 .ob-reader-word.ob-reader-new {
 	background-color: var(--ob-reader-new);
 }
+
+/* ---- Pages (step 4) ----
+   The row under the Text: ←  Page 1 of 3  → */
+.ob-reader-page-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 2em;
+	padding-top: 1em;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-page-number {
+	color: var(--text-muted);
+}
+.ob-reader-page-button {
+	font-size: 1.2em;
+	min-width: 3em;
+}

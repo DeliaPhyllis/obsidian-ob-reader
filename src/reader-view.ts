@@ -5,8 +5,11 @@
 // The Reader is our own kind of view.
 
 import { FileView, Notice, TFile, WorkspaceLeaf } from "obsidian";
-import { readTextBlocks } from "./text-blocks";
-import { tokenize } from "./tokenizer";
+import type ObReaderPlugin from "./main";
+import { pageWithBlock, splitIntoPages } from "./pages";
+import { WORDS_PER_PAGE } from "./settings";
+import { TextBlock, readTextBlocks } from "./text-blocks";
+import { Token, tokenize } from "./tokenizer";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -16,11 +19,20 @@ export const VIEW_TYPE_READER = "ob-reader-view";
 // FileView is a view tied to one file. Obsidian tells it which file to show,
 // and keeps track when the file is renamed or moved.
 export class ReaderView extends FileView {
+	private plugin: ObReaderPlugin;
+
 	// The ✕ button at the top right of the Reader.
 	private backButton: HTMLElement;
 
-	constructor(leaf: WorkspaceLeaf) {
+	// What the Reader knows about the open Text (filled by loadText):
+	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
+	private blockTokens: Token[][] = []; // each block cut into Words and plain text
+	private pageStarts: number[] = [0]; // where each Page starts (see pages.ts)
+	private pageIndex = 0; // the Page on screen (0 = the first)
+
+	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
+		this.plugin = plugin;
 		// "navigation" means: this is a normal tab in the middle, with Back/Forward history.
 		this.navigation = true;
 		this.backButton = this.addAction(ICONS.backToNote, TEXTS.backToNote, () => {
@@ -51,11 +63,11 @@ export class ReaderView extends FileView {
 	onload(): void {
 		super.onload();
 		// An event (事件) is a message from Obsidian: "something happened".
-		// "modify" means a file was changed. If it's our Text, draw it again.
+		// "modify" means a file was changed. If it's our Text, read it again.
 		// registerEvent stops listening by itself when the Reader closes.
 		this.registerEvent(
 			this.app.vault.on("modify", (changed) => {
-				if (changed === this.file) void this.draw();
+				if (changed === this.file) void this.loadText(this.firstBlockOnPage());
 			}),
 		);
 		// One listener for clicks on the whole page (instead of one per Word).
@@ -67,7 +79,8 @@ export class ReaderView extends FileView {
 		await super.onLoadFile(file);
 		// .txt files have no normal note view to go back to, so they get no ✕ button.
 		this.backButton.toggle(file.extension === "md");
-		await this.draw();
+		// Open the Text where you stopped last time (step 4).
+		await this.loadText(this.plugin.getReadingPlace(file.path));
 	}
 
 	// Obsidian calls this when the file is taken out of the Reader.
@@ -76,14 +89,22 @@ export class ReaderView extends FileView {
 		await super.onUnloadFile(file);
 	}
 
-	// The file was renamed or moved: draw again, so the title is right.
+	// The file was renamed or moved: draw the same Page again, so the title is right.
 	async onRename(file: TFile): Promise<void> {
 		await super.onRename(file);
-		await this.draw();
+		this.drawPage();
 	}
 
-	// Read the Text and draw it on the page.
-	private async draw(): Promise<void> {
+	// A setting changed (such as the Page size): cut into Pages again, and stay
+	// at the same paragraph.
+	async redraw(): Promise<void> {
+		this.cutIntoPages(this.firstBlockOnPage());
+		this.drawPage();
+	}
+
+	// Read the Text, cut it into blocks, Words and Pages, then draw the Page
+	// that has block number "placeBlock" on it.
+	private async loadText(placeBlock: number): Promise<void> {
 		const file = this.file;
 		if (!file) return;
 
@@ -92,18 +113,59 @@ export class ReaderView extends FileView {
 		// While we were reading, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 
-		const blocks = readTextBlocks(content, file.extension);
+		this.blocks = readTextBlocks(content, file.extension);
+		this.blockTokens = this.blocks.map((block) => tokenize(block.text));
+		this.cutIntoPages(placeBlock);
+		this.drawPage();
+	}
 
-		// Start from an empty page, then add the title and one element (元素) per text block.
+	// Cut the blocks into Pages with the Page size from Settings, and pick the Page
+	// with block number "placeBlock" on it.
+	private cutIntoPages(placeBlock: number): void {
+		const sizes = this.blocks.map((block, index) => ({
+			words: (this.blockTokens[index] ?? []).filter((token) => token.word !== null).length,
+			isHeading: block.kind === "heading",
+		}));
+		this.pageStarts = splitIntoPages(sizes, WORDS_PER_PAGE[this.plugin.settings.pageSize]);
+		this.pageIndex = pageWithBlock(this.pageStarts, placeBlock);
+	}
+
+	// The number of the first block on the Page on screen.
+	private firstBlockOnPage(): number {
+		return this.pageStarts[this.pageIndex] ?? 0;
+	}
+
+	// Turn to another Page (-1 = back, +1 = forward), and remember it in data.json.
+	private async turnPage(step: number): Promise<void> {
+		const next = this.pageIndex + step;
+		if (!this.file || next < 0 || next >= this.pageStarts.length) return;
+		this.pageIndex = next;
+		this.drawPage();
+		this.contentEl.scrollTop = 0; // start reading the new Page at its top
+		await this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+	}
+
+	// Draw the Page on screen: the title, the Page's blocks, then ← Page 1 of 3 →.
+	private drawPage(): void {
+		const file = this.file;
+		if (!file) return;
+
+		// Start from an empty page, then add one element (元素) per text block.
 		// createEl only puts text into the page, never code, so a Text can't break anything.
 		this.contentEl.empty();
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
-		if (blocks.length === 0) {
+		if (this.blocks.length === 0) {
 			page.createEl("p", { text: TEXTS.emptyText, cls: "ob-reader-empty" });
+			return;
 		}
-		for (const block of blocks) {
+
+		const first = this.firstBlockOnPage();
+		const end = this.pageStarts[this.pageIndex + 1] ?? this.blocks.length;
+		for (let index = first; index < end; index++) {
+			const block = this.blocks[index];
+			if (!block) continue;
 			let blockEl: HTMLElement;
 			if (block.kind === "heading") {
 				blockEl = page.createDiv({ cls: `ob-reader-heading ob-reader-h${block.level}` });
@@ -112,15 +174,36 @@ export class ReaderView extends FileView {
 			} else {
 				blockEl = page.createEl("p", { cls: "ob-reader-paragraph" });
 			}
-			this.drawWords(blockEl, block.text);
+			this.drawWords(blockEl, this.blockTokens[index] ?? []);
 		}
+
+		this.drawPageButtons(page);
 	}
 
-	// Cut a block's text into Words (step 3) and put each Word in its own small box,
-	// a <span> element with CSS classes (类). The classes decide its color in styles.css.
-	// Plain text (numbers, links, spaces, Chinese) is added as it is.
-	private drawWords(blockEl: HTMLElement, text: string): void {
-		for (const token of tokenize(text)) {
+	// The row under the Text: ←  Page 1 of 3  →. Not shown when there is only one Page.
+	private drawPageButtons(page: HTMLElement): void {
+		const pageCount = this.pageStarts.length;
+		if (pageCount < 2) return;
+
+		const row = page.createDiv({ cls: "ob-reader-page-row" });
+		const back = row.createEl("button", { text: "←", cls: "ob-reader-page-button" });
+		back.setAttr("aria-label", TEXTS.previousPage);
+		back.disabled = this.pageIndex === 0;
+		back.onClickEvent(() => void this.turnPage(-1));
+
+		row.createSpan({ text: TEXTS.pageOf(this.pageIndex + 1, pageCount), cls: "ob-reader-page-number" });
+
+		const forward = row.createEl("button", { text: "→", cls: "ob-reader-page-button" });
+		forward.setAttr("aria-label", TEXTS.nextPage);
+		forward.disabled = this.pageIndex === pageCount - 1;
+		forward.onClickEvent(() => void this.turnPage(1));
+	}
+
+	// Put each Word of a block in its own small box: a <span> element with CSS classes (类).
+	// The classes decide its color in styles.css. Plain text (numbers, links, spaces,
+	// Chinese) is added as it is.
+	private drawWords(blockEl: HTMLElement, tokens: Token[]): void {
+		for (const token of tokens) {
 			if (token.word === null) {
 				blockEl.appendText(token.text);
 			} else {
