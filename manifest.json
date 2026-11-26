@@ -1,0 +1,9 @@
+{
+	"id": "ob-reader",
+	"name": "Ob Reader",
+	"version": "0.0.1",
+	"minAppVersion": "1.11.4",
+	"description": "Read English Texts, look up Words in Chinese, and save them to your Vocabulary.",
+	"author": "Delia",
+	"isDesktopOnly": true
+}
