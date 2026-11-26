@@ -1,6 +1,8 @@
 // Every button and message text lives here, in one place,
 // so a later stage can translate them (spec §1, §17).
 // "export" (导出) lets the other files use this list.
+import type { Status } from "./statuses";
+
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
 	helloMessage: "Hello from Ob Reader!",
@@ -13,11 +15,6 @@ export const TEXTS = {
 	emptyText: "This Text has nothing to read.",
 	txtTaken: "Ob Reader can't open .txt files, because another plugin already opens them.",
 
-	// Step 3: clicking a Word. Shows "You clicked: Teacher's → teacher",
-	// or just "You clicked: cat" when the text and the Word look the same.
-	youClicked: (written: string, word: string) =>
-		written.toLowerCase() === word ? `You clicked: ${written}` : `You clicked: ${written} → ${word}`,
-
 	// Step 4: Pages and Settings
 	pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
 	previousPage: "Previous page",
@@ -28,4 +25,17 @@ export const TEXTS = {
 	pageSizeShort: "Short (about 180 words)",
 	pageSizeLong: "Long (about 320 words)",
 	pageSizeNone: "No pages",
+
+	// Step 5: the Word card (spec §5)
+	wordCardTab: "Word card",
+	wordCardEmpty: "Click any word in the Text to look it up.",
+	// The six Status buttons. "satisfies" makes TypeScript check that every Status has a name.
+	statusNames: {
+		new: "New",
+		"learning-1": "Learning 1",
+		"learning-2": "Learning 2",
+		"learning-3": "Learning 3",
+		known: "Known",
+		ignored: "Ignored",
+	} satisfies Record<Status, string>,
 };

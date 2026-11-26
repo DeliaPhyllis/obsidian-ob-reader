@@ -4,7 +4,7 @@
 // A "view" (视图) is the picture inside it: how that tab shows its content.
 // The Reader is our own kind of view.
 
-import { FileView, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { FileView, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { pageWithBlock, splitIntoPages } from "./pages";
 import { WORDS_PER_PAGE } from "./settings";
@@ -29,6 +29,7 @@ export class ReaderView extends FileView {
 	private blockTokens: Token[][] = []; // each block cut into Words and plain text
 	private pageStarts: number[] = [0]; // where each Page starts (see pages.ts)
 	private pageIndex = 0; // the Page on screen (0 = the first)
+	private selectedWordEl: HTMLElement | null = null; // the Word you clicked, with its thin outline
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -54,9 +55,12 @@ export class ReaderView extends FileView {
 		return this.file ? this.file.basename : TEXTS.readerTabNoFile;
 	}
 
-	// Which files may be opened in the Reader (for example by dragging one onto the tab).
+	// When you open another file in this tab (from the file list, a link…), Obsidian asks:
+	// "can the Reader show it?" For a note the answer is no, so the note opens as a
+	// normal note, and the Reader is only for the file you chose with 🎓 (step 5 fix).
+	// .txt files always open in the Reader anyway.
 	canAcceptExtension(extension: string): boolean {
-		return extension === "md" || extension === "txt";
+		return extension === "txt";
 	}
 
 	// onload runs when the view starts.
@@ -81,6 +85,9 @@ export class ReaderView extends FileView {
 		this.backButton.toggle(file.extension === "md");
 		// Open the Text where you stopped last time (step 4).
 		await this.loadText(this.plugin.getReadingPlace(file.path));
+		// The Word card opens with the Reader (step 5). When Obsidian is still starting up,
+		// wait until its layout is ready, so the sidebar exists.
+		this.app.workspace.onLayoutReady(() => void this.plugin.openWordCard());
 	}
 
 	// Obsidian calls this when the file is taken out of the Reader.
@@ -153,6 +160,7 @@ export class ReaderView extends FileView {
 		// Start from an empty page, then add one element (元素) per text block.
 		// createEl only puts text into the page, never code, so a Text can't break anything.
 		this.contentEl.empty();
+		this.selectedWordEl = null; // the old Word boxes are gone, and their outline with them
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
@@ -214,14 +222,26 @@ export class ReaderView extends FileView {
 		}
 	}
 
-	// A click anywhere on the page. If it was on a Word, say which one.
-	// (In step 5 this opens the Word card instead.)
+	// A click anywhere on the page. If it was on a Word: give it the thin outline,
+	// and tell the Word card (through the plugin) "this Word was clicked".
 	private onPageClick(event: MouseEvent): void {
 		const target = event.target;
 		if (!(target instanceof HTMLElement) || !target.hasClass("ob-reader-word")) return;
-		const written = target.getText();
-		const word = target.dataset.word ?? "";
-		new Notice(TEXTS.youClicked(written, word));
+		const word = target.dataset.word;
+		if (!word) return;
+
+		// Move the outline: take it off the Word clicked before, put it on this one.
+		this.selectedWordEl?.removeClass("ob-reader-selected");
+		target.addClass("ob-reader-selected");
+		this.selectedWordEl = target;
+
+		void this.plugin.showWordCard(word);
+	}
+
+	// The Word you clicked last on this Page ("peter"), or null. The plugin asks for it
+	// when this Reader comes to the front, so the card shows the right Word again.
+	getSelectedWord(): string | null {
+		return this.selectedWordEl?.dataset.word ?? null;
 	}
 
 	// ✕: show the same file as a normal note again, in this same tab.

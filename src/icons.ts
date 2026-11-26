@@ -5,4 +5,5 @@
 export const ICONS = {
 	reader: "graduation-cap", // 🎓 Ob Reader: the note button, the tab, the right-click item, the ribbon
 	backToNote: "x", // ✕ in the Reader: back to the normal note
+	wordCard: "book-a", // the Word card's tab in the right sidebar (a book with an "A")
 };

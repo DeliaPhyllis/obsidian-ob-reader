@@ -3,6 +3,7 @@
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
 import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./reader-view";
+import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -32,6 +33,8 @@ export default class ObReaderPlugin extends Plugin {
 		//    build a new ReaderView".
 		//    The Reader gets "this" (the plugin), so it can read the settings.
 		this.registerView(VIEW_TYPE_READER, (leaf) => new ReaderView(leaf, this));
+		//    The same for our second view, the Word card in the right sidebar (step 5).
+		this.registerView(VIEW_TYPE_WORD_CARD, (leaf) => new WordCardView(leaf));
 
 		// 2. Teach Obsidian the .txt file type: every .txt file opens in the Reader.
 		try {
@@ -65,6 +68,16 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onFileRenamed(file, oldPath)));
 		this.registerEvent(this.app.vault.on("delete", (file) => void this.onFileDeleted(file)));
 
+		// 6. The Word card follows the tab in front (your choice in step 5):
+		//    a Reader in front → the card is there; anything else → the card closes.
+		//    "active-leaf-change" is sent when you click into another tab;
+		//    "layout-change" also catches ✕ (the same tab turns back into a normal note).
+		//    Wait until Obsidian has finished starting, so the Reader tabs exist.
+		this.app.workspace.onLayoutReady(() => {
+			this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.followFrontTab()));
+			this.registerEvent(this.app.workspace.on("layout-change", () => this.closeWordCardIfNoReader()));
+		});
+
 		// Write a line in the developer console (控制台, Ctrl+Shift+I).
 		// eslint-disable-next-line no-console -- we want to see this line (step 1 check)
 		console.log(TEXTS.loadedLog);
@@ -75,6 +88,46 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
+	}
+
+	// --- The Word card (step 5) ---
+	// The plugin is the messenger between the two views: the Reader calls these,
+	// and they find the card in the right sidebar.
+
+	// Show the Word card in the right sidebar. If there is no card (you closed it),
+	// make a new one. If the sidebar is folded away, open it.
+	async openWordCard(): Promise<WordCardView | null> {
+		const leaf = await this.app.workspace.ensureSideLeaf(VIEW_TYPE_WORD_CARD, "right", { reveal: true });
+		// Obsidian waits to build a sidebar tab until it's needed ("deferred", 延迟). Build it now.
+		await leaf.loadIfDeferred();
+		return leaf.view instanceof WordCardView ? leaf.view : null;
+	}
+
+	// The Reader says "this Word was clicked": show it on the card.
+	// (null = no Word yet: the card shows "Click any word in the Text to look it up.")
+	async showWordCard(word: string | null): Promise<void> {
+		const card = await this.openWordCard();
+		card?.showWord(word);
+	}
+
+	// You clicked into another tab. A Reader? Bring the card back, with the Word you
+	// clicked last in that Reader. Anything else? Close the card.
+	private followFrontTab(): void {
+		const front = this.app.workspace.getMostRecentLeaf();
+		if (front?.view instanceof ReaderView) {
+			void this.showWordCard(front.view.getSelectedWord());
+		} else {
+			this.closeWordCardIfNoReader();
+		}
+	}
+
+	// Is the tab in front (in the middle of the window, not a sidebar) a Reader?
+	// If not, close the Word card. The sidebar itself stays as it is.
+	// (Clicking inside a sidebar doesn't count: getMostRecentLeaf skips the sidebars.)
+	private closeWordCardIfNoReader(): void {
+		const front = this.app.workspace.getMostRecentLeaf();
+		if (front?.view instanceof ReaderView) return;
+		this.app.workspace.detachLeavesOfType(VIEW_TYPE_WORD_CARD);
 	}
 
 	// --- Settings and reading places (step 4) ---
