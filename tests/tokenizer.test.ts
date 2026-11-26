@@ -1,0 +1,94 @@
+// Automatic tests (自动测试) for the tokenizer. Run them with: npm test
+//
+// Each test() is one small check. It gives the tokenizer a sentence and
+// says what must come out. Green ✔ = the rule works; red ✖ = something broke.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tokenize, type HasWord } from "../src/tokenizer.ts";
+
+// A tiny pretend Dictionary for the rules that ask it (the real one comes in step 9).
+const smallDictionary: HasWord = (word) => ["it's", "let's", "well-known", "twenty-one"].includes(word);
+
+// Helper: only the Words, as Word keys. Plain text is left out.
+function words(text: string, hasWord?: HasWord): string[] {
+	return tokenize(text, hasWord)
+		.filter((token) => token.word !== null)
+		.map((token) => token.word ?? "");
+}
+
+// Helper: the pieces, as "written=word" (or just "written" for plain text).
+function pieces(text: string): string[] {
+	return tokenize(text).map((token) => (token.word === null ? token.text : `${token.text}=${token.word}`));
+}
+
+test("nothing is lost: the pieces put together give back the same text", () => {
+	const text = "Don't worry! The U.S. teacher's COVID-19 notes (see https://obsidian.md) cost $3.50 — 中文 too.";
+	assert.equal(tokenize(text).map((token) => token.text).join(""), text);
+});
+
+test("capitals don't matter (§8.1)", () => {
+	assert.deepEqual(words("The THE the"), ["the", "the", "the"]);
+});
+
+test("the curly ’ becomes the straight ' (§8.2)", () => {
+	assert.deepEqual(words("can’t can't"), ["can't", "can't"]);
+});
+
+test("short forms are one Word (§8.3)", () => {
+	assert.deepEqual(words("Don't I'm won't"), ["don't", "i'm", "won't"]);
+});
+
+test("the owning 's is cut off, unless the Dictionary has the whole word (§8.4)", () => {
+	assert.deepEqual(words("teacher's John's students'"), ["teacher", "john", "students"]);
+	assert.deepEqual(pieces("teacher's"), ["teacher's=teacher"]); // shown whole, colored by "teacher"
+	assert.deepEqual(words("it's let's", smallDictionary), ["it's", "let's"]);
+});
+
+test("hyphen words: one Word only if the Dictionary has it (§8.5)", () => {
+	assert.deepEqual(words("cat-loving"), ["cat", "loving"]);
+	assert.deepEqual(words("well-known twenty-one", smallDictionary), ["well-known", "twenty-one"]);
+	assert.deepEqual(words("well-known"), ["well", "known"]); // no Dictionary yet
+});
+
+test("a long dash or a double hyphen always splits (§8.5)", () => {
+	assert.deepEqual(words("door—he door -- he word--word"), ["door", "he", "door", "he", "word", "word"]);
+});
+
+test("anything with a digit is plain text (§8.6)", () => {
+	assert.deepEqual(words("In 1990 the 3rd MP3 cost 50%"), ["in", "the", "cost"]);
+	assert.deepEqual(pieces("COVID-19"), ["COVID=covid", "-19"]);
+});
+
+test("links, email addresses and Chinese are plain text (§8.6)", () => {
+	assert.deepEqual(words("Go to https://www.wikipedia.org/wiki/Cat now"), ["go", "to", "now"]);
+	assert.deepEqual(words("Visit www.example.com today"), ["visit", "today"]);
+	assert.deepEqual(words("Write to peter.smith@example.com please"), ["write", "to", "please"]);
+	assert.deepEqual(words("I love 中文 and 学习"), ["i", "love", "and"]);
+});
+
+test("a link's last dot belongs to the sentence", () => {
+	assert.deepEqual(pieces("See https://obsidian.md."), ["See=see", " https://obsidian.md."]);
+});
+
+test("dotted short forms keep their dots (§8.7)", () => {
+	assert.deepEqual(words("The U.S. and the U.K."), ["the", "u.s.", "and", "the", "u.k."]);
+	assert.deepEqual(words("e.g. at 9 a.m."), ["e.g.", "at", "a.m."]);
+	assert.deepEqual(words("Mr. Smith met Dr. Brown"), ["mr.", "smith", "met", "dr.", "brown"]);
+});
+
+test("a dot at the end of a sentence is not part of the Word", () => {
+	assert.deepEqual(pieces("I like cats."), ["I=i", " ", "like=like", " ", "cats=cats", "."]);
+});
+
+test("words with accents are normal Words (§8.7)", () => {
+	assert.deepEqual(words("a naïve café"), ["a", "naïve", "café"]);
+});
+
+test("old short forms keep their apostrophe", () => {
+	assert.deepEqual(words("Tell 'em 'cause"), ["tell", "'em", "'cause"]);
+});
+
+test("Markdown leftovers like #tag give a plain # and a Word", () => {
+	assert.deepEqual(pieces("a #tag"), ["a=a", " #", "tag=tag"]);
+});

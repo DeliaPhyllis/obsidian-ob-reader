@@ -12,4 +12,9 @@ export const TEXTS = {
 	readerTabNoFile: "Ob Reader",
 	emptyText: "This Text has nothing to read.",
 	txtTaken: "Ob Reader can't open .txt files, because another plugin already opens them.",
+
+	// Step 3: clicking a Word. Shows "You clicked: Teacher's → teacher",
+	// or just "You clicked: cat" when the text and the Word look the same.
+	youClicked: (written: string, word: string) =>
+		written.toLowerCase() === word ? `You clicked: ${written}` : `You clicked: ${written} → ${word}`,
 };

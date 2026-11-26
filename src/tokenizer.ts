@@ -1,0 +1,156 @@
+// The tokenizer (分词器): cuts one text block into Words and plain text (spec §8).
+//
+// Example: "Don't worry, it's 1990." becomes
+//   Word "Don't" (don't) · plain ", " · Word "it's" (it) · plain " 1990."
+//
+// Like text-blocks.ts, this file knows nothing about Obsidian or the screen,
+// so it can be tested on its own (tests/tokenizer.test.ts, run with "npm test").
+
+// One piece of the text.
+export interface Token {
+	text: string; // the text exactly as written in the Text, such as "Teacher's"
+	word: string | null; // the Word it belongs to, such as "teacher". null = plain text (no color, no click)
+}
+
+// "Is this word in the Dictionary?" The Dictionary arrives in step 9.
+// Until then, Ob Reader uses noDictionary, which always answers "no".
+export type HasWord = (word: string) => boolean;
+export const noDictionary: HasWord = () => false;
+
+// Short forms written with a dot, kept with their dot as one Word: "Mr." → "mr." (spec §8.7).
+// (Single letters with dots, like "U.S." and "e.g.", are found by the pattern below instead.)
+const ABBREVIATIONS = new Set([
+	"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "mt", "vs", "etc", "inc", "ltd",
+	"jan", "feb", "apr", "aug", "sept", "oct", "nov", "dec",
+]);
+
+// Old short forms that start with an apostrophe, kept as one Word: "'em", "'cause".
+const OLD_SHORT_FORMS = new Set(["'em", "'cause", "'tis", "'twas", "'til", "'bout"]);
+
+// The letters a Word can be made of: Latin letters (with accents, like é) and digits.
+// Chinese characters are not in this list, so they stay plain text.
+const LETTERS = "\\p{Script=Latin}\\p{M}\\p{Nd}";
+
+// A regular expression (正则表达式) that finds the next interesting piece of text.
+// It tries four patterns, in this order:
+const FINDER = new RegExp(
+	[
+		"((?:https?://|www\\.)[^\\s<>\"'()\\[\\]]+)", // 1. a web link
+		"([\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+)", // 2. an email address
+		"((?:\\p{Script=Latin}\\.){2,})", // 3. single letters with dots: "U.S.", "e.g.", "a.m."
+		`([${LETTERS}]+(?:['’-][${LETTERS}]+)*)`, // 4. letters, maybe joined by ' ’ or -: "don't", "well-known"
+	].join("|"),
+	"gu",
+);
+
+// The main function: one text block in, a list of tokens out.
+export function tokenize(text: string, hasWord: HasWord = noDictionary): Token[] {
+	const tokens: Token[] = [];
+	let done = 0; // everything before this position is already in "tokens"
+
+	FINDER.lastIndex = 0;
+	let match: RegExpExecArray | null;
+	while ((match = FINDER.exec(text)) !== null) {
+		let start = match.index;
+		let piece = match[0];
+
+		if (match[1] !== undefined) {
+			// 1. A web link: plain text. A dot or comma at its very end belongs to the sentence.
+			piece = piece.replace(/[.,;:!?]+$/, "");
+			FINDER.lastIndex = start + piece.length;
+			continue; // plain text is added later, together with what's around it
+		}
+		if (match[2] !== undefined) continue; // 2. An email address: plain text.
+
+		if (match[3] !== undefined) {
+			// 3. "U.S.", "e.g.": one Word, dots included.
+			addPlain(start);
+			addWord(piece, normalize(piece));
+			continue;
+		}
+
+		// 4. Letters. Look at the characters just before and just after.
+		const before = text.charAt(start - 1);
+		const beforeThat = text.charAt(start - 2);
+		const after = text.charAt(start + piece.length);
+
+		// An old short form like "'em": take the apostrophe in.
+		if (isApostrophe(before) && !isLetter(beforeThat) && OLD_SHORT_FORMS.has("'" + normalize(piece))) {
+			start -= 1;
+			piece = text.slice(start, start + piece.length + 1);
+		}
+		// A short form with a dot, like "Mr.": take the dot in.
+		if (after === "." && ABBREVIATIONS.has(normalize(piece))) {
+			piece += ".";
+			FINDER.lastIndex = start + piece.length;
+		}
+
+		addPlain(start);
+		addPieceWithHyphens(piece);
+	}
+	addPlain(text.length);
+	return tokens;
+
+	// --- helpers that add tokens to the list ---
+
+	// Add the plain text between the last token and "end" (if there is any).
+	function addPlain(end: number) {
+		if (end > done) addToken(text.slice(done, end), null);
+	}
+
+	function addWord(written: string, word: string | null) {
+		addToken(written, word);
+	}
+
+	// Add a token. Plain text next to plain text is joined into one piece.
+	function addToken(written: string, word: string | null) {
+		const last = tokens[tokens.length - 1];
+		if (word === null && last && last.word === null) last.text += written;
+		else tokens.push({ text: written, word });
+		done += written.length;
+	}
+
+	// Hyphens (spec §8.5): "well-known" stays one Word if the Dictionary has it.
+	// Otherwise it's cut at each hyphen: "cat-loving" → "cat" "-" "loving".
+	function addPieceWithHyphens(piece: string) {
+		if (piece.includes("-")) {
+			const whole = wordFor(piece);
+			if (whole !== null && hasWord(whole)) {
+				addWord(piece, whole);
+				return;
+			}
+			piece.split("-").forEach((part, index) => {
+				if (index > 0) addToken("-", null);
+				addWord(part, wordFor(part));
+			});
+			return;
+		}
+		addWord(piece, wordFor(piece));
+	}
+
+	// Which Word does this written piece belong to? null = it's plain text.
+	function wordFor(written: string): string | null {
+		const word = normalize(written);
+		// Anything with a digit is plain text: "1990", "MP3", "3rd" (spec §8.6).
+		if (/\p{Nd}/u.test(word)) return null;
+		// Short forms and owning 's (spec §8.3, §8.4):
+		// if the Dictionary has the whole word ("it's", "let's"), keep it whole.
+		// If not, cut off the owning 's: "teacher's" → "teacher".
+		if (hasWord(word)) return word;
+		if (word.endsWith("'s") && word.length > 2) return word.slice(0, -2);
+		return word;
+	}
+}
+
+// The Word key: small letters, and the curly ’ turned into the straight ' (spec §8.1, §8.2).
+export function normalize(written: string): string {
+	return written.replace(/’/g, "'").toLowerCase();
+}
+
+function isApostrophe(char: string): boolean {
+	return char === "'" || char === "’";
+}
+
+function isLetter(char: string): boolean {
+	return char !== "" && new RegExp(`[${LETTERS}]`, "u").test(char);
+}

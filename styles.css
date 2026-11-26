@@ -40,3 +40,24 @@
 .ob-reader-empty {
 	color: var(--text-muted);
 }
+
+/* ---- Words (step 3) ----
+   The Status colors live here, in one place (spec §3.2).
+   Obsidian puts "theme-light" or "theme-dark" on the page, so each theme gets its own color. */
+.theme-light .ob-reader-page {
+	--ob-reader-new: #cde5ff;
+}
+.theme-dark .ob-reader-page {
+	--ob-reader-new: #1e4c7c;
+}
+
+/* Every Word: a small box you can click. */
+.ob-reader-word {
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+/* New: light blue background. */
+.ob-reader-word.ob-reader-new {
+	background-color: var(--ob-reader-new);
+}
