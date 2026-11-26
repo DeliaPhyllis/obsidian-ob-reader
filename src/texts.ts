@@ -3,6 +3,7 @@
 // "export" (导出) lets the other files use this list.
 import type { Status } from "./statuses";
 import type { ReadProblem } from "./vocabulary";
+import type { NewShare } from "./count-bar";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -39,6 +40,24 @@ export const TEXTS = {
 		known: "Known",
 		ignored: "Ignored",
 	} satisfies Record<Status, string>,
+
+	// Step 7: the Count bar (spec §4)
+	countPart: (statusName: string, share: string) => `${statusName}: ${share}`, // "New: 93%"
+	countNumber: (count: number) => `(${count})`, // in the legend: "Learning 1 (3)"
+	countSummary: (words: number, different: number, knownPercent: number) =>
+		`Words ${words} · Different ${different} · Known ${knownPercent}%`, // name first, like the legend
+	// "Reading: 1 New word in every 5 (21%)"
+	newShare: (share: NewShare) => {
+		const percent = share.lessThanOnePercent ? "<1%" : `${share.percent}%`;
+		if (share.percent === 0 && !share.lessThanOnePercent) return "Reading: no New words (0%)";
+		if (share.oneInEvery === null) {
+			// "1 New word in every 1" would be silly.
+			return share.percent === 100
+				? "Reading: every word is New (100%)"
+				: `Reading: almost every word is New (${percent})`;
+		}
+		return `Reading: 1 New word in every ${share.oneInEvery} (${percent})`;
+	},
 
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {

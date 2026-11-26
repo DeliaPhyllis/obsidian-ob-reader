@@ -106,11 +106,11 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// The Word card says "this Word now has this Status". Save it (the file follows a moment
-	// later), then repaint the Word in every open Reader and redraw the card.
+	// later), then repaint the Word and the Count bar in every open Reader, and redraw the card.
 	setStatus(word: string, status: Status): void {
 		if (!this.vocabularyFile.setStatus(word, status)) return;
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
-			if (leaf.view instanceof ReaderView) leaf.view.recolorWords();
+			if (leaf.view instanceof ReaderView) leaf.view.repaintStatuses();
 		});
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.refresh();

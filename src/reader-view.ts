@@ -4,15 +4,20 @@
 // A "view" (视图) is the picture inside it: how that tab shows its content.
 // The Reader is our own kind of view.
 
-import { FileView, TFile, WorkspaceLeaf } from "obsidian";
+import { FileView, TFile, WorkspaceLeaf, setTooltip } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { pageWithBlock, splitIntoPages } from "./pages";
 import { WORDS_PER_PAGE } from "./settings";
 import { TextBlock, readTextBlocks } from "./text-blocks";
 import { Token, tokenize } from "./tokenizer";
-import { STATUS_CLASSES, statusClass } from "./statuses";
+import { STATUSES, STATUS_CLASSES, statusClass } from "./statuses";
+import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
+
+// How long to hold the mouse over a part of the Count bar before its name shows:
+// 300 milliseconds (毫秒) = 0.3 seconds.
+const COUNT_TOOLTIP_DELAY = 300;
 
 // A unique name for our kind of view. Obsidian uses it to find the Reader.
 export const VIEW_TYPE_READER = "ob-reader-view";
@@ -28,9 +33,12 @@ export class ReaderView extends FileView {
 	// What the Reader knows about the open Text (filled by loadText):
 	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
 	private blockTokens: Token[][] = []; // each block cut into Words and plain text
+	private textWords = new Set<string>(); // every different Word in the whole Text, once each (step 7)
+	private textWordCount = 0; // how many Words the whole Text has, repeats too (step 7)
 	private pageStarts: number[] = [0]; // where each Page starts (see pages.ts)
 	private pageIndex = 0; // the Page on screen (0 = the first)
 	private selectedWordEl: HTMLElement | null = null; // the Word you clicked, with its thin outline
+	private countBarEl: HTMLElement | null = null; // the Count bar under the title (step 7)
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -123,6 +131,9 @@ export class ReaderView extends FileView {
 
 		this.blocks = readTextBlocks(content, file.extension);
 		this.blockTokens = this.blocks.map((block) => tokenize(block.text));
+		// The Count bar counts the whole Text, every Page, so collect its Words once here.
+		this.textWords = differentWords(this.blockTokens);
+		this.textWordCount = wordCount(this.blockTokens);
 		this.cutIntoPages(placeBlock);
 		this.drawPage();
 	}
@@ -162,6 +173,7 @@ export class ReaderView extends FileView {
 		// createEl only puts text into the page, never code, so a Text can't break anything.
 		this.contentEl.empty();
 		this.selectedWordEl = null; // the old Word boxes are gone, and their outline with them
+		this.countBarEl = null;
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
@@ -169,6 +181,10 @@ export class ReaderView extends FileView {
 			page.createEl("p", { text: TEXTS.emptyText, cls: "ob-reader-empty" });
 			return;
 		}
+
+		// The Count bar, between the title and the Text (step 7).
+		this.countBarEl = page.createDiv({ cls: "ob-reader-count" });
+		this.drawCountBar();
 
 		const first = this.firstBlockOnPage();
 		const end = this.pageStarts[this.pageIndex + 1] ?? this.blocks.length;
@@ -187,6 +203,50 @@ export class ReaderView extends FileView {
 		}
 
 		this.drawPageButtons(page);
+	}
+
+	// The Count bar (spec §4): a colored bar with one part per Status, and under it
+	//   ● New (27)  ·  ● Learning 1 (3)  ·  ● Learning 2 (1)  ·  ● Learning 3 (0)  ·  ● Known (140)  ·  ● Ignored (4)
+	//   Words 412 · Different 175 · Known 80%
+	//   Reading: 1 New word in every 5 (21%)
+	// It counts the whole Text, not only this Page. "Words 412" counts repeats too
+	// (how much you will read); the bar and the rest count each different Word once.
+	// The last line counts New words with repeats too: how often you'll meet one.
+	private drawCountBar(): void {
+		const barEl = this.countBarEl;
+		if (!barEl) return;
+		barEl.empty();
+		const { counts, total, knownPercent } = countStatuses(this.textWords, (word) => this.plugin.statusOf(word));
+
+		// The colored bar. Each part is as wide as its share of the Words:
+		// styles.css reads the number from --ob-reader-share. A Status with 0 Words has no part.
+		const bar = barEl.createDiv({ cls: "ob-reader-count-bar" });
+		for (const status of STATUSES) {
+			if (counts[status] === 0) continue;
+			const part = bar.createDiv({ cls: ["ob-reader-count-part", statusClass(status)] });
+			part.setCssProps({ "--ob-reader-share": String(counts[status]) });
+			// Hold the mouse over a part to see its name and its share of the bar ("New: 93%";
+			// the legend already has the numbers). Obsidian's own tooltips
+			// (提示框) wait about 2 seconds; this one shows after 0.3 seconds (your choice).
+			setTooltip(part, TEXTS.countPart(TEXTS.statusNames[status], barShare(counts[status], total)), {
+				delay: COUNT_TOOLTIP_DELAY,
+				placement: "top",
+			});
+		}
+
+		// The legend (图例): a colored dot, the Status name and its number in brackets, for all six.
+		const legend = barEl.createDiv({ cls: "ob-reader-count-legend" });
+		for (const status of STATUSES) {
+			const item = legend.createSpan({ cls: "ob-reader-count-item" });
+			item.createSpan({ cls: ["ob-reader-count-dot", statusClass(status)] });
+			item.appendText(`${TEXTS.statusNames[status]} `);
+			item.createEl("b", { text: TEXTS.countNumber(counts[status]) });
+		}
+		barEl.createDiv({ text: TEXTS.countSummary(this.textWordCount, total, knownPercent), cls: "ob-reader-count-summary" });
+		if (this.textWordCount > 0) {
+			const newCount = newWordCount(this.blockTokens, (word) => this.plugin.statusOf(word));
+			barEl.createDiv({ text: TEXTS.newShare(newWordShare(newCount, this.textWordCount)), cls: "ob-reader-count-summary" });
+		}
 	}
 
 	// The row under the Text: ←  Page 1 of 3  →. Not shown when there is only one Page.
@@ -224,10 +284,12 @@ export class ReaderView extends FileView {
 		}
 	}
 
-	// A Status changed: paint every Word box on this Page again, with its Status now.
+	// A Status changed: paint every Word box on this Page again, with its Status now,
+	// and count the Count bar again (step 7).
 	// The rest of the Text is painted when you turn to its Page, so the new color
 	// shows everywhere. Only the classes change, so the outline and the scroll place stay.
-	recolorWords(): void {
+	repaintStatuses(): void {
+		this.drawCountBar();
 		this.contentEl.querySelectorAll<HTMLElement>(".ob-reader-word").forEach((wordEl) => {
 			const word = wordEl.dataset.word;
 			if (!word) return;
