@@ -76,7 +76,7 @@ export const TEXTS = {
 	removedMessage: (word: string) => `"${word}" is New again: removed from your Vocabulary.`,
 	settingsUndoTime: "Undo message time",
 	settingsUndoTimeHelp:
-		"How long the message with Undo stays, after Finish page or after picking New on a saved word.",
+		"How long the message with Undo stays, after Finish page, deleting a sentence, or picking New on a saved word.",
 	seconds: (count: number) => `${count} seconds`,
 
 	// Step 9: the Dictionary (spec §5.1, §12, §13)
@@ -150,6 +150,15 @@ export const TEXTS = {
 		meanings.length === 0 ? `${base}: ${statusName}` : `${base}: ${statusName} · ${meanings.join("; ")}`,
 	baseSavedHelp: "Only information: what you saved for the Base form. The buttons save the word you clicked.",
 	ownMeanings: (word: string) => `${word}'s own meanings`,
+
+	// Step 12: Sentences in the Word card (spec §5.4)
+	sentencesHeading: "Sentences",
+	addSentence: "+ Add this sentence",
+	addSentenceHelp: (sentence: string) => `Save the sentence you're reading: "${sentence}"`,
+	sentencesFull: "5 sentences saved. Delete one to add this one.",
+	removeSentence: "Delete this sentence",
+	sentenceFrom: (path: string) => `From ${path}`, // the whole path, when you hold the mouse over the Text's name
+	sentenceDeletedMessage: (word: string) => `Sentence deleted from "${word}".`,
 
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {

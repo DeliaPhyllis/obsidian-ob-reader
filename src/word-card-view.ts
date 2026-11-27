@@ -22,6 +22,7 @@ import {
 	switchState,
 } from "./meanings";
 import type { ClickedWord } from "./sentences";
+import { addState, renamedPath, sameSentence, textName } from "./sentence-list";
 import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "./word-forms";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
@@ -85,6 +86,14 @@ export class WordCardView extends ItemView {
 		this.draw();
 	}
 
+	// A Text was renamed or moved (step 12). The Word on the card remembers the Text you clicked
+	// it in, so "+ Add this sentence" must save the new path, not the old one.
+	textRenamed(oldPath: string, newPath: string): void {
+		if (!this.clicked) return;
+		const textPath = renamedPath(this.clicked.textPath, oldPath, newPath);
+		if (textPath !== this.clicked.textPath) this.clicked = { ...this.clicked, textPath };
+	}
+
 	// Draw the card from the start. The card stays scrolled where it was, so clicking a
 	// button near the bottom of a long card doesn't jump back to the top.
 	private draw(): void {
@@ -104,7 +113,7 @@ export class WordCardView extends ItemView {
 		// The card, top to bottom (your order, decided while testing step 9, spec §5.1):
 		//   1. the Word, 2. its phonetics, 3. the six Status buttons,
 		//   4. exam labels, 5. for a Word form: the "→" line, 6. the meaning buttons,
-		//   7. your typed Meanings and the box to type one.
+		//   7. your typed Meanings and the box to type one, 8. the saved Sentences (step 12).
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
 		const entry = this.plugin.lookUp(word);
@@ -152,6 +161,9 @@ export class WordCardView extends ItemView {
 
 		// 7. Your typed Meanings: every saved Meaning that isn't one of the buttons above.
 		this.drawTypedMeanings(card, clicked, saved.filter((meaning) => !fromDictionary.has(meaning)));
+
+		// 8. The Sentences saved with this Word, and "+ Add this sentence".
+		this.drawSentences(card, clicked);
 
 		card.scrollTop = scrolled;
 	}
@@ -305,6 +317,51 @@ export class WordCardView extends ItemView {
 	// Grey Word-form notes, such as "go的过去式". They are information, not buttons.
 	private drawNotes(box: HTMLElement, notes: string[]): void {
 		for (const note of notes) box.createDiv({ text: note, cls: "ob-reader-meaning-note" });
+	}
+
+	// --- Sentences (step 12, spec §5.4) ---
+	//
+	//   Sentences
+	//   They run a small shop in the town.            ×
+	//   Short story
+	//   + Add this sentence
+	//
+	// Only for a saved Word. A New Word has no Sentences yet: its first save stores the sentence
+	// you clicked in, as Sentence 1, by itself (step 10).
+	private drawSentences(card: HTMLElement, clicked: ClickedWord): void {
+		if (this.plugin.statusOf(clicked.word) === "new") return;
+		const sentences = this.plugin.sentencesOf(clicked.word);
+		const box = card.createDiv({ cls: "ob-reader-card-sentences" });
+		box.createDiv({ text: TEXTS.sentencesHeading, cls: "ob-reader-card-sentences-heading" });
+
+		sentences.forEach((saved, index) => {
+			const row = box.createDiv({ cls: "ob-reader-sentence" });
+			// The sentence you're reading now has a thin line on its left, so you can see why
+			// there's no "+ Add this sentence".
+			if (sameSentence(saved.sentence, clicked.sentence)) row.addClass("is-current");
+			const body = row.createDiv({ cls: "ob-reader-sentence-body" });
+			body.createDiv({ text: saved.sentence, cls: "ob-reader-sentence-text" });
+			// The Text's name, in grey ("Short story"). Hold the mouse over it for the whole path.
+			const from = body.createDiv({ text: textName(saved.text), cls: "ob-reader-sentence-from" });
+			setTooltip(from, TEXTS.sentenceFrom(saved.text), { delay: 600 });
+
+			const remove = row.createEl("button", { text: TEXTS.removeMark, cls: "ob-reader-own-remove" });
+			setTooltip(remove, TEXTS.removeSentence);
+			// Deleted at once; the Undo message brings it back (spec §7).
+			remove.onClickEvent(() => this.plugin.removeSentence(clicked.word, index));
+		});
+
+		// "+ Add this sentence": only when the sentence you're reading isn't saved yet.
+		// At 5 it turns grey (disabled, 禁用) and says why. It never replaces a Sentence by itself.
+		const state = addState(sentences, clicked.sentence);
+		if (state === "can-add") {
+			const add = box.createEl("button", { text: TEXTS.addSentence, cls: "ob-reader-add-sentence" });
+			setTooltip(add, TEXTS.addSentenceHelp(clicked.sentence), { delay: 600 });
+			add.onClickEvent(() => this.plugin.addThisSentence(clicked));
+		} else if (state === "full") {
+			const full = box.createEl("button", { text: TEXTS.sentencesFull, cls: "ob-reader-add-sentence" });
+			full.disabled = true;
+		}
 	}
 
 	// --- Your own Meanings (step 10, spec §5.1 item 7) ---

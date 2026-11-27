@@ -80,6 +80,23 @@ export class VocabularyFile {
 		return this.saveIf(this.vocabulary.addSentence(word, saved));
 	}
 
+	// Sentences (step 12): × on one, and a renamed Text.
+	removeSentence(word: string, index: number): boolean {
+		return this.saveIf(this.vocabulary.removeSentence(word, index));
+	}
+
+	// Returns the Words whose Sentences changed.
+	renameText(oldPath: string, newPath: string): string[] {
+		const changed = this.vocabulary.renameText(oldPath, newPath);
+		this.saveIf(changed.length > 0);
+		return changed;
+	}
+
+	// The Sentences saved with a Word, oldest first ([] for a New Word).
+	sentencesOf(word: string): SavedSentence[] {
+		return this.vocabulary.sentencesOf(word);
+	}
+
 	// The Meanings saved with a Word, in the order you picked them ([] for a New Word).
 	meaningsOf(word: string): string[] {
 		return this.vocabulary.entryOf(word)?.meanings ?? [];

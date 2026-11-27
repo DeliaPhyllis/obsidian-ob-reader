@@ -7,12 +7,13 @@ import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import type { Status } from "./statuses";
 import { VocabularyFile } from "./vocabulary-file";
-import type { BeforePicture } from "./vocabulary";
+import type { BeforePicture, SavedSentence } from "./vocabulary";
 import { UndoList } from "./undo";
 import { normalize, type HasWord } from "./tokenizer";
 import { Dictionary, type DictionaryEntry } from "./dictionary";
 import { loadDictionary } from "./dictionary-file";
 import type { ClickedWord } from "./sentences";
+import { statusSavesSentence } from "./sentence-list";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -165,12 +166,15 @@ export default class ObReaderPlugin extends Plugin {
 	// Picking New on a saved Word removes it at once, and shows the Undo message (step 8).
 	// "clicked" is the Word on the card and where you met it: the first save of a New Word
 	// also saves that sentence, as Sentence 1 (step 10, spec §5.3).
+	// Since step 12 (your choice C), a saved Word with no Sentences that you move to Learning 1–3
+	// also gets that sentence (see statusSavesSentence in sentence-list.ts).
 	setStatus(word: string, status: Status, clicked: ClickedWord | null = null): void {
-		const wasNew = this.statusOf(word) === "new";
+		// Read these BEFORE the Status changes.
+		const savesSentence = statusSavesSentence(this.statusOf(word), status, this.sentencesOf(word).length);
 		// Before a saved Word is removed, take its before picture: its whole row and its place.
 		const picture = status === "new" ? this.vocabularyFile.takePicture([word]) : null;
 		if (!this.vocabularyFile.setStatus(word, status)) return;
-		if (wasNew) this.saveSentence(word, clicked);
+		if (savesSentence) this.saveSentence(word, clicked);
 		this.wordChanged(word);
 		if (picture) this.offerUndo(TEXTS.removedMessage(word), { picture, page: null });
 	}
@@ -226,6 +230,29 @@ export default class ObReaderPlugin extends Plugin {
 	private saveSentence(word: string, clicked: ClickedWord | null): void {
 		if (!clicked || clicked.word !== normalize(word)) return;
 		this.vocabularyFile.addSentence(word, { sentence: clicked.sentence, text: clicked.textPath });
+	}
+
+	// --- Sentences (step 12, spec §5.4) ---
+
+	// The Sentences saved with a Word, oldest first. [] for a New Word.
+	sentencesOf(word: string): SavedSentence[] {
+		return this.vocabularyFile.sentencesOf(word);
+	}
+
+	// "+ Add this sentence": save the sentence you're reading now, with its Text.
+	// (The card only shows the button when it can be added: not saved yet, fewer than 5.)
+	addThisSentence(clicked: ClickedWord): void {
+		const saved = { sentence: clicked.sentence, text: clicked.textPath };
+		if (this.vocabularyFile.addSentence(clicked.word, saved)) this.wordChanged(clicked.word);
+	}
+
+	// × on a Sentence: delete it at once, then the Undo message (spec §7). Undo puts the
+	// Word's row back as it was, so the Sentence comes back in its own place.
+	removeSentence(word: string, index: number): void {
+		const picture = this.vocabularyFile.takePicture([word]);
+		if (!this.vocabularyFile.removeSentence(word, index)) return;
+		this.wordChanged(word);
+		this.offerUndo(TEXTS.sentenceDeletedMessage(normalize(word)), { picture, page: null });
 	}
 
 	// A Word changed (its Status, Meanings or Sentences).
@@ -393,8 +420,17 @@ export default class ObReaderPlugin extends Plugin {
 		});
 	}
 
-	// A file was renamed or moved: its reading place moves with it.
+	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.
+	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
+	// - Its reading place (step 4) moves with it.
+	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
 	private async onFileRenamed(file: TAbstractFile, oldPath: string): Promise<void> {
+		if (this.vocabularyFile.renameText(oldPath, file.path).length > 0) this.refreshWordCards();
+		// The Word on the card remembers where you clicked it: that Text has a new path now too.
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
+			if (leaf.view instanceof WordCardView) leaf.view.textRenamed(oldPath, file.path);
+		});
+
 		const place = this.settings.readingPlaces[oldPath];
 		if (place === undefined) return;
 		delete this.settings.readingPlaces[oldPath];

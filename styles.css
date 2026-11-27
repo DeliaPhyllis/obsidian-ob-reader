@@ -429,3 +429,55 @@
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
 }
+
+/* ---- Sentences (step 12, spec §5.4) ---- */
+.ob-reader-card-sentences {
+	margin-top: var(--size-4-3);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-card-sentences-heading {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin-bottom: var(--size-4-2);
+}
+/* One Sentence: the sentence and its Text's name on the left, × on the right. */
+.ob-reader-sentence {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	padding: var(--size-4-1) var(--size-4-2);
+	margin: 0 0 var(--size-4-2);
+	border-left: 2px solid transparent;
+	border-radius: var(--radius-s);
+	background-color: var(--background-secondary);
+}
+/* The sentence you're reading now has a thin line on its left. */
+.ob-reader-sentence.is-current {
+	border-left-color: var(--interactive-accent);
+}
+.ob-reader-sentence-text {
+	font-size: var(--font-ui-small);
+	line-height: var(--line-height-normal);
+}
+.ob-reader-sentence-from {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	margin-top: 2px;
+}
+.ob-reader-sentence button.ob-reader-own-remove {
+	color: var(--text-muted);
+}
+/* "+ Add this sentence", and the grey "5 sentences saved…" (a long text: it may take two lines). */
+.ob-reader-card button.ob-reader-add-sentence {
+	height: auto;
+	min-height: var(--input-height);
+	white-space: normal;
+	text-align: left;
+	font-size: var(--font-ui-small);
+}
+.ob-reader-card button.ob-reader-add-sentence:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}

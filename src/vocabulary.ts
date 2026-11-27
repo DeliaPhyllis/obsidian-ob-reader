@@ -9,6 +9,10 @@ import type { Status } from "./statuses";
 // The ".ts" at the end lets the tests (run by Node, not by the build) find these files.
 import { formatCsv, parseCsv } from "./csv.ts";
 import { normalize } from "./tokenizer.ts";
+import { type SavedSentence, withRenamedText, withSentence, withoutSentence } from "./sentence-list.ts";
+
+// The Sentence rules live in sentence-list.ts (step 12). Other files may still find this here.
+export type { SavedSentence } from "./sentence-list.ts";
 
 // Every Status except New: New is never saved (a New Word has no row).
 export type SavedStatus = Exclude<Status, "new">;
@@ -28,15 +32,6 @@ const WORD = "Word";
 const STATUS = "Status";
 const ADDED = "Added";
 const STATUS_CHANGED = "Status changed";
-
-// A Word keeps up to 5 Sentences (spec §5.4).
-export const MAX_SENTENCES = 5;
-
-// A Sentence saved with a Word, and the Text it came from (the first one from step 10).
-export interface SavedSentence {
-	sentence: string;
-	text: string;
-}
 
 // One row of the file: one Word.
 export interface VocabularyEntry {
@@ -139,13 +134,43 @@ export class Vocabulary {
 	}
 
 	// Add a Sentence to a saved Word, after the ones it has. Not when the Word already has
-	// 5 Sentences (it never replaces one by itself, spec §5.4), or has this same one from this Text.
+	// 5 Sentences (it never replaces one by itself, spec §5.4), or already has this same sentence
+	// (from any Text). The rules are in sentence-list.ts (step 12).
 	addSentence(word: string, saved: SavedSentence): boolean {
 		const entry = this.entries.get(normalize(word));
-		if (!entry || saved.sentence === "" || entry.sentences.length >= MAX_SENTENCES) return false;
-		if (entry.sentences.some((old) => old.sentence === saved.sentence && old.text === saved.text)) return false;
-		entry.sentences.push({ ...saved });
+		const list = entry ? withSentence(entry.sentences, saved) : null;
+		if (!entry || !list) return false;
+		entry.sentences = list;
 		return true;
+	}
+
+	// The Sentences saved with a Word, oldest first. [] for a New Word, or one without any.
+	sentencesOf(word: string): SavedSentence[] {
+		return this.entries.get(normalize(word))?.sentences ?? [];
+	}
+
+	// × on a Sentence (step 12): delete Sentence number "index" (0 = the first). The ones after it
+	// move up. The Word stays saved, even with no Sentences left (spec §5.4).
+	// (Undo for this: take a picture first, with takePicture, as for New.)
+	removeSentence(word: string, index: number): boolean {
+		const entry = this.entries.get(normalize(word));
+		const list = entry ? withoutSentence(entry.sentences, index) : null;
+		if (!entry || !list) return false;
+		entry.sentences = list;
+		return true;
+	}
+
+	// A Text (or a folder) was renamed or moved: every Sentence from it gets the new path
+	// (step 12, spec §5.4). Returns the Words that changed ([] = none had a Sentence from it).
+	renameText(oldPath: string, newPath: string): string[] {
+		const changed: string[] = [];
+		for (const entry of this.entries.values()) {
+			const list = withRenamedText(entry.sentences, oldPath, newPath);
+			if (!list) continue;
+			entry.sentences = list;
+			changed.push(entry.word);
+		}
+		return changed;
 	}
 
 	// --- Undo (step 8): the before picture ---
