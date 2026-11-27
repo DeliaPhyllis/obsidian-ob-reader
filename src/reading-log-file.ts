@@ -63,7 +63,9 @@ export class ReadingLogFile {
 		this.data.open = [];
 		this.data.waiting.push(...leftover);
 		await this.plugin.saveSettings();
-		this.write();
+		// Look at the file even with nothing to add: a file from step 14 is upgraded now
+		// (View and Language, step 15), so you see the new columns at once.
+		this.write(true);
 	}
 
 	// Start noticing when you fix, delete or put back the file (after a problem, rule 6).
@@ -125,10 +127,11 @@ export class ReadingLogFile {
 	}
 
 	// Write the waiting rows and renames into the file, the safe way.
-	private write(): void {
+	// "lookAnyway": read the file even when nothing waits (at start, for the step-15 upgrade).
+	private write(lookAnyway = false): void {
 		const rows = [...this.data.waiting];
 		const renames: Rename[] = [...this.data.renames];
-		if (rows.length === 0 && renames.length === 0 && this.state === "ok") return;
+		if (!lookAnyway && rows.length === 0 && renames.length === 0 && this.state === "ok") return;
 		const fullPath = this.fullPath();
 		if (fullPath === null) return; // only on the desktop app
 

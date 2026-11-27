@@ -1,7 +1,11 @@
 // The Reading log file's table: _Ob Reader/Reading log.csv (step 14, spec §11).
 //
-//   Date,Start,Minutes,Text,Pages read,Words read
-//   2026-11-26,20:15,23,Reading/BBC shops.md,3,270
+//   Date,Start,Minutes,Text,View,Language,Pages read,Words read
+//   2026-11-26,20:15,23,Reading/BBC shops.md,Reader,English,3,270
+//
+// View and Language came in step 15. A file written before (by step 14) doesn't have them: it's
+// upgraded (文件升级), not called broken. They go in after Text, and the old rows say Reader and
+// English, because v1 had nothing else. No row is lost, and your own columns stay.
 //
 // Ob Reader never keeps the whole log in memory. Each time it writes, it reads the file again,
 // changes it, and writes it back (reading-log-file.ts). So anything you changed by hand is
@@ -21,8 +25,32 @@ import { type DateOrder, dateOrderOf, readDate } from "./dates.ts";
 import { renamedPath } from "./sentence-list.ts";
 import type { LogRow, SessionSnapshot } from "./reading-session";
 
-// The six columns, in this order (spec §11).
-export const LOG_COLUMNS = ["Date", "Start", "Minutes", "Text", "Pages read", "Words read"] as const;
+// The eight columns, in this order (spec §11).
+export const LOG_COLUMNS = ["Date", "Start", "Minutes", "Text", "View", "Language", "Pages read", "Words read"] as const;
+
+// The words in the View and Language columns (step 15). They're words in the file, like the
+// column names, not words on a button: they stay the same when a later stage translates the
+// buttons, so the statistics can always find old rows.
+// - Stage 2a adds a second View here: plainView: "Plain view" (Reading time).
+// - Stage 11 adds more languages here.
+export const VIEWS = { reader: "Reader" } as const;
+export const LANGUAGES = { english: "English" } as const;
+
+// How a session was read: in which View, and the Text's language.
+export interface ReadingKind {
+	view: string;
+	language: string;
+}
+
+// Rows from before step 15 (in the file, or waiting in data.json) say nothing about it.
+// v1 had only the Reader and English, so that's what they were.
+export const BEFORE_STEP_15: ReadingKind = { view: VIEWS.reader, language: LANGUAGES.english };
+
+// The columns step 15 adds to a file from step 14: where each one goes, and what the old rows get.
+const ADDED_IN_STEP_15 = [
+	{ column: "View", after: "Text", oldRows: BEFORE_STEP_15.view },
+	{ column: "Language", after: "View", oldRows: BEFORE_STEP_15.language },
+] as const;
 
 // A Text renamed or moved, waiting to be written into the log.
 export interface Rename {
@@ -86,9 +114,11 @@ export function updateLog(
 
 	// The new rows, each cell in its own column. Your own columns stay empty (rule 4).
 	const width = table[header]?.length ?? LOG_COLUMNS.length;
-	const known = new Set(body.map((row) => sameKey(row[columns.date], row[columns.start], row[columns.text])));
+	const known = new Set(
+		body.map((row) => sameKey(row[columns.date], row[columns.start], row[columns.text], row[columns.view])),
+	);
 	for (const row of rows) {
-		const key = sameKey(row.date, row.start, row.text);
+		const key = sameKey(row.date, row.start, row.text, row.view);
 		if (known.has(key)) continue;
 		known.add(key);
 		const cells: string[] = new Array<string>(width).fill("");
@@ -96,6 +126,8 @@ export function updateLog(
 		cells[columns.start] = row.start;
 		cells[columns.minutes] = String(row.minutes);
 		cells[columns.text] = row.text;
+		cells[columns.view] = row.view;
+		cells[columns.language] = row.language;
 		cells[columns.pages] = String(row.pages);
 		cells[columns.words] = String(row.words);
 		table.push(cells);
@@ -124,12 +156,13 @@ export function readTime(written: string): string | null {
 }
 
 // data.json → what's kept for the Reading log. Anything missing or broken is left out.
+// Rows and sessions saved before step 15 have no View or Language: they get Reader and English.
 export function readingLogDataFrom(saved: unknown): ReadingLogData {
 	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<ReadingLogData>;
 	const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 	return {
-		open: list(data.open).filter(isSnapshot),
-		waiting: list(data.waiting).filter(isRow),
+		open: list(data.open).filter(isSnapshot).map(withKind),
+		waiting: list(data.waiting).filter(isRow).map(withKind),
 		renames: list(data.renames).filter(isRename),
 	};
 }
@@ -141,12 +174,15 @@ interface Columns {
 	start: number;
 	minutes: number;
 	text: number;
+	view: number;
+	language: number;
 	pages: number;
 	words: number;
 }
 
-// Read the file into a table, and find the six columns by their names (rule 4: you may have
-// added your own, or moved them). An empty file gets the column names.
+// Read the file into a table, and find the eight columns by their names (rule 4: you may have
+// added your own, or moved them). An empty file gets the column names. A file from step 14
+// gets View and Language (the upgrade); any other missing column is a broken file (rule 6).
 function readTable(
 	text: string,
 ): { table: string[][]; header: number; columns: Columns } | { problem: LogProblem } {
@@ -162,31 +198,65 @@ function readTable(
 	}
 	const names = (rows[header] ?? []).map((cell) => cell.trim());
 	const find = (column: string) => names.indexOf(column);
+	// Empty rows (Excel sometimes leaves some at the end) are dropped.
+	const table = rows.filter((row, index) => index <= header || row.some((cell) => cell.trim() !== ""));
+
+	// The upgrade: only a file that has Text, but neither View nor Language, is from step 14.
+	// (A file that has one of them but not the other was changed by hand: that's broken, below.
+	// So Ob Reader never guesses "Reader" for a row that might have said "Plain view".)
+	const fromStep14 = find("Text") >= 0 && ADDED_IN_STEP_15.every(({ column }) => find(column) < 0);
+	if (fromStep14) {
+		for (const { column, after, oldRows } of ADDED_IN_STEP_15) {
+			const at = find(after) + 1; // just after Text (View), then just after View (Language)
+			for (let index = header; index < table.length; index++) {
+				const row = table[index];
+				if (row === undefined) continue;
+				while (row.length < at) row.push(""); // a short row: fill it up to there first
+				row.splice(at, 0, index === header ? column : oldRows);
+			}
+			names.splice(at, 0, column);
+		}
+	}
+
 	const columns: Columns = {
 		date: find("Date"),
 		start: find("Start"),
 		minutes: find("Minutes"),
 		text: find("Text"),
+		view: find("View"),
+		language: find("Language"),
 		pages: find("Pages read"),
 		words: find("Words read"),
 	};
 	const missing = LOG_COLUMNS.find((column) => find(column) < 0);
 	if (missing !== undefined) return { problem: { kind: "missing-column", column: missing } };
-	// Empty rows (Excel sometimes leaves some at the end) are dropped.
-	const table = rows.filter((row, index) => index <= header || row.some((cell) => cell.trim() !== ""));
 	return { table, header, columns };
 }
 
-function sameKey(date: string | undefined, start: string | undefined, text: string | undefined): string {
-	return JSON.stringify([date ?? "", start ?? "", text ?? ""]);
+// Two rows are the same session when they have the same Date, Start, Text and View.
+function sameKey(...cells: (string | undefined)[]): string {
+	return JSON.stringify(cells.map((cell) => cell ?? ""));
 }
 
+// A row or session saved before step 15 gets Reader and English (see BEFORE_STEP_15).
+function withKind<T extends Partial<ReadingKind>>(saved: T): T & ReadingKind {
+	return { ...saved, view: saved.view ?? BEFORE_STEP_15.view, language: saved.language ?? BEFORE_STEP_15.language };
+}
+
+// Missing (saved before step 15) or a string.
+function isMaybeString(value: unknown): boolean {
+	return value === undefined || typeof value === "string";
+}
+
+// (View and Language may be missing: saved before step 15. withKind fills them in.)
 function isSnapshot(value: unknown): value is SessionSnapshot {
 	const s = value as SessionSnapshot | null;
 	return (
 		typeof s === "object" &&
 		s !== null &&
 		typeof s.text === "string" &&
+		isMaybeString(s.view) &&
+		isMaybeString(s.language) &&
 		typeof s.startMs === "number" &&
 		typeof s.activeMs === "number" &&
 		typeof s.pages === "number" &&
@@ -203,6 +273,8 @@ function isRow(value: unknown): value is LogRow {
 		typeof r.start === "string" &&
 		typeof r.minutes === "number" &&
 		typeof r.text === "string" &&
+		isMaybeString(r.view) &&
+		isMaybeString(r.language) &&
 		typeof r.pages === "number" &&
 		typeof r.words === "number"
 	);

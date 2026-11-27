@@ -6,6 +6,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ReadingTracker, rowFrom, timeString, worthKeeping } from "../src/reading-session.ts";
 
+// How every v1 session is read: in the Reader, in English (step 15).
+const KIND = { view: "Reader", language: "English" };
+
 // The fake clock: 20:15 on 2026-11-27, plus some minutes and seconds.
 const START = new Date(2026, 10, 27, 20, 15).getTime();
 const at = (minutes: number, seconds = 0) => START + minutes * 60000 + seconds * 1000;
@@ -14,7 +17,7 @@ const at = (minutes: number, seconds = 0) => START + minutes * 60000 + seconds *
 const page = (first: number) => [0, 1, 2].map((i) => ({ index: first + i, words: 60 }));
 
 test("5 minutes of reading with a click every minute, 2 Pages turned, then the Text closed", () => {
-	const tracker = new ReadingTracker("Sample Texts/Short story.md", true);
+	const tracker = new ReadingTracker("Sample Texts/Short story.md", KIND, true);
 	tracker.activity(at(0)); // you open the Text
 	tracker.activity(at(1)); // a click on a Word
 	tracker.pagePassed(at(2), 0, page(0)); // →
@@ -22,12 +25,21 @@ test("5 minutes of reading with a click every minute, 2 Pages turned, then the T
 	tracker.pagePassed(at(4), 3, page(3)); // →
 	const rows = tracker.end(at(5));
 	assert.deepEqual(rows, [
-		{ date: "2026-11-27", start: "20:15", minutes: 5, text: "Sample Texts/Short story.md", pages: 2, words: 360 },
+		{
+			date: "2026-11-27",
+			start: "20:15",
+			minutes: 5,
+			text: "Sample Texts/Short story.md",
+			view: "Reader",
+			language: "English",
+			pages: 2,
+			words: 360,
+		},
 	]);
 });
 
 test("open a Text and leave Obsidian alone for 10 minutes: nothing counts, and no row", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	for (let second = 15; second < 10 * 60; second += 15) assert.deepEqual(tracker.tick(at(0, second)), []);
 	assert.deepEqual(tracker.tick(at(10)), []); // the break ends the session, but it has nothing to say
@@ -35,7 +47,7 @@ test("open a Text and leave Obsidian alone for 10 minutes: nothing counts, and n
 });
 
 test("a long quiet read counts only 2 minutes after the last click", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.activity(at(5)); // 5 minutes without a click: only 2 count
 	tracker.activity(at(6)); // then a click a minute later: 1 more
@@ -43,7 +55,7 @@ test("a long quiet read counts only 2 minutes after the last click", () => {
 });
 
 test("walking away: the minutes after the last click don't count, and the break ends the session", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.activity(at(3));
 	tracker.activity(at(6)); // 2 + 2 minutes (each gap of 3 counts 2)
@@ -55,7 +67,7 @@ test("walking away: the minutes after the last click don't count, and the break 
 });
 
 test("coming back after a break starts a new session (a new row)", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.activity(at(2));
 	// No timer ran (the computer was asleep): the next click itself finds the break.
@@ -70,7 +82,7 @@ test("coming back after a break starts a new session (a new row)", () => {
 });
 
 test("only time with the Reader in front counts", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.setInFront(at(1), false); // another tab, or another window: the minute before counts
 	tracker.activity(at(1, 30)); // a scroll while it's behind (a side-by-side pane): doesn't count
@@ -80,7 +92,7 @@ test("only time with the Reader in front counts", () => {
 });
 
 test("leaving the Reader for longer than the break ends the session", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.activity(at(1));
 	tracker.setInFront(at(2), false);
@@ -94,7 +106,7 @@ test("leaving the Reader for longer than the break ends the session", () => {
 });
 
 test("Obsidian starting with the Reader open: no session until you do something", () => {
-	const tracker = new ReadingTracker("a.md", false);
+	const tracker = new ReadingTracker("a.md", KIND, false);
 	tracker.setInFront(at(0), true); // the Reader tab comes to the front by itself
 	assert.equal(tracker.snapshot(), null);
 	tracker.activity(at(3)); // your first scroll, 3 minutes later
@@ -104,7 +116,7 @@ test("Obsidian starting with the Reader open: no session until you do something"
 });
 
 test("a session that starts behind (a scroll in a side-by-side pane) counts nothing until it's in front", () => {
-	const tracker = new ReadingTracker("a.md", false);
+	const tracker = new ReadingTracker("a.md", KIND, false);
 	tracker.activity(at(0));
 	tracker.activity(at(1));
 	assert.equal(tracker.snapshot()?.activeMs, 0);
@@ -114,7 +126,7 @@ test("a session that starts behind (a scroll in a side-by-side pane) counts noth
 });
 
 test("a Page read twice in one session counts once; so does a block scrolled past twice", () => {
-	const tracker = new ReadingTracker("a.md", true);
+	const tracker = new ReadingTracker("a.md", KIND, true);
 	tracker.pagePassed(at(1), 0, page(0));
 	tracker.pagePassed(at(2), 0, page(0)); // ← back, then → again
 	tracker.scrolledPast(at(3), [
@@ -127,18 +139,18 @@ test("a Page read twice in one session counts once; so does a block scrolled pas
 });
 
 test("a renamed Text: the row has its new path", () => {
-	const tracker = new ReadingTracker("Sample Texts/a.md", true);
+	const tracker = new ReadingTracker("Sample Texts/a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.rename("Reading/b.md");
 	assert.equal(tracker.end(at(1))[0]?.text, "Reading/b.md");
 });
 
 test("closing at once gives no row; a quick Finish page does", () => {
-	const quick = new ReadingTracker("a.md", true);
+	const quick = new ReadingTracker("a.md", KIND, true);
 	quick.activity(at(0));
 	assert.deepEqual(quick.end(at(0, 10)), []);
 
-	const finish = new ReadingTracker("a.md", true);
+	const finish = new ReadingTracker("a.md", KIND, true);
 	finish.pagePassed(at(0, 5), 0, page(0));
 	const rows = finish.end(at(0, 10));
 	assert.equal(rows[0]?.minutes, 0);
@@ -146,11 +158,21 @@ test("closing at once gives no row; a quick Finish page does", () => {
 });
 
 test("rows: minutes are rounded, times use the 24-hour clock", () => {
-	const row = rowFrom({ text: "a.md", startMs: new Date(2026, 0, 5, 8, 7).getTime(), activeMs: 90000, pages: 0, words: 0 });
+	const row = rowFrom({ ...KIND, text: "a.md", startMs: new Date(2026, 0, 5, 8, 7).getTime(), activeMs: 90000, pages: 0, words: 0 });
 	assert.equal(row.date, "2026-01-05");
 	assert.equal(row.start, "08:07");
 	assert.equal(row.minutes, 2);
 	assert.equal(timeString(new Date(2026, 0, 5, 23, 59)), "23:59");
 	assert.equal(worthKeeping({ ...row, minutes: 0 }), false);
 	assert.equal(worthKeeping({ ...row, minutes: 0, words: 5 }), true);
+});
+
+test("step 15: the row says how the Text was read and its language (ready for Plain view and more languages)", () => {
+	const tracker = new ReadingTracker("Books/Emma.epub", { view: "Plain view", language: "Spanish" }, true);
+	tracker.activity(at(0));
+	tracker.activity(at(1));
+	assert.equal(tracker.snapshot()?.view, "Plain view");
+	const rows = tracker.end(at(2));
+	assert.equal(rows[0]?.view, "Plain view");
+	assert.equal(rows[0]?.language, "Spanish");
 });

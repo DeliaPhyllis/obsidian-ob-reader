@@ -15,6 +15,7 @@ import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wo
 import { newWordsOnPage } from "./finish-page";
 import { type ClickedWord, sentenceAround } from "./sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "./reading-session";
+import { LANGUAGES, VIEWS } from "./reading-log";
 import { renamedPath } from "./sentence-list";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -121,7 +122,10 @@ export class ReaderView extends FileView {
 		this.backButton.toggle(file.extension === "md");
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
-		this.tracker = new ReadingTracker(file.path, this.isInFront());
+		// Step 15: its row says how you read it (the Reader) and the Text's language. v1 reads only
+		// English; a later stage asks each file's language (to-discuss.md).
+		const kind = { view: VIEWS.reader, language: LANGUAGES.english };
+		this.tracker = new ReadingTracker(file.path, kind, this.isInFront());
 		if (this.app.workspace.layoutReady) this.noteActivity();
 		// Open the Text where you stopped last time (step 4).
 		await this.loadText(this.plugin.getReadingPlace(file.path));

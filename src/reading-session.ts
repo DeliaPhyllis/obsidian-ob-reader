@@ -21,6 +21,7 @@
 // check 10 minutes in a moment (tests/reading-session.test.ts).
 
 import { todayString } from "./vocabulary.ts";
+import type { ReadingKind } from "./reading-log";
 
 // After a click, scroll or Page turn, you count as reading for 2 minutes.
 export const STILL_READING_MS = 2 * 60 * 1000;
@@ -33,6 +34,8 @@ export interface LogRow {
 	start: string; // "20:15": when it started
 	minutes: number; // only the time you were really reading
 	text: string; // "Reading/BBC shops.md"
+	view: string; // "Reader" (Learning time). From stage 2a also "Plain view" (Reading time). Step 15.
+	language: string; // "English": the Text's language. Step 15.
 	pages: number; // Pages you moved past with → or Finish page
 	words: number; // the Words on those Pages, repeats too (with "No pages": the Words you scrolled past)
 }
@@ -42,6 +45,8 @@ export interface LogRow {
 // so a long session isn't lost.
 export interface SessionSnapshot {
 	text: string;
+	view: string;
+	language: string;
 	startMs: number;
 	activeMs: number;
 	pages: number;
@@ -66,12 +71,15 @@ interface OpenSession {
 
 export class ReadingTracker {
 	private text: string;
+	private kind: ReadingKind;
 	private inFront: boolean;
 	private open: OpenSession | null = null;
 
-	// "text" is the Text's path in the vault. "inFront": is the Reader in front right now?
-	constructor(text: string, inFront = false) {
+	// "text" is the Text's path in the vault. "kind": the View and the Text's language, for the
+	// row's View and Language columns (step 15). "inFront": is the Reader in front right now?
+	constructor(text: string, kind: ReadingKind, inFront = false) {
 		this.text = text;
+		this.kind = { ...kind };
 		this.inFront = inFront;
 	}
 
@@ -160,7 +168,15 @@ export class ReadingTracker {
 		if (open === null) return null;
 		let words = 0;
 		open.blocks.forEach((count) => (words += count));
-		return { text: this.text, startMs: open.startMs, activeMs: open.activeMs, pages: open.pages.size, words };
+		return {
+			text: this.text,
+			view: this.kind.view,
+			language: this.kind.language,
+			startMs: open.startMs,
+			activeMs: open.activeMs,
+			pages: open.pages.size,
+			words,
+		};
 	}
 
 	// --- Helpers ---
@@ -207,6 +223,8 @@ export function rowFrom(snapshot: SessionSnapshot): LogRow {
 		start: timeString(start),
 		minutes: Math.round(snapshot.activeMs / 60000),
 		text: snapshot.text,
+		view: snapshot.view,
+		language: snapshot.language,
 		pages: snapshot.pages,
 		words: snapshot.words,
 	};
