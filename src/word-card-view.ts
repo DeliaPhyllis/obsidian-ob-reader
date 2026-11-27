@@ -13,17 +13,16 @@
 
 import { ItemView, WorkspaceLeaf, setTooltip } from "obsidian";
 import type ObReaderPlugin from "./main";
-import type { DictionaryEntry } from "./dictionary";
 import {
 	type MeaningLine,
 	canFold,
-	cardMeanings,
 	dictionaryMeaningTexts,
 	foldLine,
 	meaningText,
 	switchState,
 } from "./meanings";
 import type { ClickedWord } from "./sentences";
+import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "./word-forms";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -40,8 +39,10 @@ export class WordCardView extends ItemView {
 	private clicked: ClickedWord | null = null;
 
 	// Showing and hiding parts of the card (step 10). Every new Word starts folded (spec §5.1).
+	// A Word form's card has two sets of buttons (step 11): the Base form's ("base") and its own
+	// ("own"). Each set folds on its own, so the keys start with the set: "base:line:vt.".
 	private openLines = new Set<string>(); // the lines you opened with "+N" or "Show all"
-	private moreOpen = false; // is "More" (the special subjects) open?
+	private moreOpen = new Set<string>(); // the sets whose "More" (the special subjects) is open
 	private focusTypedBox = false; // after Enter: put the cursor back in the box, to type another
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
@@ -73,7 +74,7 @@ export class WordCardView extends ItemView {
 	showWord(clicked: ClickedWord | null): void {
 		if (clicked?.word !== this.clicked?.word) {
 			this.openLines.clear();
-			this.moreOpen = false;
+			this.moreOpen.clear();
 		}
 		this.clicked = clicked;
 		this.draw();
@@ -102,7 +103,7 @@ export class WordCardView extends ItemView {
 
 		// The card, top to bottom (your order, decided while testing step 9, spec §5.1):
 		//   1. the Word, 2. its phonetics, 3. the six Status buttons,
-		//   4. exam labels, 5. (step 11) the "→" line, 6. the meaning buttons,
+		//   4. exam labels, 5. for a Word form: the "→" line, 6. the meaning buttons,
 		//   7. your typed Meanings and the box to type one.
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
@@ -121,7 +122,7 @@ export class WordCardView extends ItemView {
 		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), clicked);
 
 		const saved = this.plugin.meaningsOf(word);
-		let fromDictionary = new Set<string>();
+		const fromDictionary = new Set<string>();
 		if (entry) {
 			// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
 			if (this.plugin.settings.examLabels && entry.examTags.length > 0) {
@@ -130,8 +131,20 @@ export class WordCardView extends ItemView {
 					labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
 				}
 			}
-			// 6. The Dictionary's meaning buttons.
-			fromDictionary = this.drawMeaningButtons(card, entry, clicked, saved);
+			// (Step 15: ✨ Ask AI goes here: under the exam labels, above the "→" line, for every Word (spec §5.2).)
+
+			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
+			const form = findWordForm(word, entry, (other) => this.plugin.lookUp(other));
+			if (form) this.drawFormLines(card, word, form);
+
+			// 6. The Dictionary's meaning buttons. For a Word form: see's buttons, then
+			//    "saw's own meanings" (layout C, spec §5.2). Every button saves "saw", the Word you clicked.
+			for (const section of meaningSections(entry, form, (other) => this.plugin.lookUp(other))) {
+				if (form && section.key === "own") {
+					card.createDiv({ text: TEXTS.ownMeanings(word), cls: "ob-reader-card-own-heading" });
+				}
+				for (const text of this.drawMeaningButtons(card, section, clicked, saved)) fromDictionary.add(text);
+			}
 		} else {
 			// "cryptocurrency", a typo, a rare name. You can still type a Meaning.
 			card.createEl("p", { text: TEXTS.notInDictionary, cls: "ob-reader-card-not-found" });
@@ -155,6 +168,22 @@ export class WordCardView extends ItemView {
 		}
 	}
 
+	// --- A Word form (step 11, spec §5.2) ---
+	//
+	//   saw → see (past tense · 过去式)
+	//   see: Learning 2 · vt. 看见        (grey, only when you saved "see")
+	private drawFormLines(card: HTMLElement, word: string, form: WordForm): void {
+		card.createDiv({ text: TEXTS.formLine(word, form.base, form.kinds), cls: "ob-reader-card-form" });
+
+		const status = this.plugin.statusOf(form.base);
+		if (status === "new") return;
+		const line = card.createDiv({
+			text: TEXTS.baseSaved(form.base, TEXTS.statusNames[status], this.plugin.meaningsOf(form.base)),
+			cls: "ob-reader-card-base-saved",
+		});
+		setTooltip(line, TEXTS.baseSavedHelp, { delay: 600 });
+	}
+
 	// --- The meaning buttons (step 10, spec §5.1) ---
 	//
 	//   n.    跑 · 赛跑 · 奔跑                  +5
@@ -163,31 +192,37 @@ export class WordCardView extends ItemView {
 	//   adj.  熔化的 · 融化的 · 浇铸的
 	//   More ▸                         Show all
 	//
+	// A Word form's card draws two sets like this, one after the other (step 11), each with its
+	// own "+N", "More" and "Show all".
+	//
 	// Returns every Meaning text the buttons stand for ("vt. 经营" …), so the card knows which
 	// saved Meanings are your own typed ones.
 	private drawMeaningButtons(
 		card: HTMLElement,
-		entry: DictionaryEntry,
+		section: MeaningSection,
 		clicked: ClickedWord,
 		saved: string[],
 	): Set<string> {
-		const meanings = cardMeanings(entry.meaningLines);
+		const meanings = section.meanings;
+		const set = section.key; // "base" or "own": keeps the two sets' fold state apart
+		const moreOpen = this.moreOpen.has(set);
 		const box = card.createDiv({ cls: "ob-reader-card-meanings" });
 		const hasPick = (line: MeaningLine) => line.pieces.some((piece) => saved.includes(meaningText(line.label, piece)));
 
-		// Word-form notes ("go的过去式"): when the Word has no buttons at all ("went"), they show
-		// right here, in grey. Otherwise they wait under "More". (Step 11 shows the Base form's
-		// buttons for such Words.)
+		// Word-form notes ("go的过去式"): when the Word has no buttons at all, they show right here,
+		// in grey. Otherwise they wait under "More". (Since step 11, a Word form's card shows the
+		// "→" line instead, so its sets have no notes: these are left for the rare Word whose note
+		// names no Base form in the Dictionary.)
 		const notesHere = meanings.lines.length === 0 && meanings.more.length === 0;
 		if (notesHere) this.drawNotes(box, meanings.notes);
 
 		// The normal lines (n., vi., vt., adj. …).
-		const shownLines: { line: MeaningLine; key: string }[] = meanings.lines.map((line) => ({ line, key: `line:${line.label}` }));
+		const shownLines: { line: MeaningLine; key: string }[] = meanings.lines.map((line) => ({ line, key: `${set}:line:${line.label}` }));
 		// The special-subject lines: all of them when "More" is open. When it's folded, only
 		// the ones with a Meaning you picked, because a picked Meaning always shows (spec §5.1).
 		const moreLines = meanings.more
-			.filter((line) => this.moreOpen || hasPick(line))
-			.map((line) => ({ line, key: `more:${line.label}` }));
+			.filter((line) => moreOpen || hasPick(line))
+			.map((line) => ({ line, key: `${set}:more:${line.label}` }));
 		const hasMore = meanings.more.length > 0 || (!notesHere && meanings.notes.length > 0);
 
 		for (const { line, key } of shownLines) this.drawLine(box, line, key, clicked, saved);
@@ -199,11 +234,12 @@ export class WordCardView extends ItemView {
 			const row = box.createDiv({ cls: "ob-reader-meaning-footer" });
 			if (hasMore) {
 				const more = row.createEl("button", {
-					text: this.moreOpen ? TEXTS.moreOpen : TEXTS.more,
+					text: moreOpen ? TEXTS.moreOpen : TEXTS.more,
 					cls: "ob-reader-card-link",
 				});
 				more.onClickEvent(() => {
-					this.moreOpen = !this.moreOpen;
+					if (moreOpen) this.moreOpen.delete(set);
+					else this.moreOpen.add(set);
 					this.draw();
 				});
 			}
@@ -213,16 +249,16 @@ export class WordCardView extends ItemView {
 					cls: ["ob-reader-card-link", "ob-reader-show-all"],
 				});
 				toggle.onClickEvent(() => {
-					// "Show all" opens every line on the card; "Show less" folds them all.
+					// "Show all" opens every line of this set; "Show less" folds them all.
 					if (state === "show-all") foldable.forEach((key) => this.openLines.add(key));
-					else this.openLines.clear();
+					else [...this.openLines].filter((key) => key.startsWith(`${set}:`)).forEach((key) => this.openLines.delete(key));
 					this.draw();
 				});
 			}
 		}
 
 		for (const { line, key } of moreLines) this.drawLine(box, line, key, clicked, saved);
-		if (this.moreOpen && !notesHere) this.drawNotes(box, meanings.notes);
+		if (moreOpen && !notesHere) this.drawNotes(box, meanings.notes);
 
 		return dictionaryMeaningTexts(meanings);
 	}

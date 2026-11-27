@@ -352,6 +352,28 @@
 	margin: 0 0 var(--size-4-2);
 }
 
+/* ---- A Word form (step 11, spec §5.2, layout C) ---- */
+
+/* "saw → see (past tense)": right above see's buttons, in normal text color. */
+.ob-reader-card-form {
+	font-weight: var(--font-semibold);
+	margin: 0 0 var(--size-4-2);
+}
+/* "see: Learning 2 · vt. 看见": grey, small, only information. */
+.ob-reader-card-base-saved {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin: calc(-1 * var(--size-4-1)) 0 var(--size-4-2);
+}
+/* "saw's own meanings": a thin line above it parts the two sets of buttons. */
+.ob-reader-card-own-heading {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin: var(--size-4-3) 0 var(--size-4-2);
+	padding-top: var(--size-4-2);
+	border-top: 1px dashed var(--background-modifier-border);
+}
+
 /* ---- Your own Meanings (step 10, spec §5.1 item 7) ---- */
 .ob-reader-card-own {
 	margin-top: var(--size-4-3);
