@@ -74,9 +74,10 @@ export const TEXTS = {
 	undoBlocked: "Can't undo: a newer change touched the same words.",
 	finishedMessage: (count: number) => (count === 1 ? "1 word marked Known." : `${count} words marked Known.`),
 	removedMessage: (word: string) => `"${word}" is New again: removed from your Vocabulary.`,
-	settingsUndoTime: "Undo message time",
-	settingsUndoTimeHelp:
-		"How long the message with Undo stays, after Finish page, deleting a sentence, or picking New on a saved word.",
+	// Renamed in step 13: this time is for every short message now, not only the ones with Undo.
+	settingsMessageTime: "Message time",
+	settingsMessageTimeHelp:
+		"How long Ob Reader's messages stay. Messages with Undo can be undone for this long. Warnings stay until the problem is solved.",
 	seconds: (count: number) => `${count} seconds`,
 
 	// Step 9: the Dictionary (spec §5.1, §12, §13)
@@ -164,17 +165,51 @@ export const TEXTS = {
 	vocabularyProblem: (problem: ReadProblem) => {
 		const file = "English Vocabulary.csv";
 		const what =
-			problem.kind === "missing-column"
-				? `${file} has no "${problem.column}" column.`
-				: problem.kind === "unknown-status"
-					? `Row ${problem.row} of ${file} has a Status Ob Reader doesn't know: "${problem.status}".`
-					: problem.kind === "no-word"
-						? `Row ${problem.row} of ${file} has no Word.`
-						: `"${problem.word}" is in ${file} twice (the second time in row ${problem.row}).`;
-		return `${what} Ob Reader won't save your words until the file is fixed.`;
+			problem.kind === "not-utf8"
+				? `${file} isn't saved as UTF-8, so its Chinese can't be read. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				: problem.kind === "open-quote"
+					? `${file} has a quote mark (") that's never closed.`
+					: problem.kind === "missing-column"
+						? `${file} has no "${problem.column}" column.`
+						: problem.kind === "unknown-status"
+							? `Row ${problem.row} of ${file} has a Status Ob Reader doesn't know: "${problem.status}".`
+							: problem.kind === "no-word"
+								? `Row ${problem.row} of ${file} has no Word.`
+								: `"${problem.word}" is in ${file} twice (the second time in row ${problem.row}).`;
+		// Rule 6 (step 13): nothing is lost while the file is broken.
+		return `${what} Ob Reader stopped saving, and keeps your clicks until you fix the file or put a backup back.`;
 	},
 	vocabularyUnreadable:
-		"Ob Reader couldn't read English Vocabulary.csv. It won't save your words until the file can be read.",
+		"Ob Reader couldn't read English Vocabulary.csv. It stopped saving, and keeps your clicks until the file can be read.",
 	vocabularyNotSaved:
-		"Ob Reader couldn't save English Vocabulary.csv. Your words are kept, and the next click tries again. (Is the file open in Excel?)",
+		"Ob Reader couldn't save English Vocabulary.csv. Your words are kept, and the next click tries again.",
+	closeExcelToRead:
+		"Close English Vocabulary.csv in Excel: Ob Reader can't read your words while Excel has the file open. Your clicks are kept.",
+
+	// Step 13: keep your words safe (spec §9.4, §9.5)
+	closeExcel: "Close English Vocabulary.csv in Excel to save your words",
+	savedAfterExcel: "Excel let go of English Vocabulary.csv: your words are saved.",
+	vocabularyFixed: "English Vocabulary.csv can be read again: Ob Reader saves your words again.",
+	readAgain: (count: number) =>
+		`English Vocabulary.csv changed outside Obsidian, so Ob Reader read it again (${count === 1 ? "1 word" : `${count} words`} changed).`,
+	handEditWon: (words: string[]) => {
+		const shown = words
+			.slice(0, 5)
+			.map((word) => `"${word}"`)
+			.join(", ");
+		const more = words.length > 5 ? ` and ${words.length - 5} more` : "";
+		const them = words.length === 1 ? "it" : "them";
+		return `You also changed ${shown}${more} by hand in English Vocabulary.csv. The hand edit wins, so your click on ${them} wasn't saved.`;
+	},
+	waitingClicksBack: (count: number) =>
+		`Ob Reader saved ${count === 1 ? "1 word" : `${count} words`} you clicked while the file couldn't be saved.`,
+	// The safety stop (spec §9.4)
+	dropTitle: "A lot of words are missing",
+	dropText: (fileWords: number, goodWords: number) =>
+		`English Vocabulary.csv now has ${fileWords} words, but it had ${goodWords} when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.`,
+	dropKeepMine: (words: number) => `Keep Ob Reader's ${words} words`,
+	dropUseFile: (words: number) => `Use the file as it is (${words} words)`,
+	dropLater: "Stop saving for now",
+	stoppedSaving:
+		"Ob Reader stopped saving English Vocabulary.csv, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over English Vocabulary.csv, then start Obsidian again.",
 };

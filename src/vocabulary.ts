@@ -7,7 +7,8 @@
 
 import type { Status } from "./statuses";
 // The ".ts" at the end lets the tests (run by Node, not by the build) find these files.
-import { formatCsv, parseCsv } from "./csv.ts";
+import { formatCsv, readCsv } from "./csv.ts";
+import { type DateOrder, dateOrderOf, readDate } from "./dates.ts";
 import { normalize } from "./tokenizer.ts";
 import { type SavedSentence, withRenamedText, withSentence, withoutSentence } from "./sentence-list.ts";
 
@@ -33,6 +34,9 @@ const STATUS = "Status";
 const ADDED = "Added";
 const STATUS_CHANGED = "Status changed";
 
+// The "replacement character" � (U+FFFD): what a letter turns into when a file isn't read in its own encoding.
+const NOT_A_LETTER = String.fromCharCode(0xfffd);
+
 // One row of the file: one Word.
 export interface VocabularyEntry {
 	word: string; // small letters, straight ' ("teacher", "don't")
@@ -44,9 +48,24 @@ export interface VocabularyEntry {
 	ownCells: string[]; // the cells of your own columns, in the same order as ownColumns
 }
 
+// One Word's row, written so it can be compared with the same Word in another version of the
+// file, and kept in data.json (step 13). Your own cells are listed by column name, in column
+// order, and only the ones that aren't empty: so a column you add with nothing in it for this
+// Word doesn't make the row look changed.
+export interface WordRow {
+	status: SavedStatus;
+	added: string;
+	statusChanged: string;
+	sentences: SavedSentence[];
+	meanings: string[];
+	own: [column: string, cell: string][];
+}
+
 // Something in the file that Ob Reader can't read safely.
 // "row" counts like Excel: the column names are row 1.
 export type ReadProblem =
+	| { kind: "not-utf8" } // step 13: saved in another text encoding, so Chinese is lost
+	| { kind: "open-quote" } // step 13: a quote mark (") that's never closed
 	| { kind: "missing-column"; column: string }
 	| { kind: "unknown-status"; row: number; status: string }
 	| { kind: "no-word"; row: number }
@@ -173,6 +192,66 @@ export class Vocabulary {
 		return changed;
 	}
 
+	// --- Rows, for comparing two versions of the file (step 13, spec §9.5 rule 2) ---
+
+	// Every saved Word, in the order of the file.
+	words(): string[] {
+		return [...this.entries.keys()];
+	}
+
+	// One Word's row, ready to compare (see WordRow). null = the Word isn't saved (New).
+	rowOf(word: string): WordRow | null {
+		const entry = this.entries.get(normalize(word));
+		if (!entry) return null;
+		const own: WordRow["own"] = [];
+		this.ownColumns.forEach((column, i) => {
+			const cell = entry.ownCells[i] ?? "";
+			if (cell.trim() !== "") own.push([column, cell]);
+		});
+		return {
+			status: entry.status,
+			added: entry.added,
+			statusChanged: entry.statusChanged,
+			sentences: entry.sentences.map((saved) => ({ ...saved })),
+			meanings: [...entry.meanings],
+			own,
+		};
+	}
+
+	// Give a Word this row (null = make it New). A Word that's saved keeps its place in the file;
+	// a Word that wasn't gets a new row at the end.
+	// Your own cells: a saved Word keeps the cells it has here, because a click never changes
+	// them (only a hand edit does). A Word that wasn't saved gets the row's own cells, in the
+	// columns with the same names; a column that isn't here any more is dropped.
+	setRow(word: string, row: WordRow | null): void {
+		const key = normalize(word);
+		if (row === null) {
+			this.entries.delete(key);
+			return;
+		}
+		const entry = this.entries.get(key);
+		const ownCells = entry
+			? entry.ownCells
+			: this.ownColumns.map((column) => row.own.find(([name]) => name === column)?.[1] ?? "");
+		this.entries.set(key, {
+			word: key,
+			status: row.status,
+			added: row.added,
+			statusChanged: row.statusChanged,
+			sentences: row.sentences.map((saved) => ({ ...saved })),
+			meanings: [...row.meanings],
+			ownCells: [...ownCells],
+		});
+	}
+
+	// A full copy: changing the copy never changes this one.
+	clone(): Vocabulary {
+		const copy = new Vocabulary();
+		copy.ownColumns = [...this.ownColumns];
+		for (const [key, entry] of this.entries) copy.entries.set(key, copyEntry(entry));
+		return copy;
+	}
+
 	// --- Undo (step 8): the before picture ---
 
 	// Take a before picture of these Words, just before an action changes them.
@@ -215,10 +294,16 @@ export class Vocabulary {
 	// Read the text of English Vocabulary.csv.
 	// Rows with a problem are left out, and the problems are listed, so the plugin
 	// knows not to save over the file (it would lose those rows).
-	static fromCsv(text: string): { vocabulary: Vocabulary; problems: ReadProblem[] } {
+	// "dateOrder" is your computer's date style, for dates like 3/4/2026 that the file itself
+	// can't settle (step 13, see dates.ts).
+	static fromCsv(text: string, dateOrder: DateOrder = "mdy"): { vocabulary: Vocabulary; problems: ReadProblem[] } {
 		const vocabulary = new Vocabulary();
 		const problems: ReadProblem[] = [];
-		const rows = parseCsv(text);
+		// "�" is what a letter becomes when a file isn't UTF-8 (for example, saved by Excel as
+		// "CSV (Comma delimited)" instead of "CSV UTF-8"). Then every Chinese Meaning is lost.
+		if (text.includes(NOT_A_LETTER)) return { vocabulary, problems: [{ kind: "not-utf8" }] };
+		const { rows, unclosedQuote } = readCsv(text);
+		if (unclosedQuote) return { vocabulary, problems: [{ kind: "open-quote" }] };
 
 		// The first row that isn't empty has the column names.
 		const headerIndex = rows.findIndex((row) => !isEmptyRow(row));
@@ -264,7 +349,7 @@ export class Vocabulary {
 			vocabulary.entries.set(word, {
 				word,
 				status,
-				// Dates are kept exactly as written. (Reading Excel's own date styles comes in step 13.)
+				// Dates as written here; turned into 2026-11-25 just below.
 				added: cell(columns.added),
 				statusChanged: cell(columns.statusChanged),
 				sentences,
@@ -272,6 +357,19 @@ export class Vocabulary {
 				// Your own cells are kept exactly, spaces too.
 				ownCells: columns.own.map((column) => row[column] ?? ""),
 			});
+		}
+
+		// Dates in any style Excel writes ("11/25/2026", "2026/11/25" …) become 2026-11-25
+		// (step 13, spec §9.5 rule 3). One date style for the whole file (see dates.ts).
+		// A date that can't be read is kept exactly as written.
+		const entries = [...vocabulary.entries.values()];
+		const order = dateOrderOf(
+			entries.flatMap((entry) => [entry.added, entry.statusChanged]),
+			dateOrder,
+		);
+		for (const entry of entries) {
+			entry.added = readDate(entry.added, order) ?? entry.added;
+			entry.statusChanged = readDate(entry.statusChanged, order) ?? entry.statusChanged;
 		}
 		return { vocabulary, problems };
 	}

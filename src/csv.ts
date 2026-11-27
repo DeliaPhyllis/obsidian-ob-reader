@@ -18,6 +18,13 @@ export const BOM = "\uFEFF";
 
 // Read CSV text into rows of cells. A missing BOM is fine; a BOM is skipped.
 export function parseCsv(text: string): string[][] {
+	return readCsv(text).rows;
+}
+
+// The same, and also says if the text ends inside a quoted cell (step 13). That only happens
+// when a quote mark (") was opened and never closed, for example by an edit in Notepad.
+// Then everything after that quote mark became one cell, so the file can't be trusted.
+export function readCsv(text: string): { rows: string[][]; unclosedQuote: boolean } {
 	if (text.startsWith(BOM)) text = text.slice(1);
 
 	const rows: string[][] = [];
@@ -67,7 +74,7 @@ export function parseCsv(text: string): string[][] {
 		row.push(cell);
 		rows.push(row);
 	}
-	return rows;
+	return { rows, unclosedQuote: inQuotes };
 }
 
 // Write rows of cells as CSV text (without the BOM; the file writer adds it).

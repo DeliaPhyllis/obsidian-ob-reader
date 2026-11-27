@@ -205,9 +205,10 @@ test("your own columns are kept, after the Meanings", () => {
 	);
 });
 
-test("dates are kept exactly as written", () => {
+// Step 13 changed this (spec §9.5 rule 3): dates in another style are written back as 2026-11-25.
+test("dates in another style are written back as 2026-11-25", () => {
 	const { vocabulary } = Vocabulary.fromCsv(HEADER + "shop,Known,2026/11/25,25.11.2026\r\n");
-	assert.equal(vocabulary.toCsv(), HEADER + "shop,Known,2026/11/25,25.11.2026\r\n");
+	assert.equal(vocabulary.toCsv(), HEADER + "shop,Known,2026-11-25,2026-11-25\r\n");
 });
 
 test("problems are listed, with Excel's row numbers", () => {

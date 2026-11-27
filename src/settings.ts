@@ -8,6 +8,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
+import { type Change, changesFrom } from "./merge";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";
@@ -17,24 +18,32 @@ export const WORDS_PER_PAGE: Record<PageSize, number | null> = {
 	none: null, // No pages: one long scroll
 };
 
-// How long the Undo message stays (spec §7, §12), in seconds. 5 is the default.
+// How long Ob Reader's messages stay, the ones with Undo too (spec §7, §12), in seconds. 5 is the default.
+// (It's still called undoSeconds in data.json, so the time you picked in step 8 stays.)
 export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 20, 30];
 const DEFAULT_UNDO_SECONDS = 5;
 
 // Everything in data.json.
 export interface ObReaderSettings {
 	pageSize: PageSize;
-	undoSeconds: number; // step 8
+	undoSeconds: number; // step 8: the "Message time" setting (step 13)
 	examLabels: boolean; // step 9: grey exam labels on the Word card (spec §5.1, §12)
 	// Where you stopped in each Text: the file's path → the number of the first block
 	// (paragraph) on your Page. A block number, not a Page number, so you stay in the
 	// same place even after you change the Page size.
 	readingPlaces: Record<string, number>;
+	// Step 13 (spec §9.4, §9.5), for keeping your words safe. You never set these yourself:
+	// - How many Words English Vocabulary.csv had when Ob Reader last saved it (for the safety
+	//   stop when Obsidian starts). null = never saved yet.
+	vocabularyWords: number | null;
+	// - Clicks that couldn't be saved yet, because Excel held the file or it was broken.
+	//   Kept here so they survive closing Obsidian. Usually empty.
+	waitingClicks: Change[];
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
 // gets its default (默认值): Short pages, a 5-second Undo message, exam labels on,
-// and no reading places yet.
+// no reading places yet, and nothing about the Vocabulary file yet.
 export function settingsFrom(saved: unknown): ObReaderSettings {
 	const data = (saved ?? {}) as Partial<ObReaderSettings>;
 	const pageSize = data.pageSize !== undefined && data.pageSize in WORDS_PER_PAGE ? data.pageSize : "short";
@@ -42,7 +51,10 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		typeof data.undoSeconds === "number" && data.undoSeconds > 0 ? data.undoSeconds : DEFAULT_UNDO_SECONDS;
 	const examLabels = typeof data.examLabels === "boolean" ? data.examLabels : true;
 	const readingPlaces = typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : {};
-	return { pageSize, undoSeconds, examLabels, readingPlaces };
+	const vocabularyWords =
+		typeof data.vocabularyWords === "number" && data.vocabularyWords >= 0 ? data.vocabularyWords : null;
+	const waitingClicks = changesFrom(data.waitingClicks);
+	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.
@@ -78,10 +90,10 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		// Step 8: how long the message with Undo stays (spec §7). A list of choices, 5 seconds first.
+		// Step 8 (renamed in step 13): how long Ob Reader's messages stay, the ones with Undo too (spec §7).
 		new Setting(containerEl)
-			.setName(TEXTS.settingsUndoTime)
-			.setDesc(TEXTS.settingsUndoTimeHelp)
+			.setName(TEXTS.settingsMessageTime)
+			.setDesc(TEXTS.settingsMessageTimeHelp)
 			.addDropdown((dropdown) => {
 				const choices = new Set([...UNDO_SECONDS_CHOICES, this.plugin.settings.undoSeconds]);
 				for (const seconds of [...choices].sort((a, b) => a - b)) {

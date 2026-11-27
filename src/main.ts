@@ -30,7 +30,9 @@ export default class ObReaderPlugin extends Plugin {
 	settings: ObReaderSettings = settingsFrom(null);
 
 	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
-	private vocabularyFile = new VocabularyFile(this.app);
+	// It gets the whole plugin (step 13): it keeps waiting clicks in the settings, and tells
+	// the plugin when the file changed on disk.
+	private vocabularyFile = new VocabularyFile(this);
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -53,6 +55,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
 		await this.vocabularyFile.load();
+		//    Step 13: notice when the file changes on disk (Excel, a backup put back).
+		this.app.workspace.onLayoutReady(() => this.vocabularyFile.watch());
 		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
 		this.dictionaryReady = this.loadDictionary();
@@ -126,6 +130,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.undoMessages.clear();
 		// A save still waiting (you clicked less than a moment ago)? Do it now.
 		this.vocabularyFile.flush();
+		// Step 13: stop trying again for Excel, and take its messages away.
+		this.vocabularyFile.close();
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -261,6 +267,14 @@ export default class ObReaderPlugin extends Plugin {
 	// - Every open Reader repaints its Words, Count bar and Finish button, and the card redraws.
 	private wordChanged(word: string): void {
 		this.greyOut(this.undoList.touch([normalize(word)]));
+		this.statusesChanged();
+	}
+
+	// The file changed on disk (step 13: you saved it in Excel, or put a backup back), and
+	// these Words look different now. Like wordChanged: older Undo buttons for them turn grey
+	// (they'd bring back an old row), and everything repaints.
+	vocabularyChangedOnDisk(words: string[]): void {
+		this.greyOut(this.undoList.touch(words));
 		this.statusesChanged();
 	}
 
