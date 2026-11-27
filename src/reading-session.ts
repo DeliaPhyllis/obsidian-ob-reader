@@ -1,0 +1,226 @@
+// Reading sessions (阅读时段) for the Reading log (step 14, spec §11).
+//
+// Each open Reader has one ReadingTracker. It watches what you do and works out:
+// - when a reading session starts and ends,
+// - how many minutes you were really reading,
+// - which Pages and Words you read.
+// When a session ends, it gives back one row for _Ob Reader/Reading log.csv (reading-log.ts).
+//
+// The rules (spec §11, and Claude's choices written in spec §11 "Details"):
+// - Time counts only while the Reader is the tab in front AND Obsidian is the window in front,
+//   and only up to 2 minutes after your last click, scroll or Page turn ("still reading").
+// - Time is counted when Ob Reader sees you again: your next click or scroll, or leaving the
+//   Reader (another tab, another window, closing the Text, quitting Obsidian). Then it knows you
+//   were there. If you just walk away, the minutes after your last click never count, because
+//   nothing shows you were reading them.
+// - 10 minutes with no click, scroll or Page turn = a break: the session ends, and the row is
+//   written. Coming back starts a new session (a new row).
+//
+// This file knows nothing about Obsidian and never looks at the clock itself: every method is
+// told the time ("now", in milliseconds 毫秒). So the tests can use a fake clock (假时钟) and
+// check 10 minutes in a moment (tests/reading-session.test.ts).
+
+import { todayString } from "./vocabulary.ts";
+
+// After a click, scroll or Page turn, you count as reading for 2 minutes.
+export const STILL_READING_MS = 2 * 60 * 1000;
+// 10 minutes with no click, scroll or Page turn: the session ends.
+export const BREAK_MS = 10 * 60 * 1000;
+
+// One row of the Reading log (spec §11).
+export interface LogRow {
+	date: string; // "2026-11-26": the day the session started
+	start: string; // "20:15": when it started
+	minutes: number; // only the time you were really reading
+	text: string; // "Reading/BBC shops.md"
+	pages: number; // Pages you moved past with → or Finish page
+	words: number; // the Words on those Pages, repeats too (with "No pages": the Words you scrolled past)
+}
+
+// A session that's still going, as it's kept in data.json (every 15 seconds or so).
+// If Obsidian crashes or quits before the session ends, the next start turns it into a row,
+// so a long session isn't lost.
+export interface SessionSnapshot {
+	text: string;
+	startMs: number;
+	activeMs: number;
+	pages: number;
+	words: number;
+}
+
+// A block (paragraph, heading, list item) you read, and how many Words it has.
+export interface ReadBlock {
+	index: number; // its number in the Text
+	words: number;
+}
+
+// The session going on now.
+interface OpenSession {
+	startMs: number;
+	activeMs: number; // the reading time already counted
+	lastMs: number; // your last click, scroll or Page turn (or coming back to the Reader)
+	counting: boolean; // has the Reader been in front since lastMs, with that time not counted yet?
+	pages: Set<number>; // the first block of each Page you read (each Page counts once)
+	blocks: Map<number, number>; // each block you read → its Words (each block counts once)
+}
+
+export class ReadingTracker {
+	private text: string;
+	private inFront: boolean;
+	private open: OpenSession | null = null;
+
+	// "text" is the Text's path in the vault. "inFront": is the Reader in front right now?
+	constructor(text: string, inFront = false) {
+		this.text = text;
+		this.inFront = inFront;
+	}
+
+	// You clicked, scrolled or turned a Page. Starts a session if none is going on.
+	// Returns the row of a session that a break ended (0 or 1 rows).
+	activity(now: number): LogRow[] {
+		const ended = this.endIfBreak(now);
+		const open = this.open;
+		if (open === null) {
+			this.open = {
+				startMs: now,
+				activeMs: 0,
+				lastMs: now,
+				counting: this.inFront,
+				pages: new Set(),
+				blocks: new Map(),
+			};
+		} else {
+			this.count(now); // you're here again: the time since your last click counts
+			open.lastMs = now;
+			open.counting = this.inFront;
+		}
+		return ended;
+	}
+
+	// The Reader came to the front (front = true) or went behind (false): another tab, another
+	// window. Coming back to a session counts as a click (you came back to read). But it doesn't
+	// start a new session (Obsidian starting with the Reader open isn't reading): only a click,
+	// scroll or Page turn does. Going away ends the counting: the time before it counts (up to
+	// 2 minutes after your last click), nothing after it.
+	setInFront(now: number, front: boolean): LogRow[] {
+		if (front === this.inFront) return [];
+		if (front) {
+			this.inFront = true;
+			const ended = this.endIfBreak(now);
+			return this.open === null ? ended : this.activity(now);
+		}
+		const ended = this.endIfBreak(now);
+		this.count(now);
+		this.inFront = false;
+		return ended;
+	}
+
+	// You moved past a Page (→ or Finish page). "pageStart" is its first block; "blocks" are its
+	// blocks with their Words. A Page you read twice in one session counts once.
+	pagePassed(now: number, pageStart: number, blocks: ReadBlock[]): LogRow[] {
+		const ended = this.activity(now);
+		this.open?.pages.add(pageStart);
+		this.blocksRead(blocks);
+		return ended;
+	}
+
+	// "No pages": you scrolled past these blocks. Each block counts once.
+	scrolledPast(now: number, blocks: ReadBlock[]): LogRow[] {
+		const ended = this.activity(now);
+		this.blocksRead(blocks);
+		return ended;
+	}
+
+	// The timer (计时器) asks every few seconds: has a break ended the session?
+	tick(now: number): LogRow[] {
+		return this.endIfBreak(now);
+	}
+
+	// The session ends now: you closed the Text, opened another file in its tab, or quit Obsidian.
+	// That's you doing something, so the time since your last click counts (up to 2 minutes).
+	end(now: number): LogRow[] {
+		const ended = this.endIfBreak(now);
+		if (this.open === null) return ended;
+		this.count(now);
+		return this.finish();
+	}
+
+	// The Text was renamed or moved: the row will have its new path.
+	rename(text: string): void {
+		this.text = text;
+	}
+
+	get textPath(): string {
+		return this.text;
+	}
+
+	// The session going on now, for data.json. null = no session now.
+	snapshot(): SessionSnapshot | null {
+		const open = this.open;
+		if (open === null) return null;
+		let words = 0;
+		open.blocks.forEach((count) => (words += count));
+		return { text: this.text, startMs: open.startMs, activeMs: open.activeMs, pages: open.pages.size, words };
+	}
+
+	// --- Helpers ---
+
+	// Count the time since your last click, while the Reader was in front: up to now, but never
+	// more than 2 minutes (after that, you count as not reading any more).
+	private count(now: number): void {
+		const open = this.open;
+		if (open === null || !open.counting) return;
+		const end = Math.min(now, open.lastMs + STILL_READING_MS);
+		open.activeMs += Math.max(0, end - open.lastMs);
+		open.counting = false;
+	}
+
+	// 10 minutes since your last click: the session ended back then. The time after your last
+	// click isn't counted (nothing showed you were reading).
+	private endIfBreak(now: number): LogRow[] {
+		const open = this.open;
+		if (open === null || now - open.lastMs < BREAK_MS) return [];
+		return this.finish();
+	}
+
+	private finish(): LogRow[] {
+		const snapshot = this.snapshot();
+		this.open = null;
+		if (snapshot === null) return [];
+		const row = rowFrom(snapshot);
+		return worthKeeping(row) ? [row] : [];
+	}
+
+	private blocksRead(blocks: ReadBlock[]): void {
+		const open = this.open;
+		if (open === null) return;
+		for (const block of blocks) open.blocks.set(block.index, block.words);
+	}
+}
+
+// A session (ended, or found in data.json after a crash) → its row in the Reading log.
+// Minutes are rounded (四舍五入): 1 minute 29 seconds → 1, 1 minute 30 seconds → 2.
+export function rowFrom(snapshot: SessionSnapshot): LogRow {
+	const start = new Date(snapshot.startMs);
+	return {
+		date: todayString(start),
+		start: timeString(start),
+		minutes: Math.round(snapshot.activeMs / 60000),
+		text: snapshot.text,
+		pages: snapshot.pages,
+		words: snapshot.words,
+	};
+}
+
+// Is this row worth writing? Not when it says nothing: 0 minutes, and no Page or Word read
+// (for example, you opened a Text and closed it at once, or left it alone).
+export function worthKeeping(row: LogRow): boolean {
+	return row.minutes > 0 || row.pages > 0 || row.words > 0;
+}
+
+// 20:15 (the 24-hour clock, like the dates: the same on every computer).
+export function timeString(time: Date): string {
+	const hours = String(time.getHours()).padStart(2, "0");
+	const minutes = String(time.getMinutes()).padStart(2, "0");
+	return `${hours}:${minutes}`;
+}

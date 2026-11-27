@@ -9,6 +9,7 @@ import { App, PluginSettingTab, Setting } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
 import { type Change, changesFrom } from "./merge";
+import { type ReadingLogData, readingLogDataFrom } from "./reading-log";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";
@@ -39,6 +40,10 @@ export interface ObReaderSettings {
 	// - Clicks that couldn't be saved yet, because Excel held the file or it was broken.
 	//   Kept here so they survive closing Obsidian. Usually empty.
 	waitingClicks: Change[];
+	// Step 14 (spec §11), for the Reading log. You never set this yourself: the reading sessions
+	// going on now (in case Obsidian crashes), and rows and renamed Texts that couldn't be written
+	// into Reading log.csv yet. Usually almost empty.
+	readingLog: ReadingLogData;
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
@@ -54,7 +59,8 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const vocabularyWords =
 		typeof data.vocabularyWords === "number" && data.vocabularyWords >= 0 ? data.vocabularyWords : null;
 	const waitingClicks = changesFrom(data.waitingClicks);
-	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks };
+	const readingLog = readingLogDataFrom(data.readingLog);
+	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.

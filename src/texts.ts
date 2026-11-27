@@ -6,6 +6,7 @@ import type { ReadProblem } from "./vocabulary";
 import type { NewShare } from "./count-bar";
 import type { ExamTag } from "./dictionary";
 import type { FormKind } from "./word-forms";
+import type { LogProblem } from "./reading-log";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -212,4 +213,20 @@ export const TEXTS = {
 	dropLater: "Stop saving for now",
 	stoppedSaving:
 		"Ob Reader stopped saving English Vocabulary.csv, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over English Vocabulary.csv, then start Obsidian again.",
+
+	// Step 14: the Reading log (spec §11)
+	readingLogCloseExcel: "Close Reading log.csv in Excel to save your reading time",
+	readingLogSavedAfterExcel: "Excel let go of Reading log.csv: your reading time is saved.",
+	readingLogFixed: "Reading log.csv can be read again: Ob Reader writes your reading time to it again.",
+	readingLogNotSaved: "Ob Reader couldn't save Reading log.csv. Your reading time is kept, and it tries again later.",
+	readingLogProblem: (problem: LogProblem) => {
+		const file = "Reading log.csv";
+		const what =
+			problem.kind === "not-utf8"
+				? `${file} isn't saved as UTF-8. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				: problem.kind === "open-quote"
+					? `${file} has a quote mark (") that's never closed.`
+					: `${file} has no "${problem.column}" column.`;
+		return `${what} Ob Reader stopped writing to it, and keeps your reading time until you fix the file or put a backup back.`;
+	},
 };

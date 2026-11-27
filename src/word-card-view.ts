@@ -67,6 +67,10 @@ export class WordCardView extends ItemView {
 	// onOpen runs when the card is first shown.
 	async onOpen(): Promise<void> {
 		this.draw();
+		// Step 14: a click or scroll on the card is reading too (you're learning a Word of the
+		// Text), so it keeps the Reading log's minutes counting (spec §11).
+		this.registerDomEvent(this.containerEl, "pointerdown", () => this.plugin.noteReadingActivity());
+		this.registerDomEvent(this.containerEl, "wheel", () => this.plugin.noteReadingActivity(), { passive: true });
 	}
 
 	// The Reader calls this (through the plugin) when you click a Word.

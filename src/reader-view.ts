@@ -4,7 +4,7 @@
 // A "view" (视图) is the picture inside it: how that tab shows its content.
 // The Reader is our own kind of view.
 
-import { FileView, TFile, WorkspaceLeaf, setTooltip } from "obsidian";
+import { FileView, TFile, WorkspaceLeaf, debounce, setTooltip } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { pageWithBlock, splitIntoPages } from "./pages";
 import { WORDS_PER_PAGE } from "./settings";
@@ -14,12 +14,17 @@ import { STATUSES, STATUS_CLASSES, statusClass } from "./statuses";
 import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
 import { newWordsOnPage } from "./finish-page";
 import { type ClickedWord, sentenceAround } from "./sentences";
+import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "./reading-session";
+import { renamedPath } from "./sentence-list";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
 // How long to hold the mouse over a part of the Count bar before its name shows:
 // 300 milliseconds (毫秒) = 0.3 seconds.
 const COUNT_TOOLTIP_DELAY = 300;
+// "No pages" (step 14): after you stop scrolling, wait this long, then look which blocks you
+// scrolled past (looking at every scroll would be slow on a long Text).
+const SCROLL_CHECK_DELAY = 500;
 
 // A unique name for our kind of view. Obsidian uses it to find the Reader.
 export const VIEW_TYPE_READER = "ob-reader-view";
@@ -42,6 +47,11 @@ export class ReaderView extends FileView {
 	private selectedWordEl: HTMLElement | null = null; // the Word you clicked, with its thin outline
 	private countBarEl: HTMLElement | null = null; // the Count bar under the title (step 7)
 	private finishButtonEl: HTMLButtonElement | null = null; // the Finish page button (step 8)
+	private blockEls: { index: number; el: HTMLElement }[] = []; // the blocks on screen (step 14)
+	// The Reading log (step 14, spec §11): this Reader's reading session. null = no Text open.
+	private tracker: ReadingTracker | null = null;
+	// "No pages": look which blocks you scrolled past, a moment after you stop scrolling.
+	private checkScrolledPast = debounce(() => this.logScrolledPast(), SCROLL_CHECK_DELAY, true);
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -88,6 +98,20 @@ export class ReaderView extends FileView {
 		);
 		// One listener for clicks on the whole page (instead of one per Word).
 		this.registerDomEvent(this.contentEl, "click", (event) => this.onPageClick(event));
+		// Step 14: clicks, the mouse wheel, keys and scrolling show you're reading (spec §11).
+		// "passive" tells the browser we never stop a scroll, so scrolling stays smooth.
+		this.registerDomEvent(this.contentEl, "pointerdown", () => this.noteActivity());
+		this.registerDomEvent(this.contentEl, "wheel", () => this.noteActivity(), { passive: true });
+		this.registerDomEvent(this.contentEl, "keydown", () => this.noteActivity());
+		this.registerDomEvent(
+			this.contentEl,
+			"scroll",
+			() => {
+				this.noteActivity();
+				if (this.plugin.settings.pageSize === "none") this.checkScrolledPast();
+			},
+			{ passive: true },
+		);
 	}
 
 	// Obsidian calls this when a file is put into the Reader.
@@ -95,6 +119,10 @@ export class ReaderView extends FileView {
 		await super.onLoadFile(file);
 		// .txt files have no normal note view to go back to, so they get no ✕ button.
 		this.backButton.toggle(file.extension === "md");
+		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
+		// (When Obsidian starts with this tab open, nothing counts until you do something.)
+		this.tracker = new ReadingTracker(file.path, this.isInFront());
+		if (this.app.workspace.layoutReady) this.noteActivity();
 		// Open the Text where you stopped last time (step 4).
 		await this.loadText(this.plugin.getReadingPlace(file.path));
 		// The Word card opens with the Reader (step 5). When Obsidian is still starting up,
@@ -104,6 +132,9 @@ export class ReaderView extends FileView {
 
 	// Obsidian calls this when the file is taken out of the Reader.
 	async onUnloadFile(file: TFile): Promise<void> {
+		// Step 14: closing the Text (or opening another file in this tab) ends its reading session.
+		this.endReading();
+		this.tracker = null;
 		this.contentEl.empty();
 		await super.onUnloadFile(file);
 	}
@@ -174,6 +205,8 @@ export class ReaderView extends FileView {
 	private async turnPage(step: number): Promise<void> {
 		const next = this.pageIndex + step;
 		if (!this.file || next < 0 || next >= this.pageStarts.length) return;
+		// Step 14: → (or Finish page) moves you past this Page: it counts as read.
+		if (step > 0) this.logPageRead();
 		this.pageIndex = next;
 		this.drawPage();
 		this.contentEl.scrollTop = 0; // start reading the new Page at its top
@@ -199,6 +232,7 @@ export class ReaderView extends FileView {
 		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
 		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage() });
 		if (!this.isLastPage()) await this.turnPage(1);
+		else this.logPageRead(); // the last Page: Finish page doesn't turn it, but you read it
 	}
 
 	// Draw the Page on screen: the title, the Page's blocks, then ← Page 1 of 3 →.
@@ -212,6 +246,7 @@ export class ReaderView extends FileView {
 		this.selectedWordEl = null; // the old Word boxes are gone, and their outline with them
 		this.countBarEl = null;
 		this.finishButtonEl = null;
+		this.blockEls = [];
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
@@ -238,6 +273,7 @@ export class ReaderView extends FileView {
 				blockEl = page.createEl("p", { cls: "ob-reader-paragraph" });
 			}
 			this.drawWords(blockEl, index);
+			this.blockEls.push({ index, el: blockEl });
 		}
 
 		this.drawFinishButton(page);
@@ -393,6 +429,81 @@ export class ReaderView extends FileView {
 			sentence: sentenceAround(tokens, Number(wordEl.dataset.token)),
 			textPath: this.file.path,
 		};
+	}
+
+	// --- The Reading log (step 14, spec §11) ---
+	// The tracker (reading-session.ts) does the counting. The Reader tells it what you do, and
+	// hands the rows of ended sessions to the plugin, which writes them into Reading log.csv.
+
+	// Is this Reader the tab in front, in the Obsidian window in front?
+	private isInFront(): boolean {
+		return this.app.workspace.getMostRecentLeaf() === this.leaf && this.containerEl.ownerDocument.hasFocus();
+	}
+
+	// You clicked, scrolled or pressed a key in the Reader, or on the Word card.
+	noteActivity(): void {
+		const tracker = this.tracker;
+		if (!tracker) return;
+		const now = Date.now();
+		this.log([...tracker.setInFront(now, this.isInFront()), ...tracker.activity(now)]);
+	}
+
+	// Another tab or window came to the front, or this Reader did (the plugin calls this).
+	frontChanged(): void {
+		this.log(this.tracker?.setInFront(Date.now(), this.isInFront()) ?? []);
+	}
+
+	// The plugin's timer (计时器), every 15 seconds: has a 10-minute break ended the session?
+	readingTick(): void {
+		this.log(this.tracker?.tick(Date.now()) ?? []);
+	}
+
+	// The session going on now, for data.json (so a crash doesn't lose it). null = none.
+	readingSnapshot(): SessionSnapshot | null {
+		return this.tracker?.snapshot() ?? null;
+	}
+
+	// The session ends now: the Text is closed, or Obsidian quits. A new click starts a new one.
+	endReading(): void {
+		this.log(this.tracker?.end(Date.now()) ?? []);
+	}
+
+	// A Text or a folder was renamed: if it's this Text, the session's row gets the new path.
+	readingTextRenamed(oldPath: string, newPath: string): void {
+		const tracker = this.tracker;
+		if (tracker) tracker.rename(renamedPath(tracker.textPath, oldPath, newPath));
+	}
+
+	// You moved past the Page on screen: its blocks and Words count as read.
+	private logPageRead(): void {
+		const end = this.pageStarts[this.pageIndex + 1] ?? this.blocks.length;
+		const blocks: ReadBlock[] = [];
+		for (let index = this.firstBlockOnPage(); index < end; index++) blocks.push(this.blockWords(index));
+		this.log(this.tracker?.pagePassed(Date.now(), this.firstBlockOnPage(), blocks) ?? []);
+	}
+
+	// "No pages": the blocks you scrolled past count as read. A block counts when it has gone off
+	// the top of the screen; when you reach the end of the Text, everything counts.
+	private logScrolledPast(): void {
+		if (!this.tracker || this.plugin.settings.pageSize !== "none") return;
+		const view = this.contentEl;
+		const top = view.getBoundingClientRect().top;
+		const atEnd = view.scrollTop + view.clientHeight >= view.scrollHeight - 4;
+		const passed = this.blockEls
+			.filter(({ el }) => atEnd || el.getBoundingClientRect().bottom <= top)
+			.map(({ index }) => this.blockWords(index));
+		if (passed.length > 0) this.log(this.tracker.scrolledPast(Date.now(), passed));
+	}
+
+	// A block and how many Words it has, repeats too.
+	private blockWords(index: number): ReadBlock {
+		const words = (this.blockTokens[index] ?? []).filter((token) => token.word !== null).length;
+		return { index, words };
+	}
+
+	// Rows of ended sessions go to the plugin, to be written into Reading log.csv.
+	private log(rows: LogRow[]): void {
+		if (rows.length > 0) this.plugin.logReading(rows);
 	}
 
 	// ✕: show the same file as a normal note again, in this same tab.

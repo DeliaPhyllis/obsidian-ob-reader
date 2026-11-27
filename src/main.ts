@@ -14,8 +14,15 @@ import { Dictionary, type DictionaryEntry } from "./dictionary";
 import { loadDictionary } from "./dictionary-file";
 import type { ClickedWord } from "./sentences";
 import { statusSavesSentence } from "./sentence-list";
+import { ReadingLogFile } from "./reading-log-file";
+import type { LogRow, SessionSnapshot } from "./reading-session";
+import { VOCABULARY_FOLDER } from "./vocabulary-file";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
+
+// The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
+// 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
+const READING_TICK_MS = 15 * 1000;
 
 // What Undo needs to put an action back (step 8, spec §7).
 interface UndoAction {
@@ -33,6 +40,8 @@ export default class ObReaderPlugin extends Plugin {
 	// It gets the whole plugin (step 13): it keeps waiting clicks in the settings, and tells
 	// the plugin when the file changed on disk.
 	private vocabularyFile = new VocabularyFile(this);
+	// The Reading log, _Ob Reader/Reading log.csv (step 14).
+	private readingLogFile = new ReadingLogFile(this);
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -57,6 +66,11 @@ export default class ObReaderPlugin extends Plugin {
 		await this.vocabularyFile.load();
 		//    Step 13: notice when the file changes on disk (Excel, a backup put back).
 		this.app.workspace.onLayoutReady(() => this.vocabularyFile.watch());
+		//    The Reading log (step 14): sessions left over from last time (Obsidian quit or
+		//    crashed in the middle) become rows now, before any Reader opens.
+		await this.readingLogFile.start();
+		this.app.workspace.onLayoutReady(() => this.readingLogFile.watch());
+		this.startReadingLog();
 		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
 		this.dictionaryReady = this.loadDictionary();
@@ -123,6 +137,9 @@ export default class ObReaderPlugin extends Plugin {
 	// onunload runs when the plugin is turned off.
 	// Obsidian removes most things by itself; the 🎓 buttons on notes we remove here.
 	onunload() {
+		// Step 14: reading sessions end, and their rows are written now.
+		this.endAllReading();
+		this.readingLogFile.close();
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
 		// Undo messages still on screen can't work any more: take them away.
@@ -132,6 +149,67 @@ export default class ObReaderPlugin extends Plugin {
 		this.vocabularyFile.flush();
 		// Step 13: stop trying again for Excel, and take its messages away.
 		this.vocabularyFile.close();
+	}
+
+	// --- The Reading log (step 14, spec §11) ---
+	// Each Reader keeps its own reading session (reader-view.ts, reading-session.ts).
+	// The plugin tells the Readers when the front tab or window changes, runs the timer, and
+	// writes the rows of ended sessions into Reading log.csv (reading-log-file.ts).
+
+	private startReadingLog(): void {
+		// The timer: registerInterval stops it by itself when the plugin stops.
+		this.registerInterval(window.setInterval(() => this.readingTick(), READING_TICK_MS));
+		// You switched to another tab (or back), or a tab closed.
+		this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.readingFrontChanged()));
+		this.registerEvent(this.app.workspace.on("layout-change", () => this.readingFrontChanged()));
+		// Obsidian's window came to the front, or another program did (Excel, your browser…).
+		// (A moment later, so the window really has, or has lost, the focus when the Readers ask.)
+		const soon = () => window.setTimeout(() => this.readingFrontChanged(), 0);
+		this.registerDomEvent(window, "focus", soon);
+		this.registerDomEvent(window, "blur", soon);
+		// Obsidian is quitting: end the sessions and write their rows. (Obsidian doesn't always
+		// get to do this; then the sessions in data.json become rows at the next start.)
+		this.registerEvent(this.app.workspace.on("quit", () => this.endAllReading()));
+	}
+
+	// Every open Reader.
+	private readers(): ReaderView[] {
+		const views: ReaderView[] = [];
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
+			if (leaf.view instanceof ReaderView) views.push(leaf.view);
+		});
+		return views;
+	}
+
+	// The sessions going on now, in every Reader.
+	private openSessions(): SessionSnapshot[] {
+		return this.readers()
+			.map((reader) => reader.readingSnapshot())
+			.filter((snapshot): snapshot is SessionSnapshot => snapshot !== null);
+	}
+
+	private readingFrontChanged(): void {
+		for (const reader of this.readers()) reader.frontChanged();
+	}
+
+	private readingTick(): void {
+		for (const reader of this.readers()) reader.readingTick();
+		this.readingLogFile.keepOpenSessions(this.openSessions());
+	}
+
+	private endAllReading(): void {
+		for (const reader of this.readers()) reader.endReading();
+	}
+
+	// A Reader says "these sessions ended": write their rows.
+	logReading(rows: LogRow[]): void {
+		this.readingLogFile.add(rows, this.openSessions());
+	}
+
+	// A click or scroll on the Word card counts for the Reader in front.
+	noteReadingActivity(): void {
+		const front = this.app.workspace.getMostRecentLeaf();
+		if (front?.view instanceof ReaderView) front.view.noteActivity();
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -437,8 +515,16 @@ export default class ObReaderPlugin extends Plugin {
 	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.
 	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
 	// - Its reading place (step 4) moves with it.
+	// - The Reading log (step 14): its Text column, and the session going on in its Reader.
 	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
 	private async onFileRenamed(file: TAbstractFile, oldPath: string): Promise<void> {
+		// Only Texts and folders: not Ob Reader's own files (its safe saves rename a .tmp file).
+		const isOwnFile = oldPath.startsWith(VOCABULARY_FOLDER + "/") || oldPath === VOCABULARY_FOLDER;
+		if (!isOwnFile && (!(file instanceof TFile) || isText(file))) {
+			this.readingLogFile.renameText(oldPath, file.path);
+			for (const reader of this.readers()) reader.readingTextRenamed(oldPath, file.path);
+		}
+
 		if (this.vocabularyFile.renameText(oldPath, file.path).length > 0) this.refreshWordCards();
 		// The Word on the card remembers where you clicked it: that Text has a new path now too.
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {

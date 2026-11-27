@@ -559,14 +559,14 @@ function sameStat(a: Stat | null, b: Stat | null): boolean {
 }
 
 // The errors Windows gives when another program (Excel) holds the file.
-function isLockError(error: unknown): boolean {
+export function isLockError(error: unknown): boolean {
 	const code = (error as { code?: unknown } | null)?.code;
 	return code === "EBUSY" || code === "EPERM" || code === "EACCES";
 }
 
 // Your computer's date style: day first (25/11/2026) or month first (11/25/2026)?
 // Only used for dates like 3/4/2026 when nothing else in the file settles it (dates.ts).
-function computerDateOrder(): DateOrder {
+export function computerDateOrder(): DateOrder {
 	const written = new Date(2026, 10, 25).toLocaleDateString();
 	return written.indexOf("25") < written.indexOf("11") ? "dmy" : "mdy";
 }

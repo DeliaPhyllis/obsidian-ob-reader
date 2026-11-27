@@ -1,8 +1,10 @@
-// Daily backups (备份) of the Vocabulary (step 13, spec §9.4).
+// Daily backups (备份) of the Vocabulary (step 13, spec §9.4), and of the Reading log (step 14, §11).
 //
 // The first save of each day first copies English Vocabulary.csv, as it is before that save, to
 //   _Ob Reader/Backups/English Vocabulary 2026-11-25.csv
 // and then deletes old copies, so the Backups folder holds the newest 7.
+// The Reading log works the same way, with its own name: Backups/Reading log 2026-11-25.csv.
+// Each file keeps its own 7 copies.
 //
 // "The newest 7 copies", not "the copies from the last 7 calendar days" (Claude's choice):
 // if you don't read for two weeks, calendar days would delete every copy you have, and a copy
@@ -12,31 +14,39 @@
 // Backups folder is left alone.
 //
 // This file only works with names, never with real files, so the tests can check it
-// (tests/backups.test.ts). vocabulary-file.ts does the copying and deleting.
+// (tests/backups.test.ts). vocabulary-file.ts and reading-log-file.ts do the copying and deleting.
 
 export const BACKUP_FOLDER_NAME = "Backups";
 export const BACKUPS_KEPT = 7;
+// The start of each file's backup names.
+export const VOCABULARY_BACKUP = "English Vocabulary";
+export const READING_LOG_BACKUP = "Reading log";
 
-// "2026-11-25" → "English Vocabulary 2026-11-25.csv"
-export function backupName(today: string): string {
-	return `English Vocabulary ${today}.csv`;
+// "2026-11-25" → "English Vocabulary 2026-11-25.csv" (or "Reading log 2026-11-25.csv")
+export function backupName(today: string, base: string = VOCABULARY_BACKUP): string {
+	return `${base} ${today}.csv`;
 }
 
 // "English Vocabulary 2026-11-25.csv" → "2026-11-25". Any other name → null.
-export function backupDate(name: string): string | null {
-	const match = /^English Vocabulary (\d{4}-\d{2}-\d{2})\.csv$/.exec(name);
+export function backupDate(name: string, base: string = VOCABULARY_BACKUP): string | null {
+	if (!name.startsWith(base + " ")) return null;
+	const match = /^(\d{4}-\d{2}-\d{2})\.csv$/.exec(name.slice(base.length + 1));
 	return match?.[1] ?? null;
 }
 
 // Does today still need a backup? Not when the Backups folder already has today's copy.
 // ("names" are the file names in the Backups folder.)
-export function needsBackup(names: string[], today: string): boolean {
-	return !names.includes(backupName(today));
+export function needsBackup(names: string[], today: string, base: string = VOCABULARY_BACKUP): boolean {
+	return !names.includes(backupName(today, base));
 }
 
-// Which backups to delete: every backup except the newest "keep" ones.
+// Which backups to delete: every backup of this file except the newest "keep" ones.
 // Dates written as 2026-11-25 sort by text in date order.
-export function backupsToDelete(names: string[], keep: number = BACKUPS_KEPT): string[] {
-	const backups = names.filter((name) => backupDate(name) !== null).sort();
+export function backupsToDelete(
+	names: string[],
+	keep: number = BACKUPS_KEPT,
+	base: string = VOCABULARY_BACKUP,
+): string[] {
+	const backups = names.filter((name) => backupDate(name, base) !== null).sort();
 	return backups.slice(0, Math.max(0, backups.length - keep));
 }

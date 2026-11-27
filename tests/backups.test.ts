@@ -47,3 +47,16 @@ test("files that aren't backups are never deleted", () => {
 	];
 	assert.deepEqual(backupsToDelete(names, 1), ["English Vocabulary 2026-11-02.csv"]);
 });
+
+test("the Reading log has its own backups, and its own 7", () => {
+	assert.equal(backupName("2026-11-25", "Reading log"), "Reading log 2026-11-25.csv");
+	assert.equal(backupDate("Reading log 2026-11-25.csv", "Reading log"), "2026-11-25");
+	assert.equal(backupDate("Reading log 2026-11-25.csv"), null); // not a Vocabulary backup
+	assert.equal(needsBackup(["English Vocabulary 2026-11-25.csv"], "2026-11-25", "Reading log"), true);
+	const names = [
+		...Array.from({ length: 8 }, (_, i) => `Reading log 2026-11-${String(10 + i)}.csv`),
+		...Array.from({ length: 8 }, (_, i) => `English Vocabulary 2026-11-${String(10 + i)}.csv`),
+	];
+	assert.deepEqual(backupsToDelete(names, 7, "Reading log"), ["Reading log 2026-11-10.csv"]);
+	assert.deepEqual(backupsToDelete(names), ["English Vocabulary 2026-11-10.csv"]);
+});
