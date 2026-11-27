@@ -128,11 +128,14 @@ export class ReaderView extends FileView {
 
 		// cachedRead: read the file only to show it. The Reader never writes to your Texts.
 		const content = await this.app.vault.cachedRead(file);
+		// Some Word rules ask the Dictionary ("is well-known one Word?"). Just after Obsidian
+		// starts, it may still be reading: wait for it (step 9).
+		await this.plugin.dictionaryReady;
 		// While we were reading, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 
 		this.blocks = readTextBlocks(content, file.extension);
-		this.blockTokens = this.blocks.map((block) => tokenize(block.text));
+		this.blockTokens = this.blocks.map((block) => tokenize(block.text, this.plugin.hasWord));
 		// The Count bar counts the whole Text, every Page, so collect its Words once here.
 		this.textWords = differentWords(this.blockTokens);
 		this.textWordCount = wordCount(this.blockTokens);

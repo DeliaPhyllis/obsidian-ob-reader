@@ -9,8 +9,27 @@ function shown(content: string, extension = "md"): string[] {
 	return readTextBlocks(content, extension).map((block) => `${block.kind}${block.level || ""}: ${block.text}`);
 }
 
-test("paragraphs: a blank line starts a new one; lines next to each other join", () => {
-	assert.deepEqual(shown("One line\nand more.\n\nTwo."), ["paragraph: One line and more.", "paragraph: Two."]);
+test("paragraphs: a blank line starts a new one; in .md a single line break stays (step 9)", () => {
+	assert.deepEqual(shown("One line\nand more.\n\nTwo."), ["paragraph: One line\nand more.", "paragraph: Two."]);
+	// The note from step 9's test: three lines, one paragraph (one block), shown as three lines.
+	const blocks = readTextBlocks("this is the new test vault\nwell-known\nteachers'", "md");
+	assert.equal(blocks.length, 1);
+	assert.equal(blocks[0]?.text, "this is the new test vault\nwell-known\nteachers'");
+});
+
+test(".md line breaks: spaces around them go; an emptied line leaves one break; marks over two lines go", () => {
+	assert.deepEqual(shown("One  \n![[cat.png]]\n  two"), ["paragraph: One\ntwo"]);
+	assert.deepEqual(shown("![[cat.png]]\nOnly this"), ["paragraph: Only this"]);
+	assert.deepEqual(shown("**very\ngood** day"), ["paragraph: very\ngood day"]);
+	assert.deepEqual(shown("- an item\n  goes on here"), ["list-item: an item\ngoes on here"]);
+});
+
+test("a .txt file still joins its lines: only a blank line starts a paragraph (step 9)", () => {
+	// Hard-wrapped books (Project Gutenberg, ~70 letters per line) would look ragged otherwise.
+	assert.deepEqual(shown("It was the best of times,\nit was the worst of times.\n\nNext.", "txt"), [
+		"paragraph: It was the best of times, it was the worst of times.",
+		"paragraph: Next.",
+	]);
 });
 
 test("headings and list items", () => {
@@ -54,7 +73,7 @@ test("skipped: properties, images, code, tables, HTML, comments", () => {
 });
 
 test("quotes and callouts lose their marks", () => {
-	assert.deepEqual(shown("> [!note] Title\n> Quoted text."), ["paragraph: Title Quoted text."]);
+	assert.deepEqual(shown("> [!note] Title\n> Quoted text."), ["paragraph: Title\nQuoted text."]);
 });
 
 test("a .txt file is all paragraphs, marks and all", () => {

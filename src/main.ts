@@ -9,7 +9,9 @@ import type { Status } from "./statuses";
 import { VocabularyFile } from "./vocabulary-file";
 import type { BeforePicture } from "./vocabulary";
 import { UndoList } from "./undo";
-import { normalize } from "./tokenizer";
+import { normalize, type HasWord } from "./tokenizer";
+import { Dictionary, type DictionaryEntry } from "./dictionary";
+import { loadDictionary } from "./dictionary-file";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -28,6 +30,12 @@ export default class ObReaderPlugin extends Plugin {
 	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
 	private vocabularyFile = new VocabularyFile(this.app);
 
+	// The Dictionary (step 9): empty until dictionary.tsv is read.
+	private dictionary = new Dictionary();
+	// A promise (承诺) that's kept when the Dictionary is ready. Readers wait for it
+	// before they cut a Text into Words, because some Word rules ask the Dictionary.
+	dictionaryReady: Promise<void> = Promise.resolve();
+
 	// Undo (step 8): every action you can still undo, and its message on screen
 	// (the message, and its Undo button, so the button can turn grey).
 	private undoList = new UndoList<UndoAction>();
@@ -43,6 +51,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
 		await this.vocabularyFile.load();
+		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
+		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
+		this.dictionaryReady = this.loadDictionary();
 
 		// The "hello" icon from step 1, in the left ribbon (功能区).
 		this.addRibbonIcon(ICONS.reader, TEXTS.ribbonTooltip, () => {
@@ -113,6 +124,32 @@ export default class ObReaderPlugin extends Plugin {
 		this.undoMessages.clear();
 		// A save still waiting (you clicked less than a moment ago)? Do it now.
 		this.vocabularyFile.flush();
+	}
+
+	// --- The Dictionary (step 9) ---
+
+	// Read dictionary.tsv, and write in the console how long it took (for step 9's check).
+	private async loadDictionary(): Promise<void> {
+		const started = Date.now();
+		this.dictionary = await loadDictionary(this);
+		// eslint-disable-next-line no-console -- we want to see this line (step 9 check)
+		console.log(TEXTS.dictionaryReadyLog(this.dictionary.size, Date.now() - started));
+	}
+
+	// "Is this Word in the Dictionary?" The Readers give this to the tokenizer (spec §8).
+	// (An arrow function (箭头函数), so it still works when handed to another file.)
+	hasWord: HasWord = (word) => this.dictionary.has(word);
+
+	// Everything the Dictionary says about a Word, for the Word card. null = not in it.
+	lookUp(word: string): DictionaryEntry | null {
+		return this.dictionary.lookup(word);
+	}
+
+	// Redraw the Word card (after the exam labels setting changed).
+	refreshWordCards(): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
+			if (leaf.view instanceof WordCardView) leaf.view.refresh();
+		});
 	}
 
 	// --- Statuses and the Vocabulary (step 6) ---

@@ -9,7 +9,7 @@
 //   4. You click a Status button on the card. The card tells the plugin (setStatus).
 //   5. The plugin saves it in the Vocabulary, repaints every open Reader, and redraws the card.
 
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, WorkspaceLeaf, setTooltip } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
@@ -67,13 +67,44 @@ export class WordCardView extends ItemView {
 			return;
 		}
 
-		// The card has two parts, one above the other:
-		// - the top part, which scrolls when it's long (phonetics, Meanings, Sentences come later);
-		// - the Status row, pinned (固定) to the bottom edge, always in the same place.
-		const top = card.createDiv({ cls: "ob-reader-card-top" });
-		top.createEl("h2", { text: this.word, cls: "ob-reader-card-word" });
+		// The card, top to bottom (your new order, decided while testing step 9, spec §5.1):
+		//   1. the Word, 2. its phonetics, 3. the six Status buttons,
+		//   4. exam labels, 5. (step 11) the "→" line, 6. the meanings.
+		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
+		// exactly the same place, for every Word. Everything new goes below them.
+		const entry = this.plugin.lookUp(this.word);
 
+		// 1. The Word in small letters, on one line. A very long Word ends in "…"
+		//    (so it can't push the buttons down); hold the mouse over it to see it whole.
+		const title = card.createEl("h2", { text: this.word, cls: "ob-reader-card-word" });
+		setTooltip(title, this.word);
+
+		// 2. The phonetics (音标), on their own line. When there are none ("well-known"),
+		//    the line stays, empty, with the same height.
+		card.createDiv({ text: entry?.phonetic ?? "", cls: "ob-reader-card-phonetic" });
+
+		// 3. The six Status buttons.
 		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), this.word);
+
+		if (!entry) {
+			// "cryptocurrency", a typo, a rare name.
+			card.createEl("p", { text: TEXTS.notInDictionary, cls: "ob-reader-card-not-found" });
+			return;
+		}
+
+		// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
+		if (this.plugin.settings.examLabels && entry.examTags.length > 0) {
+			const labels = card.createDiv({ cls: "ob-reader-card-exams" });
+			for (const tag of entry.examTags) {
+				labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
+			}
+		}
+
+		// 6. The Dictionary's meanings, as plain lines for now (step 10 makes them buttons).
+		const meanings = card.createDiv({ cls: "ob-reader-card-meanings" });
+		for (const line of entry.meaningLines) {
+			meanings.createEl("p", { text: line, cls: "ob-reader-card-meaning-line" });
+		}
 	}
 
 	// The six Status buttons. The Word's Status now is highlighted.

@@ -92,3 +92,7 @@ test("old short forms keep their apostrophe", () => {
 test("Markdown leftovers like #tag give a plain # and a Word", () => {
 	assert.deepEqual(pieces("a #tag"), ["a=a", " #", "tag=tag"]);
 });
+
+test("a line break (from a .md paragraph, step 9) is plain text between Words", () => {
+	assert.deepEqual(pieces("vault\nwell-known\nteachers'"), ["vault=vault", "\n", "well=well", "-", "known=known", "\n", "teachers=teachers", "'"]);
+});

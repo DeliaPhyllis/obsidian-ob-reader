@@ -1,7 +1,9 @@
 // The tokenizer (分词器): cuts one text block into Words and plain text (spec §8).
 //
-// Example: "Don't worry, it's 1990." becomes
-//   Word "Don't" (don't) · plain ", " · Word "it's" (it) · plain " 1990."
+// Example: "Don't worry, it's the teacher's 1990 well-known cat-loving book." becomes
+//   Word "Don't" (don't) · Word "worry" · Word "it's" (the Dictionary has "it's") ·
+//   Word "the" · Word "teacher's" (teacher: the owning 's is cut off) · plain " 1990 " ·
+//   Word "well-known" (the Dictionary has it) · Word "cat" · plain "-" · Word "loving" · Word "book"
 //
 // Like text-blocks.ts, this file knows nothing about Obsidian or the screen,
 // so it can be tested on its own (tests/tokenizer.test.ts, run with "npm test").
@@ -12,8 +14,9 @@ export interface Token {
 	word: string | null; // the Word it belongs to, such as "teacher". null = plain text (no color, no click)
 }
 
-// "Is this word in the Dictionary?" The Dictionary arrives in step 9.
-// Until then, Ob Reader uses noDictionary, which always answers "no".
+// "Is this word in the Dictionary?" Since step 9 the Reader gives the real Dictionary's
+// answer (plugin.hasWord). noDictionary always answers "no": the tests use it, and so
+// does anything that calls tokenize() without a Dictionary.
 export type HasWord = (word: string) => boolean;
 export const noDictionary: HasWord = () => false;
 

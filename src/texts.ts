@@ -4,6 +4,7 @@
 import type { Status } from "./statuses";
 import type { ReadProblem } from "./vocabulary";
 import type { NewShare } from "./count-bar";
+import type { ExamTag } from "./dictionary";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -76,6 +77,26 @@ export const TEXTS = {
 	settingsUndoTimeHelp:
 		"How long the message with Undo stays, after Finish page or after picking New on a saved word.",
 	seconds: (count: number) => `${count} seconds`,
+
+	// Step 9: the Dictionary (spec §5.1, §12, §13)
+	notInDictionary: "Not in the Dictionary",
+	// The grey exam labels, by ECDICT's short names. "satisfies" checks that every tag has a label.
+	examLabels: {
+		zk: "中考",
+		gk: "高考",
+		cet4: "CET4",
+		cet6: "CET6",
+		ky: "考研",
+		ielts: "IELTS",
+		toefl: "TOEFL",
+		gre: "GRE",
+	} satisfies Record<ExamTag, string>,
+	settingsExamLabels: "Exam labels",
+	settingsExamLabelsHelp: "Show grey labels such as CET4 or IELTS on the Word card, for Words on those exams' lists.",
+	dictionaryMissing:
+		"Ob Reader couldn't read its Dictionary (dictionary.tsv in the plugin folder). You can still click and save Words, but the Word card shows no meanings.",
+	dictionaryReadyLog: (words: number, milliseconds: number) =>
+		`Ob Reader: the Dictionary is ready (${words.toLocaleString("en")} words, ${milliseconds} ms)`,
 
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {

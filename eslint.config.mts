@@ -30,6 +30,19 @@ export default tseslint.config(
 			"@typescript-eslint/no-floating-promises": "off",
 		},
 	},
+	// The scripts (scripts/) run by hand in a terminal, with Node, not in Obsidian.
+	// So Node's own names (process, Buffer) are there, and the console is how they talk.
+	{
+		files: ["scripts/**/*.ts"],
+		languageOptions: {
+			globals: {
+				...globals.node,
+			},
+		},
+		rules: {
+			"no-console": "off",
+		},
+	},
 	globalIgnores([
 		"node_modules",
 		"dist",

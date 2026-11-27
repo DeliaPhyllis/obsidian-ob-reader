@@ -14,7 +14,9 @@ export type TextBlockKind = "paragraph" | "heading" | "list-item";
 export interface TextBlock {
 	kind: TextBlockKind;
 	level: number; // for headings: 1 for "#", 2 for "##" and so on. 0 for the rest.
-	text: string; // the words, with the Markdown marks taken out
+	// The words, with the Markdown marks taken out. In a .md file, a block can hold
+	// line breaks ("\n"): the Reader shows them, the tokenizer sees them as plain text.
+	text: string;
 	line: number; // where it came from: its first line in the file (0 = the first line)
 }
 
@@ -175,9 +177,12 @@ function readMarkdown(lines: string[]): TextBlock[] {
 	}
 
 	// Close the block we're collecting and add it to the list (if any words are left).
+	// A single line break inside a paragraph stays: it's still one block, but the Reader
+	// shows the break, like Obsidian's own reading view (decided in build step 9).
+	// (.txt files don't do this; see readPlainText.)
 	function finish() {
 		if (current) {
-			const text = cleanInline(current.lines.join(" "));
+			const text = keepLineBreaks(cleanInline(current.lines.join(LINE_BREAK_MARK)));
 			if (text !== "") blocks.push({ kind: current.kind, level: current.level, text, line: current.start });
 		}
 		current = null;
@@ -191,6 +196,19 @@ function readMarkdown(lines: string[]): TextBlock[] {
 		if (!close.test(text.slice(open.length))) skipUntil = close;
 		return true;
 	}
+}
+
+// While the Markdown marks are taken out, a line break inside a paragraph is kept as
+// an invisible stand-in character (U+E000, which no Text uses). It isn't "white space",
+// so cleanInline doesn't squash it into a space, and "**bold**" over two lines still
+// loses its marks. Afterwards keepLineBreaks turns it into a real line break ("\n").
+const LINE_BREAK_MARK = "\uE000";
+
+// The stand-ins become line breaks. Several in a row, with any spaces around them (a line
+// can end up empty, such as a line with only an image), become one line break.
+// At the very start or end of the block, they go.
+function keepLineBreaks(text: string): string {
+	return text.replace(/\s*\uE000[\s\uE000]*/g, "\n").replace(/^\n|\n$/g, "");
 }
 
 // Take the Markdown marks out of one block's text, and keep the words inside.

@@ -25,6 +25,7 @@ const DEFAULT_UNDO_SECONDS = 5;
 export interface ObReaderSettings {
 	pageSize: PageSize;
 	undoSeconds: number; // step 8
+	examLabels: boolean; // step 9: grey exam labels on the Word card (spec §5.1, §12)
 	// Where you stopped in each Text: the file's path → the number of the first block
 	// (paragraph) on your Page. A block number, not a Page number, so you stay in the
 	// same place even after you change the Page size.
@@ -32,14 +33,16 @@ export interface ObReaderSettings {
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
-// gets its default (默认值): Short pages, a 5-second Undo message, and no reading places yet.
+// gets its default (默认值): Short pages, a 5-second Undo message, exam labels on,
+// and no reading places yet.
 export function settingsFrom(saved: unknown): ObReaderSettings {
 	const data = (saved ?? {}) as Partial<ObReaderSettings>;
 	const pageSize = data.pageSize !== undefined && data.pageSize in WORDS_PER_PAGE ? data.pageSize : "short";
 	const undoSeconds =
 		typeof data.undoSeconds === "number" && data.undoSeconds > 0 ? data.undoSeconds : DEFAULT_UNDO_SECONDS;
+	const examLabels = typeof data.examLabels === "boolean" ? data.examLabels : true;
 	const readingPlaces = typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : {};
-	return { pageSize, undoSeconds, readingPlaces };
+	return { pageSize, undoSeconds, examLabels, readingPlaces };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.
@@ -89,5 +92,17 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				});
 			});
+
+		// Step 9: the grey exam labels on the Word card, on or off (spec §12). The card redraws at once.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsExamLabels)
+			.setDesc(TEXTS.settingsExamLabelsHelp)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.examLabels).onChange(async (value) => {
+					this.plugin.settings.examLabels = value;
+					await this.plugin.saveSettings();
+					this.plugin.refreshWordCards();
+				}),
+			);
 	}
 }
