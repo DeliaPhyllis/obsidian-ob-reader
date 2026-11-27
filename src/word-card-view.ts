@@ -3,14 +3,27 @@
 //
 // The Reader and the card are two views. They talk like this:
 //   1. You click a Word in the Reader.
-//   2. The Reader tells the plugin: "this Word was clicked" (showWordCard in main.ts).
+//   2. The Reader tells the plugin: "this Word was clicked" (showWordCard in main.ts),
+//      with the sentence and the Text you clicked it in (step 10).
 //   3. The plugin finds the card (or makes a new one) and calls its showWord().
 // And back the other way (step 6):
-//   4. You click a Status button on the card. The card tells the plugin (setStatus).
+//   4. You click a Status button or a meaning button on the card. The card tells the plugin
+//      (setStatus, pickMeaning …).
 //   5. The plugin saves it in the Vocabulary, repaints every open Reader, and redraws the card.
 
 import { ItemView, WorkspaceLeaf, setTooltip } from "obsidian";
 import type ObReaderPlugin from "./main";
+import type { DictionaryEntry } from "./dictionary";
+import {
+	type MeaningLine,
+	canFold,
+	cardMeanings,
+	dictionaryMeaningTexts,
+	foldLine,
+	meaningText,
+	switchState,
+} from "./meanings";
+import type { ClickedWord } from "./sentences";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -22,8 +35,14 @@ export const VIEW_TYPE_WORD_CARD = "ob-reader-word-card";
 export class WordCardView extends ItemView {
 	// The plugin: the card asks it for a Word's Status, and tells it when you click a Status.
 	private plugin: ObReaderPlugin;
-	// The Word on the card, as saved ("peter"), or null before you click anything.
-	private word: string | null = null;
+	// The Word on the card ("peter"), with the sentence and Text you clicked it in,
+	// or null before you click anything.
+	private clicked: ClickedWord | null = null;
+
+	// Showing and hiding parts of the card (step 10). Every new Word starts folded (spec §5.1).
+	private openLines = new Set<string>(); // the lines you opened with "+N" or "Show all"
+	private moreOpen = false; // is "More" (the special subjects) open?
+	private focusTypedBox = false; // after Enter: put the cursor back in the box, to type another
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -49,77 +68,244 @@ export class WordCardView extends ItemView {
 	}
 
 	// The Reader calls this (through the plugin) when you click a Word.
-	// null = no Word yet.
-	showWord(word: string | null): void {
-		this.word = word;
+	// null = no Word yet. A different Word starts folded again; the same Word (clicked again,
+	// or shown again when its Reader comes to the front) keeps its lines as you left them.
+	showWord(clicked: ClickedWord | null): void {
+		if (clicked?.word !== this.clicked?.word) {
+			this.openLines.clear();
+			this.moreOpen = false;
+		}
+		this.clicked = clicked;
 		this.draw();
 	}
 
-	// Draw the card from the start.
+	// The plugin calls this after a Word changed, so the card shows its Status and Meanings now.
+	refresh(): void {
+		this.draw();
+	}
+
+	// Draw the card from the start. The card stays scrolled where it was, so clicking a
+	// button near the bottom of a long card doesn't jump back to the top.
 	private draw(): void {
 		const card = this.contentEl;
+		const scrolled = card.scrollTop;
 		card.empty();
 		card.addClass("ob-reader-card");
 
 		// Before you click anything: one short help line, and nothing else.
-		if (this.word === null) {
+		const clicked = this.clicked;
+		if (clicked === null) {
 			card.createEl("p", { text: TEXTS.wordCardEmpty, cls: "ob-reader-card-empty" });
 			return;
 		}
+		const word = clicked.word;
 
-		// The card, top to bottom (your new order, decided while testing step 9, spec §5.1):
+		// The card, top to bottom (your order, decided while testing step 9, spec §5.1):
 		//   1. the Word, 2. its phonetics, 3. the six Status buttons,
-		//   4. exam labels, 5. (step 11) the "→" line, 6. the meanings.
+		//   4. exam labels, 5. (step 11) the "→" line, 6. the meaning buttons,
+		//   7. your typed Meanings and the box to type one.
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
-		const entry = this.plugin.lookUp(this.word);
+		const entry = this.plugin.lookUp(word);
 
 		// 1. The Word in small letters, on one line. A very long Word ends in "…"
 		//    (so it can't push the buttons down); hold the mouse over it to see it whole.
-		const title = card.createEl("h2", { text: this.word, cls: "ob-reader-card-word" });
-		setTooltip(title, this.word);
+		const title = card.createEl("h2", { text: word, cls: "ob-reader-card-word" });
+		setTooltip(title, word);
 
 		// 2. The phonetics (音标), on their own line. When there are none ("well-known"),
 		//    the line stays, empty, with the same height.
 		card.createDiv({ text: entry?.phonetic ?? "", cls: "ob-reader-card-phonetic" });
 
 		// 3. The six Status buttons.
-		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), this.word);
+		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), clicked);
 
-		if (!entry) {
-			// "cryptocurrency", a typo, a rare name.
-			card.createEl("p", { text: TEXTS.notInDictionary, cls: "ob-reader-card-not-found" });
-			return;
-		}
-
-		// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
-		if (this.plugin.settings.examLabels && entry.examTags.length > 0) {
-			const labels = card.createDiv({ cls: "ob-reader-card-exams" });
-			for (const tag of entry.examTags) {
-				labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
+		const saved = this.plugin.meaningsOf(word);
+		let fromDictionary = new Set<string>();
+		if (entry) {
+			// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
+			if (this.plugin.settings.examLabels && entry.examTags.length > 0) {
+				const labels = card.createDiv({ cls: "ob-reader-card-exams" });
+				for (const tag of entry.examTags) {
+					labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
+				}
 			}
+			// 6. The Dictionary's meaning buttons.
+			fromDictionary = this.drawMeaningButtons(card, entry, clicked, saved);
+		} else {
+			// "cryptocurrency", a typo, a rare name. You can still type a Meaning.
+			card.createEl("p", { text: TEXTS.notInDictionary, cls: "ob-reader-card-not-found" });
 		}
 
-		// 6. The Dictionary's meanings, as plain lines for now (step 10 makes them buttons).
-		const meanings = card.createDiv({ cls: "ob-reader-card-meanings" });
-		for (const line of entry.meaningLines) {
-			meanings.createEl("p", { text: line, cls: "ob-reader-card-meaning-line" });
-		}
+		// 7. Your typed Meanings: every saved Meaning that isn't one of the buttons above.
+		this.drawTypedMeanings(card, clicked, saved.filter((meaning) => !fromDictionary.has(meaning)));
+
+		card.scrollTop = scrolled;
 	}
 
 	// The six Status buttons. The Word's Status now is highlighted.
-	// Clicking one saves it in the Vocabulary (step 6), through the plugin.
-	private drawStatusButtons(row: HTMLElement, word: string): void {
-		const current = this.plugin.statusOf(word);
+	// Clicking one saves it in the Vocabulary (step 6), through the plugin. A New Word's first
+	// save also keeps the sentence you clicked it in (step 10), so the card hands it over.
+	private drawStatusButtons(row: HTMLElement, clicked: ClickedWord): void {
+		const current = this.plugin.statusOf(clicked.word);
 		for (const status of STATUSES) {
 			const button = row.createEl("button", { text: TEXTS.statusNames[status], cls: "ob-reader-status-button" });
 			if (status === current) button.addClass("is-current");
-			button.onClickEvent(() => this.plugin.setStatus(word, status));
+			button.onClickEvent(() => this.plugin.setStatus(clicked.word, status, clicked));
 		}
 	}
 
-	// The plugin calls this after a Status changed, so the right button is highlighted.
-	refresh(): void {
-		this.draw();
+	// --- The meaning buttons (step 10, spec §5.1) ---
+	//
+	//   n.    跑 · 赛跑 · 奔跑                  +5
+	//   vi.   跑 · 奔跑 · 跑步                  +6
+	//   vt.   使跑 · 参赛 · 追究                +6
+	//   adj.  熔化的 · 融化的 · 浇铸的
+	//   More ▸                         Show all
+	//
+	// Returns every Meaning text the buttons stand for ("vt. 经营" …), so the card knows which
+	// saved Meanings are your own typed ones.
+	private drawMeaningButtons(
+		card: HTMLElement,
+		entry: DictionaryEntry,
+		clicked: ClickedWord,
+		saved: string[],
+	): Set<string> {
+		const meanings = cardMeanings(entry.meaningLines);
+		const box = card.createDiv({ cls: "ob-reader-card-meanings" });
+		const hasPick = (line: MeaningLine) => line.pieces.some((piece) => saved.includes(meaningText(line.label, piece)));
+
+		// Word-form notes ("go的过去式"): when the Word has no buttons at all ("went"), they show
+		// right here, in grey. Otherwise they wait under "More". (Step 11 shows the Base form's
+		// buttons for such Words.)
+		const notesHere = meanings.lines.length === 0 && meanings.more.length === 0;
+		if (notesHere) this.drawNotes(box, meanings.notes);
+
+		// The normal lines (n., vi., vt., adj. …).
+		const shownLines: { line: MeaningLine; key: string }[] = meanings.lines.map((line) => ({ line, key: `line:${line.label}` }));
+		// The special-subject lines: all of them when "More" is open. When it's folded, only
+		// the ones with a Meaning you picked, because a picked Meaning always shows (spec §5.1).
+		const moreLines = meanings.more
+			.filter((line) => this.moreOpen || hasPick(line))
+			.map((line) => ({ line, key: `more:${line.label}` }));
+		const hasMore = meanings.more.length > 0 || (!notesHere && meanings.notes.length > 0);
+
+		for (const { line, key } of shownLines) this.drawLine(box, line, key, clicked, saved);
+
+		// The row with "More ▸" on the left and "Show all" / "Show less" on the right.
+		const foldable = [...shownLines, ...moreLines].filter(({ line }) => canFold(line)).map(({ key }) => key);
+		const state = switchState(foldable, this.openLines);
+		if (hasMore || state !== "none") {
+			const row = box.createDiv({ cls: "ob-reader-meaning-footer" });
+			if (hasMore) {
+				const more = row.createEl("button", {
+					text: this.moreOpen ? TEXTS.moreOpen : TEXTS.more,
+					cls: "ob-reader-card-link",
+				});
+				more.onClickEvent(() => {
+					this.moreOpen = !this.moreOpen;
+					this.draw();
+				});
+			}
+			if (state !== "none") {
+				const toggle = row.createEl("button", {
+					text: state === "show-all" ? TEXTS.showAll : TEXTS.showLess,
+					cls: ["ob-reader-card-link", "ob-reader-show-all"],
+				});
+				toggle.onClickEvent(() => {
+					// "Show all" opens every line on the card; "Show less" folds them all.
+					if (state === "show-all") foldable.forEach((key) => this.openLines.add(key));
+					else this.openLines.clear();
+					this.draw();
+				});
+			}
+		}
+
+		for (const { line, key } of moreLines) this.drawLine(box, line, key, clicked, saved);
+		if (this.moreOpen && !notesHere) this.drawNotes(box, meanings.notes);
+
+		return dictionaryMeaningTexts(meanings);
+	}
+
+	// One line: its label, its buttons, and "+N" (folded) or "−" (open) at the end.
+	private drawLine(box: HTMLElement, line: MeaningLine, key: string, clicked: ClickedWord, saved: string[]): void {
+		const row = box.createDiv({ cls: "ob-reader-meaning-line" });
+		row.createSpan({ text: line.label, cls: "ob-reader-meaning-label" });
+		const buttons = row.createDiv({ cls: "ob-reader-meaning-buttons" });
+
+		const isPicked = (piece: string) => saved.includes(meaningText(line.label, piece));
+		const open = this.openLines.has(key);
+		const { shown, hiddenCount } = foldLine(line, isPicked, open);
+
+		for (const piece of shown) {
+			const picked = isPicked(piece);
+			const button = buttons.createEl("button", {
+				text: picked ? `${piece} ${TEXTS.picked}` : piece,
+				cls: "ob-reader-meaning-button",
+			});
+			if (picked) button.addClass("is-picked");
+			setTooltip(button, TEXTS.pickHelp, { delay: 600 });
+			// Click: save "vt. 经营" (a New Word becomes Learning 1). Click a picked one: un-pick it.
+			button.onClickEvent(() => this.plugin.pickMeaning(clicked, meaningText(line.label, piece)));
+		}
+
+		if (hiddenCount > 0) {
+			const more = buttons.createEl("button", { text: TEXTS.moreButtons(hiddenCount), cls: "ob-reader-meaning-fold" });
+			setTooltip(more, TEXTS.moreButtonsHelp(hiddenCount));
+			more.onClickEvent(() => {
+				this.openLines.add(key);
+				this.draw();
+			});
+		} else if (open && canFold(line)) {
+			const fold = buttons.createEl("button", { text: TEXTS.foldLine, cls: "ob-reader-meaning-fold" });
+			setTooltip(fold, TEXTS.foldLineHelp);
+			fold.onClickEvent(() => {
+				this.openLines.delete(key);
+				this.draw();
+			});
+		}
+	}
+
+	// Grey Word-form notes, such as "go的过去式". They are information, not buttons.
+	private drawNotes(box: HTMLElement, notes: string[]): void {
+		for (const note of notes) box.createDiv({ text: note, cls: "ob-reader-meaning-note" });
+	}
+
+	// --- Your own Meanings (step 10, spec §5.1 item 7) ---
+
+	// Each typed Meaning with a ×, then the box: "Type your own meaning, then press Enter".
+	private drawTypedMeanings(card: HTMLElement, clicked: ClickedWord, typed: string[]): void {
+		const own = card.createDiv({ cls: "ob-reader-card-own" });
+		for (const meaning of typed) {
+			const chip = own.createDiv({ cls: "ob-reader-own-meaning" });
+			chip.createSpan({ text: meaning });
+			const remove = chip.createEl("button", { text: TEXTS.removeMark, cls: "ob-reader-own-remove" });
+			setTooltip(remove, TEXTS.removeMeaning);
+			remove.onClickEvent(() => this.plugin.removeMeaning(clicked.word, meaning));
+		}
+
+		const input = own.createEl("input", {
+			type: "text",
+			placeholder: TEXTS.typedMeaningBox,
+			cls: "ob-reader-own-input",
+		});
+		input.addEventListener("keydown", (event) => {
+			// "isComposing": the Chinese input method (输入法) also uses Enter, to put the
+			// characters you picked into the box. That Enter must not save yet.
+			if (event.key !== "Enter" || event.isComposing) return;
+			event.preventDefault();
+			if (input.value.trim() === "") return;
+			// Saving redraws the card, with a new empty box: the cursor goes back into it.
+			this.focusTypedBox = true;
+			if (!this.plugin.addTypedMeaning(clicked, input.value)) {
+				// The Word already has this Meaning: nothing to save, so just empty the box.
+				this.focusTypedBox = false;
+				input.value = "";
+			}
+		});
+		if (this.focusTypedBox) {
+			this.focusTypedBox = false;
+			input.focus();
+		}
 	}
 }

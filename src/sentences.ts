@@ -1,0 +1,61 @@
+// Finding the sentence (句子) around a clicked Word (step 10, spec §5.3, §5.4).
+//
+// When you save a Word from the Word card for the first time, the sentence you clicked it in
+// is saved with it, as Sentence 1, next to its Text. This file finds that sentence in the
+// text block (paragraph) the Word is in.
+//
+// A sentence ends at . ! ? or … (and the quote marks or brackets right after them), when a
+// space or the end of the block comes next. A dot that belongs to a Word, such as "Mr." or
+// "U.S.", doesn't end a sentence, and neither does the dot in "3.5". A line break inside a
+// .md paragraph doesn't end one either (spec §2): only the sentence's own end mark does.
+//
+// Like the tokenizer, this file knows nothing about Obsidian (tests/sentences.test.ts).
+
+import type { Token } from "./tokenizer";
+
+// The Word you clicked, and where you met it. The Reader makes this; the Word card keeps it,
+// so a first save can store the sentence with the Word.
+export interface ClickedWord {
+	word: string; // as saved: "peter", "teacher"
+	sentence: string; // "They run a small shop in the town."
+	textPath: string; // the Text it's in, as a path in your vault: "Sample Texts/BBC shops.md"
+}
+
+// End marks, in English and in Chinese (a Text can quote some Chinese).
+const END_MARK = /[.!?…。！？]/;
+// What may follow an end mark and still belong to the sentence: quote marks and brackets.
+const CLOSER = /["'”’)\]»]/;
+
+// The sentence that the token number "tokenIndex" is in.
+// "tokens" are one text block cut by the tokenizer. Line breaks and runs of spaces become one
+// space, so the sentence fits in one cell of the Vocabulary file.
+export function sentenceAround(tokens: Token[], tokenIndex: number): string {
+	const text = tokens.map((token) => token.text).join("");
+
+	// Where each token starts in the block's text, and which letters belong to Words.
+	let clickedAt = 0;
+	const inWord: boolean[] = new Array<boolean>(text.length).fill(false);
+	let position = 0;
+	tokens.forEach((token, index) => {
+		if (index === tokenIndex) clickedAt = position;
+		if (token.word !== null) inWord.fill(true, position, position + token.text.length);
+		position += token.text.length;
+	});
+
+	// Every place where a sentence ends (just after its end mark and closers).
+	const ends: number[] = [];
+	for (let i = 0; i < text.length; i++) {
+		if (inWord[i] || !END_MARK.test(text.charAt(i))) continue;
+		let end = i + 1;
+		// "?!", "...", "?”": the whole run of marks belongs to this sentence.
+		while (end < text.length && (END_MARK.test(text.charAt(end)) || CLOSER.test(text.charAt(end)))) end++;
+		// Only an end when a space or the end of the block comes next ("3.5" goes on).
+		if (end === text.length || /\s/.test(text.charAt(end))) ends.push(end);
+		i = end - 1;
+	}
+
+	// The sentence starts after the last end before the Word, and stops at the first end after it.
+	const start = Math.max(0, ...ends.filter((end) => end <= clickedAt));
+	const stop = ends.find((end) => end > clickedAt) ?? text.length;
+	return text.slice(start, stop).replace(/\s+/g, " ").trim();
+}

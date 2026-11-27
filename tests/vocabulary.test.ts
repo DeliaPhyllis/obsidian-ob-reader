@@ -24,6 +24,96 @@ test("changing a Status keeps Added and changes Status changed", () => {
 	assert.equal(vocabulary.toCsv(), HEADER + "shop,Known,2026-11-26,2026-11-28\r\n");
 });
 
+// --- Meanings and Sentences (step 10) ---
+
+test("Meanings are added in the order you pick them, and each gets its own column", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	assert.equal(vocabulary.addMeaning("run", "vt. 经营"), true);
+	assert.equal(vocabulary.addMeaning("run", "vi. 运转"), true);
+	assert.equal(vocabulary.addMeaning("run", "vt. 经营"), false); // already there
+	assert.equal(
+		vocabulary.toCsv(),
+		"Word,Status,Added,Status changed,Meaning 1,Meaning 2\r\n" + "run,Learning 1,2026-11-27,2026-11-27,vt. 经营,vi. 运转\r\n",
+	);
+});
+
+test("a Word with more Meanings than any before it adds Meaning columns", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("shop", "learning-1", "2026-11-27");
+	vocabulary.addMeaning("shop", "n. 商店");
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	for (const meaning of ["n. 跑", "vi. 跑", "vt. 经营", "我的意思"]) vocabulary.addMeaning("run", meaning);
+	const [header, shop] = vocabulary.toCsv().split("\r\n");
+	assert.equal(header, "Word,Status,Added,Status changed,Meaning 1,Meaning 2,Meaning 3,Meaning 4");
+	assert.equal(shop, "shop,Learning 1,2026-11-27,2026-11-27,n. 商店,,,"); // empty cells, no gaps
+});
+
+test("removing a Meaning moves the next ones up, and the last one keeps the Status", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	vocabulary.addMeaning("run", "n. 跑");
+	vocabulary.addMeaning("run", "vt. 经营");
+	assert.equal(vocabulary.removeMeaning("run", "n. 跑"), true);
+	assert.deepEqual(vocabulary.entryOf("run")?.meanings, ["vt. 经营"]);
+	assert.equal(vocabulary.removeMeaning("run", "n. 跑"), false); // not there any more
+	vocabulary.removeMeaning("run", "vt. 经营");
+	assert.equal(vocabulary.statusOf("run"), "learning-1");
+	assert.equal(vocabulary.toCsv(), HEADER + "run,Learning 1,2026-11-27,2026-11-27\r\n");
+});
+
+test("a New Word can't get a Meaning or a Sentence (it has no row)", () => {
+	const vocabulary = new Vocabulary();
+	assert.equal(vocabulary.addMeaning("run", "vt. 经营"), false);
+	assert.equal(vocabulary.addSentence("run", { sentence: "They run a shop.", text: "a.md" }), false);
+	assert.equal(vocabulary.size, 0);
+});
+
+test("the first Sentence is saved next to its Text", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	vocabulary.addMeaning("run", "vt. 经营");
+	vocabulary.addSentence("run", { sentence: "They run a small shop, in the town.", text: "Sample Texts/BBC shops.md" });
+	assert.equal(
+		vocabulary.toCsv(),
+		"Word,Status,Added,Status changed,Sentence 1,Text 1,Meaning 1\r\n" +
+			'run,Learning 1,2026-11-27,2026-11-27,"They run a small shop, in the town.",Sample Texts/BBC shops.md,vt. 经营\r\n',
+	);
+});
+
+test("at most 5 Sentences, and the same one isn't saved twice", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	assert.equal(vocabulary.addSentence("run", { sentence: "One.", text: "a.md" }), true);
+	assert.equal(vocabulary.addSentence("run", { sentence: "One.", text: "a.md" }), false);
+	for (const sentence of ["Two.", "Three.", "Four.", "Five."]) vocabulary.addSentence("run", { sentence, text: "a.md" });
+	assert.equal(vocabulary.addSentence("run", { sentence: "Six.", text: "a.md" }), false);
+	assert.equal(vocabulary.entryOf("run")?.sentences.length, 5);
+});
+
+test("Meanings and Sentences come back from the file", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	vocabulary.addSentence("run", { sentence: "They run a shop.", text: "a.md" });
+	vocabulary.addMeaning("run", "vt. 经营");
+	vocabulary.addMeaning("run", "我的意思");
+	const again = Vocabulary.fromCsv(vocabulary.toCsv()).vocabulary;
+	assert.deepEqual(again.entryOf("run")?.meanings, ["vt. 经营", "我的意思"]);
+	assert.deepEqual(again.entryOf("run")?.sentences, [{ sentence: "They run a shop.", text: "a.md" }]);
+});
+
+test("Undo after picking New brings the Meanings and the Sentence back", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("run", "learning-1", "2026-11-27");
+	vocabulary.addSentence("run", { sentence: "They run a shop.", text: "a.md" });
+	vocabulary.addMeaning("run", "vt. 经营");
+	const before = vocabulary.toCsv();
+	const picture = vocabulary.takePicture(["run"]);
+	vocabulary.setStatus("run", "new", "2026-11-28");
+	vocabulary.putBack(picture);
+	assert.equal(vocabulary.toCsv(), before);
+});
+
 test("the same Status again changes nothing", () => {
 	const vocabulary = new Vocabulary();
 	vocabulary.setStatus("shop", "learning-2", "2026-11-26");

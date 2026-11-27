@@ -29,7 +29,10 @@ const STATUS = "Status";
 const ADDED = "Added";
 const STATUS_CHANGED = "Status changed";
 
-// A Sentence saved with a Word, and the Text it came from (filled from step 12).
+// A Word keeps up to 5 Sentences (spec §5.4).
+export const MAX_SENTENCES = 5;
+
+// A Sentence saved with a Word, and the Text it came from (the first one from step 10).
 export interface SavedSentence {
 	sentence: string;
 	text: string;
@@ -111,6 +114,37 @@ export class Vocabulary {
 		if (entry.status === status) return false;
 		entry.status = status;
 		entry.statusChanged = today;
+		return true;
+	}
+
+	// --- Meanings and Sentences (step 10, spec §5.3) ---
+
+	// Add a Meaning to a saved Word, after the ones it has ("vt. 经营", or a typed one).
+	// Returns false (nothing changed) when the Word isn't saved, or already has this Meaning.
+	addMeaning(word: string, meaning: string): boolean {
+		const entry = this.entries.get(normalize(word));
+		if (!entry || meaning === "" || entry.meanings.includes(meaning)) return false;
+		entry.meanings.push(meaning);
+		return true;
+	}
+
+	// Take a Meaning away. The Meanings after it move up, so there are no gaps (spec §9.2).
+	// The Status doesn't change, even when it was the last Meaning (spec §5.3).
+	removeMeaning(word: string, meaning: string): boolean {
+		const entry = this.entries.get(normalize(word));
+		const index = entry ? entry.meanings.indexOf(meaning) : -1;
+		if (!entry || index < 0) return false;
+		entry.meanings.splice(index, 1);
+		return true;
+	}
+
+	// Add a Sentence to a saved Word, after the ones it has. Not when the Word already has
+	// 5 Sentences (it never replaces one by itself, spec §5.4), or has this same one from this Text.
+	addSentence(word: string, saved: SavedSentence): boolean {
+		const entry = this.entries.get(normalize(word));
+		if (!entry || saved.sentence === "" || entry.sentences.length >= MAX_SENTENCES) return false;
+		if (entry.sentences.some((old) => old.sentence === saved.sentence && old.text === saved.text)) return false;
+		entry.sentences.push({ ...saved });
 		return true;
 	}
 

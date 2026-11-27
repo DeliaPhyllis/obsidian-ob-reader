@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { Dictionary } from "../src/dictionary.ts";
 import { tokenize } from "../src/tokenizer.ts";
+import { cardMeanings } from "../src/meanings.ts";
 
 // A small Dictionary file, written like the real dictionary.tsv.
 const TSV = [
@@ -91,4 +92,20 @@ test("the real Dictionary: the step 9 check words", { skip: !existsSync(REAL_FIL
 		["don't", "run", "it's", "the", "teacher", "well-known", "cat", "loving", "cryptocurrency"],
 	);
 	assert.equal(real.lookup("cryptocurrency"), null);
+});
+
+test("a meaning line ending in the characters \\r\\n (ECDICT's row for \"a\") loses the \\r", () => {
+	const odd = new Dictionary(["word\tphonetic\ttranslation", "a\tei\t一个; 第一的\\r\\nart. [计] 累加器"].join("\n"));
+	assert.deepEqual(odd.lookup("a")?.meaningLines, ["一个; 第一的", "art. [计] 累加器"]);
+});
+
+test("the real Dictionary: run's buttons (step 10)", { skip: !existsSync(REAL_FILE) }, () => {
+	const real = new Dictionary(readFileSync(REAL_FILE, "utf8"));
+	const run = cardMeanings(real.lookup("run")?.meaningLines ?? []);
+	assert.equal(
+		run.lines.reduce((sum, line) => sum + line.pieces.length, 0),
+		29,
+	);
+	const vt = run.lines.find((line) => line.label === "vt.");
+	assert.equal(vt?.pieces.indexOf("经营"), 6); // 7th: one click on "+6" shows it
 });

@@ -14,7 +14,7 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import { BOM } from "./csv";
 import type { Status } from "./statuses";
-import { type BeforePicture, Vocabulary, todayString } from "./vocabulary";
+import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
 import { TEXTS } from "./texts";
 
 // Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
@@ -62,6 +62,30 @@ export class VocabularyFile {
 	// Returns true if anything changed.
 	setStatus(word: string, status: Status): boolean {
 		const changed = this.vocabulary.setStatus(word, status, todayString());
+		if (changed) this.saveSoon();
+		return changed;
+	}
+
+	// Meanings and Sentences (step 10): change them in memory now, save a moment later.
+	// Each returns true if anything changed.
+	addMeaning(word: string, meaning: string): boolean {
+		return this.saveIf(this.vocabulary.addMeaning(word, meaning));
+	}
+
+	removeMeaning(word: string, meaning: string): boolean {
+		return this.saveIf(this.vocabulary.removeMeaning(word, meaning));
+	}
+
+	addSentence(word: string, saved: SavedSentence): boolean {
+		return this.saveIf(this.vocabulary.addSentence(word, saved));
+	}
+
+	// The Meanings saved with a Word, in the order you picked them ([] for a New Word).
+	meaningsOf(word: string): string[] {
+		return this.vocabulary.entryOf(word)?.meanings ?? [];
+	}
+
+	private saveIf(changed: boolean): boolean {
 		if (changed) this.saveSoon();
 		return changed;
 	}

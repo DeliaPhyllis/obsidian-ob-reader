@@ -68,7 +68,8 @@ export class Dictionary {
 		return {
 			word,
 			phonetic,
-			meaningLines: translation.split("\\n").filter((line) => line !== ""),
+			// Lines are parted by the two characters \n. One row ("a") has \r\n: the \r goes too.
+			meaningLines: translation.split(/(?:\\r)?\\n/).filter((line) => line !== ""),
 			examTags: EXAM_TAGS.filter((examTag) => tags.includes(examTag)),
 			exchange,
 		};

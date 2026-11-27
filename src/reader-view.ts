@@ -13,6 +13,7 @@ import { Token, tokenize } from "./tokenizer";
 import { STATUSES, STATUS_CLASSES, statusClass } from "./statuses";
 import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
 import { newWordsOnPage } from "./finish-page";
+import { type ClickedWord, sentenceAround } from "./sentences";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -236,7 +237,7 @@ export class ReaderView extends FileView {
 			} else {
 				blockEl = page.createEl("p", { cls: "ob-reader-paragraph" });
 			}
-			this.drawWords(blockEl, this.blockTokens[index] ?? []);
+			this.drawWords(blockEl, index);
 		}
 
 		this.drawFinishButton(page);
@@ -330,17 +331,22 @@ export class ReaderView extends FileView {
 	// Put each Word of a block in its own small box: a <span> element with CSS classes (类).
 	// The classes decide its color in styles.css: one for every Word, one for its Status
 	// in the Vocabulary (step 6). Plain text (numbers, links, spaces, Chinese) is added as it is.
-	private drawWords(blockEl: HTMLElement, tokens: Token[]): void {
-		for (const token of tokens) {
+	// "blockIndex" is the block's number in the Text.
+	private drawWords(blockEl: HTMLElement, blockIndex: number): void {
+		const tokens = this.blockTokens[blockIndex] ?? [];
+		tokens.forEach((token, tokenIndex) => {
 			if (token.word === null) {
 				blockEl.appendText(token.text);
 			} else {
 				const status = this.plugin.statusOf(token.word);
 				const wordEl = blockEl.createSpan({ text: token.text, cls: ["ob-reader-word", statusClass(status)] });
-				// Remember which Word this box belongs to ("Teacher's" → "teacher").
+				// Remember which Word this box belongs to ("Teacher's" → "teacher"),
+				// and where it is (block and token number), to find its sentence (step 10).
 				wordEl.dataset.word = token.word;
+				wordEl.dataset.block = String(blockIndex);
+				wordEl.dataset.token = String(tokenIndex);
 			}
-		}
+		});
 	}
 
 	// A Status changed: paint every Word box on this Page again, with its Status now,
@@ -371,13 +377,22 @@ export class ReaderView extends FileView {
 		target.addClass("ob-reader-selected");
 		this.selectedWordEl = target;
 
-		void this.plugin.showWordCard(word);
+		void this.plugin.showWordCard(this.getClickedWord());
 	}
 
-	// The Word you clicked last on this Page ("peter"), or null. The plugin asks for it
-	// when this Reader comes to the front, so the card shows the right Word again.
-	getSelectedWord(): string | null {
-		return this.selectedWordEl?.dataset.word ?? null;
+	// The Word you clicked last on this Page ("peter"), with the sentence and Text you clicked
+	// it in, or null. The plugin asks for it when this Reader comes to the front, so the card
+	// shows the right Word again (and a first save gets the right sentence, step 10).
+	getClickedWord(): ClickedWord | null {
+		const wordEl = this.selectedWordEl;
+		const word = wordEl?.dataset.word;
+		if (!wordEl || !word || !this.file) return null;
+		const tokens = this.blockTokens[Number(wordEl.dataset.block)] ?? [];
+		return {
+			word,
+			sentence: sentenceAround(tokens, Number(wordEl.dataset.token)),
+			textPath: this.file.path,
+		};
 	}
 
 	// ✕: show the same file as a normal note again, in this same tab.

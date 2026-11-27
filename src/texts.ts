@@ -98,6 +98,21 @@ export const TEXTS = {
 	dictionaryReadyLog: (words: number, milliseconds: number) =>
 		`Ob Reader: the Dictionary is ready (${words.toLocaleString("en")} words, ${milliseconds} ms)`,
 
+	// Step 10: meaning buttons and saving Meanings (spec §5.1, §5.3)
+	picked: "✓", // after a picked button's word: "经营 ✓"
+	pickHelp: "Save this meaning (click again to remove it)",
+	moreButtons: (count: number) => `+${count}`, // the rest of a folded line
+	moreButtonsHelp: (count: number) => (count === 1 ? "Show 1 more meaning" : `Show ${count} more meanings`),
+	foldLine: "−",
+	foldLineHelp: "Fold this line again",
+	showAll: "Show all",
+	showLess: "Show less",
+	more: "More ▸", // special subjects ([医], [计], [网络] …), folded
+	moreOpen: "More ▾",
+	typedMeaningBox: "Type your own meaning, then press Enter",
+	removeMark: "×",
+	removeMeaning: "Delete this meaning",
+
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {
 		const file = "English Vocabulary.csv";

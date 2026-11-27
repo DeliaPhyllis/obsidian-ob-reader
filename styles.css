@@ -280,9 +280,107 @@
 	padding: 0 var(--size-4-1);
 }
 
-/* The meanings: one plain line per part of speech, for now (buttons in step 10). */
-.ob-reader-card-meaning-line {
+/* ---- The meaning buttons (step 10, spec §5.1) ----
+   One line per part of speech: the label on the left, then small buttons that wrap,
+   then "+N" or "−" pushed to the right end. */
+.ob-reader-meaning-line {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
 	margin: 0 0 var(--size-4-2);
+}
+.ob-reader-meaning-label {
+	flex: 0 0 auto;
+	min-width: 2.6em; /* n. vi. vt. adj. adv. all line up */
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-style: italic;
+}
+.ob-reader-meaning-buttons {
+	flex: 1 1 auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1);
+}
+/* "button.…" inside the card is more exact than Obsidian's own rule for every button,
+   so these small sizes win. */
+.ob-reader-card button.ob-reader-meaning-button,
+.ob-reader-card button.ob-reader-meaning-fold {
+	height: auto;
+	padding: 2px var(--size-4-2);
+	font-size: var(--font-ui-small);
+	line-height: 1.4;
+}
+/* A picked Meaning (✓): in your accent color, like the current Status. */
+.ob-reader-card button.ob-reader-meaning-button.is-picked {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+/* "+5" and "−": quieter than the meanings, at the right end of the line. */
+.ob-reader-card button.ob-reader-meaning-fold {
+	margin-left: auto;
+	color: var(--text-muted);
+	background-color: transparent;
+	box-shadow: none;
+	border: 1px dashed var(--background-modifier-border);
+}
+
+/* "More ▸" on the left, "Show all" on the right: they look like links, not buttons. */
+.ob-reader-meaning-footer {
+	display: flex;
+	justify-content: space-between;
+	margin: var(--size-4-1) 0 var(--size-4-2);
+}
+.ob-reader-card button.ob-reader-card-link {
+	height: auto;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	border: none;
+	color: var(--text-accent);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+.ob-reader-card button.ob-reader-show-all {
+	margin-left: auto; /* stays on the right, also when there's no "More" */
+}
+
+/* Word-form notes such as "go的过去式": grey text, not buttons. */
+.ob-reader-meaning-note {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin: 0 0 var(--size-4-2);
+}
+
+/* ---- Your own Meanings (step 10, spec §5.1 item 7) ---- */
+.ob-reader-card-own {
+	margin-top: var(--size-4-3);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-own-meaning {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	padding: 2px var(--size-4-2);
+	margin: 0 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+.ob-reader-card button.ob-reader-own-remove {
+	height: auto;
+	padding: 0 var(--size-4-1);
+	background: none;
+	box-shadow: none;
+	border: none;
+	color: inherit;
+	cursor: pointer;
+}
+.ob-reader-own-input {
+	width: 100%;
+	margin-top: var(--size-4-1);
 }
 
 /* "Not in the Dictionary" */

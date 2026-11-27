@@ -12,6 +12,7 @@ import { UndoList } from "./undo";
 import { normalize, type HasWord } from "./tokenizer";
 import { Dictionary, type DictionaryEntry } from "./dictionary";
 import { loadDictionary } from "./dictionary-file";
+import type { ClickedWord } from "./sentences";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -162,14 +163,78 @@ export default class ObReaderPlugin extends Plugin {
 	// The Word card says "this Word now has this Status". Save it (the file follows a moment
 	// later), then repaint the Word and the Count bar in every open Reader, and redraw the card.
 	// Picking New on a saved Word removes it at once, and shows the Undo message (step 8).
-	setStatus(word: string, status: Status): void {
+	// "clicked" is the Word on the card and where you met it: the first save of a New Word
+	// also saves that sentence, as Sentence 1 (step 10, spec §5.3).
+	setStatus(word: string, status: Status, clicked: ClickedWord | null = null): void {
+		const wasNew = this.statusOf(word) === "new";
 		// Before a saved Word is removed, take its before picture: its whole row and its place.
 		const picture = status === "new" ? this.vocabularyFile.takePicture([word]) : null;
 		if (!this.vocabularyFile.setStatus(word, status)) return;
-		// The safe rule: an older Undo that covers this Word turns grey (it would bring it back wrong).
+		if (wasNew) this.saveSentence(word, clicked);
+		this.wordChanged(word);
+		if (picture) this.offerUndo(TEXTS.removedMessage(word), { picture, page: null });
+	}
+
+	// --- Meanings (step 10, spec §5.3) ---
+
+	// The Meanings saved with a Word, in the order you picked them. [] for a New Word.
+	meaningsOf(word: string): string[] {
+		return this.vocabularyFile.meaningsOf(word);
+	}
+
+	// A meaning button was clicked ("vt. 经营"). Not picked yet → save it; picked (✓) → un-pick it.
+	pickMeaning(clicked: ClickedWord, meaning: string): void {
+		if (this.meaningsOf(clicked.word).includes(meaning)) {
+			if (this.vocabularyFile.removeMeaning(clicked.word, meaning)) this.wordChanged(clicked.word);
+			return;
+		}
+		this.saveMeaning(clicked, meaning);
+	}
+
+	// You typed a Meaning and pressed Enter. It's saved exactly as typed (only the spaces
+	// around it are taken away).
+	// Returns false when nothing was saved (an empty box, or the Word already has it).
+	addTypedMeaning(clicked: ClickedWord, typed: string): boolean {
+		const meaning = typed.trim();
+		return meaning !== "" && this.saveMeaning(clicked, meaning);
+	}
+
+	// × next to a typed Meaning.
+	removeMeaning(word: string, meaning: string): void {
+		if (this.vocabularyFile.removeMeaning(word, meaning)) this.wordChanged(word);
+	}
+
+	// Save a Meaning. A New Word is saved first, as Learning 1, with the sentence you clicked it
+	// in. A saved Word keeps its Status. No message: the yellow Word, the ✓ and the lit
+	// Learning 1 button already say it was saved (your choice in step 10).
+	// Returns false when nothing changed (the Word already had this Meaning).
+	private saveMeaning(clicked: ClickedWord, meaning: string): boolean {
+		const word = clicked.word;
+		const wasNew = this.statusOf(word) === "new";
+		if (wasNew) {
+			this.vocabularyFile.setStatus(word, "learning-1");
+			this.saveSentence(word, clicked);
+		}
+		const added = this.vocabularyFile.addMeaning(word, meaning);
+		if (!wasNew && !added) return false;
+		this.wordChanged(word);
+		return true;
+	}
+
+	// The first save of a Word from the card: the sentence you clicked it in becomes Sentence 1,
+	// next to its Text (spec §5.3). Finish page doesn't come here, so its Words get no Sentence.
+	private saveSentence(word: string, clicked: ClickedWord | null): void {
+		if (!clicked || clicked.word !== normalize(word)) return;
+		this.vocabularyFile.addSentence(word, { sentence: clicked.sentence, text: clicked.textPath });
+	}
+
+	// A Word changed (its Status, Meanings or Sentences).
+	// - The safe rule (step 8): an older Undo that covers this Word turns grey, because it
+	//   would bring the Word back wrong (and lose the new Meaning).
+	// - Every open Reader repaints its Words, Count bar and Finish button, and the card redraws.
+	private wordChanged(word: string): void {
 		this.greyOut(this.undoList.touch([normalize(word)]));
 		this.statusesChanged();
-		if (picture) this.offerUndo(TEXTS.removedMessage(word), { picture, page: null });
 	}
 
 	// Finish page (step 8, spec §3.4): the Reader says "mark these New Words Known".
@@ -270,9 +335,10 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The Reader says "this Word was clicked": show it on the card.
 	// (null = no Word yet: the card shows "Click any word in the Text to look it up.")
-	async showWordCard(word: string | null): Promise<void> {
+	// "clicked" also says which sentence and Text you clicked it in (step 10).
+	async showWordCard(clicked: ClickedWord | null): Promise<void> {
 		const card = await this.openWordCard();
-		card?.showWord(word);
+		card?.showWord(clicked);
 	}
 
 	// You clicked into another tab. A Reader? Bring the card back, with the Word you
@@ -287,7 +353,7 @@ export default class ObReaderPlugin extends Plugin {
 
 		const front = this.app.workspace.getMostRecentLeaf();
 		if (front?.view instanceof ReaderView) {
-			void this.showWordCard(front.view.getSelectedWord());
+			void this.showWordCard(front.view.getClickedWord());
 		} else {
 			this.closeWordCardIfNoReader();
 		}
