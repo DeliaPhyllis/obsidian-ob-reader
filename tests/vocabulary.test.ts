@@ -145,3 +145,65 @@ test("today is written as year-month-day, with two-digit months and days", () =>
 	assert.equal(todayString(new Date(2026, 0, 5)), "2026-01-05");
 	assert.equal(todayString(new Date(2026, 10, 26)), "2026-11-26");
 });
+
+// --- Undo: the before picture (step 8, spec §7) ---
+
+test("Finish page, then Undo: the Words are New again and the CSV is exactly as before", () => {
+	const { vocabulary } = Vocabulary.fromCsv(HEADER + "the,Known,2026-11-20,2026-11-20\r\nshop,Learning 1,2026-11-21,2026-11-22\r\n");
+	const before = vocabulary.toCsv();
+	const picture = vocabulary.takePicture(["cat", "Bread", "cat"]);
+	vocabulary.setStatus("cat", "known", "2026-11-27");
+	vocabulary.setStatus("bread", "known", "2026-11-27");
+	assert.equal(vocabulary.statusOf("cat"), "known");
+
+	vocabulary.putBack(picture);
+	assert.equal(vocabulary.statusOf("cat"), "new");
+	assert.equal(vocabulary.statusOf("bread"), "new");
+	assert.equal(vocabulary.toCsv(), before);
+});
+
+test("New on a saved Word, then Undo: it comes back in its own row, with its dates, Sentences and Meanings", () => {
+	const text =
+		"Word,Status,Added,Status changed,Sentence 1,Text 1,Meaning 1,Meaning 2,My note\r\n" +
+		"the,Known,2026-11-20,2026-11-20,,,,,\r\n" +
+		"run,Learning 2,2026-11-21,2026-11-25,They run a shop.,Reading/BBC shops.md,vt. 经营,vi. 运转,a note\r\n" +
+		"shop,Learning 1,2026-11-22,2026-11-22,,,,,\r\n";
+	const { vocabulary } = Vocabulary.fromCsv(text);
+	const before = vocabulary.toCsv();
+
+	const picture = vocabulary.takePicture(["Run"]);
+	vocabulary.setStatus("run", "new", "2026-11-27");
+	assert.equal(vocabulary.statusOf("run"), "new");
+	// The deleted Word had the only Sentence and Meanings, so those columns went too.
+	assert.equal(vocabulary.toCsv().split("\r\n")[0], "Word,Status,Added,Status changed,My note");
+
+	vocabulary.putBack(picture);
+	assert.equal(vocabulary.statusOf("run"), "learning-2");
+	assert.equal(vocabulary.entryOf("run")?.added, "2026-11-21");
+	assert.equal(vocabulary.toCsv(), before); // in the middle again, not at the end
+});
+
+test("the picture is a copy: changes after it don't change what Undo puts back", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("shop", "learning-1", "2026-11-20");
+	const picture = vocabulary.takePicture(["shop"]);
+	vocabulary.entryOf("shop")?.meanings.push("n. 商店");
+	vocabulary.setStatus("shop", "known", "2026-11-27");
+	vocabulary.putBack(picture);
+	assert.equal(vocabulary.statusOf("shop"), "learning-1");
+	assert.deepEqual(vocabulary.entryOf("shop")?.meanings, []);
+	assert.equal(vocabulary.entryOf("shop")?.statusChanged, "2026-11-20");
+});
+
+test("Undo only touches the Words in the picture", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("a", "known", "2026-11-20");
+	const picture = vocabulary.takePicture(["cat"]);
+	vocabulary.setStatus("cat", "known", "2026-11-27");
+	// Another Word changes before Undo is clicked (from the Word card, for example).
+	vocabulary.setStatus("dog", "learning-1", "2026-11-27");
+	vocabulary.putBack(picture);
+	assert.equal(vocabulary.statusOf("cat"), "new");
+	assert.equal(vocabulary.statusOf("dog"), "learning-1");
+	assert.equal(vocabulary.statusOf("a"), "known");
+});

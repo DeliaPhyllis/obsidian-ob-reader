@@ -180,6 +180,50 @@
 	min-width: 3em;
 }
 
+/* ---- Finish page and the Undo message (step 8, spec §3.4, §7) ---- */
+
+/* The Finish page button: at the bottom right, above →. */
+.ob-reader-finish-row {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 2em;
+}
+/* The ← Page 1 of 3 → row comes right under it. */
+.ob-reader-finish-row + .ob-reader-page-row {
+	margin-top: 0.75em;
+}
+
+/* The Undo message (Obsidian's "notice", at the top right): the text on the left wraps by
+   itself, and the Undo button stays on the right, in the middle (your choice A). */
+.ob-reader-undo-notice {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-4);
+}
+/* The Undo button: a faded blue (like the New blue) with black text, instead of
+   bright white, so it's clear but calm on the dark message (your choice). */
+/* "button.ob-reader-undo-button" inside the message is more exact than Obsidian's own rule for
+   every button (button:not(.clickable-icon)), so our colors win over its white. */
+.ob-reader-undo-notice button.ob-reader-undo-button {
+	flex: 0 0 auto;
+	background-color: #b9d8fb;
+	color: #000000;
+	border: none;
+	box-shadow: none;
+	font-weight: var(--font-semibold);
+}
+.ob-reader-undo-notice button.ob-reader-undo-button:hover {
+	background-color: #9dc8f8;
+}
+/* A grey Undo button: a newer change touched the same Words, so it can't undo any more
+   (the safe rule, your choice in step 8). */
+.ob-reader-undo-notice button.ob-reader-undo-button:disabled,
+.ob-reader-undo-notice button.ob-reader-undo-button:disabled:hover {
+	background-color: #8a8a8a;
+	color: #3c3c3c;
+	cursor: not-allowed;
+}
+
 /* ---- The Word card (step 5, spec §5) ---- */
 
 /* The Word you clicked in the Text: a thin outline (spec §3.2). */

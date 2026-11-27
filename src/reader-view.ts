@@ -12,6 +12,7 @@ import { TextBlock, readTextBlocks } from "./text-blocks";
 import { Token, tokenize } from "./tokenizer";
 import { STATUSES, STATUS_CLASSES, statusClass } from "./statuses";
 import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
+import { newWordsOnPage } from "./finish-page";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -39,6 +40,7 @@ export class ReaderView extends FileView {
 	private pageIndex = 0; // the Page on screen (0 = the first)
 	private selectedWordEl: HTMLElement | null = null; // the Word you clicked, with its thin outline
 	private countBarEl: HTMLElement | null = null; // the Count bar under the title (step 7)
+	private finishButtonEl: HTMLButtonElement | null = null; // the Finish page button (step 8)
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -154,6 +156,16 @@ export class ReaderView extends FileView {
 		return this.pageStarts[this.pageIndex] ?? 0;
 	}
 
+	// The blocks on the Page on screen, cut into Words.
+	private tokensOnPage(): Token[][] {
+		const end = this.pageStarts[this.pageIndex + 1] ?? this.blocks.length;
+		return this.blockTokens.slice(this.firstBlockOnPage(), end);
+	}
+
+	private isLastPage(): boolean {
+		return this.pageIndex === this.pageStarts.length - 1;
+	}
+
 	// Turn to another Page (-1 = back, +1 = forward), and remember it in data.json.
 	private async turnPage(step: number): Promise<void> {
 		const next = this.pageIndex + step;
@@ -162,6 +174,27 @@ export class ReaderView extends FileView {
 		this.drawPage();
 		this.contentEl.scrollTop = 0; // start reading the new Page at its top
 		await this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+	}
+
+	// Undo after Finish page (step 8): show the Page with this block on it again.
+	// (The plugin remembers it as your reading place.)
+	showPageWithBlock(block: number): void {
+		const index = pageWithBlock(this.pageStarts, block);
+		if (index === this.pageIndex) return;
+		this.pageIndex = index;
+		this.drawPage();
+		this.contentEl.scrollTop = 0;
+	}
+
+	// Finish page (step 8, spec §3.4): every blue Word left on this Page becomes Known
+	// (the plugin does that, and shows the Undo message), then the next Page opens.
+	// On the last Page, the Words are marked but the Page stays.
+	private async finishPage(): Promise<void> {
+		const file = this.file;
+		if (!file) return;
+		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
+		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage() });
+		if (!this.isLastPage()) await this.turnPage(1);
 	}
 
 	// Draw the Page on screen: the title, the Page's blocks, then ← Page 1 of 3 →.
@@ -174,6 +207,7 @@ export class ReaderView extends FileView {
 		this.contentEl.empty();
 		this.selectedWordEl = null; // the old Word boxes are gone, and their outline with them
 		this.countBarEl = null;
+		this.finishButtonEl = null;
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
@@ -202,7 +236,29 @@ export class ReaderView extends FileView {
 			this.drawWords(blockEl, this.blockTokens[index] ?? []);
 		}
 
+		this.drawFinishButton(page);
 		this.drawPageButtons(page);
+	}
+
+	// The Finish page button (step 8, spec §3.4), at the bottom right, above →.
+	private drawFinishButton(page: HTMLElement): void {
+		const row = page.createDiv({ cls: "ob-reader-finish-row" });
+		// "mod-cta" is Obsidian's own look for the main button on a page (in your accent color).
+		this.finishButtonEl = row.createEl("button", { cls: ["ob-reader-finish-button", "mod-cta"] });
+		this.finishButtonEl.setAttr("aria-label", TEXTS.finishPageHelp);
+		this.finishButtonEl.onClickEvent(() => void this.finishPage());
+		this.updateFinishButton();
+	}
+
+	// Write how many blue Words are left on this Page into the button:
+	// "✓ 27 New → Known, next page", or "✓ Finish: 27 New → Known" on the last Page.
+	// On the last Page with no blue Word left, the button hides: it would do nothing.
+	private updateFinishButton(): void {
+		const button = this.finishButtonEl;
+		if (!button) return;
+		const newCount = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word)).length;
+		button.setText(TEXTS.finishPage(newCount, this.isLastPage()));
+		button.parentElement?.toggle(!(this.isLastPage() && newCount === 0));
 	}
 
 	// The Count bar (spec §4): a colored bar with one part per Status, and under it
@@ -285,11 +341,12 @@ export class ReaderView extends FileView {
 	}
 
 	// A Status changed: paint every Word box on this Page again, with its Status now,
-	// and count the Count bar again (step 7).
+	// count the Count bar again (step 7), and the blue Words for the Finish button (step 8).
 	// The rest of the Text is painted when you turn to its Page, so the new color
 	// shows everywhere. Only the classes change, so the outline and the scroll place stay.
 	repaintStatuses(): void {
 		this.drawCountBar();
+		this.updateFinishButton();
 		this.contentEl.querySelectorAll<HTMLElement>(".ob-reader-word").forEach((wordEl) => {
 			const word = wordEl.dataset.word;
 			if (!word) return;

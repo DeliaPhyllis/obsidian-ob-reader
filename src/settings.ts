@@ -17,9 +17,14 @@ export const WORDS_PER_PAGE: Record<PageSize, number | null> = {
 	none: null, // No pages: one long scroll
 };
 
+// How long the Undo message stays (spec §7, §12), in seconds. 5 is the default.
+export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 20, 30];
+const DEFAULT_UNDO_SECONDS = 5;
+
 // Everything in data.json.
 export interface ObReaderSettings {
 	pageSize: PageSize;
+	undoSeconds: number; // step 8
 	// Where you stopped in each Text: the file's path → the number of the first block
 	// (paragraph) on your Page. A block number, not a Page number, so you stay in the
 	// same place even after you change the Page size.
@@ -27,12 +32,14 @@ export interface ObReaderSettings {
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
-// gets its default (默认值): Short pages, and no reading places yet.
+// gets its default (默认值): Short pages, a 5-second Undo message, and no reading places yet.
 export function settingsFrom(saved: unknown): ObReaderSettings {
 	const data = (saved ?? {}) as Partial<ObReaderSettings>;
 	const pageSize = data.pageSize !== undefined && data.pageSize in WORDS_PER_PAGE ? data.pageSize : "short";
+	const undoSeconds =
+		typeof data.undoSeconds === "number" && data.undoSeconds > 0 ? data.undoSeconds : DEFAULT_UNDO_SECONDS;
 	const readingPlaces = typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : {};
-	return { pageSize, readingPlaces };
+	return { pageSize, undoSeconds, readingPlaces };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.
@@ -67,5 +74,20 @@ export class ObReaderSettingTab extends PluginSettingTab {
 						this.plugin.redrawReaders();
 					}),
 			);
+
+		// Step 8: how long the message with Undo stays (spec §7). A list of choices, 5 seconds first.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsUndoTime)
+			.setDesc(TEXTS.settingsUndoTimeHelp)
+			.addDropdown((dropdown) => {
+				const choices = new Set([...UNDO_SECONDS_CHOICES, this.plugin.settings.undoSeconds]);
+				for (const seconds of [...choices].sort((a, b) => a - b)) {
+					dropdown.addOption(String(seconds), TEXTS.seconds(seconds));
+				}
+				dropdown.setValue(String(this.plugin.settings.undoSeconds)).onChange(async (value) => {
+					this.plugin.settings.undoSeconds = Number(value);
+					await this.plugin.saveSettings();
+				});
+			});
 	}
 }

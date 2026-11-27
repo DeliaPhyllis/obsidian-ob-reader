@@ -54,6 +54,14 @@ export type ReadProblem =
 	| { kind: "no-word"; row: number }
 	| { kind: "twice"; row: number; word: string };
 
+// A "before picture" (step 8, spec §7): how some Words looked before an action changed them,
+// so Undo (撤销) can put them back exactly. For each Word: a copy of its row (or null when it
+// was New, with no row), and its place in the file (0 = the first row), so a Word that comes
+// back gets its old row number, and the CSV is the same as before.
+export interface BeforePicture {
+	rows: { word: string; entry: VocabularyEntry | null; place: number }[];
+}
+
 export class Vocabulary {
 	// Word → its row. A Map (映射) finds a Word fast, and keeps the rows in order:
 	// the order of the file, then new Words at the end.
@@ -79,7 +87,7 @@ export class Vocabulary {
 	// Give a Word a Status. "today" is the date to write ("2026-11-26").
 	// Returns true if anything changed (false: it already had that Status).
 	// - New takes the Word out at once, with everything saved with it.
-	//   (Undo for this comes in step 8.)
+	//   (Undo for this: take a picture first, with takePicture, step 8.)
 	// - A New Word gets a row; Added and Status changed are today.
 	// - A saved Word keeps its Added date; Status changed becomes today.
 	setStatus(word: string, status: Status, today: string): boolean {
@@ -104,6 +112,43 @@ export class Vocabulary {
 		entry.status = status;
 		entry.statusChanged = today;
 		return true;
+	}
+
+	// --- Undo (step 8): the before picture ---
+
+	// Take a before picture of these Words, just before an action changes them.
+	// The rows are copied, so changing the Vocabulary later doesn't change the picture.
+	takePicture(words: Iterable<string>): BeforePicture {
+		const places = new Map<string, number>();
+		[...this.entries.keys()].forEach((key, place) => places.set(key, place));
+		const rows: BeforePicture["rows"] = [];
+		const seen = new Set<string>();
+		for (const word of words) {
+			const key = normalize(word);
+			if (seen.has(key)) continue; // "Shop" and "shop" are one Word: one picture is enough
+			seen.add(key);
+			const entry = this.entries.get(key);
+			rows.push({ word: key, entry: entry ? copyEntry(entry) : null, place: places.get(key) ?? -1 });
+		}
+		return { rows };
+	}
+
+	// Undo: put the Words in the picture back as they were. A Word that was New loses its row
+	// again; a Word that had a row gets it back (dates, Meanings, Sentences, your own cells),
+	// at its old place. Words that aren't in the picture aren't touched.
+	putBack(picture: BeforePicture): void {
+		const pictured = new Set(picture.rows.map((row) => row.word));
+		// Every row now, without the Words in the picture…
+		const rows = [...this.entries.values()].filter((entry) => !pictured.has(entry.word));
+		// …then the pictured rows go back in, from the first place to the last, so each one
+		// lands at its old row number. (If other rows went since, it lands as near as it can.)
+		const comingBack = picture.rows
+			.filter((row) => row.entry !== null)
+			.sort((a, b) => a.place - b.place);
+		for (const row of comingBack) {
+			if (row.entry) rows.splice(Math.min(row.place, rows.length), 0, copyEntry(row.entry));
+		}
+		this.entries = new Map(rows.map((entry) => [entry.word, entry]));
 	}
 
 	// --- Reading and writing the file's text ---
@@ -209,6 +254,16 @@ export function todayString(now: Date = new Date()): string {
 }
 
 // --- Helpers ---
+
+// A full copy of a row: its lists are copied too, so the copy and the row never share anything.
+function copyEntry(entry: VocabularyEntry): VocabularyEntry {
+	return {
+		...entry,
+		sentences: entry.sentences.map((saved) => ({ ...saved })),
+		meanings: [...entry.meanings],
+		ownCells: [...entry.ownCells],
+	};
+}
 
 // Which column is which, by its number (0 = the first column). -1 = not there.
 interface Columns {

@@ -59,6 +59,24 @@ export const TEXTS = {
 		return `Reading: 1 New word in every ${share.oneInEvery} (${percent})`;
 	},
 
+	// Step 8: Finish page and the Undo message (spec §3.4, §7)
+	// The button. With no New Words left on a Page that isn't the last, it only turns the Page.
+	// (On the last Page with no New Words, the button isn't shown: it would do nothing.)
+	finishPage: (newCount: number, isLastPage: boolean) => {
+		if (isLastPage) return `✓ Finish: ${newCount} New → Known`;
+		return newCount === 0 ? "✓ Next page" : `✓ ${newCount} New → Known, next page`;
+	},
+	finishPageHelp: "Mark every blue word on this page as Known",
+	undo: "Undo",
+	// Shown when you hold the mouse over a grey Undo button (the safe rule, spec §7).
+	undoBlocked: "Can't undo: a newer change touched the same words.",
+	finishedMessage: (count: number) => (count === 1 ? "1 word marked Known." : `${count} words marked Known.`),
+	removedMessage: (word: string) => `"${word}" is New again: removed from your Vocabulary.`,
+	settingsUndoTime: "Undo message time",
+	settingsUndoTimeHelp:
+		"How long the message with Undo stays, after Finish page or after picking New on a saved word.",
+	seconds: (count: number) => `${count} seconds`,
+
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {
 		const file = "English Vocabulary.csv";

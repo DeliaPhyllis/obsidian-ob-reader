@@ -7,8 +7,17 @@ import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import type { Status } from "./statuses";
 import { VocabularyFile } from "./vocabulary-file";
+import type { BeforePicture } from "./vocabulary";
+import { UndoList } from "./undo";
+import { normalize } from "./tokenizer";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
+
+// What Undo needs to put an action back (step 8, spec §7).
+interface UndoAction {
+	picture: BeforePicture; // the before picture of the Words the action changed
+	page: { path: string; block: number } | null; // Finish page: the Page you were on (its first block)
+}
 
 // Our plugin is a class (类): a blueprint for an object.
 // "extends Plugin" means "Ob Reader is a kind of Obsidian plugin".
@@ -18,6 +27,11 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
 	private vocabularyFile = new VocabularyFile(this.app);
+
+	// Undo (step 8): every action you can still undo, and its message on screen
+	// (the message, and its Undo button, so the button can turn grey).
+	private undoList = new UndoList<UndoAction>();
+	private undoMessages = new Map<number, { notice: Notice; button: HTMLButtonElement }>();
 
 	// The 🎓 buttons we added to normal notes, so we can remove them when the plugin stops.
 	private noteButtons = new Map<MarkdownView, HTMLElement>();
@@ -94,6 +108,9 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
+		// Undo messages still on screen can't work any more: take them away.
+		this.undoMessages.forEach(({ notice }) => notice.hide());
+		this.undoMessages.clear();
 		// A save still waiting (you clicked less than a moment ago)? Do it now.
 		this.vocabularyFile.flush();
 	}
@@ -107,14 +124,98 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The Word card says "this Word now has this Status". Save it (the file follows a moment
 	// later), then repaint the Word and the Count bar in every open Reader, and redraw the card.
+	// Picking New on a saved Word removes it at once, and shows the Undo message (step 8).
 	setStatus(word: string, status: Status): void {
+		// Before a saved Word is removed, take its before picture: its whole row and its place.
+		const picture = status === "new" ? this.vocabularyFile.takePicture([word]) : null;
 		if (!this.vocabularyFile.setStatus(word, status)) return;
+		// The safe rule: an older Undo that covers this Word turns grey (it would bring it back wrong).
+		this.greyOut(this.undoList.touch([normalize(word)]));
+		this.statusesChanged();
+		if (picture) this.offerUndo(TEXTS.removedMessage(word), { picture, page: null });
+	}
+
+	// Finish page (step 8, spec §3.4): the Reader says "mark these New Words Known".
+	// "page" is where you were, so Undo can bring you back to it.
+	// (The Reader turns the Page itself, after this.)
+	finishPage(words: string[], page: { path: string; block: number }): void {
+		if (words.length === 0) return;
+		const picture = this.vocabularyFile.takePicture(words);
+		for (const word of words) this.vocabularyFile.setStatus(word, "known");
+		this.statusesChanged();
+		this.offerUndo(TEXTS.finishedMessage(words.length), { picture, page });
+	}
+
+	// Statuses changed: repaint every open Reader (Words, Count bar, Finish button), and the card.
+	private statusesChanged(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
 			if (leaf.view instanceof ReaderView) leaf.view.repaintStatuses();
 		});
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.refresh();
 		});
+	}
+
+	// --- The Undo message (step 8, spec §7) ---
+
+	// Show a message with an Undo button, for the time set in Settings (5 seconds at first).
+	// Messages stack (your choice): Obsidian puts each new one under the others, and each
+	// stays until its own time is up. Each Undo undoes its own action, but an older Undo
+	// turns grey when a newer action changed one of its Words (see undo.ts).
+	private offerUndo(message: string, action: UndoAction): void {
+		const { id, blocked } = this.undoList.offer(
+			action,
+			action.picture.rows.map((row) => row.word),
+		);
+		this.greyOut(blocked);
+
+		const time = this.settings.undoSeconds * 1000; // in milliseconds
+		// A "fragment" (片段) is a few pieces of page put together: the text, then the button.
+		const fragment = document.createDocumentFragment();
+		fragment.createSpan({ text: message });
+		const button = fragment.createEl("button", { text: TEXTS.undo, cls: "ob-reader-undo-button" });
+		// The click also reaches the message itself, and Obsidian closes a clicked message.
+		button.addEventListener("click", () => this.undo(id));
+		const notice = new Notice(fragment, time);
+		// A class (类) so styles.css can lay the message out: text on the left, Undo on the right.
+		notice.messageEl.addClass("ob-reader-undo-notice");
+		this.undoMessages.set(id, { notice, button });
+		// When the time is up, the message goes away by itself, and its action can't be undone.
+		window.setTimeout(() => {
+			this.undoList.forget(id);
+			this.undoMessages.delete(id);
+		}, time);
+	}
+
+	// The safe rule: these messages' Undo buttons turn grey and stop working.
+	// The message itself stays until its time is up, so you can still read it.
+	private greyOut(ids: number[]): void {
+		for (const id of ids) {
+			const message = this.undoMessages.get(id);
+			if (!message) continue;
+			message.button.disabled = true;
+			message.button.setAttr("aria-label", TEXTS.undoBlocked);
+		}
+	}
+
+	// Undo was clicked: put the before picture back (the file is saved a moment later),
+	// repaint everything, and after Finish page go back to the Page you were on.
+	private undo(id: number): void {
+		this.undoMessages.delete(id);
+		const action = this.undoList.take(id);
+		if (!action) return; // can't be undone: a newer change touched its Words, or its time was up
+		this.vocabularyFile.putBack(action.picture);
+		this.statusesChanged();
+		if (action.page) void this.goBackToPage(action.page.path, action.page.block);
+	}
+
+	// Show the Page with this block again in every Reader that has this Text open,
+	// and remember it as your reading place (also when the Reader was closed).
+	private async goBackToPage(path: string, block: number): Promise<void> {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
+			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) leaf.view.showPageWithBlock(block);
+		});
+		await this.setReadingPlace(path, block);
 	}
 
 	// --- The Word card (step 5) ---

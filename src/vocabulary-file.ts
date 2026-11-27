@@ -14,7 +14,7 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import { BOM } from "./csv";
 import type { Status } from "./statuses";
-import { Vocabulary, todayString } from "./vocabulary";
+import { type BeforePicture, Vocabulary, todayString } from "./vocabulary";
 import { TEXTS } from "./texts";
 
 // Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
@@ -64,6 +64,17 @@ export class VocabularyFile {
 		const changed = this.vocabulary.setStatus(word, status, todayString());
 		if (changed) this.saveSoon();
 		return changed;
+	}
+
+	// Undo (step 8): a before picture of these Words, taken just before they change.
+	takePicture(words: Iterable<string>): BeforePicture {
+		return this.vocabulary.takePicture(words);
+	}
+
+	// Undo (step 8): put the Words back as the picture shows them, and save a moment later.
+	putBack(picture: BeforePicture): void {
+		this.vocabulary.putBack(picture);
+		this.saveSoon();
 	}
 
 	// Save now if a save is waiting (when the plugin stops, so the last click isn't lost).
