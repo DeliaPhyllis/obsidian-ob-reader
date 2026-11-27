@@ -51,7 +51,7 @@ class DropModal extends Modal {
 		buttons.addButton((button) =>
 			button
 				.setButtonText(TEXTS.dropUseFile(fileWords))
-				.setWarning()
+				.setDestructive()
 				.onClick(() => this.answer("use-file")),
 		);
 	}

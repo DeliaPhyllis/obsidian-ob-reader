@@ -24,12 +24,19 @@ import {
 import type { ClickedWord } from "./sentences";
 import { addState, renamedPath, sameSentence, textName } from "./sentence-list";
 import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "./word-forms";
+import { type AskAnswer, type AskProblem, answerMeaning } from "./ask-ai";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
 // A unique name for our second kind of view.
 export const VIEW_TYPE_WORD_CARD = "ob-reader-word-card";
+
+// ✨ Ask AI on the card (step 16): asking now, its answer, or why it didn't work.
+type AskState = { kind: "asking" } | { kind: "answer"; answer: AskAnswer } | { kind: "problem"; problem: AskProblem };
+// The card remembers the answers for the last 50 Word + sentence pairs, so clicking a Word again
+// shows its answer without asking (and paying) again. They're forgotten when the card closes.
+const KEPT_ANSWERS = 50;
 
 // ItemView is a view that isn't tied to a file (the Reader is a FileView; the card isn't).
 export class WordCardView extends ItemView {
@@ -45,6 +52,8 @@ export class WordCardView extends ItemView {
 	private openLines = new Set<string>(); // the lines you opened with "+N" or "Show all"
 	private moreOpen = new Set<string>(); // the sets whose "More" (the special subjects) is open
 	private focusTypedBox = false; // after Enter: put the cursor back in the box, to type another
+	// ✨ Ask AI (step 16): what happened for each Word + sentence you asked about.
+	private asked = new Map<string, AskState>();
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -116,7 +125,7 @@ export class WordCardView extends ItemView {
 
 		// The card, top to bottom (your order, decided while testing step 9, spec §5.1):
 		//   1. the Word, 2. its phonetics, 3. the six Status buttons,
-		//   4. exam labels, 5. for a Word form: the "→" line, 6. the meaning buttons,
+		//   4. exam labels, then ✨ Ask AI (step 16), 5. for a Word form: the "→" line, 6. the meaning buttons,
 		//   7. your typed Meanings and the box to type one, 8. the saved Sentences (step 12).
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
@@ -136,16 +145,22 @@ export class WordCardView extends ItemView {
 
 		const saved = this.plugin.meaningsOf(word);
 		const fromDictionary = new Set<string>();
-		if (entry) {
-			// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
-			if (this.plugin.settings.examLabels && entry.examTags.length > 0) {
-				const labels = card.createDiv({ cls: "ob-reader-card-exams" });
-				for (const tag of entry.examTags) {
-					labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
-				}
-			}
-			// (Step 15: ✨ Ask AI goes here: under the exam labels, above the "→" line, for every Word (spec §5.2).)
 
+		// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
+		if (entry && this.plugin.settings.examLabels && entry.examTags.length > 0) {
+			const labels = card.createDiv({ cls: "ob-reader-card-exams" });
+			for (const tag of entry.examTags) {
+				labels.createSpan({ text: TEXTS.examLabels[tag], cls: "ob-reader-card-exam" });
+			}
+		}
+
+		// ✨ Ask AI (step 16): under the exam labels, above the "→" line, in the same place on every
+		// card, also for a Word that isn't in the Dictionary (spec §5.1, §5.2). Its answer is a
+		// button here, so it isn't listed again with your typed Meanings below.
+		const aiMeaning = this.drawAskAi(card, clicked, saved);
+		if (aiMeaning !== null) fromDictionary.add(aiMeaning);
+
+		if (entry) {
 			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
 			const form = findWordForm(word, entry, (other) => this.plugin.lookUp(other));
 			if (form) this.drawFormLines(card, word, form);
@@ -182,6 +197,81 @@ export class WordCardView extends ItemView {
 			if (status === current) button.addClass("is-current");
 			button.onClickEvent(() => this.plugin.setStatus(clicked.word, status, clicked));
 		}
+	}
+
+	// --- ✨ Ask AI (step 16, spec §6) ---
+	//
+	//   [✨ Ask AI]                     before you ask (grey until it's set up)
+	//   [✨ Asking…]                    while it waits for the reply
+	//   vt.   [✨ 经营]                  the answer: one button, like a Dictionary one
+	//   [✨ Ask AI]  Couldn't reach …   when it didn't work (click to try again)
+	//
+	// Nothing is drawn when "Show Ask AI" is off. Returns the answer's Meaning ("vt. 经营") when its
+	// button is on the card, so the card doesn't list it again with your typed Meanings.
+	private drawAskAi(card: HTMLElement, clicked: ClickedWord, saved: string[]): string | null {
+		if (!this.plugin.settings.askAi.show) return null;
+		const box = card.createDiv({ cls: "ob-reader-card-ask" });
+		const state = this.asked.get(askKey(clicked));
+
+		// The answer: one ✨ button. Clicking it saves the Meaning like any other (a New Word becomes
+		// Learning 1, with this sentence); clicking it again (✓) removes it.
+		if (state?.kind === "answer") {
+			const meaning = answerMeaning(state.answer);
+			const picked = saved.includes(meaning);
+			const row = box.createDiv({ cls: "ob-reader-meaning-line" });
+			row.createSpan({ text: state.answer.pos, cls: "ob-reader-meaning-label" });
+			const buttons = row.createDiv({ cls: "ob-reader-meaning-buttons" });
+			const button = buttons.createEl("button", {
+				text: TEXTS.askAiAnswer(state.answer.meaning, picked),
+				cls: ["ob-reader-meaning-button", "ob-reader-ask-answer"],
+			});
+			if (picked) button.addClass("is-picked");
+			setTooltip(button, TEXTS.askAiAnswerHelp, { delay: 600 });
+			button.onClickEvent(() => this.plugin.pickMeaning(clicked, meaning));
+			return meaning;
+		}
+
+		const asking = state?.kind === "asking";
+		const button = box.createEl("button", {
+			text: asking ? TEXTS.askAiAsking : TEXTS.askAi,
+			cls: "ob-reader-ask-button",
+		});
+		if (!this.plugin.askAiReady()) {
+			// Grey, but not "disabled" (禁用): a disabled button can't show its tooltip or say
+			// how to set it up when you click it.
+			button.addClass("is-not-set-up");
+			button.setAttr("aria-disabled", "true");
+			setTooltip(button, TEXTS.askAiNeedsSetUp);
+			button.onClickEvent(() => this.plugin.showAskAiSetUpHelp());
+		} else if (asking) {
+			button.disabled = true;
+		} else {
+			setTooltip(button, TEXTS.askAiHelp, { delay: 600 });
+			// It runs only now, when you click (spec §6).
+			button.onClickEvent(() => void this.ask(clicked));
+		}
+		if (state?.kind === "problem") {
+			box.createDiv({ text: TEXTS.askAiProblem(state.problem), cls: "ob-reader-ask-problem" });
+		}
+		return null;
+	}
+
+	// Ask, show "Asking…", then the answer or the problem. You may click another Word while it
+	// waits: the answer is kept for its Word + sentence, and the card only redraws if it still
+	// shows that one.
+	private async ask(clicked: ClickedWord): Promise<void> {
+		const key = askKey(clicked);
+		this.asked.set(key, { kind: "asking" });
+		this.draw();
+		const result = await this.plugin.askAi(clicked.word, clicked.sentence);
+		this.asked.delete(key); // put back at the end, as the newest
+		this.asked.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
+		// Forget the oldest when more than 50 are kept.
+		for (const old of this.asked.keys()) {
+			if (this.asked.size <= KEPT_ANSWERS) break;
+			this.asked.delete(old);
+		}
+		if (this.clicked && askKey(this.clicked) === key) this.draw();
 	}
 
 	// --- A Word form (step 11, spec §5.2) ---
@@ -405,4 +495,10 @@ export class WordCardView extends ItemView {
 			input.focus();
 		}
 	}
+}
+
+// One Word in one sentence: the same Word in another sentence may need another meaning, so it's
+// asked about again ("run" in "They run a shop" and in "I run every day").
+function askKey(clicked: ClickedWord): string {
+	return `${clicked.word}\n${clicked.sentence}`;
 }

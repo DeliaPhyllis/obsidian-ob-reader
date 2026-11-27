@@ -7,6 +7,7 @@ import type { NewShare } from "./count-bar";
 import type { ExamTag } from "./dictionary";
 import type { FormKind } from "./word-forms";
 import type { LogProblem } from "./reading-log";
+import type { AskProblem } from "./ask-ai";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -161,6 +162,63 @@ export const TEXTS = {
 	removeSentence: "Delete this sentence",
 	sentenceFrom: (path: string) => `From ${path}`, // the whole path, when you hold the mouse over the Text's name
 	sentenceDeletedMessage: (word: string) => `Sentence deleted from "${word}".`,
+
+	// Step 16: ✨ Ask AI (spec §6, §12)
+	askAi: "✨ Ask AI",
+	askAiHelp: "Ask the AI for the one meaning that fits this sentence",
+	askAiAsking: "✨ Asking…",
+	askAiNeedsSetUp: "Needs set-up: Settings → Ob Reader",
+	// The message when you click the grey ✨ button.
+	askAiSetUpHelp:
+		'✨ Ask AI needs set-up: in Settings → Ob Reader, fill in the API address, your API key and the model name. Don\'t want it? Turn off "Show Ask AI" there to hide the button.',
+	// The AI's answer, as one button: "✨ 经营", or "✨ 经营 ✓" once it's saved.
+	askAiAnswer: (meaning: string, picked: boolean) => (picked ? `✨ ${meaning} ✓` : `✨ ${meaning}`),
+	askAiAnswerHelp: "The AI's meaning for this sentence. Click to save it (click again to remove it)",
+	// Why asking didn't work: short, and what to do about it.
+	askAiProblem: (problem: AskProblem): string => {
+		switch (problem.kind) {
+			case "not-set-up":
+				return "Ask AI isn't set up: fill in the API address, the API key and the model name in Settings → Ob Reader.";
+			case "no-connection":
+				return `Couldn't reach ${problem.host}. Check your internet connection and the API address.`;
+			case "too-slow":
+				return "The AI company didn't answer within 30 seconds. Try again later.";
+			case "wrong-key":
+				return `The AI company didn't accept your API key (${problem.status}). Check the key in Settings → Ob Reader.`;
+			case "no-balance":
+				return "Your account at the AI company has no money left (402). Top it up on the company's website.";
+			case "not-found":
+				return `The API address or the model name looks wrong (404${problem.detail === "" ? "" : `: ${problem.detail}`}).`;
+			case "refused":
+				return `The AI company refused the request (${problem.status}${problem.detail === "" ? "" : `: ${problem.detail}`}). Check the model name.`;
+			case "too-many":
+				return "Too many requests just now (429). Wait a moment, then try again.";
+			case "server":
+				return `The AI company's server has a problem (${problem.status}). Try again later.`;
+			case "strange-reply":
+				return "The AI's reply couldn't be read. Try again, or check the model name.";
+		}
+	},
+	settingsAskAi: "✨ Ask AI",
+	settingsAskAiHelp:
+		"Ask AI sends the Word and its sentence to the AI company you set here, only when you click ✨ Ask AI. Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
+	settingsShowAskAi: "Show Ask AI",
+	settingsShowAskAiHelp: "Off hides the ✨ Ask AI button on every Word card.",
+	settingsApiAddress: "API address",
+	settingsApiAddressHelp:
+		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",
+	settingsApiAddressExample: "https://api.deepseek.com",
+	settingsApiKey: "API key",
+	settingsApiKeyHelp:
+		"Click the box, type a name you choose (such as deepseek), then paste your API key. The key stays on this computer, outside your vault.",
+	settingsModel: "Model name",
+	settingsModelHelp: "Check the company's page for the current name.",
+	settingsModelExample: "deepseek-chat",
+	settingsAskAiTest: "Test",
+	settingsAskAiTestHelp: 'Asks about "run" in "They run a small shop." and shows the answer, so you know your key works.',
+	askAiTestButton: "Test",
+	askAiTesting: "Asking…",
+	askAiTestAnswer: (word: string, meaning: string) => `✓ It works: ${word} → ${meaning}`,
 
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {

@@ -5,11 +5,17 @@
 // saveData() writes that file and loadData() reads it. It's plain text (JSON),
 // so you can open it in a text editor and look.
 
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
 import { type Change, changesFrom } from "./merge";
 import { type ReadingLogData, readingLogDataFrom } from "./reading-log";
+import { type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./ask-ai";
+
+// The Meaning language (释义语言): the language Meanings are in. Chinese in v1, so Ask AI asks
+// for "Simplified Chinese". It's kept here, not in the prompt, because a later stage makes it a
+// setting (spec §6, §12, §16 stage 10).
+export const MEANING_LANGUAGE = "Simplified Chinese";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";
@@ -44,6 +50,10 @@ export interface ObReaderSettings {
 	// going on now (in case Obsidian crashes), and rows and renamed Texts that couldn't be written
 	// into Reading log.csv yet. Usually almost empty.
 	readingLog: ReadingLogData;
+	// Step 16 (spec §6, §12): ✨ Ask AI. The address, the model name, "Show Ask AI", and the NAME
+	// of the secret that holds your key ("deepseek"). The key itself is never in data.json: it's in
+	// Obsidian's secret storage, on this computer only, outside the vault.
+	askAi: AskAiSettings;
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
@@ -60,7 +70,8 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		typeof data.vocabularyWords === "number" && data.vocabularyWords >= 0 ? data.vocabularyWords : null;
 	const waitingClicks = changesFrom(data.waitingClicks);
 	const readingLog = readingLogDataFrom(data.readingLog);
-	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog };
+	const askAi = askAiSettingsFrom(data.askAi);
+	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog, askAi };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.
@@ -122,5 +133,94 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					this.plugin.refreshWordCards();
 				}),
 			);
+
+		this.displayAskAi(containerEl);
+	}
+
+	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
+	hide(): void {
+		this.plugin.refreshWordCards();
+	}
+
+	// Step 16: the ✨ Ask AI settings (spec §6, §12).
+	private displayAskAi(containerEl: HTMLElement): void {
+		const askAi = this.plugin.settings.askAi;
+		// Every change is saved at once, and the card redraws (the ✨ button may turn grey or not).
+		const changed = async () => {
+			await this.plugin.saveSettings();
+			this.plugin.refreshWordCards();
+		};
+
+		new Setting(containerEl).setName(TEXTS.settingsAskAi).setDesc(TEXTS.settingsAskAiHelp).setHeading();
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsShowAskAi)
+			.setDesc(TEXTS.settingsShowAskAiHelp)
+			.addToggle((toggle) =>
+				toggle.setValue(askAi.show).onChange(async (value) => {
+					askAi.show = value;
+					await changed();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsApiAddress)
+			.setDesc(TEXTS.settingsApiAddressHelp)
+			.addText((text) =>
+				text
+					.setPlaceholder(TEXTS.settingsApiAddressExample)
+					.setValue(askAi.apiAddress)
+					.onChange(async (value) => {
+						askAi.apiAddress = value.trim();
+						await changed();
+					}),
+			);
+
+		// The key box is Obsidian's own secret picker (SecretComponent). You pick a secret or make a
+		// new one, and type the key into Obsidian's box. Ob Reader only gets the secret's name
+		// ("deepseek") and keeps only that in data.json. It reads the key when you click ✨ Ask AI.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsApiKey)
+			.setDesc(TEXTS.settingsApiKeyHelp)
+			.addComponent((el) =>
+				new SecretComponent(this.app, el).setValue(askAi.secretName).onChange(async (name) => {
+					askAi.secretName = (name ?? "").trim();
+					await changed();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsModel)
+			.setDesc(TEXTS.settingsModelHelp)
+			.addText((text) =>
+				text
+					.setPlaceholder(TEXTS.settingsModelExample)
+					.setValue(askAi.model)
+					.onChange(async (value) => {
+						askAi.model = value.trim();
+						await changed();
+					}),
+			);
+
+		// "Test": asks about "run" in "They run a small shop." and shows the answer or the problem,
+		// under the button's description, so you know your key works before you read.
+		const test = new Setting(containerEl).setName(TEXTS.settingsAskAiTest).setDesc(TEXTS.settingsAskAiTestHelp);
+		const result = test.descEl.createDiv({ cls: "ob-reader-ask-test-result" });
+		test.addButton((button) =>
+			button.setButtonText(TEXTS.askAiTestButton).onClick(async () => {
+				button.setDisabled(true);
+				result.removeClass("is-problem", "is-ok");
+				result.setText(TEXTS.askAiTesting);
+				const answer = await this.plugin.askAi(TEST_WORD, TEST_SENTENCE);
+				button.setDisabled(false);
+				if (answer.ok) {
+					result.setText(TEXTS.askAiTestAnswer(TEST_WORD, answerMeaning(answer.answer)));
+					result.addClass("is-ok"); // green: it works (red for a problem)
+				} else {
+					result.setText(TEXTS.askAiProblem(answer.problem));
+					result.addClass("is-problem");
+				}
+			}),
+		);
 	}
 }

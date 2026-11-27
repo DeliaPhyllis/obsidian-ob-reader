@@ -17,6 +17,8 @@ import { statusSavesSentence } from "./sentence-list";
 import { ReadingLogFile } from "./reading-log-file";
 import type { LogRow, SessionSnapshot } from "./reading-session";
 import { VOCABULARY_FOLDER } from "./vocabulary-file";
+import type { AskResult } from "./ask-ai";
+import { askAi, askAiReady } from "./ask-ai-request";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -231,7 +233,25 @@ export default class ObReaderPlugin extends Plugin {
 		return this.dictionary.lookup(word);
 	}
 
-	// Redraw the Word card (after the exam labels setting changed).
+	// --- ✨ Ask AI (step 16, spec §6) ---
+	// The card and the Test button in Settings come here. ask-ai-request.ts does the asking.
+
+	// Is Ask AI set up (address, model name, and a secret that exists)? Not → the ✨ button is grey.
+	askAiReady(): boolean {
+		return askAiReady(this.app, this.settings.askAi);
+	}
+
+	// Ask for the one meaning of this Word that fits this sentence. Never throws.
+	askAi(word: string, sentence: string): Promise<AskResult> {
+		return askAi(this.app, this.settings.askAi, word, sentence);
+	}
+
+	// You clicked the grey ✨ button: say how to set it up, and that it can be hidden.
+	showAskAiSetUpHelp(): void {
+		new Notice(TEXTS.askAiSetUpHelp, this.settings.undoSeconds * 1000);
+	}
+
+	// Redraw the Word card (after the exam labels or ✨ Ask AI settings changed).
 	refreshWordCards(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.refresh();

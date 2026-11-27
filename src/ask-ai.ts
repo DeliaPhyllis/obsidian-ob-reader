@@ -1,0 +1,239 @@
+// ✨ Ask AI (step 16, spec §6): the part that can be tested without the internet.
+//
+// When you click ✨ Ask AI, Ob Reader asks an AI company (DeepSeek first) for the one meaning of a
+// Word that fits your sentence. Asking a service on the internet goes like this:
+//   1. Build a request (请求): the address (网址) to send it to, your key (密钥) to show who you
+//      are, and the question itself (the prompt, 提示词), packed as JSON.
+//   2. Send it, and wait for the reply (回复). (ask-ai-request.ts does that, with Obsidian's requestUrl.)
+//   3. Read the reply: a status number (200 = OK, 401 = wrong key …) and a body, also JSON.
+//
+// JSON is a way to write data as text: {"pos": "vt.", "meaning": "经营"} is an object (对象)
+// with two fields (字段), "pos" and "meaning". Both the request and the reply are written this way.
+//
+// Steps 1 and 3 are here. They know nothing about Obsidian or the internet, so tests can give
+// them fake replies (tests/ask-ai.test.ts, "npm test"). The key only passes through buildRequest:
+// it's never kept, written to a file, or shown.
+//
+// The request is the "chat completions" kind (OpenAI's style), which most AI companies accept.
+// So another company works by changing the three settings: address, key and model name (spec §6).
+
+import { meaningText } from "./meanings.ts";
+
+// The Ask AI settings (spec §12), as kept in data.json. Only the secret's NAME is kept here
+// ("deepseek"); the key itself is in Obsidian's secret storage, outside the vault.
+export interface AskAiSettings {
+	show: boolean; // "Show Ask AI": off hides the ✨ button on every card
+	apiAddress: string; // "https://api.deepseek.com"
+	secretName: string; // the name of the secret in Obsidian's secret storage, "deepseek"
+	model: string; // "deepseek-chat"
+}
+
+export const DEFAULT_ASK_AI: AskAiSettings = { show: true, apiAddress: "", secretName: "", model: "" };
+
+// The Word and sentence the Test button in Settings asks about (spec §12).
+export const TEST_WORD = "run";
+export const TEST_SENTENCE = "They run a small shop.";
+
+// Turn whatever is in data.json into good Ask AI settings. Missing or broken → the default.
+export function askAiSettingsFrom(saved: unknown): AskAiSettings {
+	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<Record<keyof AskAiSettings, unknown>>;
+	const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+	return {
+		show: typeof data.show === "boolean" ? data.show : true,
+		apiAddress: text(data.apiAddress),
+		secretName: text(data.secretName),
+		model: text(data.model),
+	};
+}
+
+// Is Ask AI set up? All three settings must be filled in, and the secret must exist in
+// Obsidian's secret storage. (The plugin asks Obsidian for the list of secret NAMES only.)
+// Not set up → the ✨ button is grey (spec §6).
+export function isSetUp(settings: AskAiSettings, secretNames: readonly string[]): boolean {
+	return (
+		settings.apiAddress !== "" &&
+		settings.model !== "" &&
+		settings.secretName !== "" &&
+		secretNames.includes(settings.secretName)
+	);
+}
+
+// The full address of the request. You type the company's API address; the "chat completions"
+// part is added here:
+//   https://api.deepseek.com            → https://api.deepseek.com/chat/completions
+//   https://api.openai.com/v1/          → https://api.openai.com/v1/chat/completions
+//   …/chat/completions (typed in full)  → kept as it is
+export function chatAddress(apiAddress: string): string {
+	const address = apiAddress.trim().replace(/\/+$/, "");
+	return /\/chat\/completions$/i.test(address) ? address : `${address}/chat/completions`;
+}
+
+// The built-in prompt (spec §6, the approved draft). {word}, {sentence} and the Meaning language
+// are put in. The Meaning language ("Simplified Chinese" in v1) comes from settings.ts, not from
+// here, so a later stage can make it a setting.
+export function buildPrompt(word: string, sentence: string, meaningLanguage: string): string {
+	return [
+		"You help a Chinese speaker read English.",
+		"",
+		`Word: ${word}`,
+		`Sentence: ${sentence}`,
+		"",
+		`Give the one meaning of the word that fits this sentence, in ${meaningLanguage}.`,
+		"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
+		"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
+		"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+		"",
+		'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+	].join("\n");
+}
+
+// The Word as it's written in the sentence. The card's Word is saved in small letters ("peter",
+// "us"), but the AI needs to see "Peter" (a name) or "US" (the country), so Ob Reader sends the
+// spelling from the sentence. Not found (it shouldn't happen) → the saved Word.
+//   ("peter", "Peter went home.") → "Peter"     ("john", "John's dog") → "John"
+export function wordAsWritten(word: string, sentence: string): string {
+	// ’ and ' count as the same (spec §8). Both are one character, so the places stay the same.
+	const plain = sentence.replace(/’/g, "'");
+	const escaped = word.replace(/’/g, "'").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const found = new RegExp(`(?<![\\p{L}\\p{N}'-])${escaped}(?![\\p{L}\\p{N}-])`, "iu").exec(plain);
+	return found ? sentence.slice(found.index, found.index + found[0].length) : word;
+}
+
+// What's sent: the same shape as Obsidian's RequestUrlParam (but this file doesn't need Obsidian).
+export interface AskRequest {
+	url: string;
+	method: "POST";
+	contentType: "application/json";
+	headers: Record<string, string>;
+	body: string;
+}
+
+// Build the request. The key goes into the "Authorization" header, the way these companies ask:
+// "Bearer <key>". The body holds only the model name and the prompt (the Word and its sentence).
+// Nothing else is sent: no file names, no Vocabulary (spec §6).
+// (No "temperature" or "max_tokens": some companies' models refuse them, and the reply is short anyway.)
+export function buildRequest(settings: AskAiSettings, key: string, prompt: string): AskRequest {
+	return {
+		url: chatAddress(settings.apiAddress),
+		method: "POST",
+		contentType: "application/json",
+		headers: { Authorization: `Bearer ${key}` },
+		body: JSON.stringify({
+			model: settings.model,
+			messages: [{ role: "user", content: prompt }],
+			stream: false,
+		}),
+	};
+}
+
+// The answer: one Meaning with its part of speech. "pos" is "" when the AI gave none we know.
+export interface AskAnswer {
+	pos: string; // "vt."
+	meaning: string; // "经营"
+}
+
+// Why asking didn't work. The card and the Test button turn each kind into a short message.
+export type AskProblem =
+	| { kind: "not-set-up" } // the three settings aren't filled in, or the secret is gone
+	| { kind: "no-connection"; host: string } // no internet, or the address can't be reached
+	| { kind: "too-slow" } // no reply in 30 seconds
+	| { kind: "wrong-key"; status: number } // 401, 403
+	| { kind: "no-balance" } // 402: DeepSeek's "Insufficient Balance"
+	| { kind: "not-found"; detail: string } // 404: a wrong address, or a model that doesn't exist
+	| { kind: "refused"; status: number; detail: string } // 400, 422 …: often a wrong model name
+	| { kind: "too-many" } // 429: too many requests just now
+	| { kind: "server"; status: number } // 500 and up: the company's own trouble
+	| { kind: "strange-reply" }; // a reply Ob Reader can't read
+
+export type AskResult = { ok: true; answer: AskAnswer } | { ok: false; problem: AskProblem };
+
+// The parts of speech the prompt allows, and ECDICT's short ones (a. → adj., ad. → adv.), the
+// same as the Dictionary buttons (spec §5.1), so a ✨ Meaning looks like a Dictionary one.
+const PARTS_OF_SPEECH = new Set(["n.", "vi.", "vt.", "v.", "adj.", "adv.", "prep.", "conj.", "pron.", "num.", "int.", "art."]);
+const POS_NAMES: Record<string, string> = { "a.": "adj.", "ad.": "adv." };
+
+// Read the reply: its status number and its body as text.
+export function readReply(status: number, body: string): AskResult {
+	if (status >= 200 && status < 300) {
+		const answer = answerFrom(body);
+		return answer ? { ok: true, answer } : { ok: false, problem: { kind: "strange-reply" } };
+	}
+	if (status === 401 || status === 403) return { ok: false, problem: { kind: "wrong-key", status } };
+	if (status === 402) return { ok: false, problem: { kind: "no-balance" } };
+	if (status === 404) return { ok: false, problem: { kind: "not-found", detail: errorDetail(body) } };
+	if (status === 429) return { ok: false, problem: { kind: "too-many" } };
+	if (status >= 500) return { ok: false, problem: { kind: "server", status } };
+	return { ok: false, problem: { kind: "refused", status, detail: errorDetail(body) } };
+}
+
+// The Meaning to save, the same way as a Dictionary button: "vt. 经营" (spec §5.3).
+export function answerMeaning(answer: AskAnswer): string {
+	return meaningText(answer.pos, answer.meaning);
+}
+
+// --- Helpers ---
+
+// A good reply looks like this (only the parts we use):
+//   {"choices": [{"message": {"role": "assistant", "content": "{\"pos\": \"vt.\", \"meaning\": \"经营\"}"}}]}
+// The AI's own text is in "content". It should be only the JSON we asked for, but models
+// sometimes wrap it in ```json … ``` or write a sentence around it, so we look for the first
+// {…} in it that has a "meaning".
+function answerFrom(body: string): AskAnswer | null {
+	const reply = parseJson(body);
+	const content = field(field(firstOf(field(reply, "choices")), "message"), "content");
+	if (typeof content !== "string") return null;
+
+	for (const piece of content.match(/\{[^{}]*\}/g) ?? []) {
+		const found = parseJson(piece);
+		const meaning = cleanMeaning(field(found, "meaning"));
+		if (meaning === "") continue;
+		return { pos: cleanPos(field(found, "pos")), meaning };
+	}
+	return null;
+}
+
+// "vt" → "vt.", "Adj." → "adj.", "a." → "adj.". Anything else ("phrase", "verb") → "",
+// so the Meaning is saved without a label rather than with a strange one.
+function cleanPos(value: unknown): string {
+	if (typeof value !== "string") return "";
+	let pos = value.trim().toLowerCase();
+	if (pos !== "" && !pos.endsWith(".")) pos += ".";
+	pos = POS_NAMES[pos] ?? pos;
+	return PARTS_OF_SPEECH.has(pos) ? pos : "";
+}
+
+// The Meaning without spaces around it and without an end mark ("经营。" → "经营").
+// Very long text isn't a dictionary-style meaning: it counts as a strange reply.
+const LONGEST_MEANING = 40;
+function cleanMeaning(value: unknown): string {
+	if (typeof value !== "string") return "";
+	const meaning = value.trim().replace(/[。.;；,，]+$/u, "").trim();
+	return meaning.length > LONGEST_MEANING ? "" : meaning;
+}
+
+// The company's own short explanation of an error, such as "Model Not Exist", so the message can
+// say what's wrong. Cut short, and anything that looks like a key ("sk-…") is taken out.
+function errorDetail(body: string): string {
+	const reply = parseJson(body);
+	const error = field(reply, "error");
+	const message = typeof error === "string" ? error : field(error, "message");
+	if (typeof message !== "string") return "";
+	const safe = message.replace(/\bsk-[\w-]+/g, "sk-…").replace(/\s+/g, " ").trim();
+	return safe.length > 120 ? `${safe.slice(0, 120)}…` : safe;
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return null;
+	}
+}
+
+function field(value: unknown, name: string): unknown {
+	return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[name] : undefined;
+}
+
+function firstOf(value: unknown): unknown {
+	return Array.isArray(value) ? (value as unknown[])[0] : undefined;
+}

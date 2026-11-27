@@ -411,6 +411,43 @@
 	font-style: italic;
 }
 
+/* ---- ✨ Ask AI (step 16, spec §6): under the exam labels, above the "→" line ---- */
+.ob-reader-card-ask {
+	margin: 0 0 var(--size-4-3);
+}
+.ob-reader-card button.ob-reader-ask-button {
+	height: auto;
+	padding: 2px var(--size-4-2);
+	font-size: var(--font-ui-small);
+	line-height: 1.4;
+}
+/* Not set up yet: grey, but you can still hold the mouse over it, or click it to see how to set it up. */
+.ob-reader-card button.ob-reader-ask-button.is-not-set-up {
+	opacity: 0.45;
+	cursor: help;
+}
+/* The answer: a meaning button with a thin accent edge, so you see it came from the AI. */
+.ob-reader-card button.ob-reader-ask-answer:not(.is-picked) {
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+/* "Couldn't reach api.deepseek.com …": short, small, in the theme's error color. */
+.ob-reader-ask-problem {
+	margin-top: var(--size-4-1);
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+}
+/* The Test button's answer in Settings, under its description. */
+.ob-reader-ask-test-result {
+	margin-top: var(--size-4-1);
+	color: var(--text-normal);
+}
+.ob-reader-ask-test-result.is-problem {
+	color: var(--text-error);
+}
+.ob-reader-ask-test-result.is-ok {
+	color: var(--text-success);
+}
+
 /* The six Status buttons: two rows of three, right under the phonetics.
    A thin line under them parts them from the labels and meanings. */
 .ob-reader-card-statuses {
