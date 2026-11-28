@@ -27,13 +27,31 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 
 ## Installation
 
-Ob Reader isn't in Obsidian's list of community plugins, so you put it in your vault by hand, once.
+Ob Reader isn't in Obsidian's list of community plugins. You can install it with BRAT (easier, and it brings updates) or by hand. Either way, you need the files from the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest) on GitHub.
 
-1. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins`. (`.obsidian` is hidden: in Explorer, click **View → Show → Hidden items**.)
-2. Make a folder called **`ob-reader`** there.
-3. Copy these five files into it: **`manifest.json`**, **`main.js`**, **`styles.css`**, **`dictionary.tsv`** and **`ECDICT-LICENSE.txt`**.
+### Install with BRAT (recommended)
+
+**What BRAT is:** [BRAT](https://community.obsidian.md/plugins/obsidian42-brat) is a community plugin that installs plugins straight from GitHub, plugins that aren't in Obsidian's list. It also checks for new versions and updates them for you.
+
+1. **Install BRAT:** in Obsidian, **Settings → Community plugins → Browse**, search for **BRAT**, click **Install**, then **Enable**. (If it asks, click **Turn on community plugins** first.)
+2. **Add Ob Reader:** Settings → **BRAT** → **Add beta plugin**. Paste `https://github.com/DeliaPhyllis/obsidian-ob-reader`, choose **Latest version**, keep **Enable after installing the plugin** ticked, and click **Add plugin**.
+3. **Once, by hand: add the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet.
+   1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download **`dictionary.tsv`** (about 25 MB) and **`ECDICT-LICENSE.txt`**.
+   2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins` → `ob-reader`. (`.obsidian` is hidden: in Explorer, click **View → Show → Hidden items**.)
+   3. Put both files there, next to `main.js`.
+   4. In Obsidian, **Settings → Community plugins**, switch Ob Reader off and on again (or restart Obsidian), so it loads the Dictionary.
+
+**Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your `dictionary.tsv` stays where it is. If a new version ever needs a new Dictionary, its release notes will say so.
+
+### Install by hand
+
+1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download these five files: **`manifest.json`**, **`main.js`**, **`styles.css`**, **`dictionary.tsv`** and **`ECDICT-LICENSE.txt`**.
+2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins`. (`.obsidian` is hidden: in Explorer, click **View → Show → Hidden items**.)
+3. Make a folder called **`ob-reader`** there, and put the five files into it.
 4. Start (or restart) Obsidian. Go to **Settings → Community plugins**. If it asks, click **Turn on community plugins**.
 5. Find **Ob Reader** in the list of installed plugins and switch it on.
+
+To update by hand, download the new `manifest.json`, `main.js` and `styles.css` and replace the old ones.
 
 ---
 
