@@ -25,6 +25,15 @@ export interface DictionaryEntry {
 	exchange: string; // Word forms: "p:ran/i:running/…/0:run" (used from step 11)
 }
 
+// The phonetics as the card and the Anki export show them: between slashes, "/rʌn/", the IPA
+// way dictionaries write a pronunciation in every language (your choice in build step 17).
+// No phonetics = nothing, never "//". A few ECDICT rows already have slashes or brackets at
+// the edge ("/'klæsis/", "[ˈɔ:ltmən"): those are taken off first, so it's never "//x//".
+export function phoneticShown(phonetic: string): string {
+	const bare = phonetic.replace(/^[\s/[\]]+|[\s/[\]]+$/g, "");
+	return bare === "" ? "" : `/${bare}/`;
+}
+
 export class Dictionary {
 	// The whole file, kept as one long text.
 	private text: string;

@@ -19,6 +19,7 @@ import type { LogRow, SessionSnapshot } from "./reading-session";
 import { VOCABULARY_FOLDER } from "./vocabulary-file";
 import type { AskResult } from "./ask-ai";
 import { askAi, askAiReady } from "./ask-ai-request";
+import { AnkiExportFile } from "./anki-export-file";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -44,6 +45,8 @@ export default class ObReaderPlugin extends Plugin {
 	private vocabularyFile = new VocabularyFile(this);
 	// The Reading log, _Ob Reader/Reading log.csv (step 14).
 	private readingLogFile = new ReadingLogFile(this);
+	// Export for Anki, _Ob Reader/Anki export.csv (step 17). Written only when you click the button.
+	private ankiExportFile = new AnkiExportFile(this);
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -151,6 +154,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.vocabularyFile.flush();
 		// Step 13: stop trying again for Excel, and take its messages away.
 		this.vocabularyFile.close();
+		// Step 17: stop waiting for Excel to let go of Anki export.csv.
+		this.ankiExportFile.close();
 	}
 
 	// --- The Reading log (step 14, spec §11) ---
@@ -231,6 +236,21 @@ export default class ObReaderPlugin extends Plugin {
 	// Everything the Dictionary says about a Word, for the Word card. null = not in it.
 	lookUp(word: string): DictionaryEntry | null {
 		return this.dictionary.lookup(word);
+	}
+
+	// --- Export for Anki (step 17, spec §10) ---
+
+	// The "Export for Anki" button in Settings comes here. The Words come from memory (with the
+	// clicks not saved yet), and the phonetics from the Dictionary now, so it waits for it.
+	async exportForAnki(): Promise<void> {
+		await this.dictionaryReady;
+		this.ankiExportFile.export(
+			() => {
+				const vocabulary = this.vocabularyFile.vocabulary; // read again at each try
+				return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
+			},
+			(word) => this.dictionary.lookup(word)?.phonetic ?? "",
+		);
 	}
 
 	// --- ✨ Ask AI (step 16, spec §6) ---

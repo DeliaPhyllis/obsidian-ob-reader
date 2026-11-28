@@ -135,6 +135,19 @@ export class ObReaderSettingTab extends PluginSettingTab {
 			);
 
 		this.displayAskAi(containerEl);
+
+		// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
+		new Setting(containerEl).setName(TEXTS.settingsVocabulary).setHeading();
+		new Setting(containerEl)
+			.setName(TEXTS.settingsAnkiExport)
+			.setDesc(TEXTS.settingsAnkiExportHelp)
+			.addButton((button) =>
+				button.setButtonText(TEXTS.ankiExportButton).onClick(async () => {
+					button.setDisabled(true); // one export at a time
+					await this.plugin.exportForAnki();
+					button.setDisabled(false);
+				}),
+			);
 	}
 
 	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.

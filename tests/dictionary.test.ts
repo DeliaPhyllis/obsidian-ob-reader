@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { Dictionary } from "../src/dictionary.ts";
+import { Dictionary, phoneticShown } from "../src/dictionary.ts";
 import { tokenize } from "../src/tokenizer.ts";
 import { cardMeanings } from "../src/meanings.ts";
 
@@ -30,6 +30,20 @@ function words(text: string, hasWord = (word: string) => dictionary.has(word)): 
 		.filter((token) => token.word !== null)
 		.map((token) => token.word ?? "");
 }
+
+test("phonetics are shown between slashes; none = nothing, never //", () => {
+	assert.equal(phoneticShown("rʌn"), "/rʌn/");
+	assert.equal(phoneticShown("ә'geinst"), "/ә'geinst/");
+	assert.equal(phoneticShown(""), "");
+	assert.equal(phoneticShown("  "), "");
+	// ECDICT rows that already have slashes or brackets at the edge
+	assert.equal(phoneticShown("/'klæsis/"), "/'klæsis/");
+	assert.equal(phoneticShown("/ 'krɔ:s'pɔləneit"), "/'krɔ:s'pɔləneit/");
+	assert.equal(phoneticShown("[ˈɔ:ltmən"), "/ˈɔ:ltmən/");
+	assert.equal(phoneticShown("[ ˈdʒeɪwɔːkə(r) ]"), "/ˈdʒeɪwɔːkə(r)/");
+	// A slash inside stays (it's "or" between two ways to say it)
+	assert.equal(phoneticShown("dai'estrəs/-truəl"), "/dai'estrəs/-truəl/");
+});
 
 test("the Dictionary knows its Words, and nothing else", () => {
 	assert.equal(dictionary.size, 10);

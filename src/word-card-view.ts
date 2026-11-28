@@ -25,6 +25,7 @@ import type { ClickedWord } from "./sentences";
 import { addState, renamedPath, sameSentence, textName } from "./sentence-list";
 import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "./word-forms";
 import { type AskAnswer, type AskProblem, answerMeaning } from "./ask-ai";
+import { phoneticShown } from "./dictionary";
 import { STATUSES } from "./statuses";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -137,8 +138,8 @@ export class WordCardView extends ItemView {
 		setTooltip(title, word);
 
 		// 2. The phonetics (音标), on their own line. When there are none ("well-known"),
-		//    the line stays, empty, with the same height.
-		card.createDiv({ text: entry?.phonetic ?? "", cls: "ob-reader-card-phonetic" });
+		//    the line stays, empty, with the same height. Shown between slashes: /rʌn/ (step 17).
+		card.createDiv({ text: phoneticShown(entry?.phonetic ?? ""), cls: "ob-reader-card-phonetic" });
 
 		// 3. The six Status buttons.
 		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), clicked);

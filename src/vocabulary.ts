@@ -20,7 +20,7 @@ export type SavedStatus = Exclude<Status, "new">;
 
 // How each Status is written in the file. These never change with the interface
 // language, so the file always reads the same.
-const STATUS_IN_FILE: Record<SavedStatus, string> = {
+export const STATUS_IN_FILE: Record<SavedStatus, string> = {
 	"learning-1": "Learning 1",
 	"learning-2": "Learning 2",
 	"learning-3": "Learning 3",

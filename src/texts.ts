@@ -220,6 +220,21 @@ export const TEXTS = {
 	askAiTesting: "Asking…",
 	askAiTestAnswer: (word: string, meaning: string) => `✓ It works: ${word} → ${meaning}`,
 
+	// Step 17: Export for Anki (spec §10, §12)
+	settingsVocabulary: "Vocabulary",
+	settingsAnkiExport: "Export for Anki",
+	settingsAnkiExportHelp:
+		'Writes "Anki export.csv" into your Downloads folder (into _Ob Reader if there\'s no Downloads folder), with your Learning 1, 2 and 3 words, for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
+	ankiExportButton: "Export for Anki",
+	ankiExported: (count: number, folder: string) =>
+		count === 0
+			? `No Learning words to export yet: Anki export.csv in ${folder} has no cards.`
+			: `Exported ${count === 1 ? "1 word" : `${count} words`} to Anki export.csv in ${folder}.`,
+	ankiShowFile: "Show file",
+	ankiShowFileFailed: (fullPath: string) => `Ob Reader couldn't open the folder. The file is here: ${fullPath}`,
+	ankiExportCloseExcel: "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.",
+	ankiExportFailed: "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.",
+
 	// Step 6: the Vocabulary file (spec §9)
 	vocabularyProblem: (problem: ReadProblem) => {
 		const file = "English Vocabulary.csv";
