@@ -18,7 +18,8 @@ export interface FoliateDataDetail {
 
 // A book, as makeBook gives it.
 export interface FoliateBook {
-	sections: unknown[];
+	// linear: "no" = not in the reading order (the EPUB's spine), which next/prev skip.
+	sections: { linear?: string }[];
 	metadata?: { title?: unknown; language?: string | string[] };
 	rendition?: { layout?: string; spread?: string };
 	// EPUB only: where the "load" and "data" messages come from.
@@ -27,18 +28,64 @@ export interface FoliateBook {
 }
 
 // The part that draws the pages: <foliate-paginator> for books, <foliate-fxl> for comics.
+// Its attribute "flow" is "paginated" (turning pages) or "scrolled" (paginator.js).
+// It sends "relocate" with FoliateRendererRelocateDetail (the reason for the move).
 export interface FoliateRenderer extends HTMLElement {
 	// Books only: CSS put into every page (section) of the book.
 	setStyles?(styles: string | [string, string]): void;
+	next(): Promise<void>;
+	prev(): Promise<void>;
+	// On the first page of the first section / the last page of the last one (paginator.js).
+	// While scrolling, these are only "near" the top or bottom; foliate.ts adds the exact check.
+	readonly atStart: boolean;
+	readonly atEnd: boolean;
+	// Books only (paginator.js): scrolling? And where the section is, in pixels.
+	readonly scrolled?: boolean;
+	readonly start?: number; // how far down the section the screen starts
+	readonly end?: number; // … and ends
+	readonly viewSize?: number; // the height (scrolling) of the whole section
+}
+
+// The renderer's "relocate": why the place changed. "page" (next/prev, turning pages),
+// "scroll" (you scrolled), null (next/prev while scrolling), "snap" (a touch swipe),
+// "navigation" (a jump, or the opening), "anchor" (a new layout), "selection".
+export interface FoliateRendererRelocateDetail {
+	reason?: string | null;
+}
+
+// The view's "relocate" (also kept in view.lastLocation).
+export interface FoliateLocation {
+	fraction?: number; // how far into the whole book (0–1)
+	tocItem?: { label?: unknown } | null; // the contents list entry you're in
+	cfi?: string;
+}
+
+// The view's "load": one section (a page of the book) loaded into its iframe.
+export interface FoliatePageDetail {
+	doc: Document;
+	index: number;
+}
+// The view's "link" (a place in the book) and "external-link" (a web address). Both can be
+// cancelled with preventDefault(); then foliate doesn't follow the link.
+export interface FoliateLinkDetail {
+	href: string;
+}
+export interface FoliateExternalLinkDetail {
+	href_: string; // the address as the book wrote it
 }
 
 // The <foliate-view> element.
 export interface FoliateView extends HTMLElement {
 	book?: FoliateBook;
 	renderer?: FoliateRenderer;
+	lastLocation?: FoliateLocation | null;
 	open(book: FoliateBook): Promise<void>;
 	init(options: { lastLocation?: unknown; showTextStart?: boolean }): Promise<void>;
 	close(): void;
+	next(): Promise<void>;
+	prev(): Promise<void>;
+	goTo(target: unknown): Promise<unknown>;
+	goToFraction(fraction: number): Promise<void>;
 }
 
 // Opens a book file. Throws when the file is empty, isn't a zip, or is a broken book.

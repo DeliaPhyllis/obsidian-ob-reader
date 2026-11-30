@@ -30,6 +30,20 @@ export const WORDS_PER_PAGE: Record<PageSize, number | null> = {
 export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 20, 30];
 const DEFAULT_UNDO_SECONDS = 5;
 
+// Stage 2a (spec §6, §13): how every book looks in Plain view. One look for all books.
+// Step 2 has the first setting, Move; Font size, Line spacing and Pages come in step 5.
+// Move: "turn" = Turn pages (foliate's flow "paginated"), "scroll" = Scroll ("scrolled").
+export type BookMove = "turn" | "scroll";
+export interface BookSettings {
+	move: BookMove;
+}
+
+function bookSettingsFrom(saved: unknown): BookSettings {
+	const data = (saved ?? {}) as Partial<BookSettings>;
+	const move: BookMove = data.move === "scroll" ? "scroll" : "turn";
+	return { move };
+}
+
 // Everything in data.json.
 export interface ObReaderSettings {
 	pageSize: PageSize;
@@ -54,6 +68,8 @@ export interface ObReaderSettings {
 	// of the secret that holds your key ("deepseek"). The key itself is never in data.json: it's in
 	// Obsidian's secret storage, on this computer only, outside the vault.
 	askAi: AskAiSettings;
+	// Stage 2a: Settings → Books (Plain view).
+	books: BookSettings;
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
@@ -71,7 +87,8 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const waitingClicks = changesFrom(data.waitingClicks);
 	const readingLog = readingLogDataFrom(data.readingLog);
 	const askAi = askAiSettingsFrom(data.askAi);
-	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog, askAi };
+	const books = bookSettingsFrom(data.books);
+	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog, askAi, books };
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.
@@ -134,6 +151,8 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				}),
 			);
 
+		this.displayBooks(containerEl);
+
 		this.displayAskAi(containerEl);
 
 		// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
@@ -153,6 +172,27 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
 	hide(): void {
 		this.plugin.refreshWordCards();
+	}
+
+	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). Open books change at once.
+	private displayBooks(containerEl: HTMLElement): void {
+		const books = this.plugin.settings.books;
+		new Setting(containerEl).setName(TEXTS.settingsBooks).setDesc(TEXTS.settingsBooksHelp).setHeading();
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsMove)
+			.setDesc(TEXTS.settingsMoveHelp)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("turn", TEXTS.moveTurnPages)
+					.addOption("scroll", TEXTS.moveScroll)
+					.setValue(books.move)
+					.onChange(async (value) => {
+						books.move = value === "scroll" ? "scroll" : "turn";
+						await this.plugin.saveSettings();
+						this.plugin.applyBookSettings();
+					}),
+			);
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).

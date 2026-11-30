@@ -526,10 +526,14 @@
 	padding: 0;
 	overflow: hidden;
 	background-color: var(--background-primary);
+	/* The book on top, taking all the room; the Progress line under it (step 2). */
+	display: flex;
+	flex-direction: column;
 }
 .ob-reader-plain-book {
 	width: 100%;
-	height: 100%;
+	flex: 1 1 auto;
+	min-height: 0;
 }
 /* foliate-js's own element (a custom element, made by foliate-js). */
 .ob-reader-plain-book foliate-view {
@@ -543,4 +547,56 @@
 	margin: var(--size-4-12) auto;
 	padding: 0 var(--size-4-4);
 	color: var(--text-muted);
+}
+/* Step 2 (spec §4): the line under the book. ← on the left, → on the right (the Reader's own
+   buttons, .ob-reader-page-button), the Progress line in the middle.
+   Empty room under it, about the height of Obsidian's status bar (26px): with the right
+   sidebar closed, the floating status bar covers the tab's bottom-right corner, where → is. */
+.ob-reader-plain-line {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-4);
+	padding: var(--size-4-1) var(--size-4-3) calc(var(--size-4-1) + 26px);
+}
+.ob-reader-plain-line .ob-reader-page-button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.ob-reader-plain-progress {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+/* "Chapter III. A Caucus-Race · 31%": one line; a long chapter name ends in "…". */
+.ob-reader-plain-progress-words {
+	text-align: center;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-height: 1.5em;
+}
+/* The bar: a taller strip you can click, with the thin bar in it. */
+.ob-reader-plain-progress-bar {
+	padding: 5px 0;
+	cursor: pointer;
+	touch-action: none;
+}
+.ob-reader-plain-progress-track {
+	height: 4px;
+	border-radius: 2px;
+	background-color: var(--background-modifier-border);
+	overflow: hidden;
+}
+.ob-reader-plain-progress-fill {
+	height: 100%;
+	width: var(--ob-reader-progress, 0%);
+	background-color: var(--text-faint);
+}
+.ob-reader-plain-progress-bar:hover .ob-reader-plain-progress-fill {
+	background-color: var(--interactive-accent);
 }

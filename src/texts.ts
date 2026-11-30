@@ -319,4 +319,20 @@ export const TEXTS = {
 						: problem.message;
 		return `Ob Reader couldn't open this book: ${reason}`;
 	},
+
+	// Stage 2a, step 2: moving through a book (spec §4, §13). ← and → use previousPage / nextPage.
+	// The Progress line: "Chapter III. A Caucus-Race · 31%", or "31%" before the first chapter.
+	progressLine: (chapter: string | null, percent: number) => (chapter ? `${chapter} · ${percent}%` : `${percent}%`),
+	progressBarHelp: "Click or drag to go to another place in the book",
+	bookMoveFailed: (problem: BookProblem) =>
+		problem.kind === "time-limit"
+			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
+			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
+	settingsBooks: "Books",
+	settingsBooksHelp: "How every book looks in Plain view (EPUB files).",
+	settingsMove: "Move",
+	settingsMoveHelp:
+		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
+	moveTurnPages: "Turn pages",
+	moveScroll: "Scroll",
 };

@@ -3,10 +3,20 @@
 // (vendoring, 拷贝进插件). The rest of Ob Reader only uses what this file offers, so a later
 // update of foliate-js touches this one file.
 
-import { type FoliateBook, type FoliateDataDetail, type FoliateLoadDetail, type FoliateView, makeBook } from "./vendor/foliate-js/view.js";
+import {
+	type FoliateBook,
+	type FoliateDataDetail,
+	type FoliateExternalLinkDetail,
+	type FoliateLinkDetail,
+	type FoliateLoadDetail,
+	type FoliatePageDetail,
+	type FoliateRendererRelocateDetail,
+	type FoliateView,
+	makeBook,
+} from "./vendor/foliate-js/view.js";
 
-// If opening a book takes longer than this, something is stuck (research 05 §8: foliate waits
-// forever for a page that never loads), and Plain view says so instead of a white page.
+// If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
+// foliate waits forever for a page that never loads), and Plain view says so.
 const TIME_LIMIT_SECONDS = 10;
 
 // Why a book couldn't be opened. texts.ts turns it into words.
@@ -31,14 +41,41 @@ export function problemOf(error: unknown): BookProblem {
 	return { kind: "other", message: error instanceof Error ? error.message : String(error) };
 }
 
+// A real move (spec §1 "Words"): something YOU did. "turn": a page turn or a scroll (button, key,
+// wheel, scroll bar). "jump": a move that skips text (the Progress line's bar, a link).
+// foliate moving by itself (the first place on opening, a new layout after a resize) is none.
+// Steps 3 and 12 (the Bookmark, the Reading log) use this.
+export type BookMove = "turn" | "jump";
+
+// Where the book is now, sent after every move (foliate's "relocate").
+export interface BookPlace {
+	fraction: number; // how far into the whole book (0–1), weighted by each section's size
+	chapter: unknown; // the name of the chapter you're in (the contents list), if any
+	atStart: boolean; // on the very first page (the top of the first section, while scrolling)
+	atEnd: boolean; // on the very last page (the bottom of the last section)
+	move: BookMove | null; // the real move that brought it here, or null
+}
+
+// What Plain view gives a book when it opens it.
+export interface BookOptions {
+	css: string; // our look for the book (book-css.ts)
+	scrolled: boolean; // Move: Scroll (true) or Turn pages (false)
+	onPlace(place: BookPlace): void; // after every move
+	onMoveFailed(error: unknown): void; // a link that couldn't be followed (the time limit)
+	// What happens inside a page of the book. Each page is its own document, in an iframe,
+	// so these never reach Obsidian by themselves.
+	onPageKey(event: KeyboardEvent): void;
+	onPageWheel(event: WheelEvent): void;
+	onPagePointerDown(event: PointerEvent): void;
+}
+
 // Open a book file (its bytes, read by Obsidian) inside "parent", on its first page.
-// "css" is our look for the book (book-css.ts), put in before the first page shows, so the
-// page never flashes white in a dark theme.
-export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName: string, css: string): Promise<OpenBook> {
+// options.css is put in before the first page shows, so the page never flashes white in a dark theme.
+export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName: string, options: BookOptions): Promise<OpenBook> {
 	if (data.byteLength === 0) throw new BookOpenError({ kind: "empty" });
-	const book = new OpenBook(parent);
+	const book = new OpenBook(parent, options);
 	try {
-		await withTimeLimit(book.start(data, fileName, css));
+		await withTimeLimit(book.start(data, fileName));
 	} catch (error) {
 		book.close(); // also stops the opening if it's still going on (time limit)
 		throw error;
@@ -46,24 +83,53 @@ export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName:
 	return book;
 }
 
+// One of our listeners on a page of the book, kept so it can be removed again.
+interface PageListener {
+	doc: Document;
+	type: string;
+	listener: EventListener;
+}
+
 // One open book, in one tab.
 export class OpenBook {
 	// The <foliate-view> element: foliate's whole book, pages and all.
 	private readonly view: FoliateView;
+	private readonly options: BookOptions;
 	private book: FoliateBook | null = null;
 	private closed = false;
+	// Our listeners on the pages foliate has loaded (spec §14.4: removed when the book closes).
+	private pageListeners: PageListener[] = [];
+	// How many turns and jumps of ours are going on now: a "relocate" meanwhile is a real move.
+	private turns = 0;
+	private jumps = 0;
 
-	constructor(parent: HTMLElement) {
+	constructor(parent: HTMLElement, options: BookOptions) {
+		this.options = options;
 		// A "custom element" (自定义元素): an HTML tag that foliate-js made itself, in
 		// Obsidian's main window (that's where view.js taught the browser the tag).
 		this.view = document.createElement("foliate-view") as FoliateView;
+		// A section (a page of the book) loaded into its iframe: listen to it.
+		this.view.addEventListener("load", (event) =>
+			this.listenToPage((event as CustomEvent<FoliatePageDetail>).detail.doc),
+		);
+		// A link to another place in the book: our own jump, with the time limit (spec §4.4, §17).
+		this.view.addEventListener("link", (event) => {
+			event.preventDefault();
+			const { href } = (event as CustomEvent<FoliateLinkDetail>).detail;
+			this.jump(() => this.view.goTo(href)).catch((error) => this.options.onMoveFailed(error));
+		});
+		// A web link: it opens in your web browser, never inside the book (spec §4.4).
+		this.view.addEventListener("external-link", (event) => {
+			event.preventDefault();
+			openWebLink((event as CustomEvent<FoliateExternalLinkDetail>).detail.href_);
+		});
 		parent.append(this.view);
 	}
 
 	// The steps of opening (openBook waits for them, with the time limit).
 	// After each wait, it checks whether the book was closed meanwhile (the tab was closed, or
 	// the time limit ran out), and then stops.
-	async start(data: ArrayBuffer, fileName: string, css: string): Promise<void> {
+	async start(data: ArrayBuffer, fileName: string): Promise<void> {
 		// foliate's checks care about capitals (".CBZ" isn't ".cbz"), so it gets a lower-case name.
 		const lowerName = fileName.toLowerCase();
 		let book: FoliateBook;
@@ -76,9 +142,16 @@ export class OpenBook {
 		this.book = book;
 		if (this.closed) return this.stop();
 		blockBookScripts(book);
+		readFromTheCover(book);
 		await this.view.open(book);
 		if (this.closed) return this.stop();
-		this.setStyles(css);
+		// The renderer exists now. Its "relocate" says why the place changed. foliate's own
+		// listener (in view.js) was added first, so view.lastLocation is already the new place.
+		this.view.renderer?.addEventListener("relocate", (event) =>
+			this.options.onPlace(this.place((event as CustomEvent<FoliateRendererRelocateDetail>).detail.reason)),
+		);
+		this.setScrolled(this.options.scrolled);
+		this.setStyles(this.options.css);
 		// No place given: foliate starts at the very first page (the cover, if there is one).
 		await this.view.init({});
 		if (this.closed) return this.stop();
@@ -89,6 +162,109 @@ export class OpenBook {
 		this.view.renderer?.setStyles?.(css);
 	}
 
+	// Move: Scroll (true) or Turn pages (false). foliate keeps the place (spec §6).
+	setScrolled(scrolled: boolean): void {
+		this.view.renderer?.setAttribute("flow", scrolled ? "scrolled" : "paginated");
+	}
+
+	get scrolled(): boolean {
+		return this.view.renderer?.scrolled === true;
+	}
+
+	// The next page (turning pages), one screen down (scrolling), or the next section at the end
+	// of one. At the very end it does nothing (foliate's own).
+	next(): Promise<void> {
+		return this.turn(() => this.view.next());
+	}
+
+	prev(): Promise<void> {
+		return this.turn(() => this.view.prev());
+	}
+
+	// A jump to a place in the whole book (0–1): the Progress line's bar.
+	goToFraction(fraction: number): Promise<void> {
+		return this.jump(() => this.view.goToFraction(fraction));
+	}
+
+	// While scrolling: is the screen at the top / the bottom of the section?
+	// (The same checks as foliate's own next() and prev() in paginator.js.)
+	sectionEdges(): { top: boolean; bottom: boolean } {
+		const renderer = this.view.renderer;
+		try {
+			const start = renderer?.start ?? 0;
+			const end = renderer?.end ?? 0;
+			const viewSize = renderer?.viewSize ?? 0;
+			return { top: start < 1, bottom: viewSize - end <= 2 };
+		} catch {
+			return { top: false, bottom: false }; // no section shown yet
+		}
+	}
+
+	private async turn(go: () => Promise<void>): Promise<void> {
+		this.turns++;
+		try {
+			await go();
+		} finally {
+			this.turns--;
+		}
+	}
+
+	private async jump(go: () => Promise<unknown>): Promise<void> {
+		this.jumps++;
+		try {
+			await withTimeLimit(go());
+		} finally {
+			this.jumps--;
+		}
+	}
+
+	// The place now, after a "relocate" with this reason.
+	private place(reason: string | null | undefined): BookPlace {
+		const location = this.view.lastLocation;
+		const renderer = this.view.renderer;
+		let atStart = false;
+		let atEnd = false;
+		try {
+			const scrolled = this.scrolled;
+			const edges = this.sectionEdges();
+			atStart = (renderer?.atStart ?? false) && (!scrolled || edges.top);
+			atEnd = (renderer?.atEnd ?? false) && (!scrolled || edges.bottom);
+		} catch {
+			// no section shown yet
+		}
+		// Which real move? A new layout ("anchor") never is. Our own turns and jumps are.
+		// "page", "scroll" and "snap" come from you too: the scroll bar, a touch swipe,
+		// foliate turning while you select text.
+		let move: BookMove | null = null;
+		if (reason !== "anchor") {
+			if (this.jumps > 0) move = "jump";
+			else if (this.turns > 0 || reason === "page" || reason === "scroll" || reason === "snap") move = "turn";
+		}
+		return {
+			fraction: typeof location?.fraction === "number" ? location.fraction : 0,
+			chapter: location?.tocItem?.label,
+			atStart,
+			atEnd,
+			move,
+		};
+	}
+
+	// Our listeners on one page of the book (one section, in its own iframe and document).
+	// foliate can have more than one page loaded, so every page gets them (the prototype's lesson).
+	private listenToPage(doc: Document): void {
+		if (this.closed) return;
+		// Forget pages foliate has already let go of (their iframe is gone, and their listeners with it).
+		this.pageListeners = this.pageListeners.filter((entry) => entry.doc.defaultView !== null);
+		const add = (type: string, listener: EventListener, options?: AddEventListenerOptions) => {
+			doc.addEventListener(type, listener, options);
+			this.pageListeners.push({ doc, type, listener });
+		};
+		add("keydown", (event) => this.options.onPageKey(event as KeyboardEvent));
+		// "passive: false": the wheel listener may stop the browser's own scrolling.
+		add("wheel", (event) => this.options.onPageWheel(event as WheelEvent), { passive: false });
+		add("pointerdown", (event) => this.options.onPagePointerDown(event as PointerEvent));
+	}
+
 	// Close the book (spec §14.4). Safe to call more than once.
 	close(): void {
 		this.closed = true;
@@ -96,14 +272,17 @@ export class OpenBook {
 	}
 
 	// The cleaning up itself.
-	// 1. foliate's close(), inside a "try", because it can fail half-way. It stops foliate's
+	// 1. Our listeners on the book's pages are removed (spec §14.4).
+	// 2. foliate's close(), inside a "try", because it can fail half-way. It stops foliate's
 	//    watchers: the ResizeObserver (尺寸监视器) on each page, and the light/dark watcher.
 	//    One ResizeObserver can't be stopped from outside (foliate stops the wrong one), but
 	//    after close() it has no page left to lay out, so it does nothing.
-	// 2. book.destroy(): gives back the memory of the book's pictures and pages
+	// 3. book.destroy(): gives back the memory of the book's pictures and pages
 	//    (close() alone keeps them).
-	// 3. The <foliate-view> element leaves the page.
+	// 4. The <foliate-view> element leaves the page.
 	private stop(): void {
+		for (const { doc, type, listener } of this.pageListeners) doc.removeEventListener(type, listener);
+		this.pageListeners = [];
 		try {
 			this.view.close();
 		} catch (error) {
@@ -117,6 +296,26 @@ export class OpenBook {
 		this.book = null;
 		this.view.remove();
 	}
+}
+
+// A book opens on its very first page, the cover (spec §2), and ← reaches it.
+// Many EPUBs mark the cover "not in the reading order" (linear="no"), and foliate skips such
+// pages when it opens a book and turns pages. So the pages BEFORE the first page in the reading
+// order (the cover, a title page) count as normal pages. Such pages later in the book (a
+// contents page, notes at the end) stay as the book marks them.
+function readFromTheCover(book: FoliateBook): void {
+	for (const section of book.sections) {
+		if (section.linear !== "no") return;
+		section.linear = "yes";
+	}
+}
+
+// A web link in a book opens in your web browser (Obsidian sends window.open there), but only
+// for web pages and e-mail addresses. Other kinds of addresses (file:, obsidian:, …) do nothing:
+// a book shouldn't open your files or run Obsidian commands.
+function openWebLink(href: string): void {
+	const address = href.trim();
+	if (/^(https?|mailto):/i.test(address)) window.open(address, "_blank");
 }
 
 // Wait for a promise, but give up after TIME_LIMIT_SECONDS.

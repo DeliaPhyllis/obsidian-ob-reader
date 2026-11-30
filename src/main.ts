@@ -93,8 +93,8 @@ export default class ObReaderPlugin extends Plugin {
 		//    The same for our second view, the Word card in the right sidebar (step 5).
 		this.registerView(VIEW_TYPE_WORD_CARD, (leaf) => new WordCardView(leaf, this));
 
-		//    Stage 2a: Plain view, for book files (spec §2).
-		this.registerView(VIEW_TYPE_PLAIN, (leaf) => new PlainView(leaf));
+		//    Stage 2a: Plain view, for book files (spec §2). It gets the plugin for the Books settings.
+		this.registerView(VIEW_TYPE_PLAIN, (leaf) => new PlainView(leaf, this));
 
 		// 2. Teach Obsidian our file types: every .txt file opens in the Reader (until step 6
 		//    of stage 2a), and every .epub file in Plain view.
@@ -549,6 +549,13 @@ export default class ObReaderPlugin extends Plugin {
 	redrawReaders(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
 			if (leaf.view instanceof ReaderView) void leaf.view.redraw();
+		});
+	}
+
+	// Stage 2a: every open book in Plain view takes the Books settings again (after a change).
+	applyBookSettings(): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) leaf.view.applyBookSettings();
 		});
 	}
 

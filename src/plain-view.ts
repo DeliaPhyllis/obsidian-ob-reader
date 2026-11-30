@@ -1,10 +1,14 @@
 // Plain view (纯阅读视图): a book file shown just for reading, with foliate-js's book look
-// (spec §1–§3). Its own kind of view (视图类型), next to the Reader.
-// In step 1 it opens an EPUB on its first page. Moving through the book comes in step 2.
+// (spec §1–§4). Its own kind of view (视图类型), next to the Reader.
+// Step 1: an EPUB opens on its first page. Step 2: moving through it (← →, the keys, the wheel,
+// the Progress line's bar, links) and Settings → Books → Move.
 
-import { FileView, TFile, WorkspaceLeaf } from "obsidian";
-import { type OpenBook, openBook, problemOf } from "./foliate";
+import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
+import type ObReaderPlugin from "./main";
+import { type BookPlace, type OpenBook, openBook, problemOf } from "./foliate";
 import { bookCss } from "./book-css";
+import { WheelRolls } from "./plain-moving";
+import { ProgressLine } from "./progress-line";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -15,17 +19,41 @@ export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 // and .cbz comes in step 9.)
 export const PLAIN_VIEW_EXTENSIONS = ["epub"];
 
+// The keys that move through a book (spec §4.1), with no Ctrl, Alt or Shift.
+const KEY_MOVES: Record<string, "next" | "prev"> = {
+	ArrowRight: "next",
+	PageDown: "next",
+	ArrowLeft: "prev",
+	PageUp: "prev",
+};
+
 export class PlainView extends FileView {
+	private readonly plugin: ObReaderPlugin;
 	// The book on screen. null = none (still opening, or it couldn't be opened).
 	private book: OpenBook | null = null;
 	// Counts each opening. When a tab closes or another file comes while a book is still
 	// opening, the number changes, and the old opening knows it's not wanted any more.
 	private opening = 0;
+	// The wheel's rolls in this tab (plain-moving.ts).
+	private readonly wheel = new WheelRolls();
 
-	constructor(leaf: WorkspaceLeaf) {
+	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
+		this.plugin = plugin;
 		// A normal tab in the middle, with Back/Forward history.
 		this.navigation = true;
+		// The keys (spec §4.1). A "scope" (按键范围) is Obsidian's list of keys for the tab in
+		// front: while this tab is in front, ← → Page Up Page Down come here first. Other keys go on
+		// to Obsidian (this.app.scope), so its own shortcuts still work.
+		this.scope = new Scope(this.app.scope);
+		for (const [key, direction] of Object.entries(KEY_MOVES)) {
+			this.scope.register([], key, () => {
+				// Typing in a box (Obsidian's own, somewhere in this tab): the key is for the box.
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				this.move(direction);
+				return false; // handled: the browser doesn't do its own thing with the key
+			});
+		}
 	}
 
 	getViewType(): string {
@@ -61,11 +89,29 @@ export class PlainView extends FileView {
 		const opening = ++this.opening;
 		this.contentEl.empty();
 		const bookEl = this.contentEl.createDiv({ cls: "ob-reader-plain-book" });
+		// The wheel on the empty strip beside the page (outside the book's pages, in Obsidian's
+		// own page). "passive: false": it may stop the browser's own scrolling.
+		bookEl.addEventListener("wheel", (event) => this.onWheel(event), { passive: false });
+		const line = new ProgressLine(this.contentEl, {
+			prev: () => this.move("prev"),
+			next: () => this.move("next"),
+			jump: (fraction) => this.jump(fraction),
+		});
 		try {
 			// Obsidian hands a plugin the whole file, so the whole book is in memory while it's open.
 			const data = await this.app.vault.readBinary(file);
 			if (opening !== this.opening) return;
-			const book = await openBook(bookEl, data, file.name, this.css());
+			const book = await openBook(bookEl, data, file.name, {
+				css: this.css(),
+				scrolled: this.plugin.settings.books.move === "scroll",
+				onPlace: (place: BookPlace) => line.show(place),
+				onMoveFailed: (error) => this.moveFailed(error),
+				// Inside the book's pages (spec §4.1, §14.4).
+				onPageKey: (event) => this.onPageKey(event),
+				onPageWheel: (event) => this.onWheel(event),
+				// A click on the page makes this the tab in front, so the keys come here.
+				onPagePointerDown: () => this.app.workspace.setActiveLeaf(this.leaf, { focus: false }),
+			});
 			if (opening !== this.opening) {
 				book.close();
 				return;
@@ -86,10 +132,78 @@ export class PlainView extends FileView {
 		await super.onUnloadFile(file);
 	}
 
+	// Settings → Books changed (main.ts).
+	applyBookSettings(): void {
+		this.book?.setScrolled(this.plugin.settings.books.move === "scroll");
+	}
+
 	private closeBook(): void {
 		this.opening++; // an opening still going on isn't wanted any more
 		this.book?.close();
 		this.book = null;
+	}
+
+	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.
+	private move(direction: "next" | "prev"): void {
+		const book = this.book;
+		if (!book) return;
+		const moving = direction === "next" ? book.next() : book.prev();
+		moving.catch((error) => this.moveFailed(error));
+	}
+
+	// The Progress line's bar: a jump to a place in the whole book.
+	private jump(fraction: number): void {
+		this.book?.goToFraction(fraction).catch((error) => this.moveFailed(error));
+	}
+
+	private moveFailed(error: unknown): void {
+		console.error("Ob Reader couldn't move in the book", error);
+		new Notice(TEXTS.bookMoveFailed(problemOf(error)));
+	}
+
+	// A key pressed inside the book's page (after you clicked on it). A page of the book is its
+	// own document, so Obsidian never sees this key. Ob Reader's keys move the book here; every
+	// other key is passed on to Obsidian, so its shortcuts (Ctrl+P, Ctrl+W, …) still work.
+	private onPageKey(event: KeyboardEvent): void {
+		if (isTypingIn(event.target)) return;
+		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+		const direction = plain ? KEY_MOVES[event.key] : undefined;
+		if (direction) {
+			event.preventDefault();
+			this.move(direction);
+			return;
+		}
+		const passedOn = new KeyboardEvent("keydown", {
+			key: event.key,
+			code: event.code,
+			ctrlKey: event.ctrlKey,
+			altKey: event.altKey,
+			shiftKey: event.shiftKey,
+			metaKey: event.metaKey,
+			repeat: event.repeat,
+			bubbles: true,
+			cancelable: true,
+		});
+		this.contentEl.dispatchEvent(passedOn);
+		// Obsidian used the key: the book's page shouldn't do its own thing with it too.
+		if (passedOn.defaultPrevented) event.preventDefault();
+	}
+
+	// The mouse wheel, on the book's page or on the strip beside it (spec §4.1, §4.2).
+	private onWheel(event: WheelEvent): void {
+		const book = this.book;
+		// Ctrl + wheel is the browser's zoom, and a sideways roll isn't ours.
+		if (!book || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+		const scrolled = book.scrolled;
+		const edges = book.sectionEdges();
+		const action = this.wheel.decide(Date.now(), event.deltaY, {
+			scrolled,
+			atTop: edges.top,
+			atBottom: edges.bottom,
+		});
+		if (action === "scroll") return; // the browser scrolls the section as usual
+		event.preventDefault();
+		if (action === "next" || action === "prev") this.move(action);
 	}
 
 	// Our CSS for the book, from Obsidian's theme colors right now.
@@ -103,4 +217,11 @@ export class PlainView extends FileView {
 			dark: this.contentEl.ownerDocument.body.classList.contains("theme-dark"),
 		});
 	}
+}
+
+// Is this a box you type in (a text box, a text area, editable text)?
+// (Checked by its tag, because a book page's elements come from another document.)
+function isTypingIn(target: EventTarget | null): boolean {
+	const el = target as { closest?: (selector: string) => unknown } | null;
+	return typeof el?.closest === "function" && el.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']") !== null;
 }
