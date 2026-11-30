@@ -7,4 +7,5 @@ export const ICONS = {
 	backToNote: "x", // ✕ in the Reader: back to the normal note
 	wordCard: "book-a", // the Word card's tab in the right sidebar (a book with an "A")
 	plainView: "book", // Plain view's tab (stage 2a): a closed book, not Obsidian's "book-open"
+	language: "languages", // the right-click item "Change language…" (stage 2a, spec §9.4)
 };

@@ -348,4 +348,19 @@ export const TEXTS = {
 	filesUnreadable:
 		"Ob Reader couldn't read Files.json (your Bookmarks), so books and Texts open at their start. It doesn't write the file until it can read it.",
 	filesSavedAgain: "Files.json is saved again.",
+
+	// Stage 2a, step 4: each book's language (spec §9). The language names themselves come from
+	// the browser (languages.ts), not from this list.
+	languageBoxTitle: "What language is this book?",
+	languageLabel: "Language:",
+	languageHelp: "Type a name in your Obsidian language, its own name, or its 2-letter code (e.g. 德语, Deutsch, de).",
+	languageOpenBook: "Open book",
+	languageCancel: "Cancel",
+	languageSave: "Save",
+	languageNotFound: (typed: string) => `⚠ "${typed}" isn't a language Ob Reader knows.`,
+	languageFixIt: "Fix it",
+	languageUseAnyway: (typed: string) => `Use "${typed}" anyway`,
+	chooseLanguageLine: "Choose this book's language to open it.",
+	chooseLanguageButton: "Choose language",
+	changeLanguage: "Change language…",
 };

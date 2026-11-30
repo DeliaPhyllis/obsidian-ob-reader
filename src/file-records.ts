@@ -24,7 +24,7 @@ export interface PlainViewBookmark {
 }
 
 export interface FileRecord {
-	language?: string; // step 4
+	language?: string; // the book's language: its code ("de"), or a name not found, as typed (spec §9.3)
 	plainView?: PlainViewBookmark;
 	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
@@ -128,6 +128,23 @@ export function placesToTry(bookmark: PlainViewBookmark | undefined): PlaceToTry
 	if (typeof cfi === "string" && cfi.startsWith("epubcfi(")) places.push({ cfi });
 	if (isFraction(fraction) && fraction > 0) places.push({ fraction });
 	return places;
+}
+
+// --- The book's language (spec §9) ---
+
+// The language saved for this file, or undefined: never asked yet. (An empty text counts as none.)
+export function languageOf(records: FileRecords, path: string): string | undefined {
+	const language = records[path]?.language?.trim();
+	return language ? language : undefined;
+}
+
+// Save the file's language. On a file never opened, this makes its record, with just the language
+// (spec §9.4). Returns true when something changed.
+export function setLanguage(records: FileRecords, path: string, language: string): boolean {
+	const record = liveRecord(records, path);
+	if (record.language === language) return false;
+	record.language = language;
+	return true;
 }
 
 // The record of a file you're reading now: made if there's none, and no longer "deleted".

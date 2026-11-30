@@ -548,6 +548,21 @@
 	padding: 0 var(--size-4-4);
 	color: var(--text-muted);
 }
+/* Step 4 (spec §9.1): "Choose this book's language to open it." and its button under it. */
+.ob-reader-plain-choose-language {
+	margin-top: var(--size-4-3);
+}
+/* Step 4 (spec §9.2): the language box. The file's name under the title, in grey. */
+.ob-reader-language-file {
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+	margin-bottom: var(--size-4-2);
+}
+/* ⚠ "…" isn't a language Ob Reader knows. [Fix it] [Use "…" anyway] */
+.ob-reader-language-warning {
+	color: var(--text-warning);
+	padding-top: var(--size-4-2);
+}
 /* Step 2 (spec §4): the line under the book. ← on the left, → on the right (the Reader's own
    buttons, .ob-reader-page-button), the Progress line in the middle.
    Empty room under it, about the height of Obsidian's status bar (26px): with the right

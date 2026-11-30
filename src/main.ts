@@ -1,9 +1,9 @@
 // Ob Reader: the main file. Obsidian starts the plugin from here.
 
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
-import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf, getLanguage } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./reader-view";
-import { PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./plain-view";
+import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import type { Status } from "./statuses";
@@ -22,6 +22,9 @@ import type { AskResult } from "./ask-ai";
 import { askAi, askAiReady } from "./ask-ai-request";
 import { AnkiExportFile } from "./anki-export-file";
 import { FileRecordsFile } from "./file-records-file";
+import { Languages } from "./languages";
+import { askLanguage } from "./language-modal";
+import { bookLanguageLabel } from "./foliate";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -51,6 +54,9 @@ export default class ObReaderPlugin extends Plugin {
 	private ankiExportFile = new AnkiExportFile(this);
 	// Stage 2a: the File records and their Bookmarks, _Ob Reader/Files.json (spec §11).
 	readonly fileRecords = new FileRecordsFile(this);
+	// Stage 2a: every language, with its names in Obsidian's interface language (spec §9.2).
+	// Built from the browser's own knowledge (Intl) when Ob Reader starts; never saved.
+	readonly languages = new Languages(getLanguage());
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -113,13 +119,24 @@ export default class ObReaderPlugin extends Plugin {
 		//    "file-menu" is the event Obsidian sends when it builds a file's right-click menu.
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
-				if (!(file instanceof TFile) || !isText(file)) return;
-				menu.addItem((item) =>
-					item
-						.setTitle(TEXTS.openInReader)
-						.setIcon(ICONS.reader)
-						.onClick(() => void this.openInReader(file, this.app.workspace.getLeaf("tab"))),
-				);
+				if (!(file instanceof TFile)) return;
+				if (isText(file)) {
+					menu.addItem((item) =>
+						item
+							.setTitle(TEXTS.openInReader)
+							.setIcon(ICONS.reader)
+							.onClick(() => void this.openInReader(file, this.app.workspace.getLeaf("tab"))),
+					);
+				}
+				//    Stage 2a: right-click a book file → "Change language…" (spec §9.4).
+				if (BOOK_FILE_EXTENSIONS.includes(file.extension)) {
+					menu.addItem((item) =>
+						item
+							.setTitle(TEXTS.changeLanguage)
+							.setIcon(ICONS.language)
+							.onClick(() => void this.changeLanguage(file)),
+					);
+				}
 			}),
 		);
 
@@ -576,6 +593,43 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
 			if (leaf.view instanceof PlainView) leaf.view.applyBookSettings();
 		});
+	}
+
+	// --- Each book's language (stage 2a, spec §9) ---
+
+	// What the language box starts with: the saved language ("de" → "Deutsch (German)"), else the
+	// file's own label (an EPUB's dc:language), else nothing. "data": the file, if it's read already.
+	// (A .txt starts empty; a comic's ComicInfo.xml comes in step 9.)
+	async languageToFill(file: TFile, data?: ArrayBuffer): Promise<string> {
+		const saved = this.fileRecords.languageOf(file.path);
+		if (saved !== undefined) return this.languages.labelOf(saved);
+		if (file.extension !== "epub") return "";
+		try {
+			const label = await bookLanguageLabel(data ?? (await this.app.vault.readBinary(file)), file.name);
+			return this.languages.fromLabel(label);
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the book's language label", error);
+			return "";
+		}
+	}
+
+	// Save a book file's language (its code, or a name not found, as typed). A Plain view that's
+	// waiting for it ("Choose this book's language to open it.") opens the book now.
+	setLanguage(path: string, language: string): void {
+		this.fileRecords.setLanguage(path, language);
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) leaf.view.languageSaved(path);
+		});
+	}
+
+	// Right-click → "Change language…": the same box, filled in, with [Cancel] [Save] (spec §9.4).
+	// On a file never opened, Save makes its File record, with just the language.
+	// (Later steps: a .txt open in Plain view is read again, and a Reading log session ends.)
+	private async changeLanguage(file: TFile): Promise<void> {
+		const filled = await this.languageToFill(file);
+		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled });
+		const answer = await box.answer;
+		if (answer !== null) this.setLanguage(file.path, answer);
 	}
 
 	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.

@@ -1,7 +1,8 @@
 // Plain view (纯阅读视图): a book file shown just for reading, with foliate-js's book look
 // (spec §1–§4). Its own kind of view (视图类型), next to the Reader.
 // Step 1: an EPUB opens on its first page. Step 2: moving through it (← →, the keys, the wheel,
-// the Progress line's bar, links) and Settings → Books → Move.
+// the Progress line's bar, links) and Settings → Books → Move. Step 3: its Bookmark.
+// Step 4: the first time a book opens, its language is asked before it shows (spec §9).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
@@ -9,6 +10,7 @@ import { type BookPlace, type OpenBook, openBook, problemOf } from "./foliate";
 import { bookCss } from "./book-css";
 import { WheelRolls } from "./plain-moving";
 import { ProgressLine } from "./progress-line";
+import { type LanguageBox, askLanguage } from "./language-modal";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -18,6 +20,10 @@ export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 // The file types that open in Plain view. (.txt still opens in the Reader until step 6,
 // and .cbz comes in step 9.)
 export const PLAIN_VIEW_EXTENSIONS = ["epub"];
+
+// Book files (spec §1 "Words"): every one has a language, and right-click → "Change language…"
+// (spec §9.4). All three already, though .txt and .cbz open in Plain view only from steps 6 and 9.
+export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
 
 // The keys that move through a book (spec §4.1), with no Ctrl, Alt or Shift.
 const KEY_MOVES: Record<string, "next" | "prev"> = {
@@ -36,6 +42,10 @@ export class PlainView extends FileView {
 	private opening = 0;
 	// The wheel's rolls in this tab (plain-moving.ts).
 	private readonly wheel = new WheelRolls();
+	// Step 4 (spec §9): the language box while it's open for this tab, and whether the tab shows
+	// "Choose this book's language to open it." (you closed the box without an answer).
+	private languageBox: LanguageBox | null = null;
+	private waitingForLanguage = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -85,8 +95,60 @@ export class PlainView extends FileView {
 	// Obsidian puts a file into this tab.
 	async onLoadFile(file: TFile): Promise<void> {
 		await super.onLoadFile(file);
+		await this.openFile(file);
+	}
+
+	// Show this file: first its language, if it was never asked (spec §9.1), then the book.
+	private async openFile(file: TFile): Promise<void> {
 		this.closeBook();
 		const opening = ++this.opening;
+		this.contentEl.empty();
+		this.waitingForLanguage = false;
+		if (this.plugin.fileRecords.languageOf(file.path) === undefined) {
+			// Not awaited: Obsidian waits for onLoadFile (also while it starts and puts your tabs
+			// back), and it shouldn't wait for you to answer a box.
+			void this.askLanguageFirst(file, opening);
+			return;
+		}
+		await this.showBook(file, opening);
+	}
+
+	// The language box, before the book shows. Answered → saved, and the book opens.
+	// Closed without an answer → the line "Choose this book's language to open it." (spec §9.1).
+	private async askLanguageFirst(file: TFile, opening: number): Promise<void> {
+		const filled = await this.plugin.languageToFill(file);
+		if (opening !== this.opening) return;
+		const box = askLanguage(this.app, this.plugin.languages, { kind: "open", fileName: file.name, filled });
+		this.languageBox = box;
+		const answer = await box.answer;
+		if (this.languageBox === box) this.languageBox = null;
+		if (opening !== this.opening) return; // the tab closed, or another file came
+		if (answer === null) {
+			this.showChooseLanguage(file);
+			return;
+		}
+		this.plugin.setLanguage(file.path, answer);
+		await this.showBook(file, opening);
+	}
+
+	// "Choose this book's language to open it." [Choose language]
+	private showChooseLanguage(file: TFile): void {
+		this.waitingForLanguage = true;
+		this.contentEl.empty();
+		const lineEl = this.contentEl.createDiv({ cls: "ob-reader-plain-problem" });
+		lineEl.createDiv({ text: TEXTS.chooseLanguageLine });
+		const button = lineEl.createEl("button", { text: TEXTS.chooseLanguageButton, cls: "mod-cta ob-reader-plain-choose-language" });
+		button.addEventListener("click", () => void this.openFile(file));
+	}
+
+	// A language was saved for a file (main.ts). This tab was waiting for it (you closed the box,
+	// then chose one with right-click → Change language…): the book opens now.
+	languageSaved(path: string): void {
+		if (this.waitingForLanguage && this.file?.path === path) void this.openFile(this.file);
+	}
+
+	// The book itself (the language is known now).
+	private async showBook(file: TFile, opening: number): Promise<void> {
 		this.contentEl.empty();
 		const bookEl = this.contentEl.createDiv({ cls: "ob-reader-plain-book" });
 		// The wheel on the empty strip beside the page (outside the book's pages, in Obsidian's
@@ -156,6 +218,9 @@ export class PlainView extends FileView {
 
 	private closeBook(): void {
 		this.opening++; // an opening still going on isn't wanted any more
+		// A language box still waiting for this tab isn't wanted any more either.
+		this.languageBox?.close();
+		this.languageBox = null;
 		this.book?.close();
 		this.book = null;
 	}

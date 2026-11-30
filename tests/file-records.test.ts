@@ -8,6 +8,7 @@ import {
 	copyRecords,
 	daysBetween,
 	filesJsonText,
+	languageOf,
 	markBack,
 	markDeleted,
 	mergeRecords,
@@ -17,6 +18,7 @@ import {
 	readFilesJson,
 	readerPlace,
 	renameRecords,
+	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
 	tidyRecords,
@@ -103,6 +105,22 @@ test("reading a deleted file's record again makes it live", () => {
 	const records: FileRecords = { "a.md": { reader: 3, deletedOn: "2026-11-01" } };
 	setReaderPlace(records, "a.md", 4);
 	assert.deepEqual(records, { "a.md": { reader: 4 } });
+});
+
+test("a book's language: saved as a code, or as typed; a file never opened gets a record", () => {
+	const records: FileRecords = { "Alice.epub": { plainView: { fraction: 0.5 } } };
+	assert.equal(languageOf(records, "Alice.epub"), undefined); // never asked
+	assert.equal(setLanguage(records, "Alice.epub", "en"), true);
+	assert.equal(setLanguage(records, "Alice.epub", "en"), false); // nothing changed
+	assert.equal(languageOf(records, "Alice.epub"), "en");
+	assert.deepEqual(records["Alice.epub"], { plainView: { fraction: 0.5 }, language: "en" });
+	setLanguage(records, "New.epub", "Swahilii");
+	assert.deepEqual(records["New.epub"], { language: "Swahilii" });
+	assert.equal(languageOf({ "a.txt": { language: " " } }, "a.txt"), undefined); // empty = never asked
+});
+
+test("a language that isn't text is left out when the file is read", () => {
+	assert.deepEqual(read('{ "files": { "a.epub": { "language": 7, "reader": 2 } } }'), { "a.epub": { reader: 2 } });
 });
 
 test("a book opens at its CFI, then its fraction, then the start", () => {

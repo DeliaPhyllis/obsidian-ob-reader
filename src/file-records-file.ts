@@ -31,6 +31,7 @@ import {
 	type PlaceToTry,
 	copyRecords,
 	filesJsonText,
+	languageOf,
 	markBack,
 	markDeleted,
 	mergeRecords,
@@ -40,6 +41,7 @@ import {
 	readFilesJson,
 	readerPlace,
 	renameRecords,
+	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
 	tidyRecords,
@@ -185,6 +187,20 @@ export class FileRecordsFile {
 	// After a real move in Plain view (spec §11.3).
 	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number }): void {
 		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// --- The book's language (spec §9) ---
+
+	languageOf(path: string): string | undefined {
+		return languageOf(this.records, path);
+	}
+
+	// You chose it in the language box: saved at once (not 5 seconds later), because it's an
+	// answer you gave, not a page you turned.
+	setLanguage(path: string, language: string): void {
+		if (!setLanguage(this.records, path, language)) return;
+		this.saveSoon();
+		this.flush();
 	}
 
 	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---

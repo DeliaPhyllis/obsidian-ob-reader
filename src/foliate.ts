@@ -91,6 +91,30 @@ export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName:
 	return book;
 }
 
+// The book's own language label (an EPUB's dc:language: "en", "fr-CA"), read without showing the
+// book, for the language box (spec §9.1). The first one if it has several. null: none, or the file
+// can't be read (then opening it says why). A book's pages are never loaded here, so its scripts
+// can't run either.
+export async function bookLanguageLabel(data: ArrayBuffer, fileName: string): Promise<string | null> {
+	if (data.byteLength === 0) return null;
+	let book: FoliateBook | null = null;
+	try {
+		book = await withTimeLimit(makeBook(new File([data], fileName.toLowerCase())));
+		const language = book.metadata?.language;
+		const first = Array.isArray(language) ? language[0] : language;
+		return typeof first === "string" && first.trim() !== "" ? first.trim() : null;
+	} catch (error) {
+		console.warn("Ob Reader couldn't read the book's language label", error);
+		return null;
+	} finally {
+		try {
+			book?.destroy?.();
+		} catch {
+			// nothing was loaded
+		}
+	}
+}
+
 // One of our listeners on a page of the book, kept so it can be removed again.
 interface PageListener {
 	doc: Document;
