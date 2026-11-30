@@ -85,6 +85,9 @@ export interface FoliateView extends HTMLElement {
 	next(): Promise<void>;
 	prev(): Promise<void>;
 	goTo(target: unknown): Promise<unknown>;
+	// A place (a CFI, a section number, { fraction }, a link) → its section's number. Returns
+	// nothing (and writes the error in the console) when the place can't be found.
+	resolveNavigation(target: unknown): { index?: number } | null | undefined;
 	goToFraction(fraction: number): Promise<void>;
 }
 

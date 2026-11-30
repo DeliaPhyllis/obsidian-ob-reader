@@ -5,6 +5,7 @@
 // and then deletes old copies, so the Backups folder holds the newest 7.
 // The Reading log works the same way, with its own name: Backups/Reading log 2026-11-25.csv.
 // Each file keeps its own 7 copies.
+// Stage 2a: Files.json too, as Backups/Files 2026-11-30.json (its own ending, ".json").
 //
 // "The newest 7 copies", not "the copies from the last 7 calendar days" (Claude's choice):
 // if you don't read for two weeks, calendar days would delete every copy you have, and a copy
@@ -21,23 +22,25 @@ export const BACKUPS_KEPT = 7;
 // The start of each file's backup names.
 export const VOCABULARY_BACKUP = "English Vocabulary";
 export const READING_LOG_BACKUP = "Reading log";
+export const FILES_BACKUP = "Files";
 
-// "2026-11-25" → "English Vocabulary 2026-11-25.csv" (or "Reading log 2026-11-25.csv")
-export function backupName(today: string, base: string = VOCABULARY_BACKUP): string {
-	return `${base} ${today}.csv`;
+// "2026-11-25" → "English Vocabulary 2026-11-25.csv" (or "Reading log 2026-11-25.csv").
+// "ending" is the file type's ending: ".csv", or ".json" for Files.json.
+export function backupName(today: string, base: string = VOCABULARY_BACKUP, ending = ".csv"): string {
+	return `${base} ${today}${ending}`;
 }
 
 // "English Vocabulary 2026-11-25.csv" → "2026-11-25". Any other name → null.
-export function backupDate(name: string, base: string = VOCABULARY_BACKUP): string | null {
-	if (!name.startsWith(base + " ")) return null;
-	const match = /^(\d{4}-\d{2}-\d{2})\.csv$/.exec(name.slice(base.length + 1));
-	return match?.[1] ?? null;
+export function backupDate(name: string, base: string = VOCABULARY_BACKUP, ending = ".csv"): string | null {
+	if (!name.startsWith(base + " ") || !name.endsWith(ending)) return null;
+	const day = name.slice(base.length + 1, name.length - ending.length);
+	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
 // Does today still need a backup? Not when the Backups folder already has today's copy.
 // ("names" are the file names in the Backups folder.)
-export function needsBackup(names: string[], today: string, base: string = VOCABULARY_BACKUP): boolean {
-	return !names.includes(backupName(today, base));
+export function needsBackup(names: string[], today: string, base: string = VOCABULARY_BACKUP, ending = ".csv"): boolean {
+	return !names.includes(backupName(today, base, ending));
 }
 
 // Which backups to delete: every backup of this file except the newest "keep" ones.
@@ -46,7 +49,8 @@ export function backupsToDelete(
 	names: string[],
 	keep: number = BACKUPS_KEPT,
 	base: string = VOCABULARY_BACKUP,
+	ending = ".csv",
 ): string[] {
-	const backups = names.filter((name) => backupDate(name, base) !== null).sort();
+	const backups = names.filter((name) => backupDate(name, base, ending) !== null).sort();
 	return backups.slice(0, Math.max(0, backups.length - keep));
 }

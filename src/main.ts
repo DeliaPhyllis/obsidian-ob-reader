@@ -21,6 +21,7 @@ import { VOCABULARY_FOLDER } from "./vocabulary-file";
 import type { AskResult } from "./ask-ai";
 import { askAi, askAiReady } from "./ask-ai-request";
 import { AnkiExportFile } from "./anki-export-file";
+import { FileRecordsFile } from "./file-records-file";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -48,6 +49,8 @@ export default class ObReaderPlugin extends Plugin {
 	private readingLogFile = new ReadingLogFile(this);
 	// Export for Anki, _Ob Reader/Anki export.csv (step 17). Written only when you click the button.
 	private ankiExportFile = new AnkiExportFile(this);
+	// Stage 2a: the File records and their Bookmarks, _Ob Reader/Files.json (spec §11).
+	readonly fileRecords = new FileRecordsFile(this);
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -68,6 +71,11 @@ export default class ObReaderPlugin extends Plugin {
 		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
 		this.settings = settingsFrom(await this.loadData());
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
+		//    Stage 2a: read Files.json (the Bookmarks), before any Reader or book opens. v1's Reader
+		//    places move into it from data.json, once (spec §11.2).
+		this.fileRecords.load();
+		await this.fileRecords.moveReadingPlaces();
+		this.app.workspace.onLayoutReady(() => this.fileRecords.watch());
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
 		await this.vocabularyFile.load();
 		//    Step 13: notice when the file changes on disk (Excel, a backup put back).
@@ -121,8 +129,13 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.addNoteButtons()));
 
 		// 5. Keep reading places right when a Text is renamed, moved or deleted.
-		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onFileRenamed(file, oldPath)));
-		this.registerEvent(this.app.vault.on("delete", (file) => void this.onFileDeleted(file)));
+		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onFileRenamed(file, oldPath)));
+		this.registerEvent(this.app.vault.on("delete", (file) => this.onFileDeleted(file)));
+		//    A file that appears (put back from the trash) gets its File record back. Only after
+		//    Obsidian has started: while starting, it sends "create" for every file in the vault.
+		this.app.workspace.onLayoutReady(() =>
+			this.registerEvent(this.app.vault.on("create", (file) => this.onFileCreated(file))),
+		);
 
 		// 6. The Word card follows the tab in front (your choice in step 5):
 		//    a Reader in front → the card is there; anything else → the card closes.
@@ -156,6 +169,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.vocabularyFile.close();
 		// Step 17: stop waiting for Excel to let go of Anki export.csv.
 		this.ankiExportFile.close();
+		// Stage 2a: Bookmarks still waiting are saved now.
+		this.fileRecords.close();
 	}
 
 	// --- The Reading log (step 14, spec §11) ---
@@ -176,7 +191,12 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerDomEvent(window, "blur", soon);
 		// Obsidian is quitting: end the sessions and write their rows. (Obsidian doesn't always
 		// get to do this; then the sessions in data.json become rows at the next start.)
-		this.registerEvent(this.app.workspace.on("quit", () => this.endAllReading()));
+		this.registerEvent(
+			this.app.workspace.on("quit", () => {
+				this.endAllReading();
+				this.fileRecords.flush(); // stage 2a: Bookmarks still waiting
+			}),
+		);
 	}
 
 	// Every open Reader.
@@ -467,16 +487,16 @@ export default class ObReaderPlugin extends Plugin {
 		if (!action) return; // can't be undone: a newer change touched its Words, or its time was up
 		this.vocabularyFile.putBack(action.picture);
 		this.statusesChanged();
-		if (action.page) void this.goBackToPage(action.page.path, action.page.block);
+		if (action.page) this.goBackToPage(action.page.path, action.page.block);
 	}
 
 	// Show the Page with this block again in every Reader that has this Text open,
 	// and remember it as your reading place (also when the Reader was closed).
-	private async goBackToPage(path: string, block: number): Promise<void> {
+	private goBackToPage(path: string, block: number): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
 			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) leaf.view.showPageWithBlock(block);
 		});
-		await this.setReadingPlace(path, block);
+		this.setReadingPlace(path, block);
 	}
 
 	// --- The Word card (step 5) ---
@@ -527,7 +547,7 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.detachLeavesOfType(VIEW_TYPE_WORD_CARD);
 	}
 
-	// --- Settings and reading places (step 4) ---
+	// --- Settings and reading places (step 4; stage 2a: the Reader's Bookmark, in Files.json) ---
 
 	// Write the settings to data.json.
 	async saveSettings(): Promise<void> {
@@ -536,13 +556,12 @@ export default class ObReaderPlugin extends Plugin {
 
 	// Where did you stop in this Text? (The number of the first block on your Page; 0 = the start.)
 	getReadingPlace(path: string): number {
-		return this.settings.readingPlaces[path] ?? 0;
+		return this.fileRecords.readerPlace(path);
 	}
 
-	async setReadingPlace(path: string, blockIndex: number): Promise<void> {
-		if (this.settings.readingPlaces[path] === blockIndex) return;
-		this.settings.readingPlaces[path] = blockIndex;
-		await this.saveSettings();
+	// Saved in memory now, and in Files.json a few seconds later.
+	setReadingPlace(path: string, blockIndex: number): void {
+		this.fileRecords.setReaderPlace(path, blockIndex);
 	}
 
 	// Draw every open Reader again (after a setting changed).
@@ -561,12 +580,12 @@ export default class ObReaderPlugin extends Plugin {
 
 	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.
 	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
-	// - Its reading place (step 4) moves with it.
+	// - Its File record (its Bookmarks, stage 2a) moves with it.
 	// - The Reading log (step 14): its Text column, and the session going on in its Reader.
 	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
-	private async onFileRenamed(file: TAbstractFile, oldPath: string): Promise<void> {
+	private onFileRenamed(file: TAbstractFile, oldPath: string): void {
 		// Only Texts and folders: not Ob Reader's own files (its safe saves rename a .tmp file).
-		const isOwnFile = oldPath.startsWith(VOCABULARY_FOLDER + "/") || oldPath === VOCABULARY_FOLDER;
+		const isOwnFile = isOwnPath(oldPath);
 		if (!isOwnFile && (!(file instanceof TFile) || isText(file))) {
 			this.readingLogFile.renameText(oldPath, file.path);
 			for (const reader of this.readers()) reader.readingTextRenamed(oldPath, file.path);
@@ -578,18 +597,17 @@ export default class ObReaderPlugin extends Plugin {
 			if (leaf.view instanceof WordCardView) leaf.view.textRenamed(oldPath, file.path);
 		});
 
-		const place = this.settings.readingPlaces[oldPath];
-		if (place === undefined) return;
-		delete this.settings.readingPlaces[oldPath];
-		this.settings.readingPlaces[file.path] = place;
-		await this.saveSettings();
+		if (!isOwnFile) this.fileRecords.renamed(oldPath, file.path);
 	}
 
-	// A file was deleted: forget its reading place.
-	private async onFileDeleted(file: TAbstractFile): Promise<void> {
-		if (this.settings.readingPlaces[file.path] === undefined) return;
-		delete this.settings.readingPlaces[file.path];
-		await this.saveSettings();
+	// A file (or a folder) was deleted: its File records are kept 30 days, with the day (spec §11.4).
+	private onFileDeleted(file: TAbstractFile): void {
+		if (!isOwnPath(file.path)) this.fileRecords.deleted(file.path);
+	}
+
+	// A file appeared: if it was deleted less than 30 days ago, its File record is back.
+	private onFileCreated(file: TAbstractFile): void {
+		if (file instanceof TFile && !isOwnPath(file.path)) this.fileRecords.created(file.path);
 	}
 
 	// Tell Obsidian: files with these endings open in this view.
@@ -625,6 +643,11 @@ export default class ObReaderPlugin extends Plugin {
 			this.noteButtons.set(view, button);
 		});
 	}
+}
+
+// Is this one of Ob Reader's own files (the _Ob Reader folder)? Their safe saves rename .tmp files.
+function isOwnPath(path: string): boolean {
+	return path === VOCABULARY_FOLDER || path.startsWith(VOCABULARY_FOLDER + "/");
 }
 
 // Is this file a Text the Reader can open?

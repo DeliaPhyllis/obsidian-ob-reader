@@ -50,16 +50,22 @@ export type BookMove = "turn" | "jump";
 // Where the book is now, sent after every move (foliate's "relocate").
 export interface BookPlace {
 	fraction: number; // how far into the whole book (0–1), weighted by each section's size
+	cfi: string | null; // the exact place (a CFI, EPUB 定位符), for the Bookmark (spec §11)
 	chapter: unknown; // the name of the chapter you're in (the contents list), if any
 	atStart: boolean; // on the very first page (the top of the first section, while scrolling)
 	atEnd: boolean; // on the very last page (the bottom of the last section)
 	move: BookMove | null; // the real move that brought it here, or null
 }
 
+// A place to open a book at: its exact place (CFI), or how far into the whole book (0–1).
+export type StartPlace = { cfi: string } | { fraction: number };
+
 // What Plain view gives a book when it opens it.
 export interface BookOptions {
 	css: string; // our look for the book (book-css.ts)
 	scrolled: boolean; // Move: Scroll (true) or Turn pages (false)
+	// The Bookmark's places, tried in order; when none works, the very first page (spec §11.3).
+	startAt: StartPlace[];
 	onPlace(place: BookPlace): void; // after every move
 	onMoveFailed(error: unknown): void; // a link that couldn't be followed (the time limit)
 	// What happens inside a page of the book. Each page is its own document, in an iframe,
@@ -69,13 +75,15 @@ export interface BookOptions {
 	onPagePointerDown(event: PointerEvent): void;
 }
 
-// Open a book file (its bytes, read by Obsidian) inside "parent", on its first page.
+// Open a book file (its bytes, read by Obsidian) inside "parent", at its Bookmark (options.startAt).
 // options.css is put in before the first page shows, so the page never flashes white in a dark theme.
+// Time limits: one for reading the book, then one for each place tried.
 export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName: string, options: BookOptions): Promise<OpenBook> {
 	if (data.byteLength === 0) throw new BookOpenError({ kind: "empty" });
 	const book = new OpenBook(parent, options);
 	try {
 		await withTimeLimit(book.start(data, fileName));
+		await book.showFirstPlace(options.startAt);
 	} catch (error) {
 		book.close(); // also stops the opening if it's still going on (time limit)
 		throw error;
@@ -102,6 +110,8 @@ export class OpenBook {
 	// How many turns and jumps of ours are going on now: a "relocate" meanwhile is a real move.
 	private turns = 0;
 	private jumps = 0;
+	// How many places foliate has shown (each "relocate"): did a try at opening show a page?
+	private placesShown = 0;
 
 	constructor(parent: HTMLElement, options: BookOptions) {
 		this.options = options;
@@ -147,14 +157,42 @@ export class OpenBook {
 		if (this.closed) return this.stop();
 		// The renderer exists now. Its "relocate" says why the place changed. foliate's own
 		// listener (in view.js) was added first, so view.lastLocation is already the new place.
-		this.view.renderer?.addEventListener("relocate", (event) =>
-			this.options.onPlace(this.place((event as CustomEvent<FoliateRendererRelocateDetail>).detail.reason)),
-		);
+		this.view.renderer?.addEventListener("relocate", (event) => {
+			this.placesShown++;
+			this.options.onPlace(this.place((event as CustomEvent<FoliateRendererRelocateDetail>).detail.reason));
+		});
 		this.setScrolled(this.options.scrolled);
 		this.setStyles(this.options.css);
-		// No place given: foliate starts at the very first page (the cover, if there is one).
-		await this.view.init({});
-		if (this.closed) return this.stop();
+	}
+
+	// The first page on screen: the first of these places that works, else the very first page
+	// (the cover, if there is one). A Bookmark can break (the book changed, or how Ob Reader cleans
+	// its pages), so a bad place never stops a book from opening (spec §11.3, the prototype's lesson).
+	// None of this is a real move: opening never saves a Bookmark.
+	async showFirstPlace(places: StartPlace[]): Promise<void> {
+		for (const place of places) {
+			if (this.closed) return;
+			try {
+				if (await withTimeLimit(this.tryPlace(place))) return;
+			} catch (error) {
+				console.warn("Ob Reader: the book's Bookmark didn't work, trying the next place", place, error);
+			}
+		}
+		if (this.closed) return;
+		await withTimeLimit(this.view.init({}));
+	}
+
+	// Open at one place. true: a page is shown there. foliate itself goes to the first page when it
+	// can't find a CFI's section, so Ob Reader looks for the section first. A section that's there
+	// with the place inside it gone makes init() throw.
+	private async tryPlace(place: StartPlace): Promise<boolean> {
+		const target = "cfi" in place ? place.cfi : { fraction: Math.min(1, Math.max(0, place.fraction)) };
+		const index = this.view.resolveNavigation(target)?.index;
+		const sections = this.view.book?.sections.length ?? 0;
+		if (typeof index !== "number" || index < 0 || index >= sections) return false;
+		const shownBefore = this.placesShown;
+		await this.view.init({ lastLocation: target });
+		return !this.closed && this.placesShown > shownBefore;
 	}
 
 	// Put our CSS into every page of the book (again after Obsidian's theme changed).
@@ -242,6 +280,7 @@ export class OpenBook {
 		}
 		return {
 			fraction: typeof location?.fraction === "number" ? location.fraction : 0,
+			cfi: typeof location?.cfi === "string" ? location.cfi : null,
 			chapter: location?.tocItem?.label,
 			atStart,
 			atEnd,

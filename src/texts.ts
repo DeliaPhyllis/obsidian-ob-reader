@@ -335,4 +335,17 @@ export const TEXTS = {
 		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
 	moveTurnPages: "Turn pages",
 	moveScroll: "Scroll",
+
+	// Stage 2a, step 3: Files.json, the File records and Bookmarks (spec §11.5).
+	filesRestored: (backupDay: string, brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and loaded the backup from ${backupDay}. Bookmarks saved after that day are lost.`,
+	filesRestoredNoBackup: (brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and started with no File records, because there was no backup.`,
+	filesRepaired: (brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and wrote its File records into Files.json again.`,
+	filesNotSaved:
+		"Ob Reader couldn't save Files.json (your Bookmarks). They're kept, and it tries again in a moment. The console (Ctrl+Shift+I) says why.",
+	filesUnreadable:
+		"Ob Reader couldn't read Files.json (your Bookmarks), so books and Texts open at their start. It doesn't write the file until it can read it.",
+	filesSavedAgain: "Files.json is saved again.",
 };

@@ -1,0 +1,294 @@
+// File records (文件记录) and Bookmarks (书签): what Ob Reader remembers about each file you read
+// (stage 2a, spec §11). They live in one JSON file in your vault, _Ob Reader/Files.json:
+//
+//   { "files": {
+//       "Books/Alice.epub": { "plainView": { "cfi": "epubcfi(/6/8!/4/2/10)", "fraction": 0.31 } },
+//       "How To Design a Town.md": { "reader": 11 },
+//       "Old/Gone.txt": { "reader": 3, "deletedOn": "2026-11-29" } } }
+//
+// JSON (a format for data) is plain text: { } holds named values, [ ] a list, "…" a piece of text.
+// You can open the file in a text editor and read it.
+//
+// This file only works with the records in memory, never with the real file, so the tests can
+// check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
+
+// --- What a File record holds (spec §11.1) ---
+
+// Plain view's Bookmark. An EPUB: its exact place (a CFI, EPUB 定位符) and how far into the
+// whole book (0–1), in case the CFI breaks. Later steps add a .txt's stamps and a comic's page.
+export interface PlainViewBookmark {
+	cfi?: string;
+	fraction?: number;
+	// Values this version of Ob Reader doesn't know yet are kept as they are.
+	[other: string]: unknown;
+}
+
+export interface FileRecord {
+	language?: string; // step 4
+	plainView?: PlainViewBookmark;
+	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
+	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
+	[other: string]: unknown;
+}
+
+// Every File record, by the file's path in the vault ("Books/Alice.epub").
+export type FileRecords = Record<string, FileRecord>;
+
+// A deleted file's record is kept this many days, then removed (spec §11.4).
+export const DAYS_KEPT_AFTER_DELETE = 30;
+
+// --- Reading and writing the file's text ---
+
+// The text of Files.json → the records. A value Ob Reader can't use (a page number written as
+// text, say) is left out; anything it doesn't know is kept. Text that isn't JSON, or JSON without
+// a "files" part, is a broken file: { problem } says what's wrong (for the console).
+export function readFilesJson(text: string): { records: FileRecords } | { problem: string } {
+	let data: unknown;
+	try {
+		data = JSON.parse(text.replace(/^\uFEFF/, "")); // a text editor may put a BOM at the start
+	} catch (error) {
+		return { problem: error instanceof Error ? error.message : String(error) };
+	}
+	if (!isObject(data) || !isObject(data.files)) return { problem: 'no "files" part' };
+	const records: FileRecords = {};
+	for (const [path, raw] of Object.entries(data.files)) {
+		const record = recordFrom(raw);
+		if (record) records[path] = record;
+	}
+	return { records };
+}
+
+// The records → the text of Files.json. Sorted by path, so the file is easy to read, and two
+// spaces in front of each level (缩进, indentation).
+export function filesJsonText(records: FileRecords): string {
+	const files: FileRecords = {};
+	for (const path of Object.keys(records).sort()) files[path] = records[path] as FileRecord;
+	return JSON.stringify({ files }, null, 2) + "\n";
+}
+
+// One record from the file, with the values Ob Reader can't use left out. null: not a record.
+function recordFrom(raw: unknown): FileRecord | null {
+	if (!isObject(raw)) return null;
+	const record: FileRecord = { ...raw };
+	if (record.language !== undefined && typeof record.language !== "string") delete record.language;
+	if (record.reader !== undefined && !isPlace(record.reader)) delete record.reader;
+	if (record.deletedOn !== undefined && !isDay(record.deletedOn)) delete record.deletedOn;
+	if (record.plainView !== undefined) {
+		if (!isObject(record.plainView)) delete record.plainView;
+		else {
+			const bookmark: PlainViewBookmark = { ...record.plainView };
+			if (bookmark.cfi !== undefined && typeof bookmark.cfi !== "string") delete bookmark.cfi;
+			if (bookmark.fraction !== undefined && !isFraction(bookmark.fraction)) delete bookmark.fraction;
+			record.plainView = bookmark;
+		}
+	}
+	return record;
+}
+
+// A copy that shares nothing with the original (so changing one never changes the other).
+export function copyRecords(records: FileRecords): FileRecords {
+	return JSON.parse(JSON.stringify(records)) as FileRecords;
+}
+
+// --- Bookmarks ---
+
+// The Reader's Bookmark: the first block on your page (Reader). 0 = the start.
+export function readerPlace(records: FileRecords, path: string): number {
+	return records[path]?.reader ?? 0;
+}
+
+// Save the Reader's Bookmark. Returns true when something changed.
+export function setReaderPlace(records: FileRecords, path: string, block: number): boolean {
+	const record = liveRecord(records, path);
+	if (record.reader === block) return false;
+	record.reader = block;
+	return true;
+}
+
+// Save Plain view's Bookmark for an EPUB (after a real move, spec §11.3). Returns true when
+// something changed. Other values in the Bookmark (from later steps) are kept.
+export function setPlainViewPlace(records: FileRecords, path: string, place: { cfi?: string; fraction: number }): boolean {
+	const record = liveRecord(records, path);
+	const bookmark: PlainViewBookmark = { ...record.plainView, fraction: place.fraction };
+	if (place.cfi) bookmark.cfi = place.cfi;
+	else delete bookmark.cfi;
+	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
+	record.plainView = bookmark;
+	return true;
+}
+
+// Where Plain view tries to open a book, in order (spec §11.3): the exact place (CFI), then the
+// fraction, then (not in the list) the start. A Bookmark at the very start gives an empty list.
+export type PlaceToTry = { cfi: string } | { fraction: number };
+
+export function placesToTry(bookmark: PlainViewBookmark | undefined): PlaceToTry[] {
+	const places: PlaceToTry[] = [];
+	if (!bookmark) return places;
+	const { cfi, fraction } = bookmark;
+	if (typeof cfi === "string" && cfi.startsWith("epubcfi(")) places.push({ cfi });
+	if (isFraction(fraction) && fraction > 0) places.push({ fraction });
+	return places;
+}
+
+// The record of a file you're reading now: made if there's none, and no longer "deleted".
+function liveRecord(records: FileRecords, path: string): FileRecord {
+	const record = (records[path] ??= {});
+	delete record.deletedOn;
+	return record;
+}
+
+// --- Renames, moves and deletes (spec §11.4) ---
+
+// A file or a folder was renamed or moved inside Obsidian: its records follow.
+// (A folder: every record inside it.) Returns true when a record moved.
+export function renameRecords(records: FileRecords, oldPath: string, newPath: string): boolean {
+	if (oldPath === "" || oldPath === newPath) return false;
+	let moved = false;
+	for (const path of Object.keys(records)) {
+		const renamed = renamedPath(path, oldPath, newPath);
+		if (renamed === path) continue;
+		records[renamed] = records[path] as FileRecord;
+		delete records[path];
+		moved = true;
+	}
+	return moved;
+}
+
+// A file or a folder was deleted: its records get today's date as "deletedOn", and are kept
+// 30 days. Returns true when a record changed.
+export function markDeleted(records: FileRecords, deletedPath: string, today: string): boolean {
+	let changed = false;
+	for (const [path, record] of Object.entries(records)) {
+		if (!isInside(path, deletedPath) || record.deletedOn !== undefined) continue;
+		record.deletedOn = today;
+		changed = true;
+	}
+	return changed;
+}
+
+// A file came back at the same path (put back from the trash): its record is back too.
+export function markBack(records: FileRecords, path: string): boolean {
+	const record = records[path];
+	if (record?.deletedOn === undefined) return false;
+	delete record.deletedOn;
+	return true;
+}
+
+// When Ob Reader starts (spec §11.4): a record whose file is missing (moved or deleted outside
+// Obsidian) gets today's date; a "deleted" file that is there again loses its date; a record
+// deleted more than 30 days ago is removed. Returns true when anything changed.
+export function tidyRecords(records: FileRecords, exists: (path: string) => boolean, today: string): boolean {
+	let changed = false;
+	for (const [path, record] of Object.entries(records)) {
+		const there = exists(path);
+		if (record.deletedOn === undefined) {
+			if (there) continue;
+			record.deletedOn = today;
+			changed = true;
+		} else if (there) {
+			delete record.deletedOn;
+			changed = true;
+		} else if (daysBetween(record.deletedOn, today) > DAYS_KEPT_AFTER_DELETE) {
+			delete records[path];
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+// --- v1's Reader places move in (spec §11.2) ---
+
+// Copy v1's places (data.json's "readingPlaces": path → block) into the records, as Reader
+// Bookmarks. A record that already has a Reader Bookmark keeps it: Files.json is newer.
+// Returns true when something changed.
+export function moveReadingPlaces(records: FileRecords, places: Record<string, unknown>): boolean {
+	let changed = false;
+	for (const [path, block] of Object.entries(places)) {
+		if (!isPlace(block) || records[path]?.reader !== undefined) continue;
+		(records[path] ??= {}).reader = block;
+		changed = true;
+	}
+	return changed;
+}
+
+// The check before v1's places are deleted from data.json: does Files.json, as read back from
+// the disk, have a Reader Bookmark for every one of them? Returns the paths that are missing.
+export function placesMissing(records: FileRecords, places: Record<string, unknown>): string[] {
+	return Object.entries(places)
+		.filter(([path, block]) => isPlace(block) && records[path]?.reader === undefined)
+		.map(([path]) => path);
+}
+
+// --- A hand edit while Obsidian is open (spec §11.3) ---
+
+// Files.json changed on disk (you edited it by hand). "saved" is the file as Ob Reader last read
+// or wrote it, "memory" is Ob Reader's records now (with changes it hasn't saved yet), "disk" is
+// the file now. The result is the disk's records with Ob Reader's unsaved changes added back.
+// Where the same record changed in both places, the hand edit wins ("handEditWon").
+export function mergeRecords(
+	saved: FileRecords,
+	memory: FileRecords,
+	disk: FileRecords,
+): { records: FileRecords; handEditWon: string[] } {
+	const records = copyRecords(disk);
+	const handEditWon: string[] = [];
+	const paths = new Set([...Object.keys(saved), ...Object.keys(memory)]);
+	for (const path of paths) {
+		const before = recordText(saved[path]);
+		const mine = recordText(memory[path]);
+		if (mine === before) continue; // Ob Reader didn't change this record
+		if (recordText(disk[path]) !== before) {
+			// changed by hand too
+			if (recordText(disk[path]) !== mine) handEditWon.push(path);
+			continue;
+		}
+		const record = memory[path];
+		if (record === undefined) delete records[path];
+		else records[path] = JSON.parse(JSON.stringify(record)) as FileRecord;
+	}
+	return { records, handEditWon };
+}
+
+function recordText(record: FileRecord | undefined): string {
+	return record === undefined ? "" : JSON.stringify(record);
+}
+
+// --- Small helpers ---
+
+// A path after a rename of oldPath (a file or a folder) to newPath.
+function renamedPath(path: string, oldPath: string, newPath: string): string {
+	if (path === oldPath) return newPath;
+	if (path.startsWith(oldPath + "/")) return newPath + path.slice(oldPath.length);
+	return path;
+}
+
+// Is "path" this file, or inside this folder?
+function isInside(path: string, fileOrFolder: string): boolean {
+	return path === fileOrFolder || path.startsWith(fileOrFolder + "/");
+}
+
+// Days from one day ("2026-11-01") to another ("2026-11-30"): 29.
+export function daysBetween(from: string, to: string): number {
+	return Math.round((dayNumber(to) - dayNumber(from)) / (24 * 60 * 60 * 1000));
+}
+
+function dayNumber(day: string): number {
+	const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+	return Date.UTC(year, month - 1, date);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPlace(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isFraction(value: unknown): value is number {
+	return typeof value === "number" && value >= 0 && value <= 1;
+}
+
+function isDay(value: unknown): value is string {
+	return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}

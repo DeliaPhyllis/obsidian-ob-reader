@@ -1,0 +1,231 @@
+// Automatic tests for file-records.ts: reading and writing Files.json, Bookmarks, renames and
+// deletes, the 30-day rule, the move of v1's Reader places, and a hand edit (spec §11).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+	type FileRecords,
+	copyRecords,
+	daysBetween,
+	filesJsonText,
+	markBack,
+	markDeleted,
+	mergeRecords,
+	moveReadingPlaces,
+	placesMissing,
+	placesToTry,
+	readFilesJson,
+	readerPlace,
+	renameRecords,
+	setPlainViewPlace,
+	setReaderPlace,
+	tidyRecords,
+} from "../src/file-records.ts";
+import { backupDate, backupName, backupsToDelete, needsBackup } from "../src/backups.ts";
+
+function read(text: string): FileRecords {
+	const result = readFilesJson(text);
+	if ("problem" in result) throw new Error(result.problem);
+	return result.records;
+}
+
+test("Files.json is read and written back the same", () => {
+	const records: FileRecords = {
+		"Books/Alice.epub": { language: "en", plainView: { cfi: "epubcfi(/6/8!/4/2/10)", fraction: 0.31 } },
+		"How To Design a Town.md": { reader: 11 },
+		"Old/Gone.txt": { reader: 3, deletedOn: "2026-11-29" },
+	};
+	const text = filesJsonText(records);
+	assert.deepEqual(read(text), records);
+	assert.ok(text.startsWith('{\n  "files": {\n    "Books/Alice.epub"'));
+	assert.ok(text.endsWith("}\n"));
+	// a BOM at the start (from a text editor) is fine
+	assert.deepEqual(read("\uFEFF" + text), records);
+});
+
+test("the records are written sorted by path", () => {
+	const text = filesJsonText({ "b.md": { reader: 1 }, "a.md": { reader: 2 } });
+	assert.ok(text.indexOf('"a.md"') < text.indexOf('"b.md"'));
+});
+
+test("a broken Files.json is a problem, not an empty file", () => {
+	assert.ok("problem" in readFilesJson('{ "files": { "a.md": { "reader": 1 }'));
+	assert.ok("problem" in readFilesJson(""));
+	assert.ok("problem" in readFilesJson("[]"));
+	assert.ok("problem" in readFilesJson('{ "places": {} }'));
+	assert.deepEqual(read('{ "files": {} }'), {});
+});
+
+test("values Ob Reader can't use are left out; values it doesn't know are kept", () => {
+	const records = read(
+		JSON.stringify({
+			files: {
+				"a.md": { reader: "eleven", language: 5, shelf: true },
+				"b.epub": { plainView: { cfi: 7, fraction: 2, page: 4 }, deletedOn: "yesterday" },
+				"c.epub": { plainView: "somewhere" },
+				"d.md": "not a record",
+				"e.md": { reader: 2.5 },
+			},
+		}),
+	);
+	assert.deepEqual(records, {
+		"a.md": { shelf: true },
+		"b.epub": { plainView: { page: 4 } },
+		"c.epub": {},
+		"e.md": {},
+	});
+});
+
+test("the Reader's Bookmark", () => {
+	const records: FileRecords = {};
+	assert.equal(readerPlace(records, "a.md"), 0);
+	assert.equal(setReaderPlace(records, "a.md", 7), true);
+	assert.equal(setReaderPlace(records, "a.md", 7), false); // nothing changed
+	assert.equal(readerPlace(records, "a.md"), 7);
+	assert.deepEqual(records, { "a.md": { reader: 7 } });
+});
+
+test("Plain view's Bookmark keeps the record's other values", () => {
+	const records: FileRecords = { "a.epub": { language: "en", reader: 3, plainView: { fraction: 0.1, page: 2 } } };
+	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2 }), true);
+	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2 }), false);
+	assert.deepEqual(records["a.epub"], {
+		language: "en",
+		reader: 3,
+		plainView: { fraction: 0.2, page: 2, cfi: "epubcfi(/6/4!/4/2)" },
+	});
+	// no CFI this time: the old one goes (it would point somewhere else)
+	setPlainViewPlace(records, "a.epub", { fraction: 0.5 });
+	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.5, page: 2 });
+});
+
+test("reading a deleted file's record again makes it live", () => {
+	const records: FileRecords = { "a.md": { reader: 3, deletedOn: "2026-11-01" } };
+	setReaderPlace(records, "a.md", 4);
+	assert.deepEqual(records, { "a.md": { reader: 4 } });
+});
+
+test("a book opens at its CFI, then its fraction, then the start", () => {
+	assert.deepEqual(placesToTry({ cfi: "epubcfi(/6/8!/4/2/10)", fraction: 0.31 }), [
+		{ cfi: "epubcfi(/6/8!/4/2/10)" },
+		{ fraction: 0.31 },
+	]);
+	assert.deepEqual(placesToTry({ fraction: 0.31 }), [{ fraction: 0.31 }]);
+	assert.deepEqual(placesToTry({ cfi: "/6/8", fraction: 0.31 }), [{ fraction: 0.31 }]); // not a CFI
+	assert.deepEqual(placesToTry({ cfi: "epubcfi(/6/2!/4)", fraction: 0 }), [{ cfi: "epubcfi(/6/2!/4)" }]);
+	assert.deepEqual(placesToTry({ fraction: 0 }), []); // the start
+	assert.deepEqual(placesToTry(undefined), []); // never opened: the start
+});
+
+test("a rename or a move carries the record along", () => {
+	const records: FileRecords = { "Books/Alice.epub": { reader: 1 }, "Notes/a.md": { reader: 2 } };
+	assert.equal(renameRecords(records, "Books/Alice.epub", "Old books/Alice.epub"), true);
+	assert.deepEqual(Object.keys(records).sort(), ["Notes/a.md", "Old books/Alice.epub"]);
+	assert.equal(renameRecords(records, "Nothing.md", "Else.md"), false);
+});
+
+test("renaming a folder carries every record inside it, and nothing else", () => {
+	const records: FileRecords = {
+		"Books/a.epub": { reader: 1 },
+		"Books/Old/b.txt": { reader: 2 },
+		"Books 2/c.epub": { reader: 3 },
+		"Books.md": { reader: 4 },
+	};
+	renameRecords(records, "Books", "Library");
+	assert.deepEqual(Object.keys(records).sort(), ["Books 2/c.epub", "Books.md", "Library/Old/b.txt", "Library/a.epub"]);
+});
+
+test("a delete keeps the record with today's date; putting the file back brings it back", () => {
+	const records: FileRecords = { "Books/a.epub": { reader: 1 }, "Books/b.epub": { reader: 2 }, "c.md": { reader: 3 } };
+	assert.equal(markDeleted(records, "Books/a.epub", "2026-11-30"), true);
+	assert.deepEqual(records["Books/a.epub"], { reader: 1, deletedOn: "2026-11-30" });
+	// a second delete event doesn't change the day
+	assert.equal(markDeleted(records, "Books/a.epub", "2026-12-01"), false);
+	// a deleted folder: everything inside it
+	markDeleted(records, "Books", "2026-12-01");
+	assert.equal(records["Books/b.epub"]?.deletedOn, "2026-12-01");
+	assert.equal(records["c.md"]?.deletedOn, undefined);
+	assert.equal(markBack(records, "Books/a.epub"), true);
+	assert.deepEqual(records["Books/a.epub"], { reader: 1 });
+	assert.equal(markBack(records, "c.md"), false);
+});
+
+test("at start: missing files are marked, files that came back are unmarked, old ones go", () => {
+	const records: FileRecords = {
+		"here.md": { reader: 1 },
+		"missing.md": { reader: 2 },
+		"back.md": { reader: 3, deletedOn: "2026-11-01" },
+		"30 days.md": { reader: 4, deletedOn: "2026-10-31" },
+		"31 days.md": { reader: 5, deletedOn: "2026-10-30" },
+	};
+	const there = new Set(["here.md", "back.md"]);
+	assert.equal(tidyRecords(records, (path) => there.has(path), "2026-11-30"), true);
+	assert.deepEqual(records, {
+		"here.md": { reader: 1 },
+		"missing.md": { reader: 2, deletedOn: "2026-11-30" },
+		"back.md": { reader: 3 },
+		"30 days.md": { reader: 4, deletedOn: "2026-10-31" },
+	});
+	assert.equal(tidyRecords(records, (path) => there.has(path), "2026-11-30"), false);
+});
+
+test("days between two dates", () => {
+	assert.equal(daysBetween("2026-11-01", "2026-11-30"), 29);
+	assert.equal(daysBetween("2026-12-31", "2027-01-01"), 1);
+	assert.equal(daysBetween("2026-03-28", "2026-03-30"), 2); // over a summer-time change
+});
+
+test("v1's Reader places move in; a Reader Bookmark already in Files.json is kept", () => {
+	const records: FileRecords = { "a.md": { reader: 9 }, "book.epub": { plainView: { fraction: 0.5 } } };
+	const places = { "a.md": 3, "b.md": 0, "book.epub": 4, "bad.md": "x" };
+	assert.equal(moveReadingPlaces(records, places), true);
+	assert.deepEqual(records, {
+		"a.md": { reader: 9 },
+		"b.md": { reader: 0 },
+		"book.epub": { plainView: { fraction: 0.5 }, reader: 4 },
+	});
+	assert.equal(moveReadingPlaces(records, places), false); // already moved
+});
+
+test("the check before v1's places are deleted from data.json", () => {
+	const places = { "a.md": 3, "b.md": 0 };
+	assert.deepEqual(placesMissing({ "a.md": { reader: 3 }, "b.md": { reader: 0 } }, places), []);
+	assert.deepEqual(placesMissing({ "a.md": { reader: 3 } }, places), ["b.md"]);
+	assert.deepEqual(placesMissing({ "a.md": { reader: 3 }, "b.md": {} }, places), ["b.md"]);
+	assert.deepEqual(placesMissing({}, {}), []);
+});
+
+test("a hand edit: unsaved Bookmarks are added back, the hand edit wins the same record", () => {
+	const saved: FileRecords = { "a.md": { reader: 1 }, "b.md": { reader: 2 }, "c.md": { reader: 3 } };
+	const memory = copyRecords(saved);
+	setReaderPlace(memory, "a.md", 10); // Ob Reader's change, not saved yet
+	setReaderPlace(memory, "b.md", 20); // … also changed by hand
+	setReaderPlace(memory, "new.md", 5); // a new record, not saved yet
+	const disk: FileRecords = { "a.md": { reader: 1 }, "b.md": { reader: 99 }, "c.md": { reader: 3, language: "en" } };
+	const { records, handEditWon } = mergeRecords(saved, memory, disk);
+	assert.deepEqual(records, {
+		"a.md": { reader: 10 },
+		"b.md": { reader: 99 },
+		"c.md": { reader: 3, language: "en" },
+		"new.md": { reader: 5 },
+	});
+	assert.deepEqual(handEditWon, ["b.md"]);
+});
+
+test("a hand edit: a rename not saved yet follows into the file", () => {
+	const saved: FileRecords = { "old.md": { reader: 4 } };
+	const memory = copyRecords(saved);
+	renameRecords(memory, "old.md", "new.md");
+	const { records } = mergeRecords(saved, memory, { "old.md": { reader: 4 }, "x.md": { reader: 1 } });
+	assert.deepEqual(records, { "new.md": { reader: 4 }, "x.md": { reader: 1 } });
+});
+
+test("Files.json's daily backups have their own name and ending", () => {
+	assert.equal(backupName("2026-11-30", "Files", ".json"), "Files 2026-11-30.json");
+	assert.equal(backupDate("Files 2026-11-30.json", "Files", ".json"), "2026-11-30");
+	assert.equal(backupDate("Files 2026-11-30.csv", "Files", ".json"), null);
+	assert.equal(backupDate("Files (broken 2026-11-30).json", "Files", ".json"), null);
+	assert.equal(needsBackup(["Files 2026-11-30.json"], "2026-11-30", "Files", ".json"), false);
+	const names = ["Reading log 2026-11-01.csv", ...[1, 2, 3, 4, 5, 6, 7, 8].map((day) => `Files 2026-11-0${day}.json`)];
+	assert.deepEqual(backupsToDelete(names, 7, "Files", ".json"), ["Files 2026-11-01.json"]);
+});

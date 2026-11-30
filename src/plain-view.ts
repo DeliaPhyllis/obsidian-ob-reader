@@ -104,7 +104,12 @@ export class PlainView extends FileView {
 			const book = await openBook(bookEl, data, file.name, {
 				css: this.css(),
 				scrolled: this.plugin.settings.books.move === "scroll",
-				onPlace: (place: BookPlace) => line.show(place),
+				// Its Bookmark (Files.json): the exact place, then the fraction, then the start (spec §11.3).
+				startAt: this.plugin.fileRecords.plainViewPlaces(file.path),
+				onPlace: (place: BookPlace) => {
+					line.show(place);
+					this.keepBookmark(place);
+				},
 				onMoveFailed: (error) => this.moveFailed(error),
 				// Inside the book's pages (spec §4.1, §14.4).
 				onPageKey: (event) => this.onPageKey(event),
@@ -129,7 +134,19 @@ export class PlainView extends FileView {
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
 	async onUnloadFile(file: TFile): Promise<void> {
 		this.closeBook();
+		// The book closes: its Bookmark (if one is waiting) is saved now (spec §11.3, §14.4).
+		this.plugin.fileRecords.flush();
 		await super.onUnloadFile(file);
+	}
+
+	// A Bookmark is saved only after a real move (a turn, a scroll, a jump). foliate's own moves
+	// (opening at the Bookmark, a new layout after a resize or another look) never save one (spec §11.3).
+	private keepBookmark(place: BookPlace): void {
+		if (place.move === null || !this.file) return;
+		this.plugin.fileRecords.setPlainViewPlace(this.file.path, {
+			fraction: place.fraction,
+			...(place.cfi ? { cfi: place.cfi } : {}),
+		});
 	}
 
 	// Settings → Books changed (main.ts).

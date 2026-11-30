@@ -49,10 +49,10 @@ export interface ObReaderSettings {
 	pageSize: PageSize;
 	undoSeconds: number; // step 8: the "Message time" setting (step 13)
 	examLabels: boolean; // step 9: grey exam labels on the Word card (spec §5.1, §12)
-	// Where you stopped in each Text: the file's path → the number of the first block
-	// (paragraph) on your Page. A block number, not a Page number, so you stay in the
-	// same place even after you change the Page size.
-	readingPlaces: Record<string, number>;
+	// v1's Reader places: the file's path → the number of the first block (paragraph) on your Page.
+	// Since stage 2a they live in _Ob Reader/Files.json (file-records-file.ts): they move there once,
+	// and then this is gone from data.json. Only there until the move worked.
+	readingPlaces?: Record<string, number>;
 	// Step 13 (spec §9.4, §9.5), for keeping your words safe. You never set these yourself:
 	// - How many Words English Vocabulary.csv had when Ob Reader last saved it (for the safety
 	//   stop when Obsidian starts). null = never saved yet.
@@ -81,14 +81,17 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const undoSeconds =
 		typeof data.undoSeconds === "number" && data.undoSeconds > 0 ? data.undoSeconds : DEFAULT_UNDO_SECONDS;
 	const examLabels = typeof data.examLabels === "boolean" ? data.examLabels : true;
-	const readingPlaces = typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : {};
+	const readingPlaces =
+		typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : undefined;
 	const vocabularyWords =
 		typeof data.vocabularyWords === "number" && data.vocabularyWords >= 0 ? data.vocabularyWords : null;
 	const waitingClicks = changesFrom(data.waitingClicks);
 	const readingLog = readingLogDataFrom(data.readingLog);
 	const askAi = askAiSettingsFrom(data.askAi);
 	const books = bookSettingsFrom(data.books);
-	return { pageSize, undoSeconds, examLabels, readingPlaces, vocabularyWords, waitingClicks, readingLog, askAi, books };
+	const settings: ObReaderSettings = { pageSize, undoSeconds, examLabels, vocabularyWords, waitingClicks, readingLog, askAi, books };
+	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
+	return settings;
 }
 
 // The Settings tab (设置选项卡): Settings → Ob Reader.

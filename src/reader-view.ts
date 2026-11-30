@@ -205,8 +205,9 @@ export class ReaderView extends FileView {
 		return this.pageIndex === this.pageStarts.length - 1;
 	}
 
-	// Turn to another Page (-1 = back, +1 = forward), and remember it in data.json.
-	private async turnPage(step: number): Promise<void> {
+	// Turn to another Page (-1 = back, +1 = forward), and remember it as the Reader's Bookmark
+	// (stage 2a: in Files.json, saved a few seconds later).
+	private turnPage(step: number): void {
 		const next = this.pageIndex + step;
 		if (!this.file || next < 0 || next >= this.pageStarts.length) return;
 		// Step 14: → (or Finish page) moves you past this Page: it counts as read.
@@ -214,7 +215,7 @@ export class ReaderView extends FileView {
 		this.pageIndex = next;
 		this.drawPage();
 		this.contentEl.scrollTop = 0; // start reading the new Page at its top
-		await this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+		this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
 	}
 
 	// Undo after Finish page (step 8): show the Page with this block on it again.
@@ -230,12 +231,12 @@ export class ReaderView extends FileView {
 	// Finish page (step 8, spec §3.4): every blue Word left on this Page becomes Known
 	// (the plugin does that, and shows the Undo message), then the next Page opens.
 	// On the last Page, the Words are marked but the Page stays.
-	private async finishPage(): Promise<void> {
+	private finishPage(): void {
 		const file = this.file;
 		if (!file) return;
 		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
 		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage() });
-		if (!this.isLastPage()) await this.turnPage(1);
+		if (!this.isLastPage()) this.turnPage(1);
 		else this.logPageRead(); // the last Page: Finish page doesn't turn it, but you read it
 	}
 
@@ -290,7 +291,7 @@ export class ReaderView extends FileView {
 		// "mod-cta" is Obsidian's own look for the main button on a page (in your accent color).
 		this.finishButtonEl = row.createEl("button", { cls: ["ob-reader-finish-button", "mod-cta"] });
 		this.finishButtonEl.setAttr("aria-label", TEXTS.finishPageHelp);
-		this.finishButtonEl.onClickEvent(() => void this.finishPage());
+		this.finishButtonEl.onClickEvent(() => this.finishPage());
 		this.updateFinishButton();
 	}
 
@@ -358,14 +359,14 @@ export class ReaderView extends FileView {
 		const back = row.createEl("button", { text: "←", cls: "ob-reader-page-button" });
 		back.setAttr("aria-label", TEXTS.previousPage);
 		back.disabled = this.pageIndex === 0;
-		back.onClickEvent(() => void this.turnPage(-1));
+		back.onClickEvent(() => this.turnPage(-1));
 
 		row.createSpan({ text: TEXTS.pageOf(this.pageIndex + 1, pageCount), cls: "ob-reader-page-number" });
 
 		const forward = row.createEl("button", { text: "→", cls: "ob-reader-page-button" });
 		forward.setAttr("aria-label", TEXTS.nextPage);
 		forward.disabled = this.pageIndex === pageCount - 1;
-		forward.onClickEvent(() => void this.turnPage(1));
+		forward.onClickEvent(() => this.turnPage(1));
 	}
 
 	// Put each Word of a block in its own small box: a <span> element with CSS classes (类).

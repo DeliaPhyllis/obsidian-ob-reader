@@ -1,0 +1,425 @@
+// The File records file: _Ob Reader/Files.json in your vault (stage 2a, spec §11).
+// One File record per file you read, with its Bookmarks (Plain view's and the Reader's).
+// file-records.ts has the records themselves; this file reads and writes the real file.
+//
+// How it works:
+// - When Obsidian starts, the file is read once into memory (内存). Bookmarks change in memory,
+//   and the file is saved at most once every 5 seconds, plus at once when a book closes and when
+//   Obsidian quits or Ob Reader stops.
+// - The safe save, like v1's files: a new copy first ("Files.json.tmp"), then swapped in.
+//   The first save of each day copies the file to _Ob Reader/Backups/Files 2026-11-30.json
+//   (the newest 7 are kept, backups.ts).
+// - A hand edit while Obsidian is open is read again, not written over: Bookmarks Ob Reader
+//   hadn't saved yet are added back; where the same record changed in both, the hand edit wins.
+// - A broken file (not JSON any more) restores itself: it's kept as "Files (broken 2026-11-30).json",
+//   and Ob Reader loads the newest backup (when Obsidian starts) or writes the records it has in
+//   memory (while Obsidian is open: those are newer than any backup).
+// - v1's Reader places move in from data.json once (moveReadingPlaces), the safe way:
+//   copy them into the file, read the file back to check, and only then delete them from data.json.
+//
+// Reading and writing here is "synchronous" (同步): Ob Reader waits for the disk. The file is small
+// (100 books ≈ 25 KB), so that takes a few milliseconds, and the last Bookmark is really in the file
+// before Obsidian quits or the plugin reloads.
+
+import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
+import * as fs from "fs";
+import * as path from "path";
+import { VOCABULARY_FOLDER } from "./vocabulary-file";
+import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, FILES_BACKUP, backupDate, backupName, backupsToDelete, needsBackup } from "./backups";
+import {
+	type FileRecords,
+	type PlaceToTry,
+	copyRecords,
+	filesJsonText,
+	markBack,
+	markDeleted,
+	mergeRecords,
+	moveReadingPlaces,
+	placesMissing,
+	placesToTry,
+	readFilesJson,
+	readerPlace,
+	renameRecords,
+	setPlainViewPlace,
+	setReaderPlace,
+	tidyRecords,
+} from "./file-records";
+import { todayString } from "./vocabulary";
+import type ObReaderPlugin from "./main";
+import { TEXTS } from "./texts";
+
+export const FILES_PATH = `${VOCABULARY_FOLDER}/Files.json`;
+const JSON_ENDING = ".json";
+
+// Save at most once every 5 seconds while you read (spec §11.3).
+const SAVE_EVERY_MS = 5000;
+// After the file changes on disk, wait a moment before reading it (an editor may still be writing).
+const CHECK_DELAY_MS = 300;
+
+// What the file looks like from outside: its size and the time it was last written.
+// Another size or time than Ob Reader's own last read or write = someone else wrote it.
+interface Stat {
+	size: number;
+	mtimeMs: number;
+}
+
+type DiskRead = { kind: "missing" } | { kind: "read"; text: string; stat: Stat } | { kind: "error"; error: unknown };
+
+export class FileRecordsFile {
+	private readonly plugin: ObReaderPlugin;
+	// The records in memory: the file plus the changes not saved yet.
+	private records: FileRecords = {};
+	// The records as Ob Reader last read or wrote them (to see what a hand edit changed).
+	private saved: FileRecords = {};
+	// The file's stat when Ob Reader last read or wrote it. null = there was no file.
+	private known: Stat | null = null;
+	// false: the file is there, but couldn't be read. Then it's never written (it would lose your
+	// Bookmarks); Ob Reader tries to read it again before each save.
+	private readable = true;
+	private saveTimer: number | null = null;
+	// The message after a save failed (shown once, until a save works again).
+	private failedNotice: Notice | null = null;
+	private unreadableNotice: Notice | null = null;
+	private checkSoon = debounce(() => this.checkDisk(), CHECK_DELAY_MS, true);
+
+	constructor(plugin: ObReaderPlugin) {
+		this.plugin = plugin;
+	}
+
+	// --- Starting and stopping ---
+
+	// When Obsidian starts: read the file (a broken one restores itself from its newest backup).
+	load(): void {
+		const fullPath = this.fullPath();
+		if (fullPath === null) return; // only on the desktop app
+		const disk = readDisk(fullPath);
+		if (disk.kind === "missing") return; // no file yet: it's made at the first save
+		if (disk.kind === "error") return this.cantRead(disk.error);
+		const parsed = readFilesJson(disk.text);
+		if ("records" in parsed) {
+			this.take(parsed.records, disk.stat);
+			return;
+		}
+		// Broken (spec §11.5): keep it under another name, and load the newest good backup.
+		console.error(`Ob Reader: ${FILES_PATH} is broken (${parsed.problem})`);
+		const brokenName = keepBroken(fullPath);
+		if (brokenName === null) return this.cantRead(new Error("the broken file couldn't be renamed"));
+		const backup = newestGoodBackup(fullPath);
+		this.records = backup?.records ?? {};
+		this.saved = {};
+		this.known = null;
+		this.writeNow();
+		const message = backup ? TEXTS.filesRestored(backup.day, brokenName) : TEXTS.filesRestoredNoBackup(brokenName);
+		new Notice(message, 0); // stays until you click it
+	}
+
+	// v1's Reader places (data.json's "readingPlaces") move into Files.json, once (spec §11.2):
+	// 1. copy them into the records, 2. save the file, 3. read it back and check that every place
+	// is in it, 4. only then delete them from data.json. If any step fails, they stay in data.json,
+	// and the next start tries again. (Called after load().)
+	async moveReadingPlaces(): Promise<void> {
+		const settings = this.plugin.settings;
+		const places = settings.readingPlaces;
+		if (places === undefined) return;
+		moveReadingPlaces(this.records, places); // 1. (memory has them now, whatever happens next)
+		if (!this.writeNow()) return; // 2.
+		const fullPath = this.fullPath();
+		const disk = fullPath === null ? null : readDisk(fullPath); // 3.
+		const back = disk?.kind === "read" ? readFilesJson(disk.text) : null;
+		const missing = back && "records" in back ? placesMissing(back.records, places) : Object.keys(places);
+		if (missing.length > 0) {
+			console.error("Ob Reader: these Reader places aren't in Files.json yet, so they stay in data.json", missing);
+			return;
+		}
+		delete settings.readingPlaces; // 4.
+		await this.plugin.saveSettings();
+	}
+
+	// Once Obsidian has finished starting (it knows every file now):
+	// - records of files that are missing get a "deletedOn" date; old ones (30 days) are removed;
+	// - Ob Reader starts noticing hand edits to Files.json.
+	watch(): void {
+		const plugin = this.plugin;
+		const vault = plugin.app.vault;
+		if (tidyRecords(this.records, (path) => vault.getAbstractFileByPath(path) !== null, todayString())) this.saveSoon();
+		const onEvent = (file: TAbstractFile, oldPath?: string) => {
+			if (file.path === FILES_PATH || oldPath === FILES_PATH) this.checkSoon();
+		};
+		plugin.registerEvent(vault.on("modify", (file) => onEvent(file)));
+		plugin.registerEvent(vault.on("create", (file) => onEvent(file)));
+		plugin.registerEvent(vault.on("delete", (file) => onEvent(file)));
+		plugin.registerEvent(vault.on("rename", (file, oldPath) => onEvent(file, oldPath)));
+		// Coming back to Obsidian (from a text editor) also looks.
+		plugin.registerDomEvent(window, "focus", () => this.checkSoon());
+	}
+
+	// Save now if a save is waiting: when a book closes, Obsidian quits, or Ob Reader stops.
+	flush(): void {
+		if (this.saveTimer !== null) this.writeNow();
+	}
+
+	// Ob Reader stops: save what's waiting, and take the messages away.
+	close(): void {
+		this.flush();
+		this.stopTimer();
+		this.checkSoon.cancel();
+		this.failedNotice?.hide();
+		this.unreadableNotice?.hide();
+	}
+
+	// --- Bookmarks ---
+
+	readerPlace(path: string): number {
+		return readerPlace(this.records, path);
+	}
+
+	setReaderPlace(path: string, block: number): void {
+		if (setReaderPlace(this.records, path, block)) this.saveSoon();
+	}
+
+	// Where Plain view tries to open this book, in order (then the start).
+	plainViewPlaces(path: string): PlaceToTry[] {
+		return placesToTry(this.records[path]?.plainView);
+	}
+
+	// After a real move in Plain view (spec §11.3).
+	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number }): void {
+		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---
+
+	renamed(oldPath: string, newPath: string): void {
+		if (renameRecords(this.records, oldPath, newPath)) this.saveSoon();
+	}
+
+	deleted(path: string): void {
+		if (markDeleted(this.records, path, todayString())) this.saveSoon();
+	}
+
+	// A file appeared (put back from the trash): its record is back.
+	created(path: string): void {
+		if (markBack(this.records, path)) this.saveSoon();
+	}
+
+	// --- Saving ---
+
+	private saveSoon(): void {
+		if (this.saveTimer !== null) return; // a save is already waiting: it takes this change too
+		this.saveTimer = window.setTimeout(() => {
+			this.saveTimer = null;
+			this.writeNow();
+		}, SAVE_EVERY_MS);
+	}
+
+	private stopTimer(): void {
+		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+		this.saveTimer = null;
+	}
+
+	// The safe save of every record in memory. Returns true when the file has them now.
+	private writeNow(): boolean {
+		this.stopTimer();
+		const fullPath = this.fullPath();
+		if (fullPath === null) return false;
+		// Did someone else write the file since Ob Reader last read or wrote it? Read it first,
+		// so a hand edit isn't written over.
+		const stat = statOf(fullPath);
+		if (stat === null) this.known = null; // no file (deleted by hand?): written again from memory
+		else if (!this.readable || !sameStat(stat, this.known)) {
+			if (!this.reread(fullPath)) return false;
+		}
+
+		const tempPath = fullPath + ".tmp";
+		try {
+			fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+			if (statOf(fullPath) !== null) backUp(fullPath);
+			// 1. Write the new copy. 2. Swap it in ("rename" replaces the old file in one go).
+			fs.writeFileSync(tempPath, filesJsonText(this.records), "utf8");
+			fs.renameSync(tempPath, fullPath);
+		} catch (error) {
+			// The old file is still there and whole. The records stay in memory.
+			try {
+				if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+			} catch {
+				// left over: the next save replaces it
+			}
+			console.error("Ob Reader couldn't save Files.json", error);
+			if (this.failedNotice === null) this.failedNotice = new Notice(TEXTS.filesNotSaved, 0);
+			this.saveSoon(); // try again in 5 seconds
+			return false;
+		}
+
+		this.saved = copyRecords(this.records);
+		this.known = statOf(fullPath);
+		if (this.failedNotice !== null) {
+			this.failedNotice.hide();
+			this.failedNotice = null;
+			new Notice(TEXTS.filesSavedAgain, this.plugin.settings.undoSeconds * 1000);
+		}
+		return true;
+	}
+
+	// --- Noticing changes on disk (a hand edit) ---
+
+	// The file changed (or you came back to Obsidian): read it again if it's not as Ob Reader left it.
+	private checkDisk(): void {
+		const fullPath = this.fullPath();
+		if (fullPath === null) return;
+		const stat = statOf(fullPath);
+		if (this.readable && sameStat(stat, this.known)) return;
+		if (stat === null) {
+			this.known = null; // deleted: the records are still in memory, and the next save writes them
+			return;
+		}
+		if (!this.reread(fullPath)) return;
+		// Bookmarks that were added back (or a broken file put right) are saved soon.
+		if (this.known === null || filesJsonText(this.records) !== filesJsonText(this.saved)) this.saveSoon();
+	}
+
+	// Read the file again and take it, with the changes Ob Reader hadn't saved yet added back.
+	// Returns false when it can't be read (then it must not be written either).
+	private reread(fullPath: string): boolean {
+		const disk = readDisk(fullPath);
+		if (disk.kind === "missing") {
+			this.known = null;
+			return true;
+		}
+		if (disk.kind === "error") {
+			this.cantRead(disk.error);
+			return false;
+		}
+		const parsed = readFilesJson(disk.text);
+		if ("problem" in parsed) {
+			// A hand edit broke it while Obsidian is open: keep it under another name. The records in
+			// memory are newer than any backup, so they become Files.json again.
+			console.error(`Ob Reader: ${FILES_PATH} is broken (${parsed.problem})`);
+			const brokenName = keepBroken(fullPath);
+			if (brokenName === null) {
+				this.cantRead(new Error("the broken file couldn't be renamed"));
+				return false;
+			}
+			new Notice(TEXTS.filesRepaired(brokenName), 0);
+			this.known = null;
+			this.canReadAgain();
+			return true;
+		}
+		const { records, handEditWon } = mergeRecords(this.saved, this.records, parsed.records);
+		if (handEditWon.length > 0) {
+			// eslint-disable-next-line no-console -- for checking a hand edit
+			console.info("Ob Reader: your hand edit in Files.json won for", handEditWon);
+		}
+		this.records = records;
+		this.take(parsed.records, disk.stat, false);
+		return true;
+	}
+
+	// This version of the file is now Ob Reader's "last read". (fromStart: memory is the file.)
+	private take(records: FileRecords, stat: Stat, fromStart = true): void {
+		if (fromStart) this.records = copyRecords(records);
+		this.saved = copyRecords(records);
+		this.known = stat;
+		this.canReadAgain();
+	}
+
+	private cantRead(error: unknown): void {
+		console.error("Ob Reader couldn't read Files.json", error);
+		this.readable = false;
+		if (this.unreadableNotice === null) this.unreadableNotice = new Notice(TEXTS.filesUnreadable, 0);
+	}
+
+	private canReadAgain(): void {
+		this.readable = true;
+		this.unreadableNotice?.hide();
+		this.unreadableNotice = null;
+	}
+
+	// The real place of the file on your computer. null when Obsidian isn't the desktop app.
+	private fullPath(): string | null {
+		const adapter = this.plugin.app.vault.adapter;
+		if (!(adapter instanceof FileSystemAdapter)) return null;
+		return path.join(adapter.getBasePath(), FILES_PATH);
+	}
+}
+
+// --- Helpers (files on disk) ---
+
+function readDisk(fullPath: string): DiskRead {
+	try {
+		const stat = statOf(fullPath);
+		if (stat === null) return { kind: "missing" };
+		return { kind: "read", text: fs.readFileSync(fullPath, "utf8"), stat };
+	} catch (error) {
+		return { kind: "error", error };
+	}
+}
+
+function statOf(fullPath: string): Stat | null {
+	try {
+		const stat = fs.statSync(fullPath);
+		return { size: stat.size, mtimeMs: stat.mtimeMs };
+	} catch {
+		return null;
+	}
+}
+
+function sameStat(a: Stat | null, b: Stat | null): boolean {
+	if (a === null || b === null) return a === b;
+	return a.size === b.size && a.mtimeMs === b.mtimeMs;
+}
+
+// The daily backup: copy the file as it is now to Backups, if today has no copy yet, then keep only
+// the newest 7 copies of Files.json. If it fails, the save still goes on (the next one tries again).
+function backUp(fullPath: string): void {
+	try {
+		const folder = path.join(path.dirname(fullPath), BACKUP_FOLDER_NAME);
+		fs.mkdirSync(folder, { recursive: true });
+		const names = fs.readdirSync(folder);
+		const today = todayString();
+		if (!needsBackup(names, today, FILES_BACKUP, JSON_ENDING)) return;
+		const name = backupName(today, FILES_BACKUP, JSON_ENDING);
+		fs.copyFileSync(fullPath, path.join(folder, name));
+		for (const old of backupsToDelete([...names, name], BACKUPS_KEPT, FILES_BACKUP, JSON_ENDING)) {
+			fs.unlinkSync(path.join(folder, old));
+		}
+	} catch (error) {
+		console.error("Ob Reader couldn't back up Files.json", error);
+	}
+}
+
+// The newest backup that can be read, with its day. null: none.
+function newestGoodBackup(fullPath: string): { day: string; records: FileRecords } | null {
+	const folder = path.join(path.dirname(fullPath), BACKUP_FOLDER_NAME);
+	let names: string[];
+	try {
+		names = fs.readdirSync(folder);
+	} catch {
+		return null; // no Backups folder
+	}
+	const backups = names.filter((name) => backupDate(name, FILES_BACKUP, JSON_ENDING) !== null).sort().reverse();
+	for (const name of backups) {
+		const disk = readDisk(path.join(folder, name));
+		const parsed = disk.kind === "read" ? readFilesJson(disk.text) : null;
+		if (parsed && "records" in parsed) return { day: backupDate(name, FILES_BACKUP, JSON_ENDING) ?? name, records: parsed.records };
+	}
+	return null;
+}
+
+// Keep a broken Files.json as "Files (broken 2026-11-30).json" (or "… 2026-11-30 2).json" when
+// that name is taken). Returns the new name, or null when it couldn't be renamed.
+function keepBroken(fullPath: string): string | null {
+	const folder = path.dirname(fullPath);
+	const today = todayString();
+	try {
+		for (let count = 1; ; count++) {
+			const name = count === 1 ? `Files (broken ${today}).json` : `Files (broken ${today} ${count}).json`;
+			const brokenPath = path.join(folder, name);
+			if (fs.existsSync(brokenPath)) continue;
+			fs.renameSync(fullPath, brokenPath);
+			return name;
+		}
+	} catch (error) {
+		console.error("Ob Reader couldn't rename the broken Files.json", error);
+		return null;
+	}
+}
