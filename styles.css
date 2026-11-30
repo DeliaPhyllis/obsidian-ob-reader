@@ -518,3 +518,29 @@
 	opacity: 0.55;
 	cursor: not-allowed;
 }
+
+/* --- Stage 2a: Plain view (spec §3) --- */
+/* The book fills the tab: no padding around it, and Obsidian's background around the pages,
+   so the book and the strip beside it are one color in light and dark. */
+.ob-reader-plain.view-content {
+	padding: 0;
+	overflow: hidden;
+	background-color: var(--background-primary);
+}
+.ob-reader-plain-book {
+	width: 100%;
+	height: 100%;
+}
+/* foliate-js's own element (a custom element, made by foliate-js). */
+.ob-reader-plain-book foliate-view {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+/* "Ob Reader couldn't open this book: …", instead of a white page. */
+.ob-reader-plain-problem {
+	max-width: var(--file-line-width);
+	margin: var(--size-4-12) auto;
+	padding: 0 var(--size-4-4);
+	color: var(--text-muted);
+}

@@ -3,6 +3,7 @@
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
 import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./reader-view";
+import { PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
 import type { Status } from "./statuses";
@@ -92,14 +93,13 @@ export default class ObReaderPlugin extends Plugin {
 		//    The same for our second view, the Word card in the right sidebar (step 5).
 		this.registerView(VIEW_TYPE_WORD_CARD, (leaf) => new WordCardView(leaf, this));
 
-		// 2. Teach Obsidian the .txt file type: every .txt file opens in the Reader.
-		try {
-			this.registerExtensions(["txt"], VIEW_TYPE_READER);
-		} catch (error) {
-			// This only fails if another plugin already opens .txt files.
-			new Notice(TEXTS.txtTaken);
-			console.error(error);
-		}
+		//    Stage 2a: Plain view, for book files (spec §2).
+		this.registerView(VIEW_TYPE_PLAIN, (leaf) => new PlainView(leaf));
+
+		// 2. Teach Obsidian our file types: every .txt file opens in the Reader (until step 6
+		//    of stage 2a), and every .epub file in Plain view.
+		this.openFileTypes(["txt"], VIEW_TYPE_READER);
+		this.openFileTypes(PLAIN_VIEW_EXTENSIONS, VIEW_TYPE_PLAIN);
 
 		// 3. Right-click a .md or .txt file → "Open in Ob Reader" (in a new tab).
 		//    "file-menu" is the event Obsidian sends when it builds a file's right-click menu.
@@ -583,6 +583,17 @@ export default class ObReaderPlugin extends Plugin {
 		if (this.settings.readingPlaces[file.path] === undefined) return;
 		delete this.settings.readingPlaces[file.path];
 		await this.saveSettings();
+	}
+
+	// Tell Obsidian: files with these endings open in this view.
+	private openFileTypes(extensions: string[], viewType: string): void {
+		try {
+			this.registerExtensions(extensions, viewType);
+		} catch (error) {
+			// This only fails if another plugin already opens these files.
+			new Notice(TEXTS.fileTypeTaken(extensions));
+			console.error(error);
+		}
 	}
 
 	// Show a file in the Reader, in the given tab (leaf).

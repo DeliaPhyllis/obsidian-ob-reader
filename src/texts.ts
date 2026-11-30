@@ -8,6 +8,7 @@ import type { ExamTag } from "./dictionary";
 import type { FormKind } from "./word-forms";
 import type { LogProblem } from "./reading-log";
 import type { AskProblem } from "./ask-ai";
+import type { BookProblem } from "./foliate";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -19,7 +20,9 @@ export const TEXTS = {
 	backToNote: "Back to the note",
 	readerTabNoFile: "Ob Reader",
 	emptyText: "This Text has nothing to read.",
-	txtTaken: "Ob Reader can't open .txt files, because another plugin already opens them.",
+	// Since stage 2a: for every file type Ob Reader opens (.txt, .epub …).
+	fileTypeTaken: (extensions: string[]) =>
+		`Ob Reader can't open ${extensions.map((extension) => "." + extension).join(" and ")} files, because another plugin already opens them.`,
 
 	// Step 4: Pages and Settings
 	pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
@@ -301,5 +304,19 @@ export const TEXTS = {
 					? `${file} has a quote mark (") that's never closed.`
 					: `${file} has no "${problem.column}" column.`;
 		return `${what} Ob Reader stopped writing to it, and keeps your reading time until you fix the file or put a backup back.`;
+	},
+
+	// Stage 2a, step 1: Plain view (spec §2)
+	plainTabNoFile: "Plain view",
+	bookOpenFailed: (problem: BookProblem) => {
+		const reason =
+			problem.kind === "empty"
+				? "the file is empty."
+				: problem.kind === "broken"
+					? `the file is broken, or it isn't really a .${problem.extension} file.`
+					: problem.kind === "time-limit"
+						? `a part of it still hadn't loaded after ${problem.seconds} seconds.`
+						: problem.message;
+		return `Ob Reader couldn't open this book: ${reason}`;
 	},
 };
