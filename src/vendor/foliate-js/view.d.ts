@@ -16,11 +16,19 @@ export interface FoliateDataDetail {
 	data: unknown; // the file's text (a string) or its bytes, maybe still on its way (a Promise)
 }
 
+// One entry of a book's contents list (目录). foliate gives each entry a number ("id") too.
+export interface FoliateTocItem {
+	label?: unknown; // the chapter's name, usually a string
+	href?: unknown; // where it points to, usually a string
+	subitems?: FoliateTocItem[] | null; // its sub-chapters
+}
+
 // A book, as makeBook gives it.
 export interface FoliateBook {
 	// linear: "no" = not in the reading order (the EPUB's spine), which next/prev skip.
 	sections: { linear?: string }[];
 	metadata?: { title?: unknown; language?: string | string[] };
+	toc?: FoliateTocItem[] | null; // the contents list (the EPUB's nav or NCX)
 	rendition?: { layout?: string; spread?: string };
 	// EPUB only: where the "load" and "data" messages come from.
 	transformTarget?: EventTarget;
@@ -56,7 +64,7 @@ export interface FoliateRendererRelocateDetail {
 // The view's "relocate" (also kept in view.lastLocation).
 export interface FoliateLocation {
 	fraction?: number; // how far into the whole book (0–1)
-	tocItem?: { label?: unknown } | null; // the contents list entry you're in
+	tocItem?: FoliateTocItem | null; // the contents list entry you're in (the same object as in book.toc)
 	cfi?: string;
 }
 

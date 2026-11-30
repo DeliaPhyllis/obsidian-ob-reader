@@ -1,0 +1,208 @@
+// The two small panels (面板) under Plain view's header icons (spec §5, §6):
+// ☰ the contents panel: the book's chapters, a click jumps there;
+// Aa the look panel: Move, Font size, Line spacing and Pages, for every book.
+// One panel piece (HeaderPanel) is used for both: it opens under its icon, and closes on a click
+// outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
+
+import type { BookContents, ContentsItem } from "./foliate";
+import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "./book-css";
+import type { BookSettings } from "./settings";
+import { TEXTS } from "./texts";
+
+export class HeaderPanel {
+	private readonly host: HTMLElement; // the tab's own box (the panel is placed inside it)
+	private readonly icon: HTMLElement; // its icon in the tab header
+	private readonly draw: (panelEl: HTMLElement) => void;
+	private panelEl: HTMLElement | null = null;
+	// While the panel is open: our listeners on Obsidian's page, to be removed when it closes.
+	private readonly onPointerDown = (event: PointerEvent) => {
+		const target = event.target as Node | null;
+		// A click on the panel itself or on its icon (the icon closes it by itself) isn't "outside".
+		if (target && (this.panelEl?.contains(target) || this.icon.contains(target))) return;
+		this.close();
+	};
+	private readonly onKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Escape") return;
+		event.preventDefault();
+		event.stopPropagation(); // Esc closes only the panel, nothing else in Obsidian
+		this.close();
+	};
+
+	constructor(host: HTMLElement, icon: HTMLElement, draw: (panelEl: HTMLElement) => void) {
+		this.host = host;
+		this.icon = icon;
+		this.draw = draw;
+	}
+
+	get isOpen(): boolean {
+		return this.panelEl !== null;
+	}
+
+	// The icon was clicked: open, or close if it's open.
+	toggle(): void {
+		if (this.isOpen) this.close();
+		else this.open();
+	}
+
+	open(): void {
+		if (this.isOpen) return;
+		const panelEl = this.host.createDiv({ cls: "ob-reader-panel" });
+		this.panelEl = panelEl;
+		this.place();
+		this.icon.addClass("is-active"); // the icon looks pressed while its panel is open
+		this.redraw();
+		// On the window, with "capture": we hear the click or key before anything on the page can stop it.
+		const win = this.host.win;
+		win.addEventListener("pointerdown", this.onPointerDown, true);
+		win.addEventListener("keydown", this.onKeyDown, true);
+	}
+
+	close(): void {
+		if (!this.panelEl) return;
+		this.panelEl.remove();
+		this.panelEl = null;
+		this.icon.removeClass("is-active");
+		const win = this.host.win;
+		win.removeEventListener("pointerdown", this.onPointerDown, true);
+		win.removeEventListener("keydown", this.onKeyDown, true);
+	}
+
+	// Draw what's inside again (after a change, or the book moved). Nothing when it's closed.
+	redraw(): void {
+		if (!this.panelEl) return;
+		this.panelEl.empty();
+		this.draw(this.panelEl);
+	}
+
+	// Under its icon, with its right edge at the icon's right edge (the icons sit on the right).
+	// The numbers go to styles.css as CSS variables (变量).
+	private place(): void {
+		if (!this.panelEl) return;
+		const hostBox = this.host.getBoundingClientRect();
+		const iconBox = this.icon.getBoundingClientRect();
+		this.panelEl.setCssProps({
+			"--ob-reader-panel-top": `${iconBox.bottom - hostBox.top + 4}px`,
+			"--ob-reader-panel-right": `${Math.max(4, hostBox.right - iconBox.right)}px`,
+		});
+	}
+}
+
+// --- ☰ The contents panel (spec §5) ---
+
+// The book's chapters, sub-chapters pushed in; the one you're in is marked and shown.
+// contents is null while no book is open.
+export function drawContents(panelEl: HTMLElement, contents: BookContents | null, pick: (item: ContentsItem) => void): void {
+	panelEl.addClass("ob-reader-contents-panel");
+	if (!contents || contents.items.length === 0) {
+		panelEl.createDiv({ cls: "ob-reader-panel-empty", text: TEXTS.noContents });
+		return;
+	}
+	const listEl = panelEl.createDiv({ cls: "ob-reader-contents-list" });
+	const drawItems = (items: ContentsItem[], depth: number) => {
+		for (const item of items) {
+			const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item", text: item.label });
+			rowEl.setCssProps({ "--ob-reader-depth": String(depth) });
+			if (item.href === null) {
+				rowEl.addClass("is-heading"); // a heading with no place of its own: not a link
+			} else {
+				rowEl.addEventListener("click", () => pick(item));
+			}
+			if (item === contents.current) rowEl.addClass("is-current");
+			drawItems(item.children, depth + 1);
+		}
+	};
+	drawItems(contents.items, 0);
+	// The chapter you're in, in the middle of the list (scrolled into view, spec §5).
+	const shown = listEl.querySelector<HTMLElement>(".is-current");
+	if (shown) listEl.scrollTop = Math.max(0, shown.offsetTop - (listEl.clientHeight - shown.offsetHeight) / 2);
+}
+
+// --- Aa The look panel (spec §6) ---
+//   Move:         [Turn pages] [Scroll]
+//   Font size:    [A−]  100%  [A+]
+//   Line spacing: [−]   1.4   [+]
+//   Pages:        [One page] [Two pages]
+// "change" saves the new settings and sends them to every open book (main.ts); then the panel is
+// drawn again.
+export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (changed: Partial<BookSettings>) => void): void {
+	panelEl.addClass("ob-reader-look-panel");
+	const gridEl = panelEl.createDiv({ cls: "ob-reader-look-grid" });
+	const row = (name: string) => {
+		const nameEl = gridEl.createDiv({ cls: "ob-reader-look-name", text: name });
+		const controlsEl = gridEl.createDiv({ cls: "ob-reader-look-controls" });
+		return { nameEl, controlsEl };
+	};
+
+	// Two choices side by side; the chosen one is marked.
+	const choices = <T extends string>(
+		controlsEl: HTMLElement,
+		options: [T, string][],
+		chosen: T,
+		choose: (value: T) => void,
+		disabled = false,
+	) => {
+		for (const [value, label] of options) {
+			const button = controlsEl.createEl("button", { text: label, cls: "ob-reader-look-choice" });
+			if (value === chosen) button.addClass("is-chosen");
+			button.disabled = disabled;
+			button.addEventListener("click", () => {
+				if (value !== chosen) choose(value);
+			});
+		}
+	};
+
+	// − the number +, each button grey at its limit.
+	const steps = (controlsEl: HTMLElement, step: StepControls) => {
+		const button = (direction: 1 | -1, [text, help]: [string, string]) => {
+			const el = controlsEl.createEl("button", { text, cls: "ob-reader-look-step" });
+			el.setAttr("aria-label", help);
+			el.disabled = direction < 0 ? step.value <= step.limits.min : step.value >= step.limits.max;
+			el.addEventListener("click", () => step.set(stepped(step.value, direction, step.limits)));
+		};
+		button(-1, step.less);
+		controlsEl.createSpan({ cls: "ob-reader-look-value", text: step.shown });
+		button(1, step.more);
+	};
+
+	const move = row(TEXTS.lookMove);
+	choices(move.controlsEl, [["turn", TEXTS.moveTurnPages], ["scroll", TEXTS.moveScroll]], books.move, (value) => change({ move: value }));
+
+	const font = row(TEXTS.lookFontSize);
+	steps(font.controlsEl, {
+		value: books.fontSize,
+		limits: FONT_SIZE,
+		shown: TEXTS.percent(books.fontSize),
+		less: [TEXTS.fontSmaller, TEXTS.fontSmallerHelp],
+		more: [TEXTS.fontBigger, TEXTS.fontBiggerHelp],
+		set: (value) => change({ fontSize: value }),
+	});
+
+	const spacing = row(TEXTS.lookLineSpacing);
+	steps(spacing.controlsEl, {
+		value: books.lineSpacing,
+		limits: LINE_SPACING,
+		shown: TEXTS.lineSpacing(books.lineSpacing),
+		less: [TEXTS.spacingLess, TEXTS.spacingLessHelp],
+		more: [TEXTS.spacingMore, TEXTS.spacingMoreHelp],
+		set: (value) => change({ lineSpacing: value }),
+	});
+
+	// Pages only matter when turning pages: grey while scrolling, not hidden, so the panel doesn't jump.
+	const pages = row(TEXTS.lookPages);
+	const scrolling = books.move === "scroll";
+	if (scrolling) {
+		pages.nameEl.addClass("is-disabled");
+		pages.controlsEl.addClass("is-disabled");
+	}
+	choices(pages.controlsEl, [["one", TEXTS.pagesOne], ["two", TEXTS.pagesTwo]], books.pages, (value) => change({ pages: value }), scrolling);
+}
+
+// One "− the number +" line of the look panel.
+interface StepControls {
+	value: number;
+	limits: StepLimits;
+	shown: string; // the number as it shows: "100%", "1.4"
+	less: [string, string]; // the − button: its text, and its words for screen readers and the tooltip
+	more: [string, string]; // the + button
+	set(value: number): void;
+}

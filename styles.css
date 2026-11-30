@@ -615,3 +615,97 @@
 .ob-reader-plain-progress-bar:hover .ob-reader-plain-progress-fill {
 	background-color: var(--interactive-accent);
 }
+
+/* --- Step 5 (spec §5, §6): the ☰ and Aa panels, under their icons in the tab header --- */
+/* The panel sits inside the tab's own box, so that box is where its place is measured from. */
+.workspace-leaf-content[data-type="ob-reader-plain-view"] {
+	position: relative;
+}
+.ob-reader-panel {
+	position: absolute;
+	top: var(--ob-reader-panel-top, 40px);
+	right: var(--ob-reader-panel-right, 8px);
+	z-index: var(--layer-popover);
+	max-width: min(420px, calc(100% - 16px));
+	padding: var(--size-4-2);
+	background-color: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+}
+/* "This book has no contents list." */
+.ob-reader-panel-empty {
+	padding: var(--size-4-1) var(--size-4-2);
+	color: var(--text-faint);
+}
+/* ☰: the chapters, a long list scrolls inside the panel. "position: relative" lets the code
+   measure where the marked chapter is inside the list. */
+.ob-reader-contents-panel {
+	min-width: 240px;
+}
+.ob-reader-contents-list {
+	position: relative;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+.ob-reader-contents-item {
+	padding: var(--size-4-1) var(--size-4-2);
+	/* Sub-chapters pushed in, one step for each level. */
+	padding-left: calc(var(--size-4-2) + var(--ob-reader-depth, 0) * var(--size-4-4));
+	border-radius: var(--radius-s);
+	cursor: pointer;
+}
+.ob-reader-contents-item:hover {
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-contents-item.is-heading {
+	cursor: default;
+	color: var(--text-muted);
+}
+.ob-reader-contents-item.is-heading:hover {
+	background-color: transparent;
+}
+/* The chapter you're in. */
+.ob-reader-contents-item.is-current {
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
+}
+/* Aa: two columns, the names and their buttons. */
+.ob-reader-look-grid {
+	display: grid;
+	grid-template-columns: auto auto;
+	align-items: center;
+	gap: var(--size-4-2) var(--size-4-3);
+}
+.ob-reader-look-name {
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+.ob-reader-look-controls {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+.ob-reader-look-choice.is-chosen {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+.ob-reader-look-step {
+	min-width: 2.5em;
+}
+/* "100%", "1.4": the same width for every number, so the + button doesn't move. */
+.ob-reader-look-value {
+	min-width: 3.5em;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+/* Grey buttons: at a limit (A+ at 200%), or Pages while scrolling. */
+.ob-reader-look-controls button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.ob-reader-look-name.is-disabled {
+	color: var(--text-faint);
+}

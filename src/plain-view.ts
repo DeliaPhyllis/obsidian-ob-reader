@@ -3,11 +3,14 @@
 // Step 1: an EPUB opens on its first page. Step 2: moving through it (← →, the keys, the wheel,
 // the Progress line's bar, links) and Settings → Books → Move. Step 3: its Bookmark.
 // Step 4: the first time a book opens, its language is asked before it shows (spec §9).
+// Step 5: ☰ and Aa in the tab header, with their panels (spec §5, §6).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
-import { type BookPlace, type OpenBook, openBook, problemOf } from "./foliate";
+import { type BookPages, type BookPlace, type ContentsItem, type OpenBook, openBook, problemOf } from "./foliate";
 import { bookCss } from "./book-css";
+import { HeaderPanel, drawContents, drawLook } from "./plain-panels";
+import type { BookSettings } from "./settings";
 import { WheelRolls } from "./plain-moving";
 import { ProgressLine } from "./progress-line";
 import { type LanguageBox, askLanguage } from "./language-modal";
@@ -46,6 +49,9 @@ export class PlainView extends FileView {
 	// "Choose this book's language to open it." (you closed the box without an answer).
 	private languageBox: LanguageBox | null = null;
 	private waitingForLanguage = false;
+	// Step 5: the panels under ☰ and Aa in the tab header (made in onload).
+	private contentsPanel: HeaderPanel | null = null;
+	private lookPanel: HeaderPanel | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -90,6 +96,21 @@ export class PlainView extends FileView {
 		this.contentEl.addClass("ob-reader-plain");
 		// Obsidian's theme changed (light ↔ dark, another theme): send the book our CSS again.
 		this.registerEvent(this.app.workspace.on("css-change", () => this.book?.setStyles(this.css())));
+		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
+		// before it, so Aa comes first and ☰ second, to read "☰ Aa". (🎓 comes in step 8, before Aa.)
+		const lookIcon = this.addAction(ICONS.look, TEXTS.lookPanel, () => this.lookPanel?.toggle());
+		const contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel?.toggle());
+		this.lookPanel = new HeaderPanel(this.containerEl, lookIcon, (panelEl) =>
+			drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed)),
+		);
+		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) =>
+			drawContents(panelEl, this.book?.contents() ?? null, (item) => this.goToChapter(item)),
+		);
+	}
+
+	onunload(): void {
+		this.closePanels();
+		super.onunload();
 	}
 
 	// Obsidian puts a file into this tab.
@@ -166,6 +187,7 @@ export class PlainView extends FileView {
 			const book = await openBook(bookEl, data, file.name, {
 				css: this.css(),
 				scrolled: this.plugin.settings.books.move === "scroll",
+				pages: this.pages(),
 				// Its Bookmark (Files.json): the exact place, then the fraction, then the start (spec §11.3).
 				startAt: this.plugin.fileRecords.plainViewPlaces(file.path),
 				onPlace: (place: BookPlace) => {
@@ -176,8 +198,12 @@ export class PlainView extends FileView {
 				// Inside the book's pages (spec §4.1, §14.4).
 				onPageKey: (event) => this.onPageKey(event),
 				onPageWheel: (event) => this.onWheel(event),
-				// A click on the page makes this the tab in front, so the keys come here.
-				onPagePointerDown: () => this.app.workspace.setActiveLeaf(this.leaf, { focus: false }),
+				// A click on the page makes this the tab in front, so the keys come here. It's also a
+				// click outside the panels (the page is its own document, so they don't see it).
+				onPagePointerDown: () => {
+					this.closePanels();
+					this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
+				},
 			});
 			if (opening !== this.opening) {
 				book.close();
@@ -211,12 +237,40 @@ export class PlainView extends FileView {
 		});
 	}
 
-	// Settings → Books changed (main.ts).
+	// Settings → Books changed, here in the Aa panel or in Settings (main.ts): the book changes at
+	// once, at the same place (foliate keeps it), and an open Aa panel shows the new values.
 	applyBookSettings(): void {
 		this.book?.setScrolled(this.plugin.settings.books.move === "scroll");
+		this.book?.setPages(this.pages());
+		this.book?.setStyles(this.css());
+		this.lookPanel?.redraw();
+	}
+
+	// A click in the Aa panel: saved in data.json, and every open book takes it (one look for all books).
+	private async changeLook(changed: Partial<BookSettings>): Promise<void> {
+		Object.assign(this.plugin.settings.books, changed);
+		await this.plugin.saveSettings();
+		this.plugin.applyBookSettings();
+	}
+
+	// A chapter picked in ☰: the panel closes, and the book jumps there (spec §5).
+	private goToChapter(item: ContentsItem): void {
+		this.contentsPanel?.close();
+		this.book?.goToChapter(item).catch((error) => this.moveFailed(error));
+	}
+
+	private closePanels(): void {
+		this.contentsPanel?.close();
+		this.lookPanel?.close();
+	}
+
+	// Pages: One page (1) or Two pages (2).
+	private pages(): BookPages {
+		return this.plugin.settings.books.pages === "one" ? 1 : 2;
 	}
 
 	private closeBook(): void {
+		this.contentsPanel?.close(); // its chapters were this book's
 		this.opening++; // an opening still going on isn't wanted any more
 		// A language box still waiting for this tab isn't wanted any more either.
 		this.languageBox?.close();
@@ -288,16 +342,20 @@ export class PlainView extends FileView {
 		if (action === "next" || action === "prev") this.move(action);
 	}
 
-	// Our CSS for the book, from Obsidian's theme colors right now.
+	// Our CSS for the book, from Obsidian's theme colors right now and the Books settings.
 	private css(): string {
 		const style = getComputedStyle(this.contentEl);
 		const color = (name: string) => style.getPropertyValue(name).trim();
-		return bookCss({
-			background: color("--background-primary"),
-			text: color("--text-normal"),
-			link: color("--text-accent"),
-			dark: this.contentEl.ownerDocument.body.classList.contains("theme-dark"),
-		});
+		const books = this.plugin.settings.books;
+		return bookCss(
+			{
+				background: color("--background-primary"),
+				text: color("--text-normal"),
+				link: color("--text-accent"),
+				dark: this.contentEl.ownerDocument.body.classList.contains("theme-dark"),
+			},
+			{ fontSize: books.fontSize, lineSpacing: books.lineSpacing },
+		);
 	}
 }
 

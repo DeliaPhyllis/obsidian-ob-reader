@@ -8,4 +8,6 @@ export const ICONS = {
 	wordCard: "book-a", // the Word card's tab in the right sidebar (a book with an "A")
 	plainView: "book", // Plain view's tab (stage 2a): a closed book, not Obsidian's "book-open"
 	language: "languages", // the right-click item "Change language…" (stage 2a, spec §9.4)
+	contents: "menu", // ☰ in Plain view's tab header: the contents panel (spec §5)
+	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
 };

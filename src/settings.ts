@@ -11,6 +11,7 @@ import { TEXTS } from "./texts";
 import { type Change, changesFrom } from "./merge";
 import { type ReadingLogData, readingLogDataFrom } from "./reading-log";
 import { type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./ask-ai";
+import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./book-css";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese in v1, so Ask AI asks
 // for "Simplified Chinese". It's kept here, not in the prompt, because a later stage makes it a
@@ -30,18 +31,26 @@ export const WORDS_PER_PAGE: Record<PageSize, number | null> = {
 export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 20, 30];
 const DEFAULT_UNDO_SECONDS = 5;
 
-// Stage 2a (spec §6, §13): how every book looks in Plain view. One look for all books.
-// Step 2 has the first setting, Move; Font size, Line spacing and Pages come in step 5.
+// Stage 2a (spec §6, §13): how every book looks in Plain view. One look for all books, the same
+// in the Aa panel and in Settings → Books. (Move came in step 2, the other three in step 5.)
 // Move: "turn" = Turn pages (foliate's flow "paginated"), "scroll" = Scroll ("scrolled").
+// Pages: "one" = One page, "two" = Two pages side by side (foliate's max-column-count 1 or 2).
 export type BookMove = "turn" | "scroll";
+export type BookPagesSetting = "one" | "two";
 export interface BookSettings {
 	move: BookMove;
+	fontSize: number; // 60–200 (%), 10 a click; 100 = the book's own size
+	lineSpacing: number; // 1.0–2.4, 0.1 a click
+	pages: BookPagesSetting;
 }
 
 function bookSettingsFrom(saved: unknown): BookSettings {
 	const data = (saved ?? {}) as Partial<BookSettings>;
 	const move: BookMove = data.move === "scroll" ? "scroll" : "turn";
-	return { move };
+	const fontSize = withinLimits(data.fontSize, FONT_SIZE);
+	const lineSpacing = withinLimits(data.lineSpacing, LINE_SPACING);
+	const pages: BookPagesSetting = data.pages === "one" ? "one" : "two";
+	return { move, fontSize, lineSpacing, pages };
 }
 
 // Everything in data.json.
@@ -177,9 +186,14 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		this.plugin.refreshWordCards();
 	}
 
-	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). Open books change at once.
+	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). The same four as the Aa
+	// panel; open books change at once.
 	private displayBooks(containerEl: HTMLElement): void {
 		const books = this.plugin.settings.books;
+		const changed = async () => {
+			await this.plugin.saveSettings();
+			this.plugin.applyBookSettings();
+		};
 		new Setting(containerEl).setName(TEXTS.settingsBooks).setDesc(TEXTS.settingsBooksHelp).setHeading();
 
 		new Setting(containerEl)
@@ -192,10 +206,48 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					.setValue(books.move)
 					.onChange(async (value) => {
 						books.move = value === "scroll" ? "scroll" : "turn";
-						await this.plugin.saveSettings();
-						this.plugin.applyBookSettings();
+						pages.setDisabled(books.move === "scroll");
+						await changed();
 					}),
 			);
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsFontSize)
+			.setDesc(TEXTS.settingsFontSizeHelp)
+			.addDropdown((dropdown) => {
+				for (const size of allSteps(FONT_SIZE)) dropdown.addOption(String(size), TEXTS.percent(size));
+				dropdown.setValue(String(books.fontSize)).onChange(async (value) => {
+					books.fontSize = withinLimits(Number(value), FONT_SIZE);
+					await changed();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsLineSpacing)
+			.setDesc(TEXTS.settingsLineSpacingHelp)
+			.addDropdown((dropdown) => {
+				for (const spacing of allSteps(LINE_SPACING)) dropdown.addOption(String(spacing), TEXTS.lineSpacing(spacing));
+				dropdown.setValue(String(books.lineSpacing)).onChange(async (value) => {
+					books.lineSpacing = withinLimits(Number(value), LINE_SPACING);
+					await changed();
+				});
+			});
+
+		// Pages: grey while Move is on Scroll, like in the Aa panel (spec §6).
+		const pages = new Setting(containerEl)
+			.setName(TEXTS.settingsPages)
+			.setDesc(TEXTS.settingsPagesHelp)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("one", TEXTS.pagesOne)
+					.addOption("two", TEXTS.pagesTwo)
+					.setValue(books.pages)
+					.onChange(async (value) => {
+						books.pages = value === "one" ? "one" : "two";
+						await changed();
+					}),
+			);
+		pages.setDisabled(books.move === "scroll");
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).

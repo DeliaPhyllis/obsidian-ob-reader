@@ -11,9 +11,12 @@ import {
 	type FoliateLoadDetail,
 	type FoliatePageDetail,
 	type FoliateRendererRelocateDetail,
+	type FoliateTocItem,
 	type FoliateView,
 	makeBook,
 } from "./vendor/foliate-js/view.js";
+import { scaleFontSizes } from "./book-css";
+import { chapterName } from "./plain-moving";
 
 // If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
 // foliate waits forever for a page that never loads), and Plain view says so.
@@ -57,6 +60,22 @@ export interface BookPlace {
 	move: BookMove | null; // the real move that brought it here, or null
 }
 
+// One entry of the book's own contents list (目录, spec §5), for the ☰ panel.
+export interface ContentsItem {
+	label: string; // "Chapter III. A Caucus-Race"
+	href: string | null; // where it jumps to; null: a heading with no place of its own
+	children: ContentsItem[]; // its sub-chapters
+}
+
+// The contents list, and the chapter you're in now (null: before the first one, or none).
+export interface BookContents {
+	items: ContentsItem[];
+	current: ContentsItem | null;
+}
+
+// Pages (spec §6): 1 = One page, 2 = Two pages side by side (only when the tab is wider than tall).
+export type BookPages = 1 | 2;
+
 // A place to open a book at: its exact place (CFI), or how far into the whole book (0–1).
 export type StartPlace = { cfi: string } | { fraction: number };
 
@@ -64,6 +83,7 @@ export type StartPlace = { cfi: string } | { fraction: number };
 export interface BookOptions {
 	css: string; // our look for the book (book-css.ts)
 	scrolled: boolean; // Move: Scroll (true) or Turn pages (false)
+	pages: BookPages; // Pages: One page or Two pages
 	// The Bookmark's places, tried in order; when none works, the very first page (spec §11.3).
 	startAt: StartPlace[];
 	onPlace(place: BookPlace): void; // after every move
@@ -136,6 +156,10 @@ export class OpenBook {
 	private jumps = 0;
 	// How many places foliate has shown (each "relocate"): did a try at opening show a page?
 	private placesShown = 0;
+	// The book's contents list (☰), made once. "contentsOf" finds our entry for foliate's own entry
+	// (foliate says which of its entries you're in: view.lastLocation.tocItem).
+	private contentsItems: ContentsItem[] = [];
+	private readonly contentsOf = new Map<FoliateTocItem, ContentsItem>();
 
 	constructor(parent: HTMLElement, options: BookOptions) {
 		this.options = options;
@@ -175,6 +199,7 @@ export class OpenBook {
 		}
 		this.book = book;
 		if (this.closed) return this.stop();
+		this.contentsItems = this.contentsFrom(book.toc ?? []);
 		blockBookScripts(book);
 		readFromTheCover(book);
 		await this.view.open(book);
@@ -186,6 +211,7 @@ export class OpenBook {
 			this.options.onPlace(this.place((event as CustomEvent<FoliateRendererRelocateDetail>).detail.reason));
 		});
 		this.setScrolled(this.options.scrolled);
+		this.setPages(this.options.pages);
 		this.setStyles(this.options.css);
 	}
 
@@ -226,7 +252,33 @@ export class OpenBook {
 
 	// Move: Scroll (true) or Turn pages (false). foliate keeps the place (spec §6).
 	setScrolled(scrolled: boolean): void {
-		this.view.renderer?.setAttribute("flow", scrolled ? "scrolled" : "paginated");
+		this.setRendererAttribute("flow", scrolled ? "scrolled" : "paginated");
+	}
+
+	// Pages: One page or Two pages (foliate's max-column-count). foliate keeps the place.
+	// While scrolling it changes nothing you can see; it's kept for turning pages again.
+	setPages(pages: BookPages): void {
+		this.setRendererAttribute("max-column-count", String(pages));
+	}
+
+	// foliate lays the book out again every time one of these is set, even to the same value,
+	// so it's set only when it changes (a click on A+ doesn't touch Move or Pages).
+	private setRendererAttribute(name: string, value: string): void {
+		const renderer = this.view.renderer;
+		if (renderer && renderer.getAttribute(name) !== value) renderer.setAttribute(name, value);
+	}
+
+	// The contents list (☰), and the chapter you're in now (the same one the Progress line names).
+	contents(): BookContents {
+		const tocItem = this.view.lastLocation?.tocItem;
+		return { items: this.contentsItems, current: (tocItem && this.contentsOf.get(tocItem)) ?? null };
+	}
+
+	// A chapter picked in ☰: a jump there (spec §5), with the time limit.
+	goToChapter(item: ContentsItem): Promise<void> {
+		const href = item.href;
+		if (href === null) return Promise.resolve();
+		return this.jump(() => this.view.goTo(href));
 	}
 
 	get scrolled(): boolean {
@@ -278,6 +330,19 @@ export class OpenBook {
 		} finally {
 			this.jumps--;
 		}
+	}
+
+	// foliate's contents list → ours: a clean name, the place, the sub-chapters (spec §5).
+	private contentsFrom(tocItems: FoliateTocItem[]): ContentsItem[] {
+		return tocItems.map((tocItem) => {
+			const item: ContentsItem = {
+				label: chapterName(tocItem.label) ?? "",
+				href: typeof tocItem.href === "string" && tocItem.href !== "" ? tocItem.href : null,
+				children: this.contentsFrom(tocItem.subitems ?? []),
+			};
+			this.contentsOf.set(tocItem, item);
+			return item;
+		});
 	}
 
 	// The place now, after a "relocate" with this reason.
@@ -404,6 +469,8 @@ async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
 // proved it). foliate's EPUB loader sends two messages we can answer:
 // - "load", before it loads a file: we say "no" to every script file;
 // - "data", with each file's text: we clean every page (HTML or SVG) before it's shown.
+// (The "data" message is also where the book's CSS files get their fixed font sizes made to
+// follow the Font size, step 5, spec §6.)
 
 // The safety line (a Content Security Policy, 内容安全策略) put into every book page: no
 // scripts; pictures, fonts, sounds and styles only from the book itself (blob: and data:),
@@ -434,6 +501,10 @@ function blockBookScripts(book: FoliateBook): void {
 	target.addEventListener("data", (event) => {
 		const detail = (event as CustomEvent<FoliateDataDetail>).detail;
 		const type = typeof detail.type === "string" ? detail.type : "";
+		if (type === "text/css") {
+			detail.data = Promise.resolve(detail.data).then((data) => (typeof data === "string" ? scaleFontSizes(data) : data));
+			return;
+		}
 		if (!PAGE_TYPES.includes(type)) return;
 		const cleaned = Promise.resolve(detail.data).then((data) =>
 			typeof data === "string" ? cleanPage(data, type) : { text: data, type },
@@ -462,10 +533,24 @@ async function cleanPage(text: string, type: string): Promise<{ text: string; ty
 		}
 	}
 	await putStylesInPage(doc);
+	scalePageFontSizes(doc);
 	addPagePolicy(doc);
 	const cleanText =
 		type === "text/html" ? "<!DOCTYPE html>\n" + doc.documentElement.outerHTML : new XMLSerializer().serializeToString(doc);
 	return { text: cleanText, type };
+}
+
+// The fixed font sizes written in the page itself (<style> and style="…") follow the Font size too
+// (book-css.ts). The CSS files are already done by then (the "data" message for text/css).
+function scalePageFontSizes(doc: Document): void {
+	for (const style of Array.from(doc.querySelectorAll("style"))) {
+		if (style.textContent) style.textContent = scaleFontSizes(style.textContent);
+	}
+	for (const el of Array.from(doc.querySelectorAll("[style]"))) {
+		const css = el.getAttribute("style") ?? "";
+		const scaled = scaleFontSizes(css);
+		if (scaled !== css) el.setAttribute("style", scaled);
+	}
 }
 
 // Add the safety line as the first thing in the page's <head>.
