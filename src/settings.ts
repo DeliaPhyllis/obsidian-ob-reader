@@ -53,6 +53,25 @@ function bookSettingsFrom(saved: unknown): BookSettings {
 	return { move, fontSize, lineSpacing, pages };
 }
 
+// Stage 2a, step 10 (spec §8.3, §13): how every comic shows in Plain view. One setting for all
+// comics, apart from the books' Pages (you may read books in one page and comics in two).
+// Pages: "one" = One page, "two" = Two pages (the cover alone, then 2+3, 4+5 …).
+// Fit: "page" = Whole page (foliate's zoom "fit-page"), "width" = Page width ("fit-width").
+// A comic's direction isn't here: it belongs to each comic (its File record, or its ComicInfo.xml).
+export type ComicFit = "page" | "width";
+export interface ComicSettings {
+	pages: BookPagesSetting;
+	fit: ComicFit;
+}
+
+function comicSettingsFrom(saved: unknown): ComicSettings {
+	const data = (saved ?? {}) as Partial<ComicSettings>;
+	return {
+		pages: data.pages === "one" ? "one" : "two",
+		fit: data.fit === "width" ? "width" : "page",
+	};
+}
+
 // Everything in data.json.
 export interface ObReaderSettings {
 	pageSize: PageSize;
@@ -79,6 +98,8 @@ export interface ObReaderSettings {
 	askAi: AskAiSettings;
 	// Stage 2a: Settings → Books (Plain view).
 	books: BookSettings;
+	// Stage 2a, step 10: Settings → Comics (Plain view).
+	comics: ComicSettings;
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
@@ -98,7 +119,18 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const readingLog = readingLogDataFrom(data.readingLog);
 	const askAi = askAiSettingsFrom(data.askAi);
 	const books = bookSettingsFrom(data.books);
-	const settings: ObReaderSettings = { pageSize, undoSeconds, examLabels, vocabularyWords, waitingClicks, readingLog, askAi, books };
+	const comics = comicSettingsFrom(data.comics);
+	const settings: ObReaderSettings = {
+		pageSize,
+		undoSeconds,
+		examLabels,
+		vocabularyWords,
+		waitingClicks,
+		readingLog,
+		askAi,
+		books,
+		comics,
+	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
 	return settings;
 }
@@ -164,6 +196,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 			);
 
 		this.displayBooks(containerEl);
+		this.displayComics(containerEl);
 
 		this.displayAskAi(containerEl);
 
@@ -248,6 +281,45 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					}),
 			);
 		pages.setDisabled(books.move === "scroll");
+	}
+
+	// Stage 2a, step 10: Comics, how every comic shows in Plain view (spec §8.3, §13). The same two
+	// as a comic's Aa panel; open comics change at once. Direction isn't here: it belongs to each comic.
+	private displayComics(containerEl: HTMLElement): void {
+		const comics = this.plugin.settings.comics;
+		const changed = async () => {
+			await this.plugin.saveSettings();
+			this.plugin.applyComicSettings();
+		};
+		new Setting(containerEl).setName(TEXTS.settingsComics).setDesc(TEXTS.settingsComicsHelp).setHeading();
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsPages)
+			.setDesc(TEXTS.settingsComicPagesHelp)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("one", TEXTS.pagesOne)
+					.addOption("two", TEXTS.pagesTwo)
+					.setValue(comics.pages)
+					.onChange(async (value) => {
+						comics.pages = value === "one" ? "one" : "two";
+						await changed();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsFit)
+			.setDesc(TEXTS.settingsFitHelp)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("page", TEXTS.fitPage)
+					.addOption("width", TEXTS.fitWidth)
+					.setValue(comics.fit)
+					.onChange(async (value) => {
+						comics.fit = value === "width" ? "width" : "page";
+						await changed();
+					}),
+			);
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).

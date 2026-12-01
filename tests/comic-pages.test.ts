@@ -11,6 +11,8 @@ import {
 	comicPages,
 	comicStartPage,
 	isComicInfo,
+	pageBoxDigits,
+	pageFromBox,
 	pagesToUnload,
 	pictureType,
 	readComicInfo,
@@ -114,4 +116,24 @@ test("Bookmark: the picture by its name, then its number, then the start", () =>
 test("memory: pages more than 5 away are let go of", () => {
 	assert.deepEqual(pagesToUnload([0, 1, 2, 3, 9, 10, 15, 16, 17], 10), [0, 1, 2, 3, 16, 17]);
 	assert.deepEqual(pagesToUnload([], 10), []);
+});
+
+test("go to page: the box keeps only digits", () => {
+	assert.equal(pageBoxDigits("abc"), "");
+	assert.equal(pageBoxDigits("p. 12"), "12");
+	assert.equal(pageBoxDigits(" 1 2 "), "12");
+	assert.equal(pageBoxDigits("１２"), "12");
+	assert.equal(pageBoxDigits("9"), "9");
+});
+
+test("go to page: Enter → the page (from 0), first or last when out of range, nothing when empty", () => {
+	assert.equal(pageFromBox("", 12), null);
+	assert.equal(pageFromBox("abc", 12), null);
+	assert.equal(pageFromBox("9", 12), 8);
+	assert.equal(pageFromBox("p. 12", 12), 11);
+	assert.equal(pageFromBox("99", 12), 11);
+	assert.equal(pageFromBox("0", 12), 0);
+	assert.equal(pageFromBox("000", 12), 0);
+	assert.equal(pageFromBox("1", 12), 0);
+	assert.equal(pageFromBox("99999999999999999999999", 12), 11);
 });

@@ -10,6 +10,8 @@
 // Step 8: 🎓 on a .txt opens the Reader in this same tab (spec §10; main.ts openTxtInReader).
 // Step 9: a .cbz comic opens here too (spec §8.1, §8.2, §8.4, §8.6): our own CBZ loader
 // (cbz-loader.ts), ← → following the comic's direction, "Pages 2–3 of 12", its Bookmark.
+// Step 10: a comic's own Aa panel (Pages, Fit, Direction), Page width's wheel, and "go to page"
+// (spec §8.3, §8.5).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
@@ -31,8 +33,8 @@ import type { TxtStamps } from "./file-records";
 import { type TxtBook, makeTxtBook, txtRule } from "./txt-book";
 import { LANGUAGE_CODES } from "./languages";
 import { bookCss } from "./book-css";
-import { HeaderPanel, drawContents, drawLook } from "./plain-panels";
-import type { BookSettings } from "./settings";
+import { HeaderPanel, drawComicLook, drawContents, drawLook } from "./plain-panels";
+import type { BookSettings, ComicSettings } from "./settings";
 import { WheelRolls } from "./plain-moving";
 import { ProgressLine } from "./progress-line";
 import { type LanguageBox, askLanguage } from "./language-modal";
@@ -78,8 +80,7 @@ export class PlainView extends FileView {
 	private lookPanel: HeaderPanel | null = null;
 	// Step 8: 🎓 in the tab header (made in onload; shown only on a .txt).
 	private readerIcon: HTMLElement | null = null;
-	// Step 9: a comic has no ☰ (spec §8), and its own Aa panel only comes in step 10, so both are
-	// hidden on a comic for now.
+	// Step 9: a comic has no ☰ (spec §8). Step 10: Aa shows the comic's own panel.
 	private lookIcon: HTMLElement | null = null;
 	private contentsIcon: HTMLElement | null = null;
 	// Step 6 (spec §7.4): a .txt's stamps, as the text on screen was read, and the last place the
@@ -147,9 +148,19 @@ export class PlainView extends FileView {
 		const contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel?.toggle());
 		this.lookIcon = lookIcon;
 		this.contentsIcon = contentsIcon;
-		this.lookPanel = new HeaderPanel(this.containerEl, lookIcon, (panelEl) =>
-			drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed)),
-		);
+		this.lookPanel = new HeaderPanel(this.containerEl, lookIcon, (panelEl) => {
+			if (this.file?.extension === "cbz") {
+				drawComicLook(
+					panelEl,
+					this.plugin.settings.comics,
+					this.comicRightToLeft(),
+					(changed) => void this.changeComicLook(changed),
+					(rightToLeft) => this.changeDirection(rightToLeft),
+				);
+			} else {
+				drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed));
+			}
+		});
 		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) =>
 			drawContents(panelEl, this.book?.contents() ?? null, (item) => this.goToChapter(item)),
 		);
@@ -165,8 +176,11 @@ export class PlainView extends FileView {
 		await super.onLoadFile(file);
 		// 🎓 only on a .txt in 2a: the Reader opens EPUB and CBZ only in stages 3 and 4 (spec §3).
 		this.readerIcon?.toggle(file.extension === "txt");
-		this.contentsIcon?.toggle(file.extension !== "cbz");
-		this.lookIcon?.toggle(file.extension !== "cbz");
+		// A comic has no ☰ (spec §8); its Aa has its own panel and tooltip (spec §8.3).
+		const comic = file.extension === "cbz";
+		this.contentsIcon?.toggle(!comic);
+		this.lookIcon?.setAttr("aria-label", comic ? TEXTS.comicLookPanel : TEXTS.lookPanel);
+		this.lookPanel?.close(); // it may show a book's choices, and this may be a comic now
 		await this.openFile(file);
 	}
 
@@ -238,6 +252,7 @@ export class PlainView extends FileView {
 			prev: () => this.move("prev"),
 			next: () => this.move("next"),
 			jump: (fraction) => this.jump(fraction),
+			goToPage: (page) => this.goToPage(page),
 		});
 		try {
 			const options: BookOptions = {
@@ -277,17 +292,24 @@ export class PlainView extends FileView {
 				book = await openTxtBook(bookEl, txt, { ...options, startAt: places });
 			} else if (file.extension === "cbz") {
 				// A comic (spec §8): its zip opened once by our own loader. Its Bookmark: the picture by
-				// its name, then by its number, then the start (spec §8.6). Its direction: yours, if you
-				// changed it (step 10), else its ComicInfo.xml's (spec §8.3).
+				// its name, then by its number, then the start (spec §8.6); or "startAt" (opened again
+				// after a change of Pages or Direction). Its direction: yours, if you changed it, else its
+				// ComicInfo.xml's (spec §8.3). Pages and Fit: Settings → Comics.
 				const comic = await openCbz(await this.app.vault.readBinary(file));
 				if (opening !== this.opening) {
 					comic.close();
 					return;
 				}
-				const page = comicStartPage(comic.pages, this.plugin.fileRecords.comicBookmark(file.path));
+				const page = startAt ? null : comicStartPage(comic.pages, this.plugin.fileRecords.comicBookmark(file.path));
 				const direction = this.plugin.fileRecords.directionOf(file.path);
-				const rightToLeft = direction ? direction === "rtl" : comic.info.rightToLeft;
-				book = await openComic(bookEl, comic, rightToLeft, { ...options, startAt: page === null ? [] : [{ page }] });
+				const comics = this.plugin.settings.comics;
+				const look = {
+					rightToLeft: direction ? direction === "rtl" : comic.info.rightToLeft,
+					twoPages: comics.pages === "two",
+					fit: comics.fit,
+				};
+				const places = startAt ?? (page === null ? [] : [{ page }]);
+				book = await openComic(bookEl, comic, look, { ...options, startAt: places });
 			} else {
 				const data = await this.app.vault.readBinary(file);
 				if (opening !== this.opening) return;
@@ -385,6 +407,55 @@ export class PlainView extends FileView {
 		this.lookPanel?.redraw();
 	}
 
+	// Settings → Comics changed, in a comic's Aa panel or in Settings (main.ts). Fit changes at once.
+	// Pages makes foliate pair the pages again, which it does only when a comic opens: the comic
+	// opens again at the same page. An open Aa panel shows the new values.
+	applyComicSettings(): void {
+		const book = this.book;
+		if (book?.isComic) {
+			const comics = this.plugin.settings.comics;
+			if (book.comicTwoPages !== (comics.pages === "two")) this.openComicAgain();
+			else book.setFit(comics.fit);
+		}
+		this.lookPanel?.redraw();
+	}
+
+	// A click on Pages or Fit in a comic's Aa panel: saved in data.json, and every open comic takes it.
+	private async changeComicLook(changed: Partial<ComicSettings>): Promise<void> {
+		Object.assign(this.plugin.settings.comics, changed);
+		await this.plugin.saveSettings();
+		this.plugin.applyComicSettings();
+	}
+
+	// Direction in a comic's Aa panel: saved in this comic's File record (spec §8.3), and every tab
+	// showing this comic opens it again in the new direction, at the same page.
+	private changeDirection(rightToLeft: boolean): void {
+		if (this.file) this.plugin.setComicDirection(this.file.path, rightToLeft ? "rtl" : "ltr");
+	}
+
+	// The direction of the comic on screen (for its Aa panel): as it's shown, else as it's saved.
+	private comicRightToLeft(): boolean {
+		if (this.book) return this.book.rightToLeft;
+		return this.file ? this.plugin.fileRecords.directionOf(this.file.path) === "rtl" : false;
+	}
+
+	// A comic's direction was saved (main.ts): this tab opens it again if it shows that comic.
+	directionSaved(path: string): void {
+		if (this.file?.path === path && this.book?.isComic) this.openComicAgain();
+		this.lookPanel?.redraw();
+	}
+
+	// Open the comic again, at the first page on screen now (before any page showed: its Bookmark).
+	// Not a real move: the Bookmark doesn't change.
+	private openComicAgain(): void {
+		const file = this.file;
+		if (!file) return;
+		const page = this.lastPlace?.comic?.shown.first;
+		this.closeBook();
+		const opening = ++this.opening;
+		void this.showBook(file, opening, page === undefined ? undefined : [{ page }]);
+	}
+
 	// A click in the Aa panel: saved in data.json, and every open book takes it (one look for all books).
 	private async changeLook(changed: Partial<BookSettings>): Promise<void> {
 		Object.assign(this.plugin.settings.books, changed);
@@ -422,13 +493,15 @@ export class PlainView extends FileView {
 
 	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.
 	// The ← → keys are sides: in a comic that reads right to left, ← is the next page (spec §8.2).
-	private move(keyMove: KeyMove): void {
+	// "atPageEnd": the wheel rolled up at the top of a comic's page (Page width): the page before
+	// shows at its bottom (spec §8.3).
+	private move(keyMove: KeyMove, atPageEnd = false): void {
 		const book = this.book;
 		if (!book) return;
 		const rightToLeft = book.rightToLeft;
 		const direction =
 			keyMove === "left" ? (rightToLeft ? "next" : "prev") : keyMove === "right" ? (rightToLeft ? "prev" : "next") : keyMove;
-		const moving = direction === "next" ? book.next() : book.prev();
+		const moving = direction === "next" ? book.next() : book.prev(atPageEnd);
 		moving.catch((error) => this.moveFailed(error));
 	}
 
@@ -437,6 +510,11 @@ export class PlainView extends FileView {
 	onResize(): void {
 		super.onResize();
 		this.book?.showPlaceAgain();
+	}
+
+	// A comic's "go to page" box (spec §8.5): a jump to that page (counted from 0).
+	private goToPage(page: number): void {
+		this.book?.goToPage(page).catch((error) => this.moveFailed(error));
 	}
 
 	// The Progress line's bar: a jump to a place in the whole book.
@@ -478,6 +556,9 @@ export class PlainView extends FileView {
 	}
 
 	// The mouse wheel, on the book's page or on the strip beside it (spec §4.1, §4.2).
+	// A comic with Page width (spec §8.3) works like a book while scrolling: down the page first, one
+	// more roll at the bottom turns. Ob Reader scrolls the comic's page itself (on the page and beside
+	// it alike).
 	private onWheel(event: WheelEvent): void {
 		const book = this.book;
 		// Ctrl + wheel is the browser's zoom, and a sideways roll isn't ours.
@@ -489,9 +570,10 @@ export class PlainView extends FileView {
 			atTop: edges.top,
 			atBottom: edges.bottom,
 		});
-		if (action === "scroll") return; // the browser scrolls the section as usual
+		if (action === "scroll" && !book.isComic) return; // the browser scrolls the section as usual
 		event.preventDefault();
-		if (action === "next" || action === "prev") this.move(action);
+		if (action === "scroll") book.scrollPageBy(wheelPixels(event));
+		else if (action === "next" || action === "prev") this.move(action, scrolled && action === "prev");
 	}
 
 	// Our CSS for the book, from Obsidian's theme colors right now and the Books settings.
@@ -509,6 +591,13 @@ export class PlainView extends FileView {
 			{ fontSize: books.fontSize, lineSpacing: books.lineSpacing },
 		);
 	}
+}
+
+// How far a wheel event moves, in pixels. Most wheels say it in pixels; some in lines or pages.
+function wheelPixels(event: WheelEvent): number {
+	if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * 40;
+	if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * window.innerHeight * 0.9;
+	return event.deltaY;
 }
 
 // Is this a box you type in (a text box, a text area, editable text)?

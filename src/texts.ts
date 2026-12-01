@@ -332,7 +332,7 @@ export const TEXTS = {
 			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
 			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
 	settingsBooks: "Books",
-	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files).The same as the Aa panel in a book's tab.",
+	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files). The same as the Aa panel in a book's tab.",
 	settingsMove: "Move",
 	settingsMoveHelp:
 		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
@@ -413,4 +413,27 @@ export const TEXTS = {
 			? `Page ${shown.first + 1} of ${total}`
 			: `Pages ${shown.first + 1}–${shown.last + 1} of ${total}`,
 	comicBarHelp: "Click or drag to go to another page",
+
+	// Stage 2a, step 10: a comic's Aa panel, Settings → Comics and "go to page" (spec §8.3, §8.5, §13).
+	// Pages uses lookPages, pagesOne and pagesTwo, like books.
+	comicLookPanel: "Pages, fit and direction",
+	lookFit: "Fit:",
+	fitPage: "Whole page",
+	fitWidth: "Page width",
+	lookThisComic: "This comic",
+	lookDirection: "Direction:",
+	directionLtr: "Left to right",
+	directionRtl: "Right to left",
+	settingsComics: "Comics",
+	settingsComicsHelp:
+		"How every comic (.cbz file) shows in Plain view. The same as the Aa panel in a comic's tab. Each comic's direction is in its own Aa panel.",
+	settingsComicPagesHelp: "Two pages side by side when the tab is wider than tall. The cover always shows alone.",
+	settingsFit: "Fit",
+	settingsFitHelp:
+		"Whole page shows each page whole. Page width fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.",
+	// "Page [ 7 ] of 30": the words around the box, and the hover hint on "Page 7 of 30".
+	goToPageHelp: "Click to go to a page",
+	pageBoxBefore: "Page",
+	pageBoxAfter: (total: number) => `of ${total}`,
+	pageBoxHelp: "Type a page number, then press Enter",
 };

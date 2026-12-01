@@ -144,3 +144,23 @@ export const PAGES_KEPT_AROUND = 5;
 export function pagesToUnload(loaded: number[], page: number, keep = PAGES_KEPT_AROUND): number[] {
 	return loaded.filter((other) => Math.abs(other - page) > keep);
 }
+
+// --- Go to page (spec §8.5) ---
+
+// What the page box keeps of what you typed or pasted: only the digits 0–9 ("p. 12" → "12").
+// Full-width digits (１２, from a Chinese input method) become normal ones first.
+export function pageBoxDigits(text: string): string {
+	return text
+		.replace(/[０-９]/g, (digit) => String(digit.charCodeAt(0) - 0xff10))
+		.replace(/[^0-9]/g, "");
+}
+
+// The page box's text when you press Enter → the page to go to (from 0), or null: the box is
+// empty, so Enter does nothing. A number below 1 goes to the first page, one above the last page
+// to the last page.
+export function pageFromBox(text: string, total: number): number | null {
+	const digits = pageBoxDigits(text);
+	if (digits === "" || total <= 0) return null;
+	const typed = Number(digits.replace(/^0+(?=\d)/, ""));
+	return Math.min(total, Math.max(1, typed)) - 1;
+}

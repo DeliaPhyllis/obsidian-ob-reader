@@ -1,12 +1,13 @@
 // The two small panels (面板) under Plain view's header icons (spec §5, §6):
 // ☰ the contents panel: the book's chapters, a click jumps there;
-// Aa the look panel: Move, Font size, Line spacing and Pages, for every book.
+// Aa the look panel: Move, Font size, Line spacing and Pages, for every book;
+//    on a comic: Pages and Fit for every comic, and this comic's Direction (step 10, spec §8.3).
 // One panel piece (HeaderPanel) is used for both: it opens under its icon, and closes on a click
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
 
 import type { BookContents, ContentsItem } from "./foliate";
 import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "./book-css";
-import type { BookSettings } from "./settings";
+import type { BookSettings, ComicSettings } from "./settings";
 import { TEXTS } from "./texts";
 
 export class HeaderPanel {
@@ -125,31 +126,7 @@ export function drawContents(panelEl: HTMLElement, contents: BookContents | null
 // "change" saves the new settings and sends them to every open book (main.ts); then the panel is
 // drawn again.
 export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (changed: Partial<BookSettings>) => void): void {
-	panelEl.addClass("ob-reader-look-panel");
-	const gridEl = panelEl.createDiv({ cls: "ob-reader-look-grid" });
-	const row = (name: string) => {
-		const nameEl = gridEl.createDiv({ cls: "ob-reader-look-name", text: name });
-		const controlsEl = gridEl.createDiv({ cls: "ob-reader-look-controls" });
-		return { nameEl, controlsEl };
-	};
-
-	// Two choices side by side; the chosen one is marked.
-	const choices = <T extends string>(
-		controlsEl: HTMLElement,
-		options: [T, string][],
-		chosen: T,
-		choose: (value: T) => void,
-		disabled = false,
-	) => {
-		for (const [value, label] of options) {
-			const button = controlsEl.createEl("button", { text: label, cls: "ob-reader-look-choice" });
-			if (value === chosen) button.addClass("is-chosen");
-			button.disabled = disabled;
-			button.addEventListener("click", () => {
-				if (value !== chosen) choose(value);
-			});
-		}
-	};
+	const { row } = lookGrid(panelEl);
 
 	// − the number +, each button grey at its limit.
 	const steps = (controlsEl: HTMLElement, step: StepControls) => {
@@ -195,6 +172,73 @@ export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (cha
 		pages.controlsEl.addClass("is-disabled");
 	}
 	choices(pages.controlsEl, [["one", TEXTS.pagesOne], ["two", TEXTS.pagesTwo]], books.pages, (value) => change({ pages: value }), scrolling);
+}
+
+// --- Aa on a comic (spec §8.3, step 10) ---
+//   Pages:     [One page] [Two pages]
+//   Fit:       [Whole page] [Page width]
+//   ─────────────────────────────────────
+//   This comic
+//   Direction: [Left to right] [Right to left]
+// Pages and Fit are one setting for all comics ("change", saved in data.json like the books' look).
+// Direction belongs to this comic only ("setDirection", saved in its File record).
+export function drawComicLook(
+	panelEl: HTMLElement,
+	comics: ComicSettings,
+	rightToLeft: boolean,
+	change: (changed: Partial<ComicSettings>) => void,
+	setDirection: (rightToLeft: boolean) => void,
+): void {
+	const { gridEl, row } = lookGrid(panelEl);
+	const pages = row(TEXTS.lookPages);
+	choices(pages.controlsEl, [["one", TEXTS.pagesOne], ["two", TEXTS.pagesTwo]], comics.pages, (value) => change({ pages: value }));
+	const fit = row(TEXTS.lookFit);
+	choices(fit.controlsEl, [["page", TEXTS.fitPage], ["width", TEXTS.fitWidth]], comics.fit, (value) => change({ fit: value }));
+
+	// A line, then "This comic", across both columns.
+	gridEl.createDiv({ cls: "ob-reader-look-line" });
+	gridEl.createDiv({ cls: "ob-reader-look-part", text: TEXTS.lookThisComic });
+	const direction = row(TEXTS.lookDirection);
+	choices(
+		direction.controlsEl,
+		[["ltr", TEXTS.directionLtr], ["rtl", TEXTS.directionRtl]],
+		rightToLeft ? "rtl" : "ltr",
+		(value) => setDirection(value === "rtl"),
+	);
+}
+
+// The look panel's grid: two columns, the names and their buttons. "row" adds one row (a name,
+// and the box for its buttons).
+function lookGrid(panelEl: HTMLElement): {
+	gridEl: HTMLElement;
+	row: (name: string) => { nameEl: HTMLElement; controlsEl: HTMLElement };
+} {
+	panelEl.addClass("ob-reader-look-panel");
+	const gridEl = panelEl.createDiv({ cls: "ob-reader-look-grid" });
+	const row = (name: string) => {
+		const nameEl = gridEl.createDiv({ cls: "ob-reader-look-name", text: name });
+		const controlsEl = gridEl.createDiv({ cls: "ob-reader-look-controls" });
+		return { nameEl, controlsEl };
+	};
+	return { gridEl, row };
+}
+
+// Two choices side by side; the chosen one is marked.
+function choices<T extends string>(
+	controlsEl: HTMLElement,
+	options: [T, string][],
+	chosen: T,
+	choose: (value: T) => void,
+	disabled = false,
+): void {
+	for (const [value, label] of options) {
+		const button = controlsEl.createEl("button", { text: label, cls: "ob-reader-look-choice" });
+		if (value === chosen) button.addClass("is-chosen");
+		button.disabled = disabled;
+		button.addEventListener("click", () => {
+			if (value !== chosen) choose(value);
+		});
+	}
 }
 
 // One "− the number +" line of the look panel.

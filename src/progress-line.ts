@@ -5,10 +5,12 @@
 // book you are; a click or a drag on it jumps there.
 // A comic (spec §8.4): "Page 7 of 30" or "Pages 6–7 of 30", the bar counting every page the
 // same. In a comic that reads right to left, ← is the next page and the bar fills from the right.
+// Step 10 (spec §8.5): a click on a comic's "Page 7 of 30" turns it into a box, "Page [ 7 ] of 30":
+// type a page number and press Enter to go there.
 
 import type { BookPlace } from "./foliate";
 import { barFraction, chapterName, clampFraction, progressPercent } from "./plain-moving";
-import { comicPageAt } from "./comic-pages";
+import { comicPageAt, pageBoxDigits, pageFromBox } from "./comic-pages";
 import { TEXTS } from "./texts";
 
 // What the line asks Plain view to do.
@@ -16,6 +18,7 @@ export interface ProgressActions {
 	prev(): void;
 	next(): void;
 	jump(fraction: number): void;
+	goToPage(page: number): void; // a comic: "go to page", counted from 0
 }
 
 export class ProgressLine {
@@ -29,6 +32,8 @@ export class ProgressLine {
 	private place: BookPlace | null = null;
 	// While you drag on the bar: where the mouse is (0–1). null: not dragging.
 	private dragFraction: number | null = null;
+	// A comic's "go to page" box while it's open (spec §8.5). null: the words show.
+	private pageBox: HTMLInputElement | null = null;
 
 	constructor(parent: HTMLElement, actions: ProgressActions) {
 		this.actions = actions;
@@ -42,6 +47,7 @@ export class ProgressLine {
 
 		const middle = line.createDiv({ cls: "ob-reader-plain-progress" });
 		this.wordsEl = middle.createDiv({ cls: "ob-reader-plain-progress-words" });
+		this.wordsEl.addEventListener("click", () => this.openPageBox());
 		// The bar: a taller strip you can click (easier to hit), with the thin bar inside.
 		this.barEl = middle.createDiv({ cls: "ob-reader-plain-progress-bar" });
 		this.barEl.setAttr("aria-label", TEXTS.progressBarHelp);
@@ -75,6 +81,12 @@ export class ProgressLine {
 		this.nextButton.setAttr("aria-label", rightToLeft ? TEXTS.previousPage : TEXTS.nextPage);
 		this.barEl.toggleClass("is-right-to-left", rightToLeft);
 		this.barEl.setAttr("aria-label", place?.comic ? TEXTS.comicBarHelp : TEXTS.progressBarHelp);
+		// A comic's words can be clicked: "go to page" (spec §8.5). A book's can't.
+		this.wordsEl.toggleClass("is-page-link", place?.comic != null);
+		if (place?.comic) this.wordsEl.setAttr("aria-label", TEXTS.goToPageHelp);
+		else this.wordsEl.removeAttribute("aria-label");
+		// While the box is open, the words around it stay (the comic may still move under it).
+		if (this.pageBox) return;
 		if (this.dragFraction !== null) {
 			// While you drag, the % (a comic: the page) follows the mouse; the chapter isn't known yet.
 			this.wordsEl.setText(this.dragWords(this.dragFraction));
@@ -107,6 +119,61 @@ export class ProgressLine {
 		if (!comic) return TEXTS.progressLine(null, progressPercent(fraction, false));
 		const page = comicPageAt(fraction, comic.total);
 		return TEXTS.comicProgress({ first: page, last: page }, comic.total);
+	}
+
+	// --- Go to page (spec §8.5) ---
+
+	// A click on a comic's words: "Page [ 7 ] of 30", the box showing the first page on screen,
+	// selected, so typing replaces it.
+	private openPageBox(): void {
+		const comic = this.place?.comic;
+		if (!comic || this.pageBox) return;
+		const total = comic.total;
+		this.wordsEl.empty();
+		this.wordsEl.addClass("is-editing");
+		this.wordsEl.removeAttribute("aria-label"); // no hover hint over the box
+		this.wordsEl.appendText(`${TEXTS.pageBoxBefore} `);
+		const box = this.wordsEl.createEl("input", { type: "text", cls: "ob-reader-page-box" });
+		// "numeric": a touch keyboard shows digits. It doesn't stop letters, so "input" below does.
+		box.inputMode = "numeric";
+		box.size = Math.max(2, String(total).length);
+		box.value = String(comic.shown.first + 1);
+		box.setAttr("aria-label", TEXTS.pageBoxHelp);
+		this.wordsEl.appendText(` ${TEXTS.pageBoxAfter(total)}`);
+		this.pageBox = box;
+		// Anything that isn't a digit is taken out at once, typed or pasted ("p. 12" → "12"), so it
+		// never shows.
+		box.addEventListener("input", () => {
+			const digits = pageBoxDigits(box.value);
+			if (digits !== box.value) box.value = digits;
+		});
+		box.addEventListener("keydown", (event) => {
+			if (event.key === "Enter") {
+				event.preventDefault();
+				const page = pageFromBox(box.value, total);
+				if (page === null) return; // an empty box: nothing happens, the box stays open
+				this.closePageBox();
+				// Show the new page at once; the comic's own place follows when it gets there.
+				this.wordsEl.setText(TEXTS.comicProgress({ first: page, last: page }, total));
+				this.actions.goToPage(page);
+			} else if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation(); // Esc closes only the box
+				this.closePageBox();
+			}
+		});
+		// A click outside (anything that takes the cursor away from the box) cancels.
+		box.addEventListener("blur", () => this.closePageBox());
+		box.focus();
+		box.select();
+	}
+
+	// The box closes (Enter, Esc, a click outside): the words show again.
+	private closePageBox(): void {
+		if (!this.pageBox) return;
+		this.pageBox = null;
+		this.wordsEl.removeClass("is-editing");
+		this.draw();
 	}
 
 	// The bar's length goes to styles.css as a CSS variable (变量).

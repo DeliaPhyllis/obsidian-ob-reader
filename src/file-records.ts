@@ -158,6 +158,15 @@ export function directionOf(records: FileRecords, path: string): "ltr" | "rtl" |
 	return records[path]?.direction;
 }
 
+// You changed a comic's direction in its Aa panel (spec §8.3): saved in its record from now on,
+// even when it's the same as its ComicInfo.xml says. Returns true when something changed.
+export function setDirection(records: FileRecords, path: string, direction: "ltr" | "rtl"): boolean {
+	const record = liveRecord(records, path);
+	if (record.direction === direction) return false;
+	record.direction = direction;
+	return true;
+}
+
 // Where Plain view tries to open a book, in order (spec §11.3): the exact place (CFI), then the
 // fraction, then (not in the list) the start. A Bookmark at the very start gives an empty list.
 // A .txt gives its stamps as the text is now: its CFI is used only when both stamps match the

@@ -20,6 +20,7 @@ import {
 	readerPlace,
 	renameRecords,
 	setComicPlace,
+	setDirection,
 	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
@@ -125,6 +126,19 @@ test("a comic's Bookmark: page and picture name; its direction", () => {
 	assert.deepEqual(records["a.cbz"], { direction: "rtl", plainView: { page: 9, image: "page09.png" } });
 	setComicPlace(records, "new.cbz", { page: 1, image: "p1.jpg" });
 	assert.deepEqual(records["new.cbz"], { plainView: { page: 1, image: "p1.jpg" } });
+});
+
+test("a comic's direction is saved only when you change it", () => {
+	const records: FileRecords = { "m.cbz": { plainView: { page: 3, image: "p3.jpg" } } };
+	assert.equal(directionOf(records, "m.cbz"), undefined);
+	assert.equal(setDirection(records, "m.cbz", "rtl"), true);
+	assert.equal(setDirection(records, "m.cbz", "rtl"), false);
+	assert.deepEqual(records["m.cbz"], { plainView: { page: 3, image: "p3.jpg" }, direction: "rtl" });
+	// Back to left to right: still saved, so a ComicInfo.xml saying "right to left" doesn't win.
+	assert.equal(setDirection(records, "m.cbz", "ltr"), true);
+	assert.equal(directionOf(records, "m.cbz"), "ltr");
+	setDirection(records, "new.cbz", "rtl");
+	assert.deepEqual(records["new.cbz"], { direction: "rtl" });
 });
 
 test("reading a deleted file's record again makes it live", () => {

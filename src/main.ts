@@ -604,6 +604,22 @@ export default class ObReaderPlugin extends Plugin {
 		});
 	}
 
+	// Stage 2a, step 10: every open comic in Plain view takes the Comics settings again (after a change).
+	applyComicSettings(): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) leaf.view.applyComicSettings();
+		});
+	}
+
+	// Stage 2a, step 10: you changed a comic's direction (spec §8.3). Saved in its File record at once;
+	// every tab showing that comic opens it again in the new direction.
+	setComicDirection(path: string, direction: "ltr" | "rtl"): void {
+		this.fileRecords.setDirection(path, direction);
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) leaf.view.directionSaved(path);
+		});
+	}
+
 	// Stage 2a: a .txt file's text, read in its encoding (spec §7.1): UTF-8, or the old encoding of
 	// its language. Plain view and the Reader both read a .txt with this one function, so the Reader
 	// reads an old GBK file too. The file itself is never changed.

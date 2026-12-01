@@ -45,6 +45,7 @@ import {
 	readerPlace,
 	renameRecords,
 	setComicPlace,
+	setDirection,
 	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
@@ -206,6 +207,13 @@ export class FileRecordsFile {
 	// A comic's own direction, only once you changed it (spec §8.3); else undefined.
 	directionOf(path: string): "ltr" | "rtl" | undefined {
 		return directionOf(this.records, path);
+	}
+
+	// You changed a comic's direction (spec §8.3): saved at once, like the language (an answer you gave).
+	setDirection(path: string, direction: "ltr" | "rtl"): void {
+		if (!setDirection(this.records, path, direction)) return;
+		this.saveSoon();
+		this.flush();
 	}
 
 	// --- The book's language (spec §9) ---

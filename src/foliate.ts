@@ -97,6 +97,15 @@ export interface BookContents {
 // Pages (spec §6): 1 = One page, 2 = Two pages side by side (only when the tab is wider than tall).
 export type BookPages = 1 | 2;
 
+// How a comic shows (spec §8.3): its direction (that comic's own), and Pages and Fit (one setting
+// for all comics, settings.ts). Pages and the direction are set when the comic opens: foliate makes
+// its page pairs only then, so changing them opens the comic again (plain-view.ts). Fit changes at once.
+export interface ComicLook {
+	rightToLeft: boolean;
+	twoPages: boolean;
+	fit: "page" | "width"; // Whole page / Page width
+}
+
 // A place to open a book at: its exact place (CFI), or how far into the whole book (0–1).
 // A comic: a page (comic), counted from 0.
 export type StartPlace = { cfi: string } | { fraction: number } | { page: number };
@@ -140,22 +149,23 @@ export async function openTxtBook(parent: HTMLElement, txt: TxtBook, options: Bo
 	return openWith(parent, options, () => Promise.resolve(fakeBook(txt)));
 }
 
-// Open a comic, its zip already opened by cbz-loader.ts, the same way (spec §8). "rightToLeft":
-// its direction (spec §8.3). The comic's zip is closed when the book closes.
-export async function openComic(
-	parent: HTMLElement,
-	comic: CbzComic,
-	rightToLeft: boolean,
-	options: BookOptions,
-): Promise<OpenBook> {
-	return openWith(parent, options, () => Promise.resolve(fakeComic(comic, rightToLeft)), comic);
+// Open a comic, its zip already opened by cbz-loader.ts, the same way (spec §8). "look": its
+// direction, Pages and Fit (spec §8.3). The comic's zip is closed when the book closes.
+export async function openComic(parent: HTMLElement, comic: CbzComic, look: ComicLook, options: BookOptions): Promise<OpenBook> {
+	return openWith(parent, options, () => Promise.resolve(fakeComic(comic, look)), { cbz: comic, look: { ...look } });
+}
+
+// A comic's zip and its look, while it's open.
+interface OpenComic {
+	cbz: CbzComic;
+	look: ComicLook;
 }
 
 async function openWith(
 	parent: HTMLElement,
 	options: BookOptions,
 	make: () => Promise<FoliateBook>,
-	comic: CbzComic | null = null,
+	comic: OpenComic | null = null,
 ): Promise<OpenBook> {
 	const book = new OpenBook(parent, options, comic);
 	try {
@@ -222,7 +232,8 @@ function fakeBook(txt: TxtBook): FoliateBook {
 // loaded, the pages more than 5 away are let go of (unloaded, 释放内存): their addresses are
 // freed, so the browser can give back their pictures' memory. A page still on screen keeps
 // showing (its picture is already drawn).
-function fakeComic(comic: CbzComic, rightToLeft: boolean): FoliateBook {
+// One page: every page is its own "spread" (foliate's rendition.spread "none"), shown alone.
+function fakeComic(comic: CbzComic, look: ComicLook): FoliateBook {
 	// Each loaded page: a promise of its two addresses (the picture, the page around it). A promise,
 	// so a page asked for twice at once is still made once.
 	const loaded = new Map<number, Promise<{ picture: string; page: string }>>();
@@ -252,8 +263,9 @@ function fakeComic(comic: CbzComic, rightToLeft: boolean): FoliateBook {
 	};
 	return {
 		metadata: { title: "" },
-		dir: rightToLeft ? "rtl" : "ltr",
-		rendition: { layout: "pre-paginated" }, // foliate's fixed-layout.js shows it, page by page
+		dir: look.rightToLeft ? "rtl" : "ltr",
+		// foliate's fixed-layout.js shows it, page by page; with One page never two side by side.
+		rendition: look.twoPages ? { layout: "pre-paginated" } : { layout: "pre-paginated", spread: "none" },
 		sections: comic.pages.map((name, index) => ({
 			id: name,
 			linear: "yes",
@@ -331,11 +343,14 @@ export class OpenBook {
 	// (foliate says which of its entries you're in: view.lastLocation.tocItem).
 	private contentsItems: ContentsItem[] = [];
 	private readonly contentsOf = new Map<FoliateTocItem, ContentsItem>();
-	// A comic (spec §8): its zip, and the page (comic) foliate showed last. null: a book.
-	private readonly comic: CbzComic | null;
+	// A comic (spec §8): its zip and look, and the page (comic) foliate showed last. null: a book.
+	private readonly comic: OpenComic | null;
 	private comicPage = 0;
+	// A comic with Page width (spec §8.3): the next page shown starts at its bottom, not its top
+	// (you rolled the wheel up at the top of a page).
+	private showPageEnd = false;
 
-	constructor(parent: HTMLElement, options: BookOptions, comic: CbzComic | null = null) {
+	constructor(parent: HTMLElement, options: BookOptions, comic: OpenComic | null = null) {
 		this.options = options;
 		this.comic = comic;
 		// A "custom element" (自定义元素): an HTML tag that foliate-js made itself, in
@@ -378,11 +393,19 @@ export class OpenBook {
 			this.placesShown++;
 			const detail = (event as CustomEvent<FoliateRendererRelocateDetail>).detail;
 			if (typeof detail.index === "number") this.comicPage = detail.index;
+			// A new page (comic) on screen starts at its top (Page width; with Whole page it fits anyway).
+			if (this.comic) this.scrollPageTo(this.showPageEnd ? "bottom" : "top");
 			this.options.onPlace(this.place(detail.reason));
 		});
 		this.setScrolled(this.options.scrolled);
 		this.setPages(this.options.pages);
 		this.setStyles(this.options.css);
+		if (this.comic) {
+			this.setFit(this.comic.look.fit);
+			// With Page width the page is taller than the tab and scrolls. Its scroll bar is hidden: it
+			// would take a little of the tab's width, and then the page wouldn't quite fit across.
+			this.view.renderer?.setCssStyles({ scrollbarWidth: "none", overflowX: "hidden" });
+		}
 	}
 
 	// The first page on screen: the first of these places that works, else the very first page
@@ -431,7 +454,7 @@ export class OpenBook {
 
 	// Pages: One page or Two pages (foliate's max-column-count). foliate keeps the place.
 	// While scrolling it changes nothing you can see; it's kept for turning pages again.
-	// (A comic's own Pages comes in step 10; until then it shows two.)
+	// A comic's Pages is set when it opens (ComicLook).
 	setPages(pages: BookPages): void {
 		if (this.comic) return;
 		this.setRendererAttribute("max-column-count", String(pages));
@@ -444,6 +467,33 @@ export class OpenBook {
 
 	get rightToLeft(): boolean {
 		return this.view.book?.dir === "rtl";
+	}
+
+	// A comic: was it opened with Two pages? (Changing Pages opens it again.)
+	get comicTwoPages(): boolean {
+		return this.comic?.look.twoPages ?? false;
+	}
+
+	// A comic's Fit (spec §8.3): Whole page or Page width (fixed-layout.js's "zoom"). Shows at once,
+	// at the top of the page. The same Fit again changes nothing (the page stays where it is).
+	setFit(fit: ComicLook["fit"]): void {
+		const renderer = this.view.renderer;
+		const zoom = fit === "width" ? "fit-width" : "fit-page";
+		if (!this.comic || !renderer || renderer.getAttribute("zoom") === zoom) return;
+		this.comic.look.fit = fit;
+		renderer.setAttribute("zoom", zoom);
+		this.scrollPageTo("top");
+	}
+
+	// A comic with Page width: move down (pixels > 0) or up the page on screen. Ob Reader scrolls it
+	// itself (plain-view.ts asks), on the page and on the strip beside it alike.
+	scrollPageBy(pixels: number): void {
+		this.view.renderer?.scrollBy({ top: pixels });
+	}
+
+	private scrollPageTo(where: "top" | "bottom"): void {
+		const renderer = this.view.renderer;
+		if (renderer) renderer.scrollTop = where === "top" ? 0 : renderer.scrollHeight;
 	}
 
 	// The place now, sent again: a comic's tab was resized, and with it maybe the number of pages
@@ -472,7 +522,9 @@ export class OpenBook {
 		return this.jump(() => this.view.goTo(href));
 	}
 
+	// Does the wheel scroll first? A book: Move: Scroll. A comic: Fit: Page width (spec §8.3).
 	get scrolled(): boolean {
+		if (this.comic) return this.comic.look.fit === "width";
 		return this.view.renderer?.scrolled === true;
 	}
 
@@ -482,15 +534,23 @@ export class OpenBook {
 		return this.turn(() => this.view.next());
 	}
 
-	prev(): Promise<void> {
-		return this.turn(() => this.view.prev());
+	// "atPageEnd": a comic with Page width shows the page before at its bottom (the wheel rolled up
+	// at the top of a page, spec §8.3). Any other turn shows a page at its top.
+	prev(atPageEnd = false): Promise<void> {
+		return this.turn(() => this.view.prev(), atPageEnd);
+	}
+
+	// "Go to page" (spec §8.5): a jump to this page (comic), counted from 0.
+	goToPage(page: number): Promise<void> {
+		if (!this.comic) return Promise.resolve();
+		return this.jump(() => this.view.goTo(page));
 	}
 
 	// A jump to a place in the whole book (0–1): the Progress line's bar.
 	// A comic: the page there, every page counting the same (spec §8.4).
 	goToFraction(fraction: number): Promise<void> {
 		if (this.comic) {
-			const page = comicPageAt(fraction, this.comic.pages.length);
+			const page = comicPageAt(fraction, this.comic.cbz.pages.length);
 			return this.jump(() => this.view.goTo(page));
 		}
 		return this.jump(() => this.view.goToFraction(fraction));
@@ -498,8 +558,14 @@ export class OpenBook {
 
 	// While scrolling: is the screen at the top / the bottom of the section?
 	// (The same checks as foliate's own next() and prev() in paginator.js.)
+	// A comic: at the top / the bottom of the page (comic) on screen (Page width).
 	sectionEdges(): { top: boolean; bottom: boolean } {
 		const renderer = this.view.renderer;
+		if (this.comic) {
+			if (!renderer) return { top: false, bottom: false };
+			const below = renderer.scrollHeight - renderer.clientHeight - renderer.scrollTop;
+			return { top: renderer.scrollTop < 1, bottom: below <= 2 };
+		}
 		try {
 			const start = renderer?.start ?? 0;
 			const end = renderer?.end ?? 0;
@@ -510,12 +576,14 @@ export class OpenBook {
 		}
 	}
 
-	private async turn(go: () => Promise<void>): Promise<void> {
+	private async turn(go: () => Promise<void>, atPageEnd = false): Promise<void> {
 		this.turns++;
+		this.showPageEnd = atPageEnd;
 		try {
 			await go();
 		} finally {
 			this.turns--;
+			this.showPageEnd = false;
 		}
 	}
 
@@ -591,11 +659,11 @@ export class OpenBook {
 	// same check), so then only that one is on screen.
 	private comicPlace(): ComicPlace | null {
 		if (!this.comic) return null;
-		const total = this.comic.pages.length;
+		const total = this.comic.cbz.pages.length;
 		const rect = this.view.renderer?.getBoundingClientRect();
-		const oneOnScreen = rect !== undefined && rect.height > rect.width;
+		const oneOnScreen = !this.comic.look.twoPages || (rect !== undefined && rect.height > rect.width);
 		const shown = shownPages(this.comicPage, total, !oneOnScreen);
-		return { shown, total, image: this.comic.pages[shown.first] ?? "", rightToLeft: this.rightToLeft };
+		return { shown, total, image: this.comic.cbz.pages[shown.first] ?? "", rightToLeft: this.rightToLeft };
 	}
 
 	// Our listeners on one page of the book (one section, in its own iframe and document).
