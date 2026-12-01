@@ -161,7 +161,8 @@ export function updateLog(
 		cells[columns.language] = row.language;
 		cells[columns.languageCode] = row.languageCode;
 		cells[columns.pages] = String(row.pages);
-		cells[columns.words] = String(row.words);
+		// Empty = not counted (a comic), 0 = counted, and there was nothing (stage 2a spec §12.1).
+		cells[columns.words] = row.words === null ? "" : String(row.words);
 		table.push(cells);
 	}
 
@@ -331,7 +332,7 @@ function isSnapshot(value: unknown): value is Saved<SessionSnapshot> {
 		typeof s.startMs === "number" &&
 		typeof s.activeMs === "number" &&
 		typeof s.pages === "number" &&
-		typeof s.words === "number"
+		(typeof s.words === "number" || s.words === null)
 	);
 }
 
@@ -348,7 +349,7 @@ function isRow(value: unknown): value is Saved<LogRow> {
 		isMaybeString(r.language) &&
 		isMaybeString(r.languageCode) &&
 		typeof r.pages === "number" &&
-		typeof r.words === "number"
+		(typeof r.words === "number" || r.words === null)
 	);
 }
 

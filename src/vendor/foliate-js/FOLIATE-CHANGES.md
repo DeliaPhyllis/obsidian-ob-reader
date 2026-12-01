@@ -57,3 +57,14 @@ make these edits again.
    huge section). Now, without `animated`, a turn at a section's edge goes straight to the next
    (or previous) section, and the old text page stays until the swap. With `animated` on,
    foliate's own behaviour comes back.
+5. **`paginator.js`, `expand()` and `render()`** (found in Ob Reader's build step 12, a bug from
+   step 5): after Move: Turn pages → Scroll, a book with many sections often showed a blank page.
+   In `expand()`'s scrolled branch foliate set the overlayer's margin, left, top and height, but
+   not its width, so it kept its Turn pages width (the whole section side by side, e.g. 36,000 px).
+   That invisible wide box kept the book scrollable sideways, and the browser kept the sideways
+   scroll from Turn pages: the screen looked at empty space beside the text. The mirror happened
+   after Scroll → Turn pages (when you had scrolled far down): the column branch never set the
+   overlayer's height, so the book stayed scrolled down, onto empty space below the text, with no
+   scroll bar to get back. Now both branches give the overlayer `100%` on the other side, and
+   `render()` puts the scroll across the book's way of moving back to 0 (sideways while
+   scrolling, down while turning pages).

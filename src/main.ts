@@ -200,7 +200,8 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// --- The Reading log (step 14, spec §11) ---
-	// Each Reader keeps its own reading session (reader-view.ts, reading-session.ts).
+	// Each Reader and each Plain view (stage 2a) keeps its own reading session (reader-view.ts,
+	// plain-view.ts, reading-session.ts).
 	// The plugin tells the Readers when the front tab or window changes, runs the timer, and
 	// writes the rows of ended sessions into Reading log.csv (reading-log-file.ts).
 
@@ -234,24 +235,34 @@ export default class ObReaderPlugin extends Plugin {
 		return views;
 	}
 
-	// The sessions going on now, in every Reader.
+	// Every open view that keeps a reading session: each Reader, and each Plain view (stage 2a,
+	// spec §12.5). Both have the same reading methods.
+	private readingViews(): (ReaderView | PlainView)[] {
+		const views: (ReaderView | PlainView)[] = this.readers();
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) views.push(leaf.view);
+		});
+		return views;
+	}
+
+	// The sessions going on now, in every Reader and Plain view.
 	private openSessions(): SessionSnapshot[] {
-		return this.readers()
-			.map((reader) => reader.readingSnapshot())
+		return this.readingViews()
+			.map((view) => view.readingSnapshot())
 			.filter((snapshot): snapshot is SessionSnapshot => snapshot !== null);
 	}
 
 	private readingFrontChanged(): void {
-		for (const reader of this.readers()) reader.frontChanged();
+		for (const view of this.readingViews()) view.frontChanged();
 	}
 
 	private readingTick(): void {
-		for (const reader of this.readers()) reader.readingTick();
+		for (const view of this.readingViews()) view.readingTick();
 		this.readingLogFile.keepOpenSessions(this.openSessions());
 	}
 
 	private endAllReading(): void {
-		for (const reader of this.readers()) reader.endReading();
+		for (const view of this.readingViews()) view.endReading();
 	}
 
 	// A Reader says "these sessions ended": write their rows.
@@ -658,7 +669,7 @@ export default class ObReaderPlugin extends Plugin {
 
 	// Right-click → "Change language…": the same box, filled in, with [Cancel] [Save] (spec §9.4).
 	// On a file never opened, Save makes its File record, with just the language.
-	// (A later step: a Reading log session going on in that file ends.)
+	// A Plain view session going on in that file ends, its row with the old language (spec §12.5).
 	private async changeLanguage(file: TFile): Promise<void> {
 		const filled = await this.languageToFill(file);
 		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled });
@@ -678,7 +689,7 @@ export default class ObReaderPlugin extends Plugin {
 		const logged = (f: TFile) => isText(f) || BOOK_FILE_EXTENSIONS.includes(f.extension);
 		if (!isOwnFile && (!(file instanceof TFile) || logged(file))) {
 			this.readingLogFile.renameFile(oldPath, file.path);
-			for (const reader of this.readers()) reader.readingTextRenamed(oldPath, file.path);
+			for (const view of this.readingViews()) view.readingTextRenamed(oldPath, file.path);
 		}
 
 		if (this.vocabularyFile.renameText(oldPath, file.path).length > 0) this.refreshWordCards();

@@ -70,6 +70,9 @@ export interface FoliateRenderer extends HTMLElement {
 	readonly start?: number; // how far down the section the screen starts
 	readonly end?: number; // … and ends
 	readonly viewSize?: number; // the height (scrolling) of the whole section
+	readonly size?: number; // the screen's height (scrolling) or width (turning pages)
+	// Books, turning pages: one header per page (book) side by side (1 or 2). null while scrolling.
+	readonly heads?: unknown[] | null;
 }
 
 // The renderer's "relocate": why the place changed. "page" (next/prev, turning pages),
@@ -78,6 +81,9 @@ export interface FoliateRenderer extends HTMLElement {
 export interface FoliateRendererRelocateDetail {
 	reason?: string | null;
 	index?: number; // the section (a comic: the page) now on screen
+	// Books: the text on screen (paginator.js's visible range, 可见范围), from the first visible
+	// character to the last, in the section's own document. With Two pages, both pages.
+	range?: Range | null;
 }
 
 // The view's "relocate" (also kept in view.lastLocation).

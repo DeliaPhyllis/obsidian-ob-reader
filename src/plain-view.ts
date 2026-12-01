@@ -12,6 +12,8 @@
 // (cbz-loader.ts), ← → following the comic's direction, "Pages 2–3 of 12", its Bookmark.
 // Step 10: a comic's own Aa panel (Pages, Fit, Direction), Page width's wheel, and "go to page"
 // (spec §8.3, §8.5).
+// Step 12: the Reading log (spec §12.3–§12.5): one reading session per tab, fed only by what you
+// do; Pages read and Words read from what you moved past (plain-reading.ts).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
@@ -36,6 +38,10 @@ import { bookCss } from "./book-css";
 import { HeaderPanel, drawComicLook, drawContents, drawLook } from "./plain-panels";
 import type { BookSettings, ComicSettings } from "./settings";
 import { WheelRolls } from "./plain-moving";
+import { type Shown, movedPast } from "./plain-reading";
+import { type LogRow, type SessionSnapshot, ReadingTracker } from "./reading-session";
+import { VIEWS, readingKind } from "./reading-log";
+import { renamedPath } from "./sentence-list";
 import { ProgressLine } from "./progress-line";
 import { type LanguageBox, askLanguage } from "./language-modal";
 import { ICONS } from "./icons";
@@ -87,6 +93,13 @@ export class PlainView extends FileView {
 	// book showed (a .txt that changes is read again there).
 	private txtStamps: TxtStamps | null = null;
 	private lastPlace: BookPlace | null = null;
+	// Step 12 (spec §12.4): what was on screen before your move, for the Reading log's counting.
+	private readingShown: Shown | null = null;
+	// Step 12: this tab's reading session (reading-session.ts). null = no book shown yet.
+	private tracker: ReadingTracker | null = null;
+	// You opened this file yourself (not Obsidian putting its tabs back when it starts): showing the
+	// book starts a session (spec §12.3).
+	private openedByYou = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -129,6 +142,13 @@ export class PlainView extends FileView {
 	onload(): void {
 		super.onload();
 		this.contentEl.addClass("ob-reader-plain");
+		// The Reading log (spec §12.3): a click, a key or a wheel roll anywhere in this tab is you
+		// doing something: the strip beside the page, ← →, the Progress line, the page box, the ☰ and
+		// Aa panels, the tab header's icons. (Inside the book's pages: onPage… below.) "capture": heard
+		// first, even when something stops the event later.
+		for (const type of ["pointerdown", "keydown", "wheel"] as const) {
+			this.registerDomEvent(this.containerEl, type, () => this.noteActivity(), { capture: true, passive: true });
+		}
 		// Obsidian's theme changed (light ↔ dark, another theme): send the book our CSS again.
 		this.registerEvent(this.app.workspace.on("css-change", () => this.book?.setStyles(this.css())));
 		// A file changed on disk ("modify"): if it's the .txt in this tab, it's read again (spec §7.4).
@@ -181,6 +201,9 @@ export class PlainView extends FileView {
 		this.contentsIcon?.toggle(!comic);
 		this.lookIcon?.setAttr("aria-label", comic ? TEXTS.comicLookPanel : TEXTS.lookPanel);
 		this.lookPanel?.close(); // it may show a book's choices, and this may be a comic now
+		// Step 12: opening a book yourself starts a session, once it shows (not the time in the
+		// language box). When Obsidian is still starting and puts this tab back, nothing counts.
+		this.openedByYou = this.app.workspace.layoutReady;
 		await this.openFile(file);
 	}
 
@@ -234,6 +257,13 @@ export class PlainView extends FileView {
 	languageSaved(path: string): void {
 		const file = this.file;
 		if (file?.path !== path) return;
+		// Step 12 (spec §12.5): the session going on ends, its row with the old language. The next
+		// thing you do starts a new one, with the new language.
+		if (this.tracker) {
+			this.endReading();
+			this.tracker = null;
+			if (this.book) this.startReading(file);
+		}
 		if (this.waitingForLanguage) void this.openFile(file);
 		else if (this.txtStamps && this.txtStamps.rule !== txtRule(this.plugin.fileRecords.languageOf(path) ?? "")) {
 			this.readAgain(file);
@@ -261,6 +291,7 @@ export class PlainView extends FileView {
 				pages: this.pages(),
 				startAt: [], // filled in below
 				onPlace: (place: BookPlace) => {
+					this.countReading(place);
 					this.lastPlace = place;
 					line.show(place);
 					this.keepBookmark(place);
@@ -272,6 +303,7 @@ export class PlainView extends FileView {
 				// A click on the page makes this the tab in front, so the keys come here. It's also a
 				// click outside the panels (the page is its own document, so they don't see it).
 				onPagePointerDown: () => {
+					this.noteActivity();
 					this.closePanels();
 					this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
 				},
@@ -321,6 +353,7 @@ export class PlainView extends FileView {
 				return;
 			}
 			this.book = book;
+			this.startReading(file);
 		} catch (error) {
 			if (opening !== this.opening) return;
 			console.error(`Ob Reader couldn't open ${file.path}`, error);
@@ -375,6 +408,11 @@ export class PlainView extends FileView {
 
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
 	async onUnloadFile(file: TFile): Promise<void> {
+		// Step 12: its reading session ends, and its row is written (also for 🎓: the Reader starts
+		// its own, spec §12.5).
+		this.endReading();
+		this.tracker = null;
+		this.openedByYou = false;
 		this.closeBook();
 		// The book closes: its Bookmark (if one is waiting) is saved now (spec §11.3, §14.4).
 		this.plugin.fileRecords.flush();
@@ -396,6 +434,25 @@ export class PlainView extends FileView {
 			...(place.cfi ? { cfi: place.cfi } : {}),
 			...(this.txtStamps ? { stamps: this.txtStamps } : {}),
 		});
+	}
+
+	// The Reading log (spec §12.4): what did this move make you move past?
+	// "before" is what was on screen when your move STARTED: going to another section, foliate first
+	// shows the new section's top as a new layout (no move) before the real place, and that mustn't
+	// take the place of the page you left. A new layout while nothing moves (a resize, A+) does.
+	private countReading(place: BookPlace): void {
+		const shown = place.shown;
+		const before = this.readingShown;
+		if (!shown || !this.file) return;
+		if (place.move === null) {
+			if (!this.book?.moving) this.readingShown = shown;
+			return;
+		}
+		this.readingShown = shown;
+		const language = this.plugin.fileRecords.languageOf(this.file.path) ?? "";
+		const passed = movedPast(before, shown, place.move, place.atEnd, language);
+		const tracker = this.tracker;
+		if (tracker) this.log([...tracker.setInFront(Date.now(), this.isInFront()), ...tracker.movedPast(Date.now(), passed)]);
 	}
 
 	// Settings → Books changed, here in the Aa panel or in Settings (main.ts): the book changes at
@@ -489,6 +546,7 @@ export class PlainView extends FileView {
 		this.book = null;
 		this.txtStamps = null;
 		this.lastPlace = null;
+		this.readingShown = null;
 	}
 
 	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.
@@ -496,6 +554,7 @@ export class PlainView extends FileView {
 	// "atPageEnd": the wheel rolled up at the top of a comic's page (Page width): the page before
 	// shows at its bottom (spec §8.3).
 	private move(keyMove: KeyMove, atPageEnd = false): void {
+		this.noteActivity(); // the keys come here through the scope, not as an event in this tab
 		const book = this.book;
 		if (!book) return;
 		const rightToLeft = book.rightToLeft;
@@ -531,6 +590,7 @@ export class PlainView extends FileView {
 	// own document, so Obsidian never sees this key. Ob Reader's keys move the book here; every
 	// other key is passed on to Obsidian, so its shortcuts (Ctrl+P, Ctrl+W, …) still work.
 	private onPageKey(event: KeyboardEvent): void {
+		this.noteActivity();
 		if (isTypingIn(event.target)) return;
 		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
 		const keyMove = plain ? KEY_MOVES[event.key] : undefined;
@@ -560,6 +620,7 @@ export class PlainView extends FileView {
 	// more roll at the bottom turns. Ob Reader scrolls the comic's page itself (on the page and beside
 	// it alike).
 	private onWheel(event: WheelEvent): void {
+		this.noteActivity();
 		const book = this.book;
 		// Ctrl + wheel is the browser's zoom, and a sideways roll isn't ours.
 		if (!book || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
@@ -574,6 +635,66 @@ export class PlainView extends FileView {
 		event.preventDefault();
 		if (action === "scroll") book.scrollPageBy(wheelPixels(event));
 		else if (action === "next" || action === "prev") this.move(action, scrolled && action === "prev");
+	}
+
+	// --- The Reading log (step 12, spec §12.3–§12.5) ---
+	// Like the Reader's: the tracker (reading-session.ts) does the counting, this tab tells it what
+	// you do, and the plugin writes the rows of ended sessions into Reading log.csv.
+
+	// A book is on screen: this tab's session, if it has none. Its row says Plain view and the
+	// book's language (readingKind: "de" → Deutsch, de). A comic's Words read stays empty.
+	private startReading(file: TFile): void {
+		if (!this.tracker) {
+			const kind = readingKind(VIEWS.plainView, this.plugin.fileRecords.languageOf(file.path) ?? "", this.plugin.languages);
+			this.tracker = new ReadingTracker(file.path, kind, this.isInFront(), file.extension !== "cbz");
+		}
+		if (this.openedByYou) {
+			this.openedByYou = false;
+			this.noteActivity();
+		}
+	}
+
+	// Is this tab in front, in the Obsidian window in front?
+	private isInFront(): boolean {
+		return this.app.workspace.getMostRecentLeaf() === this.leaf && this.containerEl.ownerDocument.hasFocus();
+	}
+
+	// You clicked, pressed a key or rolled the wheel in this tab.
+	private noteActivity(): void {
+		const tracker = this.tracker;
+		if (!tracker) return;
+		const now = Date.now();
+		this.log([...tracker.setInFront(now, this.isInFront()), ...tracker.activity(now)]);
+	}
+
+	// Another tab or window came to the front, or this tab did (the plugin calls this).
+	frontChanged(): void {
+		this.log(this.tracker?.setInFront(Date.now(), this.isInFront()) ?? []);
+	}
+
+	// The plugin's timer, every 15 seconds: has a 10-minute break ended the session?
+	readingTick(): void {
+		this.log(this.tracker?.tick(Date.now()) ?? []);
+	}
+
+	// The session going on now, for data.json (so a crash doesn't lose it). null = none.
+	readingSnapshot(): SessionSnapshot | null {
+		return this.tracker?.snapshot() ?? null;
+	}
+
+	// The session ends now: the book closes, or Obsidian quits.
+	endReading(): void {
+		this.log(this.tracker?.end(Date.now()) ?? []);
+	}
+
+	// A file or a folder was renamed: if it's this book, the session's row gets the new path.
+	readingTextRenamed(oldPath: string, newPath: string): void {
+		const tracker = this.tracker;
+		if (tracker) tracker.rename(renamedPath(tracker.filePath, oldPath, newPath));
+	}
+
+	private log(rows: LogRow[]): void {
+		if (rows.length > 0) this.plugin.logReading(rows);
 	}
 
 	// Our CSS for the book, from Obsidian's theme colors right now and the Books settings.

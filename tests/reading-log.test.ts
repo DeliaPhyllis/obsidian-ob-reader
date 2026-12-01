@@ -351,3 +351,13 @@ test("data.json from 2a stays as it is", () => {
 	const plain = row({ file: "Books/Der Prozess.txt", view: "Plain view", language: "Deutsch", languageCode: "de" });
 	assert.deepEqual(readingLogDataFrom({ open: [], waiting: [plain], renames: [] }).waiting, [plain]);
 });
+
+test("a comic's row (stage 2a): Words read empty = not counted; 0 stays 0", () => {
+	const comic = row({ file: "Comics/Batman 01.cbz", view: "Plain view", pages: 12, words: null });
+	assert.equal(newText(updateLog(null, [comic], [], "mdy")), BOM + HEADER + "2026-11-27,20:15,23,Comics/Batman 01.cbz,Plain view,English,en,12,\r\n");
+	const zero = row({ words: 0 });
+	assert.ok(newText(updateLog(null, [zero], [], "mdy"))?.endsWith(",3,0\r\n"));
+	// A comic session waiting in data.json keeps its empty Words read.
+	const saved = { open: [], waiting: [comic], renames: [] };
+	assert.equal(readingLogDataFrom(saved).waiting[0]?.words, null);
+});

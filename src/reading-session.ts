@@ -37,8 +37,10 @@ export interface LogRow {
 	view: string; // "Reader" (Learning time) or "Plain view" (Reading time, stage 2a). Step 15.
 	language: string; // "English", "Deutsch": the language's own name. Step 15; stage 2a for other languages.
 	languageCode: string; // "en", "de": its code (stage 2a)
-	pages: number; // Pages you moved past with → or Finish page
-	words: number; // the Words on those Pages, repeats too (with "No pages": the Words you scrolled past)
+	pages: number; // Pages you moved past with → or Finish page (Plain view: pages (book) or pages (comic))
+	// the Words on those Pages, repeats too (with "No pages": the Words you scrolled past).
+	// null = not counted (a comic in Plain view): the cell stays empty (stage 2a spec §12.1).
+	words: number | null;
 }
 
 // A session that's still going, as it's kept in data.json (every 15 seconds or so).
@@ -52,7 +54,7 @@ export interface SessionSnapshot {
 	startMs: number;
 	activeMs: number;
 	pages: number;
-	words: number;
+	words: number | null;
 }
 
 // A block (paragraph, heading, list item) you read, and how many Words it has.
@@ -67,8 +69,18 @@ interface OpenSession {
 	activeMs: number; // the reading time already counted
 	lastMs: number; // your last click, scroll or Page turn (or coming back to the Reader)
 	counting: boolean; // has the Reader been in front since lastMs, with that time not counted yet?
-	pages: Set<number>; // the first block of each Page you read (each Page counts once)
-	blocks: Map<number, number>; // each block you read → its Words (each block counts once)
+	// Each Page you read (each counts once) → how many pages it is. The Reader: the Page's first
+	// block → 1. Plain view (stage 2a): a key from plain-reading.ts → 1, or 2 with Two pages.
+	pages: Map<number | string, number>;
+	// Each block you read (each counts once) → its Words. Plain view: a paragraph's key; a piece of a
+	// long paragraph counts again with more words, so the biggest count is kept.
+	blocks: Map<number | string, number>;
+}
+
+// Plain view's pages and paragraphs moved past by one move (plain-reading.ts, MovedPast).
+export interface PassedParts {
+	pages: { key: string; count: number }[];
+	paragraphs: { key: string; words: number }[];
 }
 
 export class ReadingTracker {
@@ -76,14 +88,16 @@ export class ReadingTracker {
 	private kind: ReadingKind;
 	private inFront: boolean;
 	private open: OpenSession | null = null;
+	private readonly countsWords: boolean;
 
 	// "file" is the file's path in the vault. "kind": the View and the file's language, for the
 	// row's View, Language and Language code columns (step 15, stage 2a). "inFront": is the Reader
-	// in front right now?
-	constructor(file: string, kind: ReadingKind, inFront = false) {
+	// in front right now? "countsWords": false for a comic (Words read stays empty, stage 2a).
+	constructor(file: string, kind: ReadingKind, inFront = false, countsWords = true) {
 		this.file = file;
 		this.kind = { ...kind };
 		this.inFront = inFront;
+		this.countsWords = countsWords;
 	}
 
 	// You clicked, scrolled or turned a Page. Starts a session if none is going on.
@@ -97,7 +111,7 @@ export class ReadingTracker {
 				activeMs: 0,
 				lastMs: now,
 				counting: this.inFront,
-				pages: new Set(),
+				pages: new Map(),
 				blocks: new Map(),
 			};
 		} else {
@@ -130,15 +144,26 @@ export class ReadingTracker {
 	// blocks with their Words. A Page you read twice in one session counts once.
 	pagePassed(now: number, pageStart: number, blocks: ReadBlock[]): LogRow[] {
 		const ended = this.activity(now);
-		this.open?.pages.add(pageStart);
-		this.blocksRead(blocks);
+		this.open?.pages.set(pageStart, 1);
+		this.blocksRead(blocks.map((block) => ({ key: block.index, words: block.words })));
+		return ended;
+	}
+
+	// Plain view (stage 2a): a move by you, and the pages (book or comic) and paragraphs it made you
+	// move past (plain-reading.ts). Each key counts once; a jump or a turn back passes nothing,
+	// but it's still you doing something (spec §12.3).
+	movedPast(now: number, passed: PassedParts): LogRow[] {
+		const ended = this.activity(now);
+		const open = this.open;
+		if (open) for (const page of passed.pages) open.pages.set(page.key, page.count);
+		this.blocksRead(passed.paragraphs);
 		return ended;
 	}
 
 	// "No pages": you scrolled past these blocks. Each block counts once.
 	scrolledPast(now: number, blocks: ReadBlock[]): LogRow[] {
 		const ended = this.activity(now);
-		this.blocksRead(blocks);
+		this.blocksRead(blocks.map((block) => ({ key: block.index, words: block.words })));
 		return ended;
 	}
 
@@ -171,6 +196,8 @@ export class ReadingTracker {
 		if (open === null) return null;
 		let words = 0;
 		open.blocks.forEach((count) => (words += count));
+		let pages = 0;
+		open.pages.forEach((count) => (pages += count));
 		return {
 			file: this.file,
 			view: this.kind.view,
@@ -178,8 +205,8 @@ export class ReadingTracker {
 			languageCode: this.kind.languageCode,
 			startMs: open.startMs,
 			activeMs: open.activeMs,
-			pages: open.pages.size,
-			words,
+			pages,
+			words: this.countsWords ? words : null,
 		};
 	}
 
@@ -211,10 +238,10 @@ export class ReadingTracker {
 		return worthKeeping(row) ? [row] : [];
 	}
 
-	private blocksRead(blocks: ReadBlock[]): void {
+	private blocksRead(blocks: { key: number | string; words: number }[]): void {
 		const open = this.open;
 		if (open === null) return;
-		for (const block of blocks) open.blocks.set(block.index, block.words);
+		for (const { key, words } of blocks) open.blocks.set(key, Math.max(words, open.blocks.get(key) ?? 0));
 	}
 }
 
@@ -238,7 +265,7 @@ export function rowFrom(snapshot: SessionSnapshot): LogRow {
 // Is this row worth writing? Not when it says nothing: 0 minutes, and no Page or Word read
 // (for example, you opened a Text and closed it at once, or left it alone).
 export function worthKeeping(row: LogRow): boolean {
-	return row.minutes > 0 || row.pages > 0 || row.words > 0;
+	return row.minutes > 0 || row.pages > 0 || (row.words ?? 0) > 0;
 }
 
 // 20:15 (the 24-hour clock, like the dates: the same on every computer).

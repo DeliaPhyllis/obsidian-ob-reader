@@ -23,7 +23,8 @@
 			"ES5",
 			"ES6",
 			"ES7",
-			"ES2020.Intl"
+			"ES2020.Intl",
+			"ES2022.Intl"
 		]
 	},
 	"include": [

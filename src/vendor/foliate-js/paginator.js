@@ -384,6 +384,9 @@ class View {
                 this.#overlayer.element.style.left = this.#vertical ? '0' : `${this.#size}px`
                 this.#overlayer.element.style.top = this.#vertical ? `${this.#size}px` : '0'
                 this.#overlayer.element.style[side] = `${expandedSize}px`
+                // OB READER EDIT 5: the overlayer loses its Scroll height too (it kept the whole
+                // section's height, so the book stayed scrolled down, onto empty space).
+                this.#overlayer.element.style[otherSide] = '100%'
                 this.#overlayer.redraw()
             }
         } else {
@@ -403,6 +406,10 @@ class View {
                 this.#overlayer.element.style.left = '0'
                 this.#overlayer.element.style.top = '0'
                 this.#overlayer.element.style[side] = `${expandedSize}px`
+                // OB READER EDIT 5: the overlayer loses its Turn pages width too (it kept the
+                // whole section's width, so the book could still be scrolled sideways, onto
+                // empty space).
+                this.#overlayer.element.style[otherSide] = '100%'
                 this.#overlayer.redraw()
             }
         }
@@ -782,6 +789,11 @@ export class Paginator extends HTMLElement {
             vertical: this.#vertical,
             rtl: this.#rtl,
         }))
+        // OB READER EDIT 5: the scroll across the book's way of moving goes back to 0. Turning
+        // pages scrolls sideways (page N × the screen's width), scrolling scrolls down, and the
+        // browser kept the other mode's place after a switch: Turn pages → Scroll showed empty
+        // space beside the text, Scroll → Turn pages empty space below it.
+        this.#container[this.scrollProp === 'scrollTop' ? 'scrollLeft' : 'scrollTop'] = 0
         this.#scrollToAnchor(this.#anchor)
     }
     get scrolled() {

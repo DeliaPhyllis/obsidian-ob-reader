@@ -19,6 +19,7 @@ import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
 import type { CbzComic } from "./cbz-loader";
+import type { Shown, ShownBook, TextPoint } from "./plain-reading";
 import {
 	type ShownPages,
 	atComicEnd,
@@ -71,6 +72,9 @@ export interface BookPlace {
 	atEnd: boolean; // on the very last page (the bottom of the last section)
 	move: BookMove | null; // the real move that brought it here, or null
 	comic: ComicPlace | null; // a comic: which pages (comic) show. null: a book
+	// What's on screen, for the Reading log (plain-reading.ts, spec §12.4). null: not known (a
+	// book whose text on screen couldn't be read).
+	shown: Shown | null;
 }
 
 // Where a comic is now (spec §8.4, §8.6). Page numbers start at 0 here (the cover is 0).
@@ -395,7 +399,7 @@ export class OpenBook {
 			if (typeof detail.index === "number") this.comicPage = detail.index;
 			// A new page (comic) on screen starts at its top (Page width; with Whole page it fits anyway).
 			if (this.comic) this.scrollPageTo(this.showPageEnd ? "bottom" : "top");
-			this.options.onPlace(this.place(detail.reason));
+			this.options.onPlace(this.place(detail.reason, detail));
 		});
 		this.setScrolled(this.options.scrolled);
 		this.setPages(this.options.pages);
@@ -522,6 +526,12 @@ export class OpenBook {
 		return this.jump(() => this.view.goTo(href));
 	}
 
+	// Is a turn or jump of ours going on now? (Going to another section, foliate first sends the new
+	// section's top as a new layout, "anchor", before the real place: that's part of the move.)
+	get moving(): boolean {
+		return this.turns > 0 || this.jumps > 0;
+	}
+
 	// Does the wheel scroll first? A book: Move: Scroll. A comic: Fit: Page width (spec §8.3).
 	get scrolled(): boolean {
 		if (this.comic) return this.comic.look.fit === "width";
@@ -530,13 +540,19 @@ export class OpenBook {
 
 	// The next page (turning pages), one screen down (scrolling), or the next section at the end
 	// of one. At the very end it does nothing (foliate's own).
+	// At the very end it does nothing (the same check that turns → grey): foliate's own next() at the
+	// bottom of the last section, while scrolling, looks for a section after it and throws ("reading
+	// 'load'"), and then the book doesn't move any more.
 	next(): Promise<void> {
+		if (this.placesShown > 0 && this.place(null).atEnd) return Promise.resolve();
 		return this.turn(() => this.view.next());
 	}
 
 	// "atPageEnd": a comic with Page width shows the page before at its bottom (the wheel rolled up
 	// at the top of a page, spec §8.3). Any other turn shows a page at its top.
+	// At the very start it does nothing (← is grey there), for the same reason as next().
 	prev(atPageEnd = false): Promise<void> {
+		if (this.placesShown > 0 && this.place(null).atStart) return Promise.resolve();
 		return this.turn(() => this.view.prev(), atPageEnd);
 	}
 
@@ -609,8 +625,9 @@ export class OpenBook {
 		});
 	}
 
-	// The place now, after a "relocate" with this reason.
-	private place(reason: string | null | undefined): BookPlace {
+	// The place now, after a "relocate" with this reason. "detail": the relocate itself (a book's
+	// section and the text on screen); none when the place is only sent again (a comic's resize).
+	private place(reason: string | null | undefined, detail?: FoliateRendererRelocateDetail): BookPlace {
 		const location = this.view.lastLocation;
 		const renderer = this.view.renderer;
 		let atStart = false;
@@ -641,6 +658,7 @@ export class OpenBook {
 				atEnd: atComicEnd(comic.shown, comic.total),
 				move,
 				comic,
+				shown: { kind: "comic", first: comic.shown.first, last: comic.shown.last },
 			};
 		}
 		return {
@@ -651,7 +669,37 @@ export class OpenBook {
 			atEnd,
 			move,
 			comic: null,
+			shown: this.shownBook(detail),
 		};
+	}
+
+	// A book's text on screen, for the Reading log (spec §12.4): foliate's visible range (可见范围),
+	// turned into paragraphs and places in them (sectionText). null when it can't be read.
+	private shownBook(detail: FoliateRendererRelocateDetail | undefined): ShownBook | null {
+		const range = detail?.range;
+		const renderer = this.view.renderer;
+		if (!range || typeof detail?.index !== "number" || !renderer) return null;
+		try {
+			const doc = range.startContainer.ownerDocument;
+			if (!doc) return null;
+			const text = sectionText(doc);
+			const scrolled = renderer.scrolled === true;
+			return {
+				kind: "book",
+				section: detail.index,
+				blocks: text.blocks,
+				start: pointIn(text, doc, range.startContainer, range.startOffset),
+				end: pointIn(text, doc, range.endContainer, range.endOffset),
+				// Turning pages: one header per page side by side (foliate makes them: 1 in a narrow tab).
+				columns: scrolled ? 1 : Math.max(1, renderer.heads?.length ?? 1),
+				scroll: scrolled
+					? { top: renderer.start ?? 0, screen: renderer.size ?? 0, height: renderer.viewSize ?? 0 }
+					: null,
+			};
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the text on screen", error);
+			return null;
+		}
 	}
 
 	// A comic's place: the page foliate shows, and the page next to it with Two pages.
@@ -750,6 +798,81 @@ async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
 	} finally {
 		window.clearTimeout(timer);
 	}
+}
+
+// --- The text of a section, by paragraph, for the Reading log (spec §12.4) ---
+// A paragraph (段落) is every block of text in a section: a paragraph, a heading, a list item, a
+// quote. In the page's code: a run of text inside one "block" element (<p>, <h2>, <li> …). Text
+// that's directly inside a <div> or <body> is a paragraph of its own too. Ruby notes (the small
+// reading over Japanese or Chinese characters, <rt>) aren't counted: they're the same word again.
+
+const BLOCK_ELEMENTS =
+	"p, h1, h2, h3, h4, h5, h6, li, dt, dd, blockquote, pre, figcaption, caption, td, th, div, section, " +
+	"article, aside, header, footer, nav, main, address, figure, table, ul, ol, dl, body";
+const NOT_COUNTED = "script, style, rt, rp";
+
+// A section's text: the paragraphs' texts, and where each text node (文本节点, a piece of text in the
+// page's code) is: in which paragraph, how many characters in.
+interface SectionText {
+	blocks: string[];
+	nodes: Text[];
+	places: TextPoint[];
+	nodeIndex: Map<Node, number>;
+}
+
+// Read once for each section's page (the page stays the same while it's loaded, also when the
+// look changes: only its layout changes).
+const sectionTexts = new WeakMap<Document, SectionText>();
+
+function sectionText(doc: Document): SectionText {
+	const known = sectionTexts.get(doc);
+	if (known) return known;
+	const text: SectionText = { blocks: [], nodes: [], places: [], nodeIndex: new Map() };
+	const root = doc.body ?? doc.documentElement;
+	const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+	let blockEl: Element | null = null;
+	for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+		const parent = node.parentElement;
+		if (!parent || parent.closest(NOT_COUNTED)) continue;
+		const nodeBlock = parent.closest(BLOCK_ELEMENTS);
+		if (nodeBlock !== blockEl || text.blocks.length === 0) {
+			// Only spaces between two paragraphs (the page's line breaks) start nothing.
+			if (node.data.trim() === "") continue;
+			text.blocks.push("");
+			blockEl = nodeBlock;
+		}
+		const block = text.blocks.length - 1;
+		text.nodeIndex.set(node, text.nodes.length);
+		text.nodes.push(node);
+		text.places.push({ block, offset: (text.blocks[block] ?? "").length });
+		text.blocks[block] += node.data;
+	}
+	sectionTexts.set(doc, text);
+	return text;
+}
+
+// A place in the page's code (a node and an offset, as a Range has them) → a place in the
+// section's paragraphs. A place that isn't inside a counted text node (between elements, or in a
+// picture) is where the next counted text starts; after the last one, at the section's end.
+function pointIn(text: SectionText, doc: Document, container: Node, offset: number): TextPoint {
+	const index = text.nodeIndex.get(container);
+	if (index !== undefined) {
+		const place = text.places[index] ?? { block: 0, offset: 0 };
+		return { block: place.block, offset: place.offset + offset };
+	}
+	const here = doc.createRange();
+	here.setStart(container, offset);
+	// The first text node at or after "here" (a binary search, 二分查找: the nodes are in page order).
+	let low = 0;
+	let high = text.nodes.length;
+	while (low < high) {
+		const middle = Math.floor((low + high) / 2);
+		const node = text.nodes[middle];
+		if (node && here.comparePoint(node, 0) >= 0) high = middle;
+		else low = middle + 1;
+	}
+	const place = text.places[low];
+	return place ? { ...place } : { block: text.blocks.length, offset: 0 };
 }
 
 // --- Book scripts are always blocked (spec §14.3) ---

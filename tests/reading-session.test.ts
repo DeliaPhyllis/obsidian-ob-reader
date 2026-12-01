@@ -181,3 +181,26 @@ test("the row says how the file was read and its language (step 15; Language cod
 	assert.equal(rows[0]?.language, "Español");
 	assert.equal(rows[0]?.languageCode, "es");
 });
+
+test("Plain view (stage 2a): pages and paragraphs moved past, each once; a longer piece replaces a shorter", () => {
+	const kind = { view: "Plain view", language: "English", languageCode: "en" };
+	const tracker = new ReadingTracker("Books/Alice.epub", kind, true);
+	tracker.movedPast(at(0), { pages: [{ key: "0:0:0", count: 2 }], paragraphs: [{ key: "0:1", words: 50 }] });
+	// The same page and paragraph again (you turned back and forward): no double count.
+	tracker.movedPast(at(1), { pages: [{ key: "0:0:0", count: 2 }], paragraphs: [{ key: "0:1", words: 50 }] });
+	// A giant paragraph counted piece by piece: 100 words, then up to 200.
+	tracker.movedPast(at(2), { pages: [{ key: "0:0:9", count: 2 }], paragraphs: [{ key: "0:2", words: 100 }] });
+	tracker.movedPast(at(3), { pages: [], paragraphs: [{ key: "0:2", words: 200 }] });
+	const snapshot = tracker.snapshot();
+	assert.equal(snapshot?.pages, 4);
+	assert.equal(snapshot?.words, 250);
+});
+
+test("a comic in Plain view: Words read is empty (null), not 0", () => {
+	const kind = { view: "Plain view", language: "English", languageCode: "en" };
+	const tracker = new ReadingTracker("Comics/Batman 01.cbz", kind, true, false);
+	tracker.movedPast(at(0), { pages: [{ key: "c0", count: 1 }], paragraphs: [] });
+	const rows = tracker.end(at(1));
+	assert.equal(rows[0]?.pages, 1);
+	assert.equal(rows[0]?.words, null);
+});
