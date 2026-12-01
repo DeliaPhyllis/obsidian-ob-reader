@@ -6,7 +6,8 @@
 // - Each write reads the file again first, adds the rows, and writes it back (reading-log.ts),
 //   so hand edits are kept. It's the same safe save as the Vocabulary: a new copy first
 //   ("Reading log.csv.tmp"), then swapped in. The first write of each day makes a backup
-//   in _Ob Reader/Backups/ (its own 7 copies, backups.ts).
+//   in _Ob Reader/Backups/ (its own 7 copies, backups.ts). An upgrade of the file's columns
+//   (stage 2a step 11) always makes the backup first, even when today already has one.
 // - Excel locks (锁定) the file while it's open: then the rows wait, and Ob Reader tries again
 //   every 2 seconds until Excel lets go (rule 1).
 // - A broken file isn't touched (rule 6). The rows wait until it's fixed or put back.
@@ -63,8 +64,8 @@ export class ReadingLogFile {
 		this.data.open = [];
 		this.data.waiting.push(...leftover);
 		await this.plugin.saveSettings();
-		// Look at the file even with nothing to add: a file from step 14 is upgraded now
-		// (View and Language, step 15), so you see the new columns at once.
+		// Look at the file even with nothing to add: a file from step 14 or 15 is upgraded now
+		// (File and Language code, stage 2a spec §12.2), so you see the new columns at once.
 		this.write(true);
 	}
 
@@ -109,10 +110,10 @@ export class ReadingLogFile {
 		void this.plugin.saveSettings();
 	}
 
-	// A Text (or a folder) was renamed or moved: the Text column follows, in the file and in the
+	// A file (or a folder) was renamed or moved: the File column follows, in the file and in the
 	// rows still waiting. The Readers rename their own sessions.
-	renameText(oldPath: string, newPath: string): void {
-		for (const row of this.data.waiting) row.text = renamedPath(row.text, oldPath, newPath);
+	renameFile(oldPath: string, newPath: string): void {
+		for (const row of this.data.waiting) row.file = renamedPath(row.file, oldPath, newPath);
 		this.data.renames.push({ oldPath, newPath });
 		this.write();
 		// Written into the file (or nothing to write): the rename isn't waiting any more.
@@ -127,7 +128,7 @@ export class ReadingLogFile {
 	}
 
 	// Write the waiting rows and renames into the file, the safe way.
-	// "lookAnyway": read the file even when nothing waits (at start, for the step-15 upgrade).
+	// "lookAnyway": read the file even when nothing waits (at start, for the upgrade).
 	private write(lookAnyway = false): void {
 		const rows = [...this.data.waiting];
 		const renames: Rename[] = [...this.data.renames];
@@ -146,7 +147,9 @@ export class ReadingLogFile {
 			}
 			if (result.text !== null) {
 				fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-				if (text !== null) this.backUp(fullPath);
+				// The day's backup first. An upgrade replaces today's copy, so the copy has every row
+				// from just before the upgrade.
+				if (text !== null) this.backUp(fullPath, result.upgraded);
 				// 1. Write the new copy (with the BOM, so Excel reads it as UTF-8).
 				fs.writeFileSync(tempPath, result.text, "utf8");
 				// 2. Swap it in. This is the step Excel's lock stops (rule 1).
@@ -172,19 +175,20 @@ export class ReadingLogFile {
 		this.leaveState();
 	}
 
-	// The daily backup: copy the file as it is now to Backups, if today has no copy yet,
-	// then keep only the newest 7 copies of the Reading log.
+	// The daily backup: copy the file as it is now to Backups, if today has no copy yet (or
+	// "replaceToday": always, over today's copy), then keep only the newest 7 copies of the Reading log.
 	// If it fails, the write still goes on, and the next write tries the backup again.
-	private backUp(fullPath: string): void {
+	private backUp(fullPath: string, replaceToday = false): void {
 		try {
 			const folder = path.join(path.dirname(fullPath), BACKUP_FOLDER_NAME);
 			fs.mkdirSync(folder, { recursive: true });
 			const names = fs.readdirSync(folder);
 			const today = todayString();
-			if (!needsBackup(names, today, READING_LOG_BACKUP)) return;
+			if (!replaceToday && !needsBackup(names, today, READING_LOG_BACKUP)) return;
 			const name = backupName(today, READING_LOG_BACKUP);
 			fs.copyFileSync(fullPath, path.join(folder, name));
-			for (const old of backupsToDelete([...names, name], BACKUPS_KEPT, READING_LOG_BACKUP)) {
+			const all = names.includes(name) ? names : [...names, name];
+			for (const old of backupsToDelete(all, BACKUPS_KEPT, READING_LOG_BACKUP)) {
 				fs.unlinkSync(path.join(folder, old));
 			}
 		} catch (error) {

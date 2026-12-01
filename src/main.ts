@@ -669,13 +669,15 @@ export default class ObReaderPlugin extends Plugin {
 	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.
 	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
 	// - Its File record (its Bookmarks, stage 2a) moves with it.
-	// - The Reading log (step 14): its Text column, and the session going on in its Reader.
+	// - The Reading log (step 14): its File column, and the session going on in its Reader.
 	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
 	private onFileRenamed(file: TAbstractFile, oldPath: string): void {
-		// Only Texts and folders: not Ob Reader's own files (its safe saves rename a .tmp file).
+		// Only Texts, book files and folders: not Ob Reader's own files (its safe saves rename a
+		// .tmp file). Book files too, for Plain view's rows (stage 2a).
 		const isOwnFile = isOwnPath(oldPath);
-		if (!isOwnFile && (!(file instanceof TFile) || isText(file))) {
-			this.readingLogFile.renameText(oldPath, file.path);
+		const logged = (f: TFile) => isText(f) || BOOK_FILE_EXTENSIONS.includes(f.extension);
+		if (!isOwnFile && (!(file instanceof TFile) || logged(file))) {
+			this.readingLogFile.renameFile(oldPath, file.path);
 			for (const reader of this.readers()) reader.readingTextRenamed(oldPath, file.path);
 		}
 

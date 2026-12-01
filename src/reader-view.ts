@@ -15,7 +15,7 @@ import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wo
 import { newWordsOnPage } from "./finish-page";
 import { type ClickedWord, sentenceAround } from "./sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "./reading-session";
-import { LANGUAGES, VIEWS } from "./reading-log";
+import { VIEWS, readingKind } from "./reading-log";
 import { renamedPath } from "./sentence-list";
 import { BOOK_FILE_EXTENSIONS, VIEW_TYPE_PLAIN } from "./plain-view";
 import { ICONS } from "./icons";
@@ -125,9 +125,9 @@ export class ReaderView extends FileView {
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
-		// Step 15: its row says how you read it (the Reader) and the Text's language. v1 reads only
-		// English; a later stage asks each file's language (to-discuss.md).
-		const kind = { view: VIEWS.reader, language: LANGUAGES.english };
+		// Step 15: its row says how you read it (the Reader) and the Text's language. The Reader
+		// reads only English, so a Reader row always says English, en (stage 2a spec §12.1).
+		const kind = readingKind(VIEWS.reader, "en", this.plugin.languages);
 		this.tracker = new ReadingTracker(file.path, kind, this.isInFront());
 		if (this.app.workspace.layoutReady) this.noteActivity();
 		// Open the Text where you stopped last time (step 4).
@@ -478,10 +478,10 @@ export class ReaderView extends FileView {
 		this.log(this.tracker?.end(Date.now()) ?? []);
 	}
 
-	// A Text or a folder was renamed: if it's this Text, the session's row gets the new path.
+	// A file or a folder was renamed: if it's this Text, the session's row gets the new path.
 	readingTextRenamed(oldPath: string, newPath: string): void {
 		const tracker = this.tracker;
-		if (tracker) tracker.rename(renamedPath(tracker.textPath, oldPath, newPath));
+		if (tracker) tracker.rename(renamedPath(tracker.filePath, oldPath, newPath));
 	}
 
 	// You moved past the Page on screen: its blocks and Words count as read.

@@ -1,11 +1,14 @@
-// The Reading log file's table: _Ob Reader/Reading log.csv (step 14, spec §11).
+// The Reading log file's table: _Ob Reader/Reading log.csv (step 14, spec §11; stage 2a spec §12).
 //
-//   Date,Start,Minutes,Text,View,Language,Pages read,Words read
-//   2026-11-26,20:15,23,Reading/BBC shops.md,Reader,English,3,270
+//   Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
+//   2026-11-26,20:15,23,Reading/BBC shops.md,Reader,English,en,3,270
 //
-// View and Language came in step 15. A file written before (by step 14) doesn't have them: it's
-// upgraded (文件升级), not called broken. They go in after Text, and the old rows say Reader and
-// English, because v1 had nothing else. No row is lost, and your own columns stay.
+// The file has been upgraded (文件升级) twice. Each upgrade happens when Ob Reader starts. An older
+// file is upgraded, not called broken. No row is lost, and your own columns stay.
+// - Step 15 (v1): View and Language go in after Text. The old rows say Reader and English.
+// - Stage 2a step 11: Text is renamed File (a book file isn't a "Text"), and Language code goes in
+//   after Language. The old rows say en (v1 read only English).
+// A file from step 14 gets both upgrades at once.
 //
 // Ob Reader never keeps the whole log in memory. Each time it writes, it reads the file again,
 // changes it, and writes it back (reading-log-file.ts). So anything you changed by hand is
@@ -23,36 +26,63 @@
 import { BOM, formatCsv, readCsv } from "./csv.ts";
 import { type DateOrder, dateOrderOf, readDate } from "./dates.ts";
 import { renamedPath } from "./sentence-list.ts";
+import type { Languages } from "./languages";
 import type { LogRow, SessionSnapshot } from "./reading-session";
 
-// The eight columns, in this order (spec §11).
-export const LOG_COLUMNS = ["Date", "Start", "Minutes", "Text", "View", "Language", "Pages read", "Words read"] as const;
+// The nine columns, in this order (stage 2a spec §12.1).
+export const LOG_COLUMNS = [
+	"Date",
+	"Start",
+	"Minutes",
+	"File",
+	"View",
+	"Language",
+	"Language code",
+	"Pages read",
+	"Words read",
+] as const;
 
-// The words in the View and Language columns (step 15). They're words in the file, like the
-// column names, not words on a button: they stay the same when a later stage translates the
-// buttons, so the statistics can always find old rows.
-// - Stage 2a adds a second View here: plainView: "Plain view" (Reading time).
-// - Stage 11 adds more languages here.
-export const VIEWS = { reader: "Reader" } as const;
-export const LANGUAGES = { english: "English" } as const;
+// The words in the View column (step 15). They're words in the file, like the column names, not
+// words on a button: they stay the same when a later stage translates the buttons, so the
+// statistics can always find old rows.
+// - Reader: Learning time (LWT mode). Plain view: Reading time (stage 2a).
+export const VIEWS = { reader: "Reader", plainView: "Plain view" } as const;
 
-// How a session was read: in which View, and the Text's language.
+// How a session was read: in which View, and the file's language, as its own name for you to
+// read ("Deutsch") and as its code for the program ("de"). See readingKind().
 export interface ReadingKind {
 	view: string;
 	language: string;
+	languageCode: string;
 }
 
-// Rows from before step 15 (in the file, or waiting in data.json) say nothing about it.
-// v1 had only the Reader and English, so that's what they were.
-export const BEFORE_STEP_15: ReadingKind = { view: VIEWS.reader, language: LANGUAGES.english };
+// Every v1 row (in the file, or waiting in data.json) was read in the Reader, in English.
+// Old rows get the cells they don't have yet from here.
+export const V1_KIND: ReadingKind = { view: VIEWS.reader, language: "English", languageCode: "en" };
 
-// The columns step 15 adds to a file from step 14: where each one goes, and what the old rows get.
-const ADDED_IN_STEP_15 = [
-	{ column: "View", after: "Text", oldRows: BEFORE_STEP_15.view },
-	{ column: "Language", after: "View", oldRows: BEFORE_STEP_15.language },
-] as const;
+// The columns each upgrade puts in: where each one goes, and what the old rows get.
+interface NewColumn {
+	column: string;
+	after: string;
+	oldRows: string;
+}
+const ADDED_IN_STEP_15: NewColumn[] = [
+	{ column: "View", after: "Text", oldRows: V1_KIND.view },
+	{ column: "Language", after: "View", oldRows: V1_KIND.language },
+];
+const ADDED_IN_2A: NewColumn[] = [{ column: "Language code", after: "Language", oldRows: V1_KIND.languageCode }];
 
-// A Text renamed or moved, waiting to be written into the log.
+// The Language and Language code cells for a file's saved language (stage 2a spec §12.1):
+// "de" → Deutsch, de; "zh" → 中文, zh. The name is the language's own name, from the browser
+// (languages.ts), not from a list in the code. A language Ob Reader doesn't know (a name saved as
+// typed, spec §9.2) writes what was typed in both cells.
+export function readingKind(view: string, savedLanguage: string, languages: Pick<Languages, "find">): ReadingKind {
+	const known = languages.find(savedLanguage);
+	if (known === null) return { view, language: savedLanguage, languageCode: savedLanguage };
+	return { view, language: known.ownName, languageCode: known.code };
+}
+
+// A file (or folder) renamed or moved, waiting to be written into the log.
 export interface Rename {
 	oldPath: string;
 	newPath: string;
@@ -60,7 +90,7 @@ export interface Rename {
 
 // Something in the file that Ob Reader can't read safely (rule 6).
 export type LogProblem =
-	| { kind: "not-utf8" } // saved in another text encoding: a Text name with Chinese in it would be lost
+	| { kind: "not-utf8" } // saved in another text encoding: a file name with Chinese in it would be lost
 	| { kind: "open-quote" } // a quote mark (") that's never closed
 	| { kind: "missing-column"; column: string };
 
@@ -68,26 +98,27 @@ export type LogProblem =
 export interface ReadingLogData {
 	open: SessionSnapshot[]; // sessions going on now (written as rows at the next start, after a crash)
 	waiting: LogRow[]; // rows not written into the file yet (Excel held it, or it was broken)
-	renames: Rename[]; // renamed Texts not written into the file yet
+	renames: Rename[]; // renamed files not written into the file yet
 }
 
 // The text of the file after adding these rows and following these renames.
 // - "text": the file as it is now (null = there's no file yet).
-// - Rows already in the file (the same Date, Start and Text) aren't added twice. That can happen
-//   after Obsidian quits: the row was written, but data.json still had the session.
+// - Rows already in the file (the same Date, Start, File and View) aren't added twice. That can
+//   happen after Obsidian quits: the row was written, but data.json still had the session.
 // - "computerOrder": your computer's date style, for dates like 3/4/2026 (dates.ts).
 // Returns the new text, or null when nothing changes, or the problem that stops it.
+// "upgraded": the file had an older shape (then its backup is made first, reading-log-file.ts).
 export function updateLog(
 	text: string | null,
 	rows: LogRow[],
 	renames: Rename[],
 	computerOrder: DateOrder,
-): { text: string | null } | { problem: LogProblem } {
+): { text: string | null; upgraded: boolean } | { problem: LogProblem } {
 	// No file and nothing to add (a rename): don't make a file just for the column names.
-	if (text === null && rows.length === 0) return { text: null };
+	if (text === null && rows.length === 0) return { text: null, upgraded: false };
 	const read = readTable(text ?? "");
 	if ("problem" in read) return read;
-	const { table, header, columns } = read;
+	const { table, header, columns, upgraded } = read;
 	const before = BOM + formatCsv(table);
 
 	// Rule 3: dates and times back in Ob Reader's style.
@@ -103,31 +134,32 @@ export function updateLog(
 		if (start !== undefined) row[columns.start] = readTime(start) ?? start;
 	}
 
-	// Renamed Texts: every row from that Text (or from a Text in that folder) follows.
+	// Renamed files: every row from that file (or from a file in that folder) follows.
 	for (const row of body) {
-		const textCell = row[columns.text];
-		if (textCell === undefined) continue;
-		let path = textCell;
+		const fileCell = row[columns.file];
+		if (fileCell === undefined) continue;
+		let path = fileCell;
 		for (const rename of renames) path = renamedPath(path, rename.oldPath, rename.newPath);
-		row[columns.text] = path;
+		row[columns.file] = path;
 	}
 
 	// The new rows, each cell in its own column. Your own columns stay empty (rule 4).
 	const width = table[header]?.length ?? LOG_COLUMNS.length;
 	const known = new Set(
-		body.map((row) => sameKey(row[columns.date], row[columns.start], row[columns.text], row[columns.view])),
+		body.map((row) => sameKey(row[columns.date], row[columns.start], row[columns.file], row[columns.view])),
 	);
 	for (const row of rows) {
-		const key = sameKey(row.date, row.start, row.text, row.view);
+		const key = sameKey(row.date, row.start, row.file, row.view);
 		if (known.has(key)) continue;
 		known.add(key);
 		const cells: string[] = new Array<string>(width).fill("");
 		cells[columns.date] = row.date;
 		cells[columns.start] = row.start;
 		cells[columns.minutes] = String(row.minutes);
-		cells[columns.text] = row.text;
+		cells[columns.file] = row.file;
 		cells[columns.view] = row.view;
 		cells[columns.language] = row.language;
+		cells[columns.languageCode] = row.languageCode;
 		cells[columns.pages] = String(row.pages);
 		cells[columns.words] = String(row.words);
 		table.push(cells);
@@ -135,8 +167,8 @@ export function updateLog(
 
 	const after = BOM + formatCsv(table);
 	// Nothing to change, and the file is already there and written Ob Reader's way.
-	if (text !== null && after === before && text === before) return { text: null };
-	return { text: after };
+	if (text !== null && after === before && text === before) return { text: null, upgraded };
+	return { text: after, upgraded };
 }
 
 // "20:15", "8:15 PM", "20:15:00" → "20:15". Anything else → null (then it's kept as written).
@@ -156,13 +188,14 @@ export function readTime(written: string): string | null {
 }
 
 // data.json → what's kept for the Reading log. Anything missing or broken is left out.
-// Rows and sessions saved before step 15 have no View or Language: they get Reader and English.
+// Rows and sessions saved by v1 get the new shape: "file" instead of v1's "text", and the View,
+// Language and Language code they don't have yet (Reader, English, en: see V1_KIND).
 export function readingLogDataFrom(saved: unknown): ReadingLogData {
 	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<ReadingLogData>;
 	const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 	return {
-		open: list(data.open).filter(isSnapshot).map(withKind),
-		waiting: list(data.waiting).filter(isRow).map(withKind),
+		open: list(data.open).filter(isSnapshot).map((saved) => upgraded<SessionSnapshot>(saved)),
+		waiting: list(data.waiting).filter(isRow).map((saved) => upgraded<LogRow>(saved)),
 		renames: list(data.renames).filter(isRename),
 	};
 }
@@ -173,19 +206,20 @@ interface Columns {
 	date: number;
 	start: number;
 	minutes: number;
-	text: number;
+	file: number;
 	view: number;
 	language: number;
+	languageCode: number;
 	pages: number;
 	words: number;
 }
 
-// Read the file into a table, and find the eight columns by their names (rule 4: you may have
-// added your own, or moved them). An empty file gets the column names. A file from step 14
-// gets View and Language (the upgrade); any other missing column is a broken file (rule 6).
+// Read the file into a table, and find the nine columns by their names (rule 4: you may have
+// added your own, or moved them). An empty file gets the column names. A file from step 14 or
+// step 15 is upgraded; any other missing column is a broken file (rule 6).
 function readTable(
 	text: string,
-): { table: string[][]; header: number; columns: Columns } | { problem: LogProblem } {
+): { table: string[][]; header: number; columns: Columns; upgraded: boolean } | { problem: LogProblem } {
 	if (text.includes(String.fromCharCode(0xfffd))) return { problem: { kind: "not-utf8" } };
 	const { rows, unclosedQuote } = readCsv(text);
 	if (unclosedQuote) return { problem: { kind: "open-quote" } };
@@ -198,65 +232,102 @@ function readTable(
 	}
 	const names = (rows[header] ?? []).map((cell) => cell.trim());
 	const find = (column: string) => names.indexOf(column);
+	const has = (column: string) => find(column) >= 0;
 	// Empty rows (Excel sometimes leaves some at the end) are dropped.
 	const table = rows.filter((row, index) => index <= header || row.some((cell) => cell.trim() !== ""));
 
-	// The upgrade: only a file that has Text, but neither View nor Language, is from step 14.
-	// (A file that has one of them but not the other was changed by hand: that's broken, below.
-	// So Ob Reader never guesses "Reader" for a row that might have said "Plain view".)
-	const fromStep14 = find("Text") >= 0 && ADDED_IN_STEP_15.every(({ column }) => find(column) < 0);
-	if (fromStep14) {
-		for (const { column, after, oldRows } of ADDED_IN_STEP_15) {
-			const at = find(after) + 1; // just after Text (View), then just after View (Language)
-			for (let index = header; index < table.length; index++) {
-				const row = table[index];
-				if (row === undefined) continue;
-				while (row.length < at) row.push(""); // a short row: fill it up to there first
-				row.splice(at, 0, index === header ? column : oldRows);
-			}
-			names.splice(at, 0, column);
+	// One new column goes in just after "after": its name in the header, "oldRows" in every row.
+	const addColumn = ({ column, after, oldRows }: NewColumn) => {
+		const at = find(after) + 1;
+		for (let index = header; index < table.length; index++) {
+			const row = table[index];
+			if (row === undefined) continue;
+			while (row.length < at) row.push(""); // a short row: fill it up to there first
+			row.splice(at, 0, index === header ? column : oldRows);
 		}
+		names.splice(at, 0, column);
+	};
+
+	// The upgrades. Only a file with Text, and neither File nor Language code, is an old file:
+	// - from step 14: neither View nor Language either → all of it at once;
+	// - from step 15: both View and Language → only Language code, and Text becomes File.
+	// Anything in between (File without Language code, Language code with Text, View without
+	// Language …) was changed by hand: that's broken, below. So Ob Reader never guesses "Reader"
+	// or "en" for a row that might have said something else.
+	const old = has("Text") && !has("File") && !has("Language code");
+	const fromStep14 = old && !has("View") && !has("Language");
+	const fromStep15 = old && has("View") && has("Language");
+	if (fromStep14) ADDED_IN_STEP_15.forEach(addColumn);
+	if (fromStep14 || fromStep15) {
+		ADDED_IN_2A.forEach(addColumn);
+		const textAt = find("Text");
+		const headerRow = table[header];
+		if (headerRow !== undefined) headerRow[textAt] = "File";
+		names[textAt] = "File";
 	}
 
 	const columns: Columns = {
 		date: find("Date"),
 		start: find("Start"),
 		minutes: find("Minutes"),
-		text: find("Text"),
+		file: find("File"),
 		view: find("View"),
 		language: find("Language"),
+		languageCode: find("Language code"),
 		pages: find("Pages read"),
 		words: find("Words read"),
 	};
-	const missing = LOG_COLUMNS.find((column) => find(column) < 0);
+	// The column the message names. While Text is still there, File is only "missing" because the
+	// file couldn't be upgraded, so a column that's really gone is named first.
+	const checkOrder: readonly string[] = has("Text")
+		? [...LOG_COLUMNS.filter((column) => column !== "File"), "File"]
+		: LOG_COLUMNS;
+	const missing = checkOrder.find((column) => !has(column));
 	if (missing !== undefined) return { problem: { kind: "missing-column", column: missing } };
-	return { table, header, columns };
+	return { table, header, columns, upgraded: fromStep14 || fromStep15 };
 }
 
-// Two rows are the same session when they have the same Date, Start, Text and View.
+// Two rows are the same session when they have the same Date, Start, File and View.
 function sameKey(...cells: (string | undefined)[]): string {
 	return JSON.stringify(cells.map((cell) => cell ?? ""));
 }
 
-// A row or session saved before step 15 gets Reader and English (see BEFORE_STEP_15).
-function withKind<T extends Partial<ReadingKind>>(saved: T): T & ReadingKind {
-	return { ...saved, view: saved.view ?? BEFORE_STEP_15.view, language: saved.language ?? BEFORE_STEP_15.language };
+// What data.json may still have from v1: "text" instead of "file", and no View, Language or
+// Language code.
+type Saved<T> = Omit<T, "file" | keyof ReadingKind> & { file?: string; text?: string } & Partial<ReadingKind>;
+
+// A row or session saved by v1 gets the new shape (see V1_KIND). One saved by 2a stays as it is.
+function upgraded<T extends LogRow | SessionSnapshot>(saved: Saved<T>): T {
+	const { text, ...rest } = saved;
+	return {
+		...rest,
+		file: saved.file ?? text ?? "",
+		view: saved.view ?? V1_KIND.view,
+		language: saved.language ?? V1_KIND.language,
+		languageCode: saved.languageCode ?? V1_KIND.languageCode,
+	} as unknown as T;
 }
 
-// Missing (saved before step 15) or a string.
+// Missing (saved by v1) or a string.
 function isMaybeString(value: unknown): boolean {
 	return value === undefined || typeof value === "string";
 }
 
-// (View and Language may be missing: saved before step 15. withKind fills them in.)
-function isSnapshot(value: unknown): value is SessionSnapshot {
-	const s = value as SessionSnapshot | null;
+// Its path: "file", or v1's "text".
+function hasPath(saved: { file?: unknown; text?: unknown }): boolean {
+	return typeof saved.file === "string" || (saved.file === undefined && typeof saved.text === "string");
+}
+
+// (View, Language and Language code may be missing: saved by v1. upgraded() fills them in.)
+function isSnapshot(value: unknown): value is Saved<SessionSnapshot> {
+	const s = value as Saved<SessionSnapshot> | null;
 	return (
 		typeof s === "object" &&
 		s !== null &&
-		typeof s.text === "string" &&
+		hasPath(s) &&
 		isMaybeString(s.view) &&
 		isMaybeString(s.language) &&
+		isMaybeString(s.languageCode) &&
 		typeof s.startMs === "number" &&
 		typeof s.activeMs === "number" &&
 		typeof s.pages === "number" &&
@@ -264,17 +335,18 @@ function isSnapshot(value: unknown): value is SessionSnapshot {
 	);
 }
 
-function isRow(value: unknown): value is LogRow {
-	const r = value as LogRow | null;
+function isRow(value: unknown): value is Saved<LogRow> {
+	const r = value as Saved<LogRow> | null;
 	return (
 		typeof r === "object" &&
 		r !== null &&
 		typeof r.date === "string" &&
 		typeof r.start === "string" &&
 		typeof r.minutes === "number" &&
-		typeof r.text === "string" &&
+		hasPath(r) &&
 		isMaybeString(r.view) &&
 		isMaybeString(r.language) &&
+		isMaybeString(r.languageCode) &&
 		typeof r.pages === "number" &&
 		typeof r.words === "number"
 	);

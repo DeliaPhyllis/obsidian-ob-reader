@@ -6,8 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ReadingTracker, rowFrom, timeString, worthKeeping } from "../src/reading-session.ts";
 
-// How every v1 session is read: in the Reader, in English (step 15).
-const KIND = { view: "Reader", language: "English" };
+// How every v1 session is read: in the Reader, in English (step 15; Language code: stage 2a).
+const KIND = { view: "Reader", language: "English", languageCode: "en" };
 
 // The fake clock: 20:15 on 2026-11-27, plus some minutes and seconds.
 const START = new Date(2026, 10, 27, 20, 15).getTime();
@@ -29,9 +29,10 @@ test("5 minutes of reading with a click every minute, 2 Pages turned, then the T
 			date: "2026-11-27",
 			start: "20:15",
 			minutes: 5,
-			text: "Sample Texts/Short story.md",
+			file: "Sample Texts/Short story.md",
 			view: "Reader",
 			language: "English",
+			languageCode: "en",
 			pages: 2,
 			words: 360,
 		},
@@ -142,7 +143,7 @@ test("a renamed Text: the row has its new path", () => {
 	const tracker = new ReadingTracker("Sample Texts/a.md", KIND, true);
 	tracker.activity(at(0));
 	tracker.rename("Reading/b.md");
-	assert.equal(tracker.end(at(1))[0]?.text, "Reading/b.md");
+	assert.equal(tracker.end(at(1))[0]?.file, "Reading/b.md");
 });
 
 test("closing at once gives no row; a quick Finish page does", () => {
@@ -158,7 +159,7 @@ test("closing at once gives no row; a quick Finish page does", () => {
 });
 
 test("rows: minutes are rounded, times use the 24-hour clock", () => {
-	const row = rowFrom({ ...KIND, text: "a.md", startMs: new Date(2026, 0, 5, 8, 7).getTime(), activeMs: 90000, pages: 0, words: 0 });
+	const row = rowFrom({ ...KIND, file: "a.md", startMs: new Date(2026, 0, 5, 8, 7).getTime(), activeMs: 90000, pages: 0, words: 0 });
 	assert.equal(row.date, "2026-01-05");
 	assert.equal(row.start, "08:07");
 	assert.equal(row.minutes, 2);
@@ -167,12 +168,16 @@ test("rows: minutes are rounded, times use the 24-hour clock", () => {
 	assert.equal(worthKeeping({ ...row, minutes: 0, words: 5 }), true);
 });
 
-test("step 15: the row says how the Text was read and its language (ready for Plain view and more languages)", () => {
-	const tracker = new ReadingTracker("Books/Emma.epub", { view: "Plain view", language: "Spanish" }, true);
+test("the row says how the file was read and its language (step 15; Language code: stage 2a)", () => {
+	const kind = { view: "Plain view", language: "Español", languageCode: "es" };
+	const tracker = new ReadingTracker("Books/Emma.epub", kind, true);
 	tracker.activity(at(0));
 	tracker.activity(at(1));
 	assert.equal(tracker.snapshot()?.view, "Plain view");
+	assert.equal(tracker.snapshot()?.languageCode, "es");
 	const rows = tracker.end(at(2));
+	assert.equal(rows[0]?.file, "Books/Emma.epub");
 	assert.equal(rows[0]?.view, "Plain view");
-	assert.equal(rows[0]?.language, "Spanish");
+	assert.equal(rows[0]?.language, "Español");
+	assert.equal(rows[0]?.languageCode, "es");
 });

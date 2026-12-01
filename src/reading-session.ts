@@ -33,9 +33,10 @@ export interface LogRow {
 	date: string; // "2026-11-26": the day the session started
 	start: string; // "20:15": when it started
 	minutes: number; // only the time you were really reading
-	text: string; // "Reading/BBC shops.md"
-	view: string; // "Reader" (Learning time). From stage 2a also "Plain view" (Reading time). Step 15.
-	language: string; // "English": the Text's language. Step 15.
+	file: string; // "Reading/BBC shops.md": the file's path in the vault (the File column, stage 2a)
+	view: string; // "Reader" (Learning time) or "Plain view" (Reading time, stage 2a). Step 15.
+	language: string; // "English", "Deutsch": the language's own name. Step 15; stage 2a for other languages.
+	languageCode: string; // "en", "de": its code (stage 2a)
 	pages: number; // Pages you moved past with → or Finish page
 	words: number; // the Words on those Pages, repeats too (with "No pages": the Words you scrolled past)
 }
@@ -44,9 +45,10 @@ export interface LogRow {
 // If Obsidian crashes or quits before the session ends, the next start turns it into a row,
 // so a long session isn't lost.
 export interface SessionSnapshot {
-	text: string;
+	file: string;
 	view: string;
 	language: string;
+	languageCode: string;
 	startMs: number;
 	activeMs: number;
 	pages: number;
@@ -70,15 +72,16 @@ interface OpenSession {
 }
 
 export class ReadingTracker {
-	private text: string;
+	private file: string;
 	private kind: ReadingKind;
 	private inFront: boolean;
 	private open: OpenSession | null = null;
 
-	// "text" is the Text's path in the vault. "kind": the View and the Text's language, for the
-	// row's View and Language columns (step 15). "inFront": is the Reader in front right now?
-	constructor(text: string, kind: ReadingKind, inFront = false) {
-		this.text = text;
+	// "file" is the file's path in the vault. "kind": the View and the file's language, for the
+	// row's View, Language and Language code columns (step 15, stage 2a). "inFront": is the Reader
+	// in front right now?
+	constructor(file: string, kind: ReadingKind, inFront = false) {
+		this.file = file;
 		this.kind = { ...kind };
 		this.inFront = inFront;
 	}
@@ -153,13 +156,13 @@ export class ReadingTracker {
 		return this.finish();
 	}
 
-	// The Text was renamed or moved: the row will have its new path.
-	rename(text: string): void {
-		this.text = text;
+	// The file was renamed or moved: the row will have its new path.
+	rename(file: string): void {
+		this.file = file;
 	}
 
-	get textPath(): string {
-		return this.text;
+	get filePath(): string {
+		return this.file;
 	}
 
 	// The session going on now, for data.json. null = no session now.
@@ -169,9 +172,10 @@ export class ReadingTracker {
 		let words = 0;
 		open.blocks.forEach((count) => (words += count));
 		return {
-			text: this.text,
+			file: this.file,
 			view: this.kind.view,
 			language: this.kind.language,
+			languageCode: this.kind.languageCode,
 			startMs: open.startMs,
 			activeMs: open.activeMs,
 			pages: open.pages.size,
@@ -222,9 +226,10 @@ export function rowFrom(snapshot: SessionSnapshot): LogRow {
 		date: todayString(start),
 		start: timeString(start),
 		minutes: Math.round(snapshot.activeMs / 60000),
-		text: snapshot.text,
+		file: snapshot.file,
 		view: snapshot.view,
 		language: snapshot.language,
+		languageCode: snapshot.languageCode,
 		pages: snapshot.pages,
 		words: snapshot.words,
 	};
