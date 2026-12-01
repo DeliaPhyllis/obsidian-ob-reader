@@ -168,7 +168,7 @@ function fakeBook(txt: TxtBook): FoliateBook {
 		})),
 		toc: txt.sections.map((section) => ({ label: section.label, href: section.id })),
 		resolveHref: (href) => ({ index: ids.indexOf(sectionOf(href)) }),
-		// Each contents entry is a whole section (headings inside a section come in build step 7).
+		// Each contents entry is a whole section: a heading starts its own section (spec §7.3).
 		splitTOCHref: (href) => [sectionOf(href), null],
 		getTOCFragment: (doc) => doc.documentElement,
 		isExternal: () => false, // a .txt has no links

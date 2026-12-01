@@ -5,12 +5,15 @@
 // time), a contents list (目录) and a page of HTML for each section. Then every book file reads
 // with one engine (一套引擎). This file makes the parts of that book from the text:
 //   1. the paragraphs (spec §7.2): lines joined, a blank line or full-width spaces start a new one;
-//   2. the sections (spec §7.3): cut by size only, about every 12,000 characters, always at the end
-//      of a paragraph ("Part 1: …" in ☰). Headings come in build step 7;
+//   2. the sections (spec §7.3): cut at the heading lines of the book's language (txt-headings.ts),
+//      "Chapter I. Down the Rabbit-Hole" in ☰. A text with no headings is cut by size, about every
+//      12,000 characters, always at the end of a paragraph ("Part 1: …" in ☰);
 //   3. each section's page: HTML, built only when foliate needs it (spec §7.4).
 // foliate.ts (the facade) turns this into what foliate itself needs.
 //
 // This file only works with text, so the tests can check it (tests/txt-book.test.ts).
+
+import { findHeadings, headingLabel, headingListVersion, tidyLine } from "./txt-headings.ts";
 
 // A section is cut after the paragraph that brings it to about this many characters (spec §7.3).
 export const PART_SIZE = 12000;
@@ -18,17 +21,16 @@ export const PART_SIZE = 12000;
 // "Part 1: " + about this many characters of the part's first words (spec §5).
 export const FIRST_WORDS = 40;
 
-// The version of how a .txt is cut into sections, for the rule stamp (spec §7.4).
-// 0: by size only (build step 6). Build step 7 gives each language with headings its own version.
-const CUT_VERSION = 0;
-
 // The Chinese full-width space (U+3000). Two of them start a paragraph in a Chinese book.
 const FULL_WIDTH_SPACE = String.fromCharCode(0x3000);
 
 // One section of the book.
 export interface TxtSection {
 	id: string; // "part-1": its name inside the book (its address for ☰)
-	label: string; // its line in ☰: "Part 1: Alice was beginning to get very tired of…"
+	// Its line in ☰ and on the Progress line: "Chapter I. Down the Rabbit-Hole", or, cut by size,
+	// "Part 1: Alice was beginning to get very tired of…".
+	label: string;
+	heading: string[]; // its heading's lines, shown at the top of its page; none: no heading
 	paragraphs: string[];
 	size: number; // how many characters: foliate weighs the % by each section's size
 }
@@ -48,19 +50,42 @@ export interface TxtBookOptions {
 
 // The text of a .txt file → the book.
 export function makeTxtBook(text: string, options: TxtBookOptions): TxtBook {
-	const sections = cutBySize(txtParagraphs(text)).map((paragraphs, index): TxtSection => ({
-		id: `part-${index + 1}`,
-		label: options.partLabel(index + 1, firstWords(paragraphs[0] ?? "")),
-		paragraphs,
-		size: paragraphs.reduce((sum, paragraph) => sum + paragraph.length, 0),
-	}));
+	const lines = splitLines(text);
+	// The headings of the book's language (a name Ob Reader doesn't know has none).
+	const headings = options.language ? findHeadings(lines, options.language) : [];
+	// No headings: cut by size, each part named by its first words.
+	if (headings.length === 0) {
+		const parts = cutBySize(paragraphsOf(lines)).map((paragraphs, index) =>
+			makeSection(index, options.partLabel(index + 1, firstWords(paragraphs[0] ?? "")), [], paragraphs),
+		);
+		return { title: options.title, language: options.language, sections: parts };
+	}
+	// Headings: each one starts a section, which goes on to the next heading.
+	const sections: TxtSection[] = [];
+	// The text before the first heading (a Gutenberg header, a title page) is the first section,
+	// named after the book.
+	const before = paragraphsOf(lines.slice(0, headings[0]?.line ?? 0));
+	if (before.length > 0) sections.push(makeSection(0, options.title, [], before));
+	headings.forEach((found, index) => {
+		const next = headings[index + 1]?.line ?? lines.length;
+		const paragraphs = paragraphsOf(lines.slice(found.end, next));
+		sections.push(makeSection(sections.length, headingLabel(found), found.lines, paragraphs));
+	});
 	return { title: options.title, language: options.language, sections };
 }
 
-// The rule stamp (规则标记, spec §7.4): the book's language and the version of how it's cut.
-// When it changes, the Bookmark's exact place (CFI) may point into another part, so it isn't used.
+// One section, with its size: how many characters it has. A chapter with only its heading ("Part
+// One", then right away "Chapter 1") still has a size, so foliate never weighs a section as 0.
+function makeSection(index: number, label: string, heading: string[], paragraphs: string[]): TxtSection {
+	const size = [...heading, ...paragraphs].reduce((sum, text) => sum + text.length, 0);
+	return { id: `part-${index + 1}`, label, heading, paragraphs, size };
+}
+
+// The rule stamp (规则标记, spec §7.4): the book's language and the version of its heading list
+// (0: no list, cut by size only), "en-1". When it changes, the Bookmark's exact place (CFI) may point
+// into another section, so it isn't used.
 export function txtRule(language: string): string {
-	return `${language}-${CUT_VERSION}`;
+	return `${language}-${headingListVersion(language)}`;
 }
 
 // --- 1. Paragraphs (spec §7.2) ---
@@ -72,15 +97,25 @@ export function txtRule(language: string): string {
 //   but with nothing when a Chinese or Japanese character is on either side (see joinsWithoutSpace).
 // - Many spaces become one, and spaces at the ends go.
 export function txtParagraphs(text: string): string[] {
+	return paragraphsOf(splitLines(text));
+}
+
+// A text → its lines, whatever its line ends are (Windows, old Mac, or the usual one).
+function splitLines(text: string): string[] {
+	return text.split(/\r\n|\r|\n/);
+}
+
+// Some lines of the text → their paragraphs (the rules above).
+function paragraphsOf(lines: string[]): string[] {
 	const paragraphs: string[] = [];
 	let current = "";
 	const finish = () => {
 		if (current !== "") paragraphs.push(current);
 		current = "";
 	};
-	for (const rawLine of text.split(/\r\n|\r|\n/)) {
-		// (JavaScript counts the full-width space as a space, so trim() takes it away too.)
-		const line = rawLine.replace(/\s+/g, " ").trim();
+	for (const rawLine of lines) {
+		// (JavaScript counts the full-width space as a space, so tidyLine takes it away too.)
+		const line = tidyLine(rawLine);
 		if (line === "") {
 			finish();
 			continue;
@@ -122,7 +157,7 @@ function lastCodePoint(text: string): number {
 	return last;
 }
 
-// --- 2. Sections, cut by size (spec §7.3) ---
+// --- 2. Sections cut by size, for a text with no headings (spec §7.3) ---
 
 // The paragraphs → the sections' paragraphs. A section ends after the paragraph that brings it to
 // "size" characters or more. So a section is about that long, and never ends inside a paragraph.
@@ -163,7 +198,9 @@ export function firstWords(text: string, max: number = FIRST_WORDS): string {
 // The text is HTML-escaped (转义): a "<" in it is shown as "<", it can't break the page.
 export function sectionHtml(book: TxtBook, section: TxtSection, policy: string): string {
 	const lang = book.language ? ` lang="${escapeHtml(book.language)}"` : "";
-	const paragraphs = section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n");
+	// The heading at the top, its lines one under the other: "Chapter I." / "Down the Rabbit-Hole".
+	const heading = section.heading.length > 0 ? [`<h2>${section.heading.map(escapeHtml).join("<br>")}</h2>`] : [];
+	const paragraphs = section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`);
 	return [
 		"<!DOCTYPE html>",
 		`<html${lang}>`,
@@ -173,7 +210,8 @@ export function sectionHtml(book: TxtBook, section: TxtSection, policy: string):
 		`<title>${escapeHtml(book.title)}</title>`,
 		"</head>",
 		"<body>",
-		paragraphs,
+		...heading,
+		...paragraphs,
 		"</body>",
 		"</html>",
 	].join("\n");

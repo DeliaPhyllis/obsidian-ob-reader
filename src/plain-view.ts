@@ -5,6 +5,8 @@
 // Step 4: the first time a book opens, its language is asked before it shows (spec §9).
 // Step 5: ☰ and Aa in the tab header, with their panels (spec §5, §6).
 // Step 6: a .txt opens here too, as a fake book (spec §7.1, §7.2, §7.4).
+// Step 7: a .txt is cut into chapters at its headings, picked by the book's language (spec §7.3).
+// Changing the language cuts it again (its rule stamp changes, languageSaved).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";

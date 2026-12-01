@@ -91,7 +91,88 @@ test("a section's page: HTML-escaped text, the language, the safety line", () =>
 	assert.equal(escapeHtml(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
 });
 
-test("the rule stamp: the language and the version of the cut", () => {
-	assert.equal(txtRule("en"), "en-0");
+test("the rule stamp: the language and the version of its heading list", () => {
+	assert.equal(txtRule("en"), "en-1");
+	assert.equal(txtRule("zh"), "zh-1");
+	// No heading list: 0, cut by size only.
+	assert.equal(txtRule("sw"), "sw-0");
 	assert.equal(txtRule("Swahilii"), "Swahilii-0");
+});
+
+test("a book with headings: one section per chapter, the text before them named after the book", () => {
+	const text = [
+		"The Project Gutenberg eBook of Alice",
+		"",
+		"CHAPTER I.",
+		"Down the Rabbit-Hole",
+		"",
+		"Alice was beginning to get very",
+		"tired.",
+		"",
+		"Chapter II. The Pool of Tears",
+		"",
+		"Curiouser and curiouser!",
+		"",
+		"Part Two",
+		"",
+		"Chapter 3",
+	].join("\n");
+	const book = makeTxtBook(text, { title: "Alice", language: "en", partLabel: (n) => `Part ${n}` });
+	assert.deepEqual(
+		book.sections.map((section) => [section.id, section.label, section.heading, section.paragraphs, section.size]),
+		[
+			["part-1", "Alice", [], ["The Project Gutenberg eBook of Alice"], 36],
+			[
+				"part-2",
+				"CHAPTER I. Down the Rabbit-Hole",
+				["CHAPTER I.", "Down the Rabbit-Hole"],
+				["Alice was beginning to get very tired."],
+				10 + 20 + 38,
+			],
+			["part-3", "Chapter II. The Pool of Tears", ["Chapter II. The Pool of Tears"], ["Curiouser and curiouser!"], 29 + 24],
+			// A heading with nothing after it still has a size (its own).
+			["part-4", "Part Two", ["Part Two"], [], 8],
+			["part-5", "Chapter 3", ["Chapter 3"], [], 9],
+		],
+	);
+	// The heading is at the top of its page, HTML-escaped, its lines one under the other.
+	const chapter = book.sections[1];
+	assert.ok(chapter);
+	assert.ok(sectionHtml(book, chapter, "").includes("<body>\n<h2>CHAPTER I.<br>Down the Rabbit-Hole</h2>\n<p>Alice was"));
+	// A section with no heading has no <h2>.
+	const first = book.sections[0];
+	assert.ok(first);
+	assert.ok(!sectionHtml(book, first, "").includes("<h2>"));
+});
+
+test("no text before the first heading: the book starts with the first chapter", () => {
+	const book = makeTxtBook("Chapter 1\n\nText.\n\nChapter 2\n\nMore.", { title: "B", language: "en", partLabel: () => "" });
+	assert.deepEqual(
+		book.sections.map((section) => section.label),
+		["Chapter 1", "Chapter 2"],
+	);
+});
+
+test("the same text in a language with no headings (or none known) is cut by size", () => {
+	const text = "Chapter 1\n\nText.\n\nChapter 2\n\nMore.";
+	for (const language of ["sw", null]) {
+		const book = makeTxtBook(text, { title: "B", language, partLabel: (n, words) => `Part ${n}: ${words}` });
+		assert.deepEqual(
+			book.sections.map((section) => [section.label, section.heading, section.paragraphs.length]),
+			[["Part 1: Chapter 1", [], 4]],
+		);
+	}
+});
+
+test("Chinese chapters without blank lines: the paragraphs end at the heading", () => {
+	const indent = FULL_WIDTH_SPACE + FULL_WIDTH_SPACE;
+	const text = ["楔子", `${indent}很久以前，`, "有一座山。", "第一章　上山", `${indent}他走了`, "很远。"].join("\n");
+	const book = makeTxtBook(text, { title: "山", language: "zh", partLabel: () => "" });
+	assert.deepEqual(
+		book.sections.map((section) => [section.label, section.paragraphs]),
+		[
+			["楔子", ["很久以前，有一座山。"]],
+			["第一章 上山", ["他走了很远。"]],
+		],
+	);
 });
