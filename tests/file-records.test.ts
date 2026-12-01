@@ -7,6 +7,7 @@ import {
 	type FileRecords,
 	copyRecords,
 	daysBetween,
+	directionOf,
 	filesJsonText,
 	languageOf,
 	markBack,
@@ -18,6 +19,7 @@ import {
 	readFilesJson,
 	readerPlace,
 	renameRecords,
+	setComicPlace,
 	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
@@ -99,6 +101,30 @@ test("Plain view's Bookmark keeps the record's other values", () => {
 	// no CFI this time: the old one goes (it would point somewhere else)
 	setPlainViewPlace(records, "a.epub", { fraction: 0.5 });
 	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.5, page: 2 });
+});
+
+test("a comic's Bookmark: page and picture name; its direction", () => {
+	const records = read(
+		JSON.stringify({
+			files: {
+				"a.cbz": { direction: "rtl", plainView: { page: 7, image: "page07.PNG" } },
+				"b.cbz": { direction: "up", plainView: { page: 0, image: 7 } },
+				"c.cbz": { plainView: { page: 2.5 } },
+			},
+		}),
+	);
+	assert.deepEqual(records, {
+		"a.cbz": { direction: "rtl", plainView: { page: 7, image: "page07.PNG" } },
+		"b.cbz": { plainView: {} },
+		"c.cbz": { plainView: {} },
+	});
+	assert.equal(directionOf(records, "a.cbz"), "rtl");
+	assert.equal(directionOf(records, "b.cbz"), undefined);
+	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png" }), true);
+	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png" }), false);
+	assert.deepEqual(records["a.cbz"], { direction: "rtl", plainView: { page: 9, image: "page09.png" } });
+	setComicPlace(records, "new.cbz", { page: 1, image: "p1.jpg" });
+	assert.deepEqual(records["new.cbz"], { plainView: { page: 1, image: "p1.jpg" } });
 });
 
 test("reading a deleted file's record again makes it live", () => {

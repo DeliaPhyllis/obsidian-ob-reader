@@ -9,6 +9,7 @@ import type { FormKind } from "./word-forms";
 import type { LogProblem } from "./reading-log";
 import type { AskProblem } from "./ask-ai";
 import type { BookProblem } from "./foliate";
+import type { ShownPages } from "./comic-pages";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
@@ -316,7 +317,9 @@ export const TEXTS = {
 					? `the file is broken, or it isn't really a .${problem.extension} file.`
 					: problem.kind === "time-limit"
 						? `a part of it still hadn't loaded after ${problem.seconds} seconds.`
-						: problem.message;
+						: problem.kind === "no-pictures"
+							? "the comic has no pictures in it."
+							: problem.message;
 		return `Ob Reader couldn't open this book: ${reason}`;
 	},
 
@@ -402,4 +405,12 @@ export const TEXTS = {
 	readerLanguageTip: (language: string) =>
 		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
 	ok: "OK",
+
+	// Stage 2a, step 9: comics in Plain view (spec §8.2, §8.4). ← and → use previousPage / nextPage.
+	// The Progress line: "Page 7 of 30", or "Pages 6–7 of 30" when two show. The numbers start at 1.
+	comicProgress: (shown: ShownPages, total: number) =>
+		shown.first === shown.last
+			? `Page ${shown.first + 1} of ${total}`
+			: `Pages ${shown.first + 1}–${shown.last + 1} of ${total}`,
+	comicBarHelp: "Click or drag to go to another page",
 };

@@ -434,6 +434,8 @@ export class Paginator extends HTMLElement {
     #header
     #footer
     #view
+    // OB READER EDIT 4: the section still on screen while the next one loads (null: none).
+    #oldView = null
     #vertical = false
     #rtl = false
     #margin = 0
@@ -666,14 +668,37 @@ export class Paginator extends HTMLElement {
     #createView() {
         if (this.#view) {
             this.#view.destroy()
-            this.#container.removeChild(this.#view.element)
+            // OB READER EDIT 4: the section on screen stays there until the new one has loaded
+            // (#showLoadedView), so a turn into another section doesn't blink. foliate took it
+            // away here. A section that was still loading (never shown) goes at once.
+            if (this.#oldView) this.#container.removeChild(this.#view.element)
+            else this.#oldView = this.#view
         }
         this.#view = new View({
             container: this,
             onExpand: () => this.#scrollToAnchor(this.#anchor),
         })
+        // OB READER EDIT 4: while it loads, the new section waits out of sight, the same size as
+        // the container, laid on top of it (not beside the old section, which would move it).
+        if (this.#oldView) {
+            this.#container.style.position = 'relative'
+            Object.assign(this.#view.element.style, {
+                position: 'absolute', top: '0', left: '0', visibility: 'hidden',
+            })
+        }
         this.#container.append(this.#view.element)
         return this.#view
+    }
+    // OB READER EDIT 4: the new section has loaded: the old one goes, and the new one takes its
+    // place. Called right before the new section is scrolled to its page, in the same moment, so
+    // the screen never shows an empty page or the new section's wrong page.
+    #showLoadedView(view) {
+        if (this.#oldView) {
+            this.#oldView.element.remove()
+            this.#oldView = null
+        }
+        for (const name of ['position', 'top', 'left', 'visibility'])
+            view.element.style.removeProperty(name)
     }
     #beforeRender({ vertical, rtl, background }) {
         this.#vertical = vertical
@@ -986,6 +1011,7 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await view.load(src, afterLoad, beforeRender)
+            this.#showLoadedView(view) // OB READER EDIT 4
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,
@@ -1033,6 +1059,9 @@ export class Paginator extends HTMLElement {
         }
         if (this.atStart) return
         const page = this.page - 1
+        // OB READER EDIT 4: without the sideways slide ('animated'), don't stop on the empty
+        // padding page before a section's first page: go straight to the section before.
+        if (page <= 0 && !this.hasAttribute('animated')) return true
         return this.#scrollToPage(page, 'page', true).then(() => page <= 0)
     }
     #scrollNext(distance) {
@@ -1045,6 +1074,8 @@ export class Paginator extends HTMLElement {
         if (this.atEnd) return
         const page = this.page + 1
         const pages = this.pages
+        // OB READER EDIT 4: the same at a section's end: no stop on the empty padding page after it.
+        if (page >= pages - 1 && !this.hasAttribute('animated')) return true
         return this.#scrollToPage(page, 'page', true).then(() => page >= pages - 1)
     }
     get atStart() {

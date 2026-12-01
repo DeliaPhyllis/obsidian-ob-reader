@@ -26,6 +26,7 @@ import { Languages } from "./languages";
 import { askLanguage } from "./language-modal";
 import { showReaderOnlyEnglish } from "./reader-language-modal";
 import { bookLanguageLabel } from "./foliate";
+import { comicLanguageLabel } from "./cbz-loader";
 import { type DecodeResult, decodeText } from "./text-decode";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -115,7 +116,7 @@ export default class ObReaderPlugin extends Plugin {
 		//    Stage 2a: Plain view, for book files (spec §2). It gets the plugin for the Books settings.
 		this.registerView(VIEW_TYPE_PLAIN, (leaf) => new PlainView(leaf, this));
 
-		// 2. Teach Obsidian our file types: every .epub and .txt file opens in Plain view (stage 2a,
+		// 2. Teach Obsidian our file types: every .epub, .cbz and .txt file opens in Plain view (stage 2a,
 		//    spec §2). (In v1 a .txt opened in the Reader; now the Reader opens one only when you ask.)
 		this.openFileTypes(PLAIN_VIEW_EXTENSIONS, VIEW_TYPE_PLAIN);
 
@@ -613,14 +614,15 @@ export default class ObReaderPlugin extends Plugin {
 	// --- Each book's language (stage 2a, spec §9) ---
 
 	// What the language box starts with: the saved language ("de" → "Deutsch (German)"), else the
-	// file's own label (an EPUB's dc:language), else nothing. "data": the file, if it's read already.
-	// (A .txt starts empty; a comic's ComicInfo.xml comes in step 9.)
+	// file's own label (an EPUB's dc:language, a comic's ComicInfo.xml <LanguageISO>), else nothing.
+	// "data": the file, if it's read already. (A .txt starts empty.)
 	async languageToFill(file: TFile, data?: ArrayBuffer): Promise<string> {
 		const saved = this.fileRecords.languageOf(file.path);
 		if (saved !== undefined) return this.languages.labelOf(saved);
-		if (file.extension !== "epub") return "";
+		if (file.extension !== "epub" && file.extension !== "cbz") return "";
 		try {
-			const label = await bookLanguageLabel(data ?? (await this.app.vault.readBinary(file)), file.name);
+			const bytes = data ?? (await this.app.vault.readBinary(file));
+			const label = file.extension === "cbz" ? await comicLanguageLabel(bytes) : await bookLanguageLabel(bytes, file.name);
 			return this.languages.fromLabel(label);
 		} catch (error) {
 			console.warn("Ob Reader couldn't read the book's language label", error);

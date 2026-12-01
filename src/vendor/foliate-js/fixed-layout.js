@@ -33,6 +33,8 @@ export class FixedLayout extends HTMLElement {
     static observedAttributes = ['zoom']
     #root = this.attachShadow({ mode: 'closed' })
     #observer = new ResizeObserver(() => this.#render())
+    // OB READER EDIT 3: counts each spread asked for; only the newest one is shown.
+    #showing = 0
     #spreads
     #index = -1
     defaultViewport
@@ -86,6 +88,9 @@ export class FixedLayout extends HTMLElement {
         iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
         iframe.setAttribute('scrolling', 'no')
         iframe.setAttribute('part', 'filter')
+        // OB READER EDIT 3: hidden until #render() shows it, so the old page stays alone on screen
+        // while this one loads.
+        element.style.display = 'none'
         this.#root.append(element)
         if (!src) return { blank: true, element, iframe }
         return new Promise(resolve => {
@@ -163,22 +168,31 @@ export class FixedLayout extends HTMLElement {
             transform(right)
         }
     }
-    async #showSpread({ left, right, center, side }) {
-        this.#root.replaceChildren()
-        this.#left = null
-        this.#right = null
-        this.#center = null
-        if (center) {
-            this.#center = await this.#createFrame(center)
-            this.#side = 'center'
-            this.#render()
-        } else {
-            this.#left = await this.#createFrame(left)
-            this.#right = await this.#createFrame(right)
-            this.#side = this.#left.blank ? 'right'
-                : this.#right.blank ? 'left' : side
-            this.#render()
+    // OB READER EDIT 3: keep the old page on screen until the new one has loaded, then swap them
+    // (no blink between pages). foliate cleared the screen first and then waited for the new page.
+    // A spread that is no longer the newest one asked for (you turned on meanwhile) is thrown away.
+    // Returns true when the spread was shown.
+    async #showSpread({ left, right, center, side }, showing) {
+        // The pages on screen now. (Pages of another spread still loading aren't touched: that
+        // spread removes its own when it finds it's too old.)
+        const old = [this.#left, this.#right, this.#center]
+            .filter(frame => frame).map(frame => frame.element)
+        const frames = center
+            ? { center: await this.#createFrame(center) }
+            : { left: await this.#createFrame(left), right: await this.#createFrame(right) }
+        if (showing !== this.#showing) {
+            for (const frame of Object.values(frames)) frame.element.remove()
+            return false
         }
+        for (const element of old) element.remove()
+        this.#left = frames.left ?? null
+        this.#right = frames.right ?? null
+        this.#center = frames.center ?? null
+        this.#side = center ? 'center'
+            : this.#left.blank ? 'right'
+            : this.#right.blank ? 'left' : side
+        this.#render()
+        return true
     }
     #goLeft() {
         if (this.#center || this.#left?.blank) return
@@ -269,11 +283,15 @@ export class FixedLayout extends HTMLElement {
             return
         }
         this.#index = index
+        // OB READER EDIT 3: this spread's number, taken before anything loads, so the spread
+        // asked for last wins even if an earlier one finishes loading after it.
+        const showing = ++this.#showing
         const spread = this.#spreads[index]
+        let shown
         if (spread.center) {
             const index = this.book.sections.indexOf(spread.center)
             const src = await spread.center?.load?.()
-            await this.#showSpread({ center: { index, src } })
+            shown = await this.#showSpread({ center: { index, src } }, showing)
         } else {
             const indexL = this.book.sections.indexOf(spread.left)
             const indexR = this.book.sections.indexOf(spread.right)
@@ -281,9 +299,10 @@ export class FixedLayout extends HTMLElement {
             const srcR = await spread.right?.load?.()
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
-            await this.#showSpread({ left, right, side })
+            shown = await this.#showSpread({ left, right, side }, showing)
         }
-        this.#reportLocation(reason)
+        // OB READER EDIT 3: a spread thrown away says nothing (the newest one reports its place).
+        if (shown) this.#reportLocation(reason)
     }
     async select(target) {
         await this.goTo(target)

@@ -615,6 +615,10 @@
 .ob-reader-plain-progress-bar:hover .ob-reader-plain-progress-fill {
 	background-color: var(--interactive-accent);
 }
+/* Step 9 (spec §8.3): a comic that reads right to left fills its bar from the right. */
+.ob-reader-plain-progress-bar.is-right-to-left .ob-reader-plain-progress-fill {
+	margin-left: auto;
+}
 
 /* --- Step 5 (spec §5, §6): the ☰ and Aa panels, under their icons in the tab header --- */
 /* The panel sits inside the tab's own box, so that box is where its place is measured from. */

@@ -39,6 +39,8 @@ export interface FoliateBook {
 	metadata?: { title?: unknown; language?: string | string[] };
 	toc?: FoliateTocItem[] | null; // the contents list (the EPUB's nav or NCX)
 	rendition?: { layout?: string; spread?: string };
+	// A comic's direction: "rtl" (right to left, a manga) or "ltr" (fixed-layout.js reads it).
+	dir?: string;
 	// EPUB only: where the "load" and "data" messages come from.
 	transformTarget?: EventTarget;
 	// A link or a contents entry ("part-2#x") → its section's number.
@@ -75,6 +77,7 @@ export interface FoliateRenderer extends HTMLElement {
 // "navigation" (a jump, or the opening), "anchor" (a new layout), "selection".
 export interface FoliateRendererRelocateDetail {
 	reason?: string | null;
+	index?: number; // the section (a comic: the page) now on screen
 }
 
 // The view's "relocate" (also kept in view.lastLocation).

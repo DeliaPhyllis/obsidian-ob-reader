@@ -20,6 +20,9 @@ installed with npm, because foliate-js has no release and no official npm packag
 - `FOLIATE-CHANGES.md`: this note.
 - `view.d.ts`: TypeScript types for the parts of `view.js` that Ob Reader uses. They are our
   own, not foliate's. Only `src/foliate.ts` (the facade, 门面) imports foliate.
+- `vendor/zip.d.ts`: TypeScript types for the few parts of zip.js that Ob Reader's own CBZ loader
+  (`src/cbz-loader.ts`, stage 2a step 9) uses. Our own, not zip.js's. That loader is the one other
+  file that imports from this folder: it reads the zip, and hands foliate.ts the pages.
 
 ## Our edits to foliate's code
 
@@ -35,3 +38,22 @@ make these edits again.
    Without it, turning Ob Reader off and on again throws an error, and books don't open.
    Side effect: after a reload, the **old** foliate code stays in use until Obsidian restarts
    (this only matters while building Ob Reader).
+3. **`fixed-layout.js` (comics), `#showSpread` and `goToSpread`:** keep the old page (comic) on
+   screen until the new one has loaded, then swap them (Ob Reader spec §8.2, §14.2: no blink).
+   foliate emptied the screen first and then waited for the new page. Each spread asked for gets
+   a number; a spread that finishes loading after a newer one was asked for (fast turning) is
+   thrown away and reports no place. A new page's frame stays hidden until it's drawn.
+4. **`paginator.js` (EPUB and `.txt` books), `#createView` and `#display`:** the same for a turn
+   (or jump) into another section (added by the human's choice on 2026-11-30). foliate took the
+   old section's page away before the new section had loaded, so the page blinked (Alice: the
+   cover ↔ page 2). Now the old section stays on screen; the new one loads out of sight, laid
+   over the container (`position: absolute`, `visibility: hidden`), and the swap happens in the
+   same moment the new section is scrolled to its page. A section still loading when another
+   one is asked for is removed at once (it was never shown).
+   Also in `#scrollNext` / `#scrollPrev`: foliate keeps an empty padding page before and after
+   each section, only for its sideways slide (the `animated` attribute, which Ob Reader never
+   turns on). A turn at a section's edge first scrolled onto that empty page, and the swap above
+   then kept it on screen while the next section loaded (Alice's cover → page 2: its text is one
+   huge section). Now, without `animated`, a turn at a section's edge goes straight to the next
+   (or previous) section, and the old text page stays until the swap. With `animated` on,
+   foliate's own behaviour comes back.

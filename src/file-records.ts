@@ -16,10 +16,12 @@
 
 // Plain view's Bookmark. An EPUB: its exact place (a CFI, EPUB 定位符) and how far into the
 // whole book (0–1), in case the CFI breaks. A .txt: the same, plus its two stamps (spec §7.4).
-// A later step adds a comic's page.
+// A comic: its page number (from 1) and that page's picture name (spec §8.6).
 export interface PlainViewBookmark {
 	cfi?: string;
 	fraction?: number;
+	page?: number; // a comic's page (comic), from 1: the first page of the pair on screen
+	image?: string; // … and its picture's name inside the CBZ, "page07.PNG"
 	rule?: string; // a .txt's rule stamp (规则标记): its language and how it's cut, "en-0"
 	size?: number; // a .txt's file stamp (文件标记): the file's size in bytes …
 	changed?: number; // … and its last change time (milliseconds since 1970)
@@ -36,6 +38,7 @@ export interface TxtStamps {
 
 export interface FileRecord {
 	language?: string; // the book's language: its code ("de"), or a name not found, as typed (spec §9.3)
+	direction?: "ltr" | "rtl"; // a comic's direction, only after you changed it (spec §8.3, step 10)
 	plainView?: PlainViewBookmark;
 	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
@@ -84,6 +87,7 @@ function recordFrom(raw: unknown): FileRecord | null {
 	if (record.language !== undefined && typeof record.language !== "string") delete record.language;
 	if (record.reader !== undefined && !isPlace(record.reader)) delete record.reader;
 	if (record.deletedOn !== undefined && !isDay(record.deletedOn)) delete record.deletedOn;
+	if (record.direction !== undefined && record.direction !== "ltr" && record.direction !== "rtl") delete record.direction;
 	if (record.plainView !== undefined) {
 		if (!isObject(record.plainView)) delete record.plainView;
 		else {
@@ -93,6 +97,8 @@ function recordFrom(raw: unknown): FileRecord | null {
 			if (bookmark.rule !== undefined && typeof bookmark.rule !== "string") delete bookmark.rule;
 			if (bookmark.size !== undefined && !isStampNumber(bookmark.size)) delete bookmark.size;
 			if (bookmark.changed !== undefined && !isStampNumber(bookmark.changed)) delete bookmark.changed;
+			if (bookmark.page !== undefined && !(isPlace(bookmark.page) && bookmark.page >= 1)) delete bookmark.page;
+			if (bookmark.image !== undefined && typeof bookmark.image !== "string") delete bookmark.image;
 			record.plainView = bookmark;
 		}
 	}
@@ -134,6 +140,22 @@ export function setPlainViewPlace(
 	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
 	record.plainView = bookmark;
 	return true;
+}
+
+// Save a comic's Bookmark in Plain view (after a real move, spec §8.6): the page number (from 1)
+// and its picture's name. Returns true when something changed. Other values are kept.
+export function setComicPlace(records: FileRecords, path: string, place: { page: number; image: string }): boolean {
+	const record = liveRecord(records, path);
+	const bookmark: PlainViewBookmark = { ...record.plainView, page: place.page, image: place.image };
+	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
+	record.plainView = bookmark;
+	return true;
+}
+
+// A comic's direction saved in its record (only after you changed it, spec §8.3), or undefined:
+// then its ComicInfo.xml decides.
+export function directionOf(records: FileRecords, path: string): "ltr" | "rtl" | undefined {
+	return records[path]?.direction;
 }
 
 // Where Plain view tries to open a book, in order (spec §11.3): the exact place (CFI), then the

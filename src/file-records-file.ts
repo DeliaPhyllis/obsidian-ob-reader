@@ -29,8 +29,10 @@ import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, FILES_BACKUP, backupDate, backupName,
 import {
 	type FileRecords,
 	type PlaceToTry,
+	type PlainViewBookmark,
 	type TxtStamps,
 	copyRecords,
+	directionOf,
 	filesJsonText,
 	languageOf,
 	markBack,
@@ -42,6 +44,7 @@ import {
 	readFilesJson,
 	readerPlace,
 	renameRecords,
+	setComicPlace,
 	setLanguage,
 	setPlainViewPlace,
 	setReaderPlace,
@@ -188,6 +191,21 @@ export class FileRecordsFile {
 	// After a real move in Plain view (spec §11.3). A .txt gives its stamps too (spec §7.4).
 	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number; stamps?: TxtStamps }): void {
 		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// A comic's Bookmark (spec §8.6): its page number and picture name, if it has one.
+	comicBookmark(path: string): PlainViewBookmark | undefined {
+		return this.records[path]?.plainView;
+	}
+
+	// After a real move in a comic (spec §8.6).
+	setComicPlace(path: string, place: { page: number; image: string }): void {
+		if (setComicPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// A comic's own direction, only once you changed it (spec §8.3); else undefined.
+	directionOf(path: string): "ltr" | "rtl" | undefined {
+		return directionOf(this.records, path);
 	}
 
 	// --- The book's language (spec §9) ---

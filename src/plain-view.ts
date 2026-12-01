@@ -8,6 +8,8 @@
 // Step 7: a .txt is cut into chapters at its headings, picked by the book's language (spec §7.3).
 // Changing the language cuts it again (its rule stamp changes, languageSaved).
 // Step 8: 🎓 on a .txt opens the Reader in this same tab (spec §10; main.ts openTxtInReader).
+// Step 9: a .cbz comic opens here too (spec §8.1, §8.2, §8.4, §8.6): our own CBZ loader
+// (cbz-loader.ts), ← → following the comic's direction, "Pages 2–3 of 12", its Bookmark.
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
@@ -19,9 +21,12 @@ import {
 	type OpenBook,
 	type StartPlace,
 	openBook,
+	openComic,
 	openTxtBook,
 	problemOf,
 } from "./foliate";
+import { openCbz } from "./cbz-loader";
+import { comicStartPage } from "./comic-pages";
 import type { TxtStamps } from "./file-records";
 import { type TxtBook, makeTxtBook, txtRule } from "./txt-book";
 import { LANGUAGE_CODES } from "./languages";
@@ -37,18 +42,21 @@ import { TEXTS } from "./texts";
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 
-// The file types that open in Plain view (spec §2). (.cbz comes in step 9.)
-export const PLAIN_VIEW_EXTENSIONS = ["epub", "txt"];
+// The file types that open in Plain view (spec §2).
+export const PLAIN_VIEW_EXTENSIONS = ["epub", "cbz", "txt"];
 
 // Book files (spec §1 "Words"): every one has a language, and right-click → "Change language…"
-// (spec §9.4). All three already, though .cbz opens in Plain view only from step 9.
+// (spec §9.4).
 export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
 
-// The keys that move through a book (spec §4.1), with no Ctrl, Alt or Shift.
-const KEY_MOVES: Record<string, "next" | "prev"> = {
-	ArrowRight: "next",
+// The keys that move through a book (spec §4.1, §8.2), with no Ctrl, Alt or Shift.
+// ← and → are sides ("left", "right"): which one is "next" depends on the direction (a comic can
+// read right to left). Page Down and Page Up always mean next and before.
+type KeyMove = "next" | "prev" | "left" | "right";
+const KEY_MOVES: Record<string, KeyMove> = {
+	ArrowRight: "right",
 	PageDown: "next",
-	ArrowLeft: "prev",
+	ArrowLeft: "left",
 	PageUp: "prev",
 };
 
@@ -70,6 +78,10 @@ export class PlainView extends FileView {
 	private lookPanel: HeaderPanel | null = null;
 	// Step 8: 🎓 in the tab header (made in onload; shown only on a .txt).
 	private readerIcon: HTMLElement | null = null;
+	// Step 9: a comic has no ☰ (spec §8), and its own Aa panel only comes in step 10, so both are
+	// hidden on a comic for now.
+	private lookIcon: HTMLElement | null = null;
+	private contentsIcon: HTMLElement | null = null;
 	// Step 6 (spec §7.4): a .txt's stamps, as the text on screen was read, and the last place the
 	// book showed (a .txt that changes is read again there).
 	private txtStamps: TxtStamps | null = null;
@@ -84,11 +96,11 @@ export class PlainView extends FileView {
 		// front: while this tab is in front, ← → Page Up Page Down come here first. Other keys go on
 		// to Obsidian (this.app.scope), so its own shortcuts still work.
 		this.scope = new Scope(this.app.scope);
-		for (const [key, direction] of Object.entries(KEY_MOVES)) {
+		for (const [key, keyMove] of Object.entries(KEY_MOVES)) {
 			this.scope.register([], key, () => {
 				// Typing in a box (Obsidian's own, somewhere in this tab): the key is for the box.
 				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				this.move(direction);
+				this.move(keyMove);
 				return false; // handled: the browser doesn't do its own thing with the key
 			});
 		}
@@ -133,6 +145,8 @@ export class PlainView extends FileView {
 		this.readerIcon.hide();
 		const lookIcon = this.addAction(ICONS.look, TEXTS.lookPanel, () => this.lookPanel?.toggle());
 		const contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel?.toggle());
+		this.lookIcon = lookIcon;
+		this.contentsIcon = contentsIcon;
 		this.lookPanel = new HeaderPanel(this.containerEl, lookIcon, (panelEl) =>
 			drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed)),
 		);
@@ -151,6 +165,8 @@ export class PlainView extends FileView {
 		await super.onLoadFile(file);
 		// 🎓 only on a .txt in 2a: the Reader opens EPUB and CBZ only in stages 3 and 4 (spec §3).
 		this.readerIcon?.toggle(file.extension === "txt");
+		this.contentsIcon?.toggle(file.extension !== "cbz");
+		this.lookIcon?.toggle(file.extension !== "cbz");
 		await this.openFile(file);
 	}
 
@@ -259,6 +275,19 @@ export class PlainView extends FileView {
 				}
 				const places = startAt ?? this.plugin.fileRecords.plainViewPlaces(file.path, this.txtStamps ?? undefined);
 				book = await openTxtBook(bookEl, txt, { ...options, startAt: places });
+			} else if (file.extension === "cbz") {
+				// A comic (spec §8): its zip opened once by our own loader. Its Bookmark: the picture by
+				// its name, then by its number, then the start (spec §8.6). Its direction: yours, if you
+				// changed it (step 10), else its ComicInfo.xml's (spec §8.3).
+				const comic = await openCbz(await this.app.vault.readBinary(file));
+				if (opening !== this.opening) {
+					comic.close();
+					return;
+				}
+				const page = comicStartPage(comic.pages, this.plugin.fileRecords.comicBookmark(file.path));
+				const direction = this.plugin.fileRecords.directionOf(file.path);
+				const rightToLeft = direction ? direction === "rtl" : comic.info.rightToLeft;
+				book = await openComic(bookEl, comic, rightToLeft, { ...options, startAt: page === null ? [] : [{ page }] });
 			} else {
 				const data = await this.app.vault.readBinary(file);
 				if (opening !== this.opening) return;
@@ -334,6 +363,12 @@ export class PlainView extends FileView {
 	// (opening at the Bookmark, a new layout after a resize or another look) never save one (spec §11.3).
 	private keepBookmark(place: BookPlace): void {
 		if (place.move === null || !this.file) return;
+		// A comic: the first page of the pair on screen (counted from 1) and its picture (spec §8.6).
+		if (place.comic) {
+			const { shown, image } = place.comic;
+			this.plugin.fileRecords.setComicPlace(this.file.path, { page: shown.first + 1, image });
+			return;
+		}
 		this.plugin.fileRecords.setPlainViewPlace(this.file.path, {
 			fraction: place.fraction,
 			...(place.cfi ? { cfi: place.cfi } : {}),
@@ -386,11 +421,22 @@ export class PlainView extends FileView {
 	}
 
 	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.
-	private move(direction: "next" | "prev"): void {
+	// The ← → keys are sides: in a comic that reads right to left, ← is the next page (spec §8.2).
+	private move(keyMove: KeyMove): void {
 		const book = this.book;
 		if (!book) return;
+		const rightToLeft = book.rightToLeft;
+		const direction =
+			keyMove === "left" ? (rightToLeft ? "next" : "prev") : keyMove === "right" ? (rightToLeft ? "prev" : "next") : keyMove;
 		const moving = direction === "next" ? book.next() : book.prev();
 		moving.catch((error) => this.moveFailed(error));
+	}
+
+	// The tab changed size. A comic shows one page in a tab taller than wide, two in a wide one, so
+	// its Progress line is drawn again ("Page 6" ↔ "Pages 6–7").
+	onResize(): void {
+		super.onResize();
+		this.book?.showPlaceAgain();
 	}
 
 	// The Progress line's bar: a jump to a place in the whole book.
@@ -409,10 +455,10 @@ export class PlainView extends FileView {
 	private onPageKey(event: KeyboardEvent): void {
 		if (isTypingIn(event.target)) return;
 		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
-		const direction = plain ? KEY_MOVES[event.key] : undefined;
-		if (direction) {
+		const keyMove = plain ? KEY_MOVES[event.key] : undefined;
+		if (keyMove) {
 			event.preventDefault();
-			this.move(direction);
+			this.move(keyMove);
 			return;
 		}
 		const passedOn = new KeyboardEvent("keydown", {

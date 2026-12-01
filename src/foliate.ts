@@ -18,6 +18,16 @@ import {
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
+import type { CbzComic } from "./cbz-loader";
+import {
+	type ShownPages,
+	atComicEnd,
+	atComicStart,
+	comicBarFraction,
+	comicPageAt,
+	pagesToUnload,
+	shownPages,
+} from "./comic-pages";
 
 // If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
 // foliate waits forever for a page that never loads), and Plain view says so.
@@ -28,6 +38,7 @@ export type BookProblem =
 	| { kind: "empty" } // the file has nothing in it
 	| { kind: "broken"; extension: string } // not a zip, or a broken book inside
 	| { kind: "time-limit"; seconds: number } // still not open after 10 seconds
+	| { kind: "no-pictures" } // a comic (a zip) with no pictures in it
 	| { kind: "other"; message: string }; // anything else: foliate's own words
 
 export class BookOpenError extends Error {
@@ -59,6 +70,15 @@ export interface BookPlace {
 	atStart: boolean; // on the very first page (the top of the first section, while scrolling)
 	atEnd: boolean; // on the very last page (the bottom of the last section)
 	move: BookMove | null; // the real move that brought it here, or null
+	comic: ComicPlace | null; // a comic: which pages (comic) show. null: a book
+}
+
+// Where a comic is now (spec §8.4, §8.6). Page numbers start at 0 here (the cover is 0).
+export interface ComicPlace {
+	shown: ShownPages; // the page or the pair on screen
+	total: number; // how many pages the comic has
+	image: string; // the first shown page's picture name, for the Bookmark
+	rightToLeft: boolean; // the comic's direction: ← goes to the next page
 }
 
 // One entry of the book's own contents list (目录, spec §5), for the ☰ panel.
@@ -78,7 +98,8 @@ export interface BookContents {
 export type BookPages = 1 | 2;
 
 // A place to open a book at: its exact place (CFI), or how far into the whole book (0–1).
-export type StartPlace = { cfi: string } | { fraction: number };
+// A comic: a page (comic), counted from 0.
+export type StartPlace = { cfi: string } | { fraction: number } | { page: number };
 
 // What Plain view gives a book when it opens it.
 export interface BookOptions {
@@ -119,8 +140,24 @@ export async function openTxtBook(parent: HTMLElement, txt: TxtBook, options: Bo
 	return openWith(parent, options, () => Promise.resolve(fakeBook(txt)));
 }
 
-async function openWith(parent: HTMLElement, options: BookOptions, make: () => Promise<FoliateBook>): Promise<OpenBook> {
-	const book = new OpenBook(parent, options);
+// Open a comic, its zip already opened by cbz-loader.ts, the same way (spec §8). "rightToLeft":
+// its direction (spec §8.3). The comic's zip is closed when the book closes.
+export async function openComic(
+	parent: HTMLElement,
+	comic: CbzComic,
+	rightToLeft: boolean,
+	options: BookOptions,
+): Promise<OpenBook> {
+	return openWith(parent, options, () => Promise.resolve(fakeComic(comic, rightToLeft)), comic);
+}
+
+async function openWith(
+	parent: HTMLElement,
+	options: BookOptions,
+	make: () => Promise<FoliateBook>,
+	comic: CbzComic | null = null,
+): Promise<OpenBook> {
+	const book = new OpenBook(parent, options, comic);
 	try {
 		await withTimeLimit(book.start(make));
 		await book.showFirstPlace(options.startAt);
@@ -178,6 +215,73 @@ function fakeBook(txt: TxtBook): FoliateBook {
 	};
 }
 
+// A comic as a book for foliate (spec §8.1), like foliate's own comic-book.js, but with
+// Ob Reader's CBZ loader (page names whatever their capitals) and its direction. Each page
+// (comic) is a tiny web page with only its picture, made when foliate needs it (load).
+// foliate itself never lets a page go, so a comic would keep filling memory: when a page is
+// loaded, the pages more than 5 away are let go of (unloaded, 释放内存): their addresses are
+// freed, so the browser can give back their pictures' memory. A page still on screen keeps
+// showing (its picture is already drawn).
+function fakeComic(comic: CbzComic, rightToLeft: boolean): FoliateBook {
+	// Each loaded page: a promise of its two addresses (the picture, the page around it). A promise,
+	// so a page asked for twice at once is still made once.
+	const loaded = new Map<number, Promise<{ picture: string; page: string }>>();
+	const unload = (index: number) => {
+		const addresses = loaded.get(index);
+		loaded.delete(index);
+		addresses
+			?.then(({ picture, page }) => {
+				URL.revokeObjectURL(picture);
+				URL.revokeObjectURL(page);
+			})
+			.catch(() => {}); // a page that never loaded has nothing to free
+	};
+	const load = async (index: number): Promise<string> => {
+		let addresses = loaded.get(index);
+		if (!addresses) {
+			addresses = comic.loadPage(index).then((blob) => {
+				const picture = URL.createObjectURL(blob);
+				const page = new Blob([comicPageHtml(picture)], { type: "text/html" });
+				return { picture, page: URL.createObjectURL(page) };
+			});
+			loaded.set(index, addresses);
+			addresses.catch(() => loaded.delete(index)); // a broken picture is tried again next time
+		}
+		for (const other of pagesToUnload(Array.from(loaded.keys()), index)) unload(other);
+		return (await addresses).page;
+	};
+	return {
+		metadata: { title: "" },
+		dir: rightToLeft ? "rtl" : "ltr",
+		rendition: { layout: "pre-paginated" }, // foliate's fixed-layout.js shows it, page by page
+		sections: comic.pages.map((name, index) => ({
+			id: name,
+			linear: "yes",
+			size: 1, // every page counts the same
+			load: () => load(index),
+			unload: () => unload(index),
+		})),
+		toc: [], // a comic has no contents list (no ☰, spec §8)
+		resolveHref: (href) => ({ index: comic.pages.indexOf(href) }),
+		splitTOCHref: (href) => [href, null],
+		getTOCFragment: (doc) => doc.documentElement,
+		isExternal: () => false,
+		destroy: () => {
+			for (const index of Array.from(loaded.keys())) unload(index);
+			comic.close();
+		},
+	};
+}
+
+// One page (comic): its picture alone, with the same safety line as every book page (spec §14.3).
+function comicPageHtml(picture: string): string {
+	return (
+		'<!DOCTYPE html><html><head><meta charset="utf-8">' +
+		`<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}">` +
+		`</head><body style="margin: 0"><img src="${picture}" alt=""></body></html>`
+	);
+}
+
 // The book's own language label (an EPUB's dc:language: "en", "fr-CA"), read without showing the
 // book, for the language box (spec §9.1). The first one if it has several. null: none, or the file
 // can't be read (then opening it says why). A book's pages are never loaded here, so its scripts
@@ -227,9 +331,13 @@ export class OpenBook {
 	// (foliate says which of its entries you're in: view.lastLocation.tocItem).
 	private contentsItems: ContentsItem[] = [];
 	private readonly contentsOf = new Map<FoliateTocItem, ContentsItem>();
+	// A comic (spec §8): its zip, and the page (comic) foliate showed last. null: a book.
+	private readonly comic: CbzComic | null;
+	private comicPage = 0;
 
-	constructor(parent: HTMLElement, options: BookOptions) {
+	constructor(parent: HTMLElement, options: BookOptions, comic: CbzComic | null = null) {
 		this.options = options;
+		this.comic = comic;
 		// A "custom element" (自定义元素): an HTML tag that foliate-js made itself, in
 		// Obsidian's main window (that's where view.js taught the browser the tag).
 		this.view = document.createElement("foliate-view") as FoliateView;
@@ -268,7 +376,9 @@ export class OpenBook {
 		// listener (in view.js) was added first, so view.lastLocation is already the new place.
 		this.view.renderer?.addEventListener("relocate", (event) => {
 			this.placesShown++;
-			this.options.onPlace(this.place((event as CustomEvent<FoliateRendererRelocateDetail>).detail.reason));
+			const detail = (event as CustomEvent<FoliateRendererRelocateDetail>).detail;
+			if (typeof detail.index === "number") this.comicPage = detail.index;
+			this.options.onPlace(this.place(detail.reason));
 		});
 		this.setScrolled(this.options.scrolled);
 		this.setPages(this.options.pages);
@@ -296,7 +406,9 @@ export class OpenBook {
 	// can't find a CFI's section, so Ob Reader looks for the section first. A section that's there
 	// with the place inside it gone makes init() throw.
 	private async tryPlace(place: StartPlace): Promise<boolean> {
-		const target = "cfi" in place ? place.cfi : { fraction: Math.min(1, Math.max(0, place.fraction)) };
+		// A page (comic) is foliate's section number.
+		const target =
+			"cfi" in place ? place.cfi : "page" in place ? place.page : { fraction: Math.min(1, Math.max(0, place.fraction)) };
 		const index = this.view.resolveNavigation(target)?.index;
 		const sections = this.view.book?.sections.length ?? 0;
 		if (typeof index !== "number" || index < 0 || index >= sections) return false;
@@ -311,14 +423,33 @@ export class OpenBook {
 	}
 
 	// Move: Scroll (true) or Turn pages (false). foliate keeps the place (spec §6).
+	// A comic only turns pages (spec §8.2).
 	setScrolled(scrolled: boolean): void {
+		if (this.comic) return;
 		this.setRendererAttribute("flow", scrolled ? "scrolled" : "paginated");
 	}
 
 	// Pages: One page or Two pages (foliate's max-column-count). foliate keeps the place.
 	// While scrolling it changes nothing you can see; it's kept for turning pages again.
+	// (A comic's own Pages comes in step 10; until then it shows two.)
 	setPages(pages: BookPages): void {
+		if (this.comic) return;
 		this.setRendererAttribute("max-column-count", String(pages));
+	}
+
+	// Is this a comic, and does it read right to left (spec §8.3)?
+	get isComic(): boolean {
+		return this.comic !== null;
+	}
+
+	get rightToLeft(): boolean {
+		return this.view.book?.dir === "rtl";
+	}
+
+	// The place now, sent again: a comic's tab was resized, and with it maybe the number of pages
+	// (comic) on screen (a tab taller than wide shows one). Never a real move.
+	showPlaceAgain(): void {
+		if (this.comic && this.placesShown > 0 && !this.closed) this.options.onPlace(this.place(null));
 	}
 
 	// foliate lays the book out again every time one of these is set, even to the same value,
@@ -356,7 +487,12 @@ export class OpenBook {
 	}
 
 	// A jump to a place in the whole book (0–1): the Progress line's bar.
+	// A comic: the page there, every page counting the same (spec §8.4).
 	goToFraction(fraction: number): Promise<void> {
+		if (this.comic) {
+			const page = comicPageAt(fraction, this.comic.pages.length);
+			return this.jump(() => this.view.goTo(page));
+		}
 		return this.jump(() => this.view.goToFraction(fraction));
 	}
 
@@ -427,6 +563,18 @@ export class OpenBook {
 			if (this.jumps > 0) move = "jump";
 			else if (this.turns > 0 || reason === "page" || reason === "scroll" || reason === "snap") move = "turn";
 		}
+		const comic = this.comicPlace();
+		if (comic) {
+			return {
+				fraction: comicBarFraction(comic.shown, comic.total),
+				cfi: null,
+				chapter: null,
+				atStart: atComicStart(comic.shown),
+				atEnd: atComicEnd(comic.shown, comic.total),
+				move,
+				comic,
+			};
+		}
 		return {
 			fraction: typeof location?.fraction === "number" ? location.fraction : 0,
 			cfi: typeof location?.cfi === "string" ? location.cfi : null,
@@ -434,7 +582,20 @@ export class OpenBook {
 			atStart,
 			atEnd,
 			move,
+			comic: null,
 		};
+	}
+
+	// A comic's place: the page foliate shows, and the page next to it with Two pages.
+	// foliate shows one page (comic) at a time in a tab taller than wide (fixed-layout.js, the
+	// same check), so then only that one is on screen.
+	private comicPlace(): ComicPlace | null {
+		if (!this.comic) return null;
+		const total = this.comic.pages.length;
+		const rect = this.view.renderer?.getBoundingClientRect();
+		const oneOnScreen = rect !== undefined && rect.height > rect.width;
+		const shown = shownPages(this.comicPage, total, !oneOnScreen);
+		return { shown, total, image: this.comic.pages[shown.first] ?? "", rightToLeft: this.rightToLeft };
 	}
 
 	// Our listeners on one page of the book (one section, in its own iframe and document).
@@ -553,8 +714,8 @@ const ADDRESS_ATTRIBUTE = /(^|:)(href|src|action|formaction|data)$/i;
 
 function blockBookScripts(book: FoliateBook): void {
 	const target = book.transformTarget;
-	// A comic: its pages are made by foliate itself, with only a picture. A .txt: its pages are made
-	// by Ob Reader (txt-book.ts), with the text escaped and the safety line already in.
+	// A comic and a .txt: their pages are made by Ob Reader (fakeComic, txt-book.ts), with only a
+	// picture or with the text escaped, and the safety line already in.
 	if (!target) return;
 	target.addEventListener("load", (event) => {
 		const detail = (event as CustomEvent<FoliateLoadDetail>).detail;
