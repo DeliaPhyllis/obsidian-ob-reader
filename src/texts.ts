@@ -329,7 +329,7 @@ export const TEXTS = {
 			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
 			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
 	settingsBooks: "Books",
-	settingsBooksHelp: "How every book looks in Plain view (EPUB files). The same as the Aa panel in a book's tab.",
+	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files).The same as the Aa panel in a book's tab.",
 	settingsMove: "Move",
 	settingsMoveHelp:
 		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
@@ -390,4 +390,9 @@ export const TEXTS = {
 	settingsLineSpacingHelp: "The room between lines: 1.0 is tight, 2.4 is very open.",
 	settingsPages: "Pages",
 	settingsPagesHelp: "Two pages side by side when the tab is wider than tall. Only when turning pages.",
+
+	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
+	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",
+	// A part of a .txt with no headings, in ☰ and on the Progress line: "Part 1: Alice was beginning…".
+	txtPart: (number: number, firstWords: string) => `Part ${number}: ${firstWords}`,
 };

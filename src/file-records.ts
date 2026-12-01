@@ -15,12 +15,23 @@
 // --- What a File record holds (spec §11.1) ---
 
 // Plain view's Bookmark. An EPUB: its exact place (a CFI, EPUB 定位符) and how far into the
-// whole book (0–1), in case the CFI breaks. Later steps add a .txt's stamps and a comic's page.
+// whole book (0–1), in case the CFI breaks. A .txt: the same, plus its two stamps (spec §7.4).
+// A later step adds a comic's page.
 export interface PlainViewBookmark {
 	cfi?: string;
 	fraction?: number;
+	rule?: string; // a .txt's rule stamp (规则标记): its language and how it's cut, "en-0"
+	size?: number; // a .txt's file stamp (文件标记): the file's size in bytes …
+	changed?: number; // … and its last change time (milliseconds since 1970)
 	// Values this version of Ob Reader doesn't know yet are kept as they are.
 	[other: string]: unknown;
+}
+
+// A .txt's stamps, as the text on screen was read (spec §7.4).
+export interface TxtStamps {
+	rule: string;
+	size: number;
+	changed: number;
 }
 
 export interface FileRecord {
@@ -79,6 +90,9 @@ function recordFrom(raw: unknown): FileRecord | null {
 			const bookmark: PlainViewBookmark = { ...record.plainView };
 			if (bookmark.cfi !== undefined && typeof bookmark.cfi !== "string") delete bookmark.cfi;
 			if (bookmark.fraction !== undefined && !isFraction(bookmark.fraction)) delete bookmark.fraction;
+			if (bookmark.rule !== undefined && typeof bookmark.rule !== "string") delete bookmark.rule;
+			if (bookmark.size !== undefined && !isStampNumber(bookmark.size)) delete bookmark.size;
+			if (bookmark.changed !== undefined && !isStampNumber(bookmark.changed)) delete bookmark.changed;
 			record.plainView = bookmark;
 		}
 	}
@@ -105,13 +119,18 @@ export function setReaderPlace(records: FileRecords, path: string, block: number
 	return true;
 }
 
-// Save Plain view's Bookmark for an EPUB (after a real move, spec §11.3). Returns true when
-// something changed. Other values in the Bookmark (from later steps) are kept.
-export function setPlainViewPlace(records: FileRecords, path: string, place: { cfi?: string; fraction: number }): boolean {
+// Save Plain view's Bookmark (after a real move, spec §11.3). A .txt gives its stamps too.
+// Returns true when something changed. Other values in the Bookmark (from later steps) are kept.
+export function setPlainViewPlace(
+	records: FileRecords,
+	path: string,
+	place: { cfi?: string; fraction: number; stamps?: TxtStamps },
+): boolean {
 	const record = liveRecord(records, path);
 	const bookmark: PlainViewBookmark = { ...record.plainView, fraction: place.fraction };
 	if (place.cfi) bookmark.cfi = place.cfi;
 	else delete bookmark.cfi;
+	if (place.stamps) Object.assign(bookmark, place.stamps);
 	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
 	record.plainView = bookmark;
 	return true;
@@ -119,13 +138,17 @@ export function setPlainViewPlace(records: FileRecords, path: string, place: { c
 
 // Where Plain view tries to open a book, in order (spec §11.3): the exact place (CFI), then the
 // fraction, then (not in the list) the start. A Bookmark at the very start gives an empty list.
+// A .txt gives its stamps as the text is now: its CFI is used only when both stamps match the
+// Bookmark's (spec §7.4). Otherwise the CFI could point into another part without any error.
 export type PlaceToTry = { cfi: string } | { fraction: number };
 
-export function placesToTry(bookmark: PlainViewBookmark | undefined): PlaceToTry[] {
+export function placesToTry(bookmark: PlainViewBookmark | undefined, stamps?: TxtStamps): PlaceToTry[] {
 	const places: PlaceToTry[] = [];
 	if (!bookmark) return places;
 	const { cfi, fraction } = bookmark;
-	if (typeof cfi === "string" && cfi.startsWith("epubcfi(")) places.push({ cfi });
+	const stampsMatch =
+		!stamps || (bookmark.rule === stamps.rule && bookmark.size === stamps.size && bookmark.changed === stamps.changed);
+	if (typeof cfi === "string" && cfi.startsWith("epubcfi(") && stampsMatch) places.push({ cfi });
 	if (isFraction(fraction) && fraction > 0) places.push({ fraction });
 	return places;
 }
@@ -304,6 +327,10 @@ function isPlace(value: unknown): value is number {
 
 function isFraction(value: unknown): value is number {
 	return typeof value === "number" && value >= 0 && value <= 1;
+}
+
+function isStampNumber(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function isDay(value: unknown): value is string {

@@ -29,6 +29,7 @@ import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, FILES_BACKUP, backupDate, backupName,
 import {
 	type FileRecords,
 	type PlaceToTry,
+	type TxtStamps,
 	copyRecords,
 	filesJsonText,
 	languageOf,
@@ -179,13 +180,13 @@ export class FileRecordsFile {
 		if (setReaderPlace(this.records, path, block)) this.saveSoon();
 	}
 
-	// Where Plain view tries to open this book, in order (then the start).
-	plainViewPlaces(path: string): PlaceToTry[] {
-		return placesToTry(this.records[path]?.plainView);
+	// Where Plain view tries to open this book, in order (then the start). A .txt gives its stamps.
+	plainViewPlaces(path: string, stamps?: TxtStamps): PlaceToTry[] {
+		return placesToTry(this.records[path]?.plainView, stamps);
 	}
 
-	// After a real move in Plain view (spec §11.3).
-	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number }): void {
+	// After a real move in Plain view (spec §11.3). A .txt gives its stamps too (spec §7.4).
+	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number; stamps?: TxtStamps }): void {
 		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
 	}
 

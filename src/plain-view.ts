@@ -4,10 +4,24 @@
 // the Progress line's bar, links) and Settings → Books → Move. Step 3: its Bookmark.
 // Step 4: the first time a book opens, its language is asked before it shows (spec §9).
 // Step 5: ☰ and Aa in the tab header, with their panels (spec §5, §6).
+// Step 6: a .txt opens here too, as a fake book (spec §7.1, §7.2, §7.4).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
-import { type BookPages, type BookPlace, type ContentsItem, type OpenBook, openBook, problemOf } from "./foliate";
+import {
+	type BookOptions,
+	type BookPages,
+	type BookPlace,
+	type ContentsItem,
+	type OpenBook,
+	type StartPlace,
+	openBook,
+	openTxtBook,
+	problemOf,
+} from "./foliate";
+import type { TxtStamps } from "./file-records";
+import { type TxtBook, makeTxtBook, txtRule } from "./txt-book";
+import { LANGUAGE_CODES } from "./languages";
 import { bookCss } from "./book-css";
 import { HeaderPanel, drawContents, drawLook } from "./plain-panels";
 import type { BookSettings } from "./settings";
@@ -20,12 +34,11 @@ import { TEXTS } from "./texts";
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 
-// The file types that open in Plain view. (.txt still opens in the Reader until step 6,
-// and .cbz comes in step 9.)
-export const PLAIN_VIEW_EXTENSIONS = ["epub"];
+// The file types that open in Plain view (spec §2). (.cbz comes in step 9.)
+export const PLAIN_VIEW_EXTENSIONS = ["epub", "txt"];
 
 // Book files (spec §1 "Words"): every one has a language, and right-click → "Change language…"
-// (spec §9.4). All three already, though .txt and .cbz open in Plain view only from steps 6 and 9.
+// (spec §9.4). All three already, though .cbz opens in Plain view only from step 9.
 export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
 
 // The keys that move through a book (spec §4.1), with no Ctrl, Alt or Shift.
@@ -52,6 +65,10 @@ export class PlainView extends FileView {
 	// Step 5: the panels under ☰ and Aa in the tab header (made in onload).
 	private contentsPanel: HeaderPanel | null = null;
 	private lookPanel: HeaderPanel | null = null;
+	// Step 6 (spec §7.4): a .txt's stamps, as the text on screen was read, and the last place the
+	// book showed (a .txt that changes is read again there).
+	private txtStamps: TxtStamps | null = null;
+	private lastPlace: BookPlace | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -96,6 +113,12 @@ export class PlainView extends FileView {
 		this.contentEl.addClass("ob-reader-plain");
 		// Obsidian's theme changed (light ↔ dark, another theme): send the book our CSS again.
 		this.registerEvent(this.app.workspace.on("css-change", () => this.book?.setStyles(this.css())));
+		// A file changed on disk ("modify"): if it's the .txt in this tab, it's read again (spec §7.4).
+		this.registerEvent(
+			this.app.vault.on("modify", (changed) => {
+				if (changed === this.file) this.txtChanged();
+			}),
+		);
 		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
 		// before it, so Aa comes first and ☰ second, to read "☰ Aa". (🎓 comes in step 8, before Aa.)
 		const lookIcon = this.addAction(ICONS.look, TEXTS.lookPanel, () => this.lookPanel?.toggle());
@@ -164,12 +187,20 @@ export class PlainView extends FileView {
 
 	// A language was saved for a file (main.ts). This tab was waiting for it (you closed the box,
 	// then chose one with right-click → Change language…): the book opens now.
+	// A .txt on screen is read again, at the same place: the language picks its old encoding (spec §7.1,
+	// §9.4), and its rule stamp changed.
 	languageSaved(path: string): void {
-		if (this.waitingForLanguage && this.file?.path === path) void this.openFile(this.file);
+		const file = this.file;
+		if (file?.path !== path) return;
+		if (this.waitingForLanguage) void this.openFile(file);
+		else if (this.txtStamps && this.txtStamps.rule !== txtRule(this.plugin.fileRecords.languageOf(path) ?? "")) {
+			this.readAgain(file);
+		}
 	}
 
-	// The book itself (the language is known now).
-	private async showBook(file: TFile, opening: number): Promise<void> {
+	// The book itself (the language is known now). "startAt": where to open it; none given: at its
+	// Bookmark (Files.json).
+	private async showBook(file: TFile, opening: number, startAt?: StartPlace[]): Promise<void> {
 		this.contentEl.empty();
 		const bookEl = this.contentEl.createDiv({ cls: "ob-reader-plain-book" });
 		// The wheel on the empty strip beside the page (outside the book's pages, in Obsidian's
@@ -181,16 +212,13 @@ export class PlainView extends FileView {
 			jump: (fraction) => this.jump(fraction),
 		});
 		try {
-			// Obsidian hands a plugin the whole file, so the whole book is in memory while it's open.
-			const data = await this.app.vault.readBinary(file);
-			if (opening !== this.opening) return;
-			const book = await openBook(bookEl, data, file.name, {
+			const options: BookOptions = {
 				css: this.css(),
 				scrolled: this.plugin.settings.books.move === "scroll",
 				pages: this.pages(),
-				// Its Bookmark (Files.json): the exact place, then the fraction, then the start (spec §11.3).
-				startAt: this.plugin.fileRecords.plainViewPlaces(file.path),
+				startAt: [], // filled in below
 				onPlace: (place: BookPlace) => {
+					this.lastPlace = place;
 					line.show(place);
 					this.keepBookmark(place);
 				},
@@ -204,7 +232,27 @@ export class PlainView extends FileView {
 					this.closePanels();
 					this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
 				},
-			});
+			};
+			// Obsidian hands a plugin the whole file, so the whole book is in memory while it's open.
+			// Its Bookmark (Files.json): the exact place, then the fraction, then the start (spec §11.3).
+			// A .txt's exact place only when its stamps match (spec §7.4).
+			let book: OpenBook;
+			if (file.extension === "txt") {
+				const { txt, stamps } = await this.readTxt(file);
+				if (opening !== this.opening) return;
+				this.txtStamps = stamps;
+				if (!txt) {
+					this.showProblem(TEXTS.txtNotUtf8);
+					return;
+				}
+				const places = startAt ?? this.plugin.fileRecords.plainViewPlaces(file.path, this.txtStamps ?? undefined);
+				book = await openTxtBook(bookEl, txt, { ...options, startAt: places });
+			} else {
+				const data = await this.app.vault.readBinary(file);
+				if (opening !== this.opening) return;
+				const places = startAt ?? this.plugin.fileRecords.plainViewPlaces(file.path);
+				book = await openBook(bookEl, data, file.name, { ...options, startAt: places });
+			}
 			if (opening !== this.opening) {
 				book.close();
 				return;
@@ -214,9 +262,52 @@ export class PlainView extends FileView {
 			if (opening !== this.opening) return;
 			console.error(`Ob Reader couldn't open ${file.path}`, error);
 			// One line in the tab instead of a white page (spec §2).
-			this.contentEl.empty();
-			this.contentEl.createDiv({ cls: "ob-reader-plain-problem", text: TEXTS.bookOpenFailed(problemOf(error)) });
+			this.showProblem(TEXTS.bookOpenFailed(problemOf(error)));
 		}
+	}
+
+	// One line in the tab instead of the book.
+	private showProblem(text: string): void {
+		this.contentEl.empty();
+		this.contentEl.createDiv({ cls: "ob-reader-plain-problem", text });
+	}
+
+	// A .txt → its fake book (spec §7.1–§7.3), and its stamps (spec §7.4). txt null: the file isn't
+	// saved in an encoding Ob Reader can read ("This file isn't saved as UTF-8 …").
+	private async readTxt(file: TFile): Promise<{ txt: TxtBook | null; stamps: TxtStamps }> {
+		const language = this.plugin.fileRecords.languageOf(file.path) ?? "";
+		// The file stamp, taken before the file is read: if it changes while it's read, the
+		// "modify" that follows reads it again.
+		const stamps: TxtStamps = { rule: txtRule(language), size: file.stat.size, changed: file.stat.mtime };
+		const read = await this.plugin.readTxt(file);
+		if ("problem" in read) return { txt: null, stamps };
+		const txt = makeTxtBook(read.text, {
+			title: file.basename,
+			// foliate gets the code only for a language Ob Reader knows (spec §7.3).
+			language: LANGUAGE_CODES.includes(language) ? language : null,
+			partLabel: TEXTS.txtPart,
+		});
+		return { txt, stamps };
+	}
+
+	// The .txt in this tab changed on disk (you saved it in Notepad, a sync tool wrote it): it's read
+	// again at the same fraction (spec §7.4). Not while it's still waiting for its language, and not
+	// when the file's size and change time are still the ones it was read with.
+	private txtChanged(): void {
+		const file = this.file;
+		const stamps = this.txtStamps;
+		if (!file || file.extension !== "txt" || !stamps) return;
+		if (file.stat.size === stamps.size && file.stat.mtime === stamps.changed) return;
+		this.readAgain(file);
+	}
+
+	// Read the .txt again and open it where the book is now (how far into the whole book), not at
+	// its exact place: that may point to other text now. Before any place was shown: at its Bookmark.
+	private readAgain(file: TFile): void {
+		const fraction = this.lastPlace?.fraction;
+		this.closeBook();
+		const opening = ++this.opening;
+		void this.showBook(file, opening, fraction === undefined ? undefined : [{ fraction }]);
 	}
 
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
@@ -234,6 +325,7 @@ export class PlainView extends FileView {
 		this.plugin.fileRecords.setPlainViewPlace(this.file.path, {
 			fraction: place.fraction,
 			...(place.cfi ? { cfi: place.cfi } : {}),
+			...(this.txtStamps ? { stamps: this.txtStamps } : {}),
 		});
 	}
 
@@ -277,6 +369,8 @@ export class PlainView extends FileView {
 		this.languageBox = null;
 		this.book?.close();
 		this.book = null;
+		this.txtStamps = null;
+		this.lastPlace = null;
 	}
 
 	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.

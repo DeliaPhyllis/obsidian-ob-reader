@@ -23,15 +23,31 @@ export interface FoliateTocItem {
 	subitems?: FoliateTocItem[] | null; // its sub-chapters
 }
 
-// A book, as makeBook gives it.
-export interface FoliateBook {
+// One section of a book: a piece foliate loads into its own iframe (a page of the book).
+export interface FoliateSection {
 	// linear: "no" = not in the reading order (the EPUB's spine), which next/prev skip.
-	sections: { linear?: string }[];
+	linear?: string;
+	id?: unknown; // its name inside the book (the contents list points to it)
+	size?: number; // how big it is: the % is weighted by each section's size
+	load?(): string | Promise<string>; // its page's address (a blob: URL), made when it's needed
+	unload?(): void; // the page is no longer shown: its address can be freed
+}
+
+// A book, as makeBook gives it, or as Ob Reader makes one itself from a .txt (a fake book).
+export interface FoliateBook {
+	sections: FoliateSection[];
 	metadata?: { title?: unknown; language?: string | string[] };
 	toc?: FoliateTocItem[] | null; // the contents list (the EPUB's nav or NCX)
 	rendition?: { layout?: string; spread?: string };
 	// EPUB only: where the "load" and "data" messages come from.
 	transformTarget?: EventTarget;
+	// A link or a contents entry ("part-2#x") → its section's number.
+	resolveHref?(href: string): { index: number; anchor?: unknown };
+	// The two helpers foliate needs for the % and the chapter you're in: an address → [the
+	// section's name, the place inside it], and that place's element in the section's page.
+	splitTOCHref?(href: unknown): [unknown, unknown];
+	getTOCFragment?(doc: Document, fragment: unknown): Node | null;
+	isExternal?(href: string): boolean;
 	destroy?(): void;
 }
 

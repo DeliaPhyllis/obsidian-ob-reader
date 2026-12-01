@@ -135,6 +135,26 @@ test("a book opens at its CFI, then its fraction, then the start", () => {
 	assert.deepEqual(placesToTry(undefined), []); // never opened: the start
 });
 
+test("a .txt's Bookmark keeps its two stamps, and its CFI is used only when both match", () => {
+	const records: FileRecords = { "a.txt": { language: "en" } };
+	const stamps = { rule: "en-0", size: 182034, changed: 1764400000000 };
+	setPlainViewPlace(records, "a.txt", { cfi: "epubcfi(/6/4!/4/2/10)", fraction: 0.31, stamps });
+	const bookmark = records["a.txt"]?.plainView;
+	assert.deepEqual(bookmark, { fraction: 0.31, cfi: "epubcfi(/6/4!/4/2/10)", rule: "en-0", size: 182034, changed: 1764400000000 });
+	// The same stamps: the CFI, then the fraction.
+	assert.deepEqual(placesToTry(bookmark, stamps), [{ cfi: "epubcfi(/6/4!/4/2/10)" }, { fraction: 0.31 }]);
+	// The file changed, or the language: only the fraction.
+	assert.deepEqual(placesToTry(bookmark, { ...stamps, size: 182040 }), [{ fraction: 0.31 }]);
+	assert.deepEqual(placesToTry(bookmark, { ...stamps, changed: 1764400000001 }), [{ fraction: 0.31 }]);
+	assert.deepEqual(placesToTry(bookmark, { ...stamps, rule: "de-0" }), [{ fraction: 0.31 }]);
+	// A Bookmark with no stamps (not from Plain view's .txt): only the fraction.
+	assert.deepEqual(placesToTry({ cfi: "epubcfi(/6/4!/4/2/10)", fraction: 0.31 }, stamps), [{ fraction: 0.31 }]);
+	// Stamps that aren't right are left out when the file is read.
+	assert.deepEqual(read('{ "files": { "a.txt": { "plainView": { "fraction": 0.5, "rule": 3, "size": "big", "changed": -1 } } } }'), {
+		"a.txt": { plainView: { fraction: 0.5 } },
+	});
+});
+
 test("a rename or a move carries the record along", () => {
 	const records: FileRecords = { "Books/Alice.epub": { reader: 1 }, "Notes/a.md": { reader: 2 } };
 	assert.equal(renameRecords(records, "Books/Alice.epub", "Old books/Alice.epub"), true);

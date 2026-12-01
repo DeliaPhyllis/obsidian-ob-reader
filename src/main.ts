@@ -25,6 +25,7 @@ import { FileRecordsFile } from "./file-records-file";
 import { Languages } from "./languages";
 import { askLanguage } from "./language-modal";
 import { bookLanguageLabel } from "./foliate";
+import { type DecodeResult, decodeText } from "./text-decode";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -110,9 +111,8 @@ export default class ObReaderPlugin extends Plugin {
 		//    Stage 2a: Plain view, for book files (spec §2). It gets the plugin for the Books settings.
 		this.registerView(VIEW_TYPE_PLAIN, (leaf) => new PlainView(leaf, this));
 
-		// 2. Teach Obsidian our file types: every .txt file opens in the Reader (until step 6
-		//    of stage 2a), and every .epub file in Plain view.
-		this.openFileTypes(["txt"], VIEW_TYPE_READER);
+		// 2. Teach Obsidian our file types: every .epub and .txt file opens in Plain view (stage 2a,
+		//    spec §2). (In v1 a .txt opened in the Reader; now the Reader opens one only when you ask.)
 		this.openFileTypes(PLAIN_VIEW_EXTENSIONS, VIEW_TYPE_PLAIN);
 
 		// 3. Right-click a .md or .txt file → "Open in Ob Reader" (in a new tab).
@@ -595,6 +595,13 @@ export default class ObReaderPlugin extends Plugin {
 		});
 	}
 
+	// Stage 2a: a .txt file's text, read in its encoding (spec §7.1): UTF-8, or the old encoding of
+	// its language. Plain view and the Reader both read a .txt with this one function, so the Reader
+	// reads an old GBK file too. The file itself is never changed.
+	async readTxt(file: TFile): Promise<DecodeResult> {
+		return decodeText(await this.app.vault.readBinary(file), this.fileRecords.languageOf(file.path));
+	}
+
 	// --- Each book's language (stage 2a, spec §9) ---
 
 	// What the language box starts with: the saved language ("de" → "Deutsch (German)"), else the
@@ -614,7 +621,8 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Save a book file's language (its code, or a name not found, as typed). A Plain view that's
-	// waiting for it ("Choose this book's language to open it.") opens the book now.
+	// waiting for it ("Choose this book's language to open it.") opens the book now, and a .txt
+	// that's open in Plain view is read again with it (spec §9.4).
 	setLanguage(path: string, language: string): void {
 		this.fileRecords.setLanguage(path, language);
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
@@ -624,7 +632,7 @@ export default class ObReaderPlugin extends Plugin {
 
 	// Right-click → "Change language…": the same box, filled in, with [Cancel] [Save] (spec §9.4).
 	// On a file never opened, Save makes its File record, with just the language.
-	// (Later steps: a .txt open in Plain view is read again, and a Reading log session ends.)
+	// (A later step: a Reading log session going on in that file ends.)
 	private async changeLanguage(file: TFile): Promise<void> {
 		const filled = await this.languageToFill(file);
 		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled });

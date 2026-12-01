@@ -17,6 +17,7 @@ import {
 } from "./vendor/foliate-js/view.js";
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
+import { type TxtBook, sectionHtml } from "./txt-book";
 
 // If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
 // foliate waits forever for a page that never loads), and Plain view says so.
@@ -100,15 +101,81 @@ export interface BookOptions {
 // Time limits: one for reading the book, then one for each place tried.
 export async function openBook(parent: HTMLElement, data: ArrayBuffer, fileName: string, options: BookOptions): Promise<OpenBook> {
 	if (data.byteLength === 0) throw new BookOpenError({ kind: "empty" });
+	return openWith(parent, options, async () => {
+		// foliate's checks care about capitals (".CBZ" isn't ".cbz"), so it gets a lower-case name.
+		const lowerName = fileName.toLowerCase();
+		try {
+			return await makeBook(new File([data], lowerName));
+		} catch (error) {
+			const extension = lowerName.includes(".") ? (lowerName.split(".").pop() ?? "") : "";
+			throw new BookOpenError({ kind: "broken", extension }, error);
+		}
+	});
+}
+
+// Open a .txt file, already made into a book (txt-book.ts), the same way (spec §7).
+export async function openTxtBook(parent: HTMLElement, txt: TxtBook, options: BookOptions): Promise<OpenBook> {
+	if (txt.sections.length === 0) throw new BookOpenError({ kind: "empty" });
+	return openWith(parent, options, () => Promise.resolve(fakeBook(txt)));
+}
+
+async function openWith(parent: HTMLElement, options: BookOptions, make: () => Promise<FoliateBook>): Promise<OpenBook> {
 	const book = new OpenBook(parent, options);
 	try {
-		await withTimeLimit(book.start(data, fileName));
+		await withTimeLimit(book.start(make));
 		await book.showFirstPlace(options.startAt);
 	} catch (error) {
 		book.close(); // also stops the opening if it's still going on (time limit)
 		throw error;
 	}
 	return book;
+}
+
+// A .txt as a fake book (假书对象, spec §7): what foliate's own EPUB and comic books look like
+// from outside, made by Ob Reader. Each section's page is built only when foliate needs it
+// (load), as a blob: address (an address for something in memory), and freed again (unload)
+// when foliate moves on to another section, or the book closes (spec §7.4, §14.4).
+function fakeBook(txt: TxtBook): FoliateBook {
+	const ids = txt.sections.map((section) => section.id);
+	const addresses = new Map<number, string>();
+	const unload = (index: number) => {
+		const address = addresses.get(index);
+		if (address) URL.revokeObjectURL(address);
+		addresses.delete(index);
+	};
+	const load = (index: number): string => {
+		let address = addresses.get(index);
+		const section = txt.sections[index];
+		if (!address && section) {
+			const page = new Blob([sectionHtml(txt, section, PAGE_POLICY)], { type: "text/html" });
+			address = URL.createObjectURL(page);
+			addresses.set(index, address);
+		}
+		return address ?? "";
+	};
+	// "part-2#x" → "part-2": the section's name, without a place inside it.
+	const sectionOf = (href: unknown) => (typeof href === "string" ? (href.split("#")[0] ?? "") : "");
+	return {
+		// foliate gets the language code for hyphenation (断字) and fonts; none for a name it
+		// doesn't know (spec §7.3).
+		metadata: { title: txt.title, ...(txt.language ? { language: txt.language } : {}) },
+		sections: txt.sections.map((section, index) => ({
+			id: section.id,
+			linear: "yes",
+			size: section.size,
+			load: () => load(index),
+			unload: () => unload(index),
+		})),
+		toc: txt.sections.map((section) => ({ label: section.label, href: section.id })),
+		resolveHref: (href) => ({ index: ids.indexOf(sectionOf(href)) }),
+		// Each contents entry is a whole section (headings inside a section come in build step 7).
+		splitTOCHref: (href) => [sectionOf(href), null],
+		getTOCFragment: (doc) => doc.documentElement,
+		isExternal: () => false, // a .txt has no links
+		destroy: () => {
+			for (const index of Array.from(addresses.keys())) unload(index);
+		},
+	};
 }
 
 // The book's own language label (an EPUB's dc:language: "en", "fr-CA"), read without showing the
@@ -187,16 +254,9 @@ export class OpenBook {
 	// The steps of opening (openBook waits for them, with the time limit).
 	// After each wait, it checks whether the book was closed meanwhile (the tab was closed, or
 	// the time limit ran out), and then stops.
-	async start(data: ArrayBuffer, fileName: string): Promise<void> {
-		// foliate's checks care about capitals (".CBZ" isn't ".cbz"), so it gets a lower-case name.
-		const lowerName = fileName.toLowerCase();
-		let book: FoliateBook;
-		try {
-			book = await makeBook(new File([data], lowerName));
-		} catch (error) {
-			const extension = lowerName.includes(".") ? (lowerName.split(".").pop() ?? "") : "";
-			throw new BookOpenError({ kind: "broken", extension }, error);
-		}
+	// "make" makes the book: foliate's from a file, or our fake one from a .txt.
+	async start(make: () => Promise<FoliateBook>): Promise<void> {
+		const book = await make();
 		this.book = book;
 		if (this.closed) return this.stop();
 		this.contentsItems = this.contentsFrom(book.toc ?? []);
@@ -493,7 +553,9 @@ const ADDRESS_ATTRIBUTE = /(^|:)(href|src|action|formaction|data)$/i;
 
 function blockBookScripts(book: FoliateBook): void {
 	const target = book.transformTarget;
-	if (!target) return; // a comic: its pages are made by foliate itself, with only a picture
+	// A comic: its pages are made by foliate itself, with only a picture. A .txt: its pages are made
+	// by Ob Reader (txt-book.ts), with the text escaped and the safety line already in.
+	if (!target) return;
 	target.addEventListener("load", (event) => {
 		const detail = (event as CustomEvent<FoliateLoadDetail>).detail;
 		if (detail.isScript) detail.allow = false;

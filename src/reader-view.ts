@@ -40,6 +40,8 @@ export class ReaderView extends FileView {
 
 	// What the Reader knows about the open Text (filled by loadText):
 	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
+	// Stage 2a: a .txt that isn't saved in an encoding Ob Reader can read (spec §7.1).
+	private notText = false;
 	private blockTokens: Token[][] = []; // each block cut into Words and plain text
 	private textWords = new Set<string>(); // every different Word in the whole Text, once each (step 7)
 	private textWordCount = 0; // how many Words the whole Text has, repeats too (step 7)
@@ -81,9 +83,9 @@ export class ReaderView extends FileView {
 	// When you open another file in this tab (from the file list, a link…), Obsidian asks:
 	// "can the Reader show it?" For a note the answer is no, so the note opens as a
 	// normal note, and the Reader is only for the file you chose with 🎓 (step 5 fix).
-	// .txt files always open in the Reader anyway.
-	canAcceptExtension(extension: string): boolean {
-		return extension === "txt";
+	// Since stage 2a, a .txt opens in Plain view too (spec §10: the Reader keeps no file type).
+	canAcceptExtension(_extension: string): boolean {
+		return false;
 	}
 
 	// onload runs when the view starts.
@@ -163,14 +165,16 @@ export class ReaderView extends FileView {
 		if (!file) return;
 
 		// cachedRead: read the file only to show it. The Reader never writes to your Texts.
-		const content = await this.app.vault.cachedRead(file);
+		// Stage 2a: a .txt is read by the same function as in Plain view, in its encoding (spec §7.1).
+		const read = file.extension === "txt" ? await this.plugin.readTxt(file) : { text: await this.app.vault.cachedRead(file) };
 		// Some Word rules ask the Dictionary ("is well-known one Word?"). Just after Obsidian
 		// starts, it may still be reading: wait for it (step 9).
 		await this.plugin.dictionaryReady;
 		// While we were reading, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 
-		this.blocks = readTextBlocks(content, file.extension);
+		this.notText = "problem" in read;
+		this.blocks = readTextBlocks("text" in read ? read.text : "", file.extension);
 		this.blockTokens = this.blocks.map((block) => tokenize(block.text, this.plugin.hasWord));
 		// The Count bar counts the whole Text, every Page, so collect its Words once here.
 		this.textWords = differentWords(this.blockTokens);
@@ -256,7 +260,7 @@ export class ReaderView extends FileView {
 		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
 
 		if (this.blocks.length === 0) {
-			page.createEl("p", { text: TEXTS.emptyText, cls: "ob-reader-empty" });
+			page.createEl("p", { text: this.notText ? TEXTS.txtNotUtf8 : TEXTS.emptyText, cls: "ob-reader-empty" });
 			return;
 		}
 
