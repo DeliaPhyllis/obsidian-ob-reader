@@ -7,6 +7,7 @@
 // Step 6: a .txt opens here too, as a fake book (spec §7.1, §7.2, §7.4).
 // Step 7: a .txt is cut into chapters at its headings, picked by the book's language (spec §7.3).
 // Changing the language cuts it again (its rule stamp changes, languageSaved).
+// Step 8: 🎓 on a .txt opens the Reader in this same tab (spec §10; main.ts openTxtInReader).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "./main";
@@ -67,6 +68,8 @@ export class PlainView extends FileView {
 	// Step 5: the panels under ☰ and Aa in the tab header (made in onload).
 	private contentsPanel: HeaderPanel | null = null;
 	private lookPanel: HeaderPanel | null = null;
+	// Step 8: 🎓 in the tab header (made in onload; shown only on a .txt).
+	private readerIcon: HTMLElement | null = null;
 	// Step 6 (spec §7.4): a .txt's stamps, as the text on screen was read, and the last place the
 	// book showed (a .txt that changes is read again there).
 	private txtStamps: TxtStamps | null = null;
@@ -122,7 +125,12 @@ export class PlainView extends FileView {
 			}),
 		);
 		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
-		// before it, so Aa comes first and ☰ second, to read "☰ Aa". (🎓 comes in step 8, before Aa.)
+		// before it, so 🎓 comes first, then Aa, then ☰, to read "☰ Aa 🎓".
+		// Step 8 (spec §10): 🎓 opens the Reader. Shown only on a .txt (onLoadFile).
+		this.readerIcon = this.addAction(ICONS.reader, TEXTS.openInReader, () => {
+			if (this.file) void this.plugin.openTxtInReader(this.file, this.leaf);
+		});
+		this.readerIcon.hide();
 		const lookIcon = this.addAction(ICONS.look, TEXTS.lookPanel, () => this.lookPanel?.toggle());
 		const contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel?.toggle());
 		this.lookPanel = new HeaderPanel(this.containerEl, lookIcon, (panelEl) =>
@@ -141,6 +149,8 @@ export class PlainView extends FileView {
 	// Obsidian puts a file into this tab.
 	async onLoadFile(file: TFile): Promise<void> {
 		await super.onLoadFile(file);
+		// 🎓 only on a .txt in 2a: the Reader opens EPUB and CBZ only in stages 3 and 4 (spec §3).
+		this.readerIcon?.toggle(file.extension === "txt");
 		await this.openFile(file);
 	}
 

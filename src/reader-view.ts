@@ -17,6 +17,7 @@ import { type ClickedWord, sentenceAround } from "./sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "./reading-session";
 import { LANGUAGES, VIEWS } from "./reading-log";
 import { renamedPath } from "./sentence-list";
+import { BOOK_FILE_EXTENSIONS, VIEW_TYPE_PLAIN } from "./plain-view";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -35,7 +36,7 @@ export const VIEW_TYPE_READER = "ob-reader-view";
 export class ReaderView extends FileView {
 	private plugin: ObReaderPlugin;
 
-	// The ✕ button at the top right of the Reader.
+	// The ✕ button at the top right of the Reader: back to the note, or to Plain view (stage 2a).
 	private backButton: HTMLElement;
 
 	// What the Reader knows about the open Text (filled by loadText):
@@ -120,8 +121,8 @@ export class ReaderView extends FileView {
 	// Obsidian calls this when a file is put into the Reader.
 	async onLoadFile(file: TFile): Promise<void> {
 		await super.onLoadFile(file);
-		// .txt files have no normal note view to go back to, so they get no ✕ button.
-		this.backButton.toggle(file.extension === "md");
+		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
+		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
 		// Step 15: its row says how you read it (the Reader) and the Text's language. v1 reads only
@@ -515,9 +516,17 @@ export class ReaderView extends FileView {
 		if (rows.length > 0) this.plugin.logReading(rows);
 	}
 
-	// ✕: show the same file as a normal note again, in this same tab.
+	// ✕: show the same file as a normal note again, in this same tab. A book file (a .txt) goes back
+	// to Plain view instead, which opens at its own Bookmark (spec §10). setViewState swaps the view
+	// inside this tab and hands it the file.
 	private async backToNote(): Promise<void> {
 		if (!this.file) return;
-		await this.leaf.setViewState({ type: "markdown", state: { file: this.file.path }, active: true });
+		const type = isBookFile(this.file) ? VIEW_TYPE_PLAIN : "markdown";
+		await this.leaf.setViewState({ type, state: { file: this.file.path }, active: true });
 	}
+}
+
+// A book file (EPUB, CBZ, .txt; spec §1 "Words") belongs to Plain view, not to Obsidian's editor.
+function isBookFile(file: TFile): boolean {
+	return BOOK_FILE_EXTENSIONS.includes(file.extension);
 }

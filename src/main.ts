@@ -24,6 +24,7 @@ import { AnkiExportFile } from "./anki-export-file";
 import { FileRecordsFile } from "./file-records-file";
 import { Languages } from "./languages";
 import { askLanguage } from "./language-modal";
+import { showReaderOnlyEnglish } from "./reader-language-modal";
 import { bookLanguageLabel } from "./foliate";
 import { type DecodeResult, decodeText } from "./text-decode";
 import { ICONS } from "./icons";
@@ -32,6 +33,9 @@ import { TEXTS } from "./texts";
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
 const READING_TICK_MS = 15 * 1000;
+
+// Stage 2a (spec §10): the one language the Reader (LWT mode) supports for now.
+const READER_LANGUAGE = "en";
 
 // What Undo needs to put an action back (step 8, spec §7).
 interface UndoAction {
@@ -117,6 +121,7 @@ export default class ObReaderPlugin extends Plugin {
 
 		// 3. Right-click a .md or .txt file → "Open in Ob Reader" (in a new tab).
 		//    "file-menu" is the event Obsidian sends when it builds a file's right-click menu.
+		//    Stage 2a: on a .txt it does what 🎓 does in Plain view (spec §10): the language first.
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
 				if (!(file instanceof TFile)) return;
@@ -125,7 +130,10 @@ export default class ObReaderPlugin extends Plugin {
 						item
 							.setTitle(TEXTS.openInReader)
 							.setIcon(ICONS.reader)
-							.onClick(() => void this.openInReader(file, this.app.workspace.getLeaf("tab"))),
+							.onClick(() => {
+								if (file.extension === "txt") void this.openTxtInReader(file, null);
+								else void this.openInReader(file, this.app.workspace.getLeaf("tab"));
+							}),
 					);
 				}
 				//    Stage 2a: right-click a book file → "Change language…" (spec §9.4).
@@ -686,6 +694,34 @@ export default class ObReaderPlugin extends Plugin {
 	// Show a file in the Reader, in the given tab (leaf).
 	private async openInReader(file: TFile, leaf: WorkspaceLeaf): Promise<void> {
 		await leaf.setViewState({ type: VIEW_TYPE_READER, state: { file: file.path }, active: true });
+	}
+
+	// 🎓 on a .txt (stage 2a, spec §10): in Plain view's tab header, or right-click → "Open in Ob Reader".
+	// One rule for both:
+	// - the language box first, if the file's language was never asked (closed without an answer:
+	//   nothing happens);
+	// - English → the Reader, at the Reader's own Bookmark (Plain view's Bookmark doesn't move);
+	// - any other language → the "not supported" box, and the file stays (or opens) in Plain view.
+	// "leaf": the tab to use (Plain view's own tab), or null for a new tab (the right-click item).
+	async openTxtInReader(file: TFile, leaf: WorkspaceLeaf | null): Promise<void> {
+		let language = this.fileRecords.languageOf(file.path);
+		if (language === undefined) {
+			const filled = await this.languageToFill(file);
+			const answer = await askLanguage(this.app, this.languages, { kind: "open", fileName: file.name, filled }).answer;
+			if (answer === null) return;
+			this.setLanguage(file.path, answer);
+			language = answer;
+		}
+		const tab = leaf ?? this.app.workspace.getLeaf("tab");
+		if (language === READER_LANGUAGE) {
+			await this.openInReader(file, tab);
+			return;
+		}
+		if (!(tab.view instanceof PlainView && tab.view.file === file)) {
+			await tab.setViewState({ type: VIEW_TYPE_PLAIN, state: { file: file.path }, active: true });
+		}
+		// The language by its own name ("Deutsch"); a name not found, as it was typed.
+		showReaderOnlyEnglish(this.app, this.languages.find(language)?.ownName ?? language);
 	}
 
 	// Look at every open tab. Each normal note without a 🎓 button gets one.

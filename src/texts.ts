@@ -395,4 +395,11 @@ export const TEXTS = {
 	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",
 	// A part of a .txt with no headings, in ☰ and on the Progress line: "Part 1: Alice was beginning…".
 	txtPart: (number: number, firstWords: string) => `Part ${number}: ${firstWords}`,
+
+	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
+	backToPlainView: "Back to Plain view",
+	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",
+	readerLanguageTip: (language: string) =>
+		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
+	ok: "OK",
 };
