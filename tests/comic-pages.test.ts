@@ -17,7 +17,7 @@ import {
 	pictureType,
 	readComicInfo,
 	shownPages,
-} from "../src/comic-pages.ts";
+} from "../src/books/comic-pages.ts";
 import { TEXTS } from "../src/texts.ts";
 
 test("pages: pictures whatever their capitals, in natural order", () => {

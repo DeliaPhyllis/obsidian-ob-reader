@@ -19,9 +19,9 @@ installed with npm, because foliate-js has no release and no official npm packag
 
 - `FOLIATE-CHANGES.md`: this note.
 - `view.d.ts`: TypeScript types for the parts of `view.js` that Ob Reader uses. They are our
-  own, not foliate's. Only `src/foliate.ts` (the facade, 门面) imports foliate.
+  own, not foliate's. Only `src/books/foliate.ts` (the facade, 门面) imports foliate.
 - `vendor/zip.d.ts`: TypeScript types for the few parts of zip.js that Ob Reader's own CBZ loader
-  (`src/cbz-loader.ts`, stage 2a step 9) uses. Our own, not zip.js's. That loader is the one other
+  (`src/books/cbz-loader.ts`, stage 2a step 9) uses. Our own, not zip.js's. That loader is the one other
   file that imports from this folder: it reads the zip, and hands foliate.ts the pages.
 
 ## Our edits to foliate's code

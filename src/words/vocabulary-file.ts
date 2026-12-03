@@ -26,16 +26,16 @@ import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
 // Node's own tools for files and paths. Ob Reader is desktop only, so they are always there.
 import { promises as fs } from "fs";
 import * as path from "path";
-import { BOM } from "./csv";
+import { BOM } from "../csv";
 import type { Status } from "./statuses";
 import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
-import type { DateOrder } from "./dates";
-import { type Change, applyChanges, changesBetween } from "./merge";
-import { BACKUP_FOLDER_NAME, backupName, backupsToDelete, needsBackup } from "./backups";
-import { dropsTooMany } from "./safety-stop";
-import { type DropChoice, askAboutDrop } from "./safety-stop-modal";
-import type ObReaderPlugin from "./main";
-import { TEXTS } from "./texts";
+import type { DateOrder } from "../dates";
+import { type Change, applyChanges, changesBetween } from "../records/merge";
+import { BACKUP_FOLDER_NAME, backupName, backupsToDelete, needsBackup } from "../records/backups";
+import { dropsTooMany } from "../records/safety-stop";
+import { type DropChoice, askAboutDrop } from "../modals/safety-stop-modal";
+import type ObReaderPlugin from "../main";
+import { TEXTS } from "../texts";
 
 // Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
 export const VOCABULARY_FOLDER = "_Ob Reader";

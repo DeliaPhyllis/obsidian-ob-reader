@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ReadingTracker, rowFrom, timeString, worthKeeping } from "../src/reading-session.ts";
+import { ReadingTracker, rowFrom, timeString, worthKeeping } from "../src/records/reading-session.ts";
 
 // How every v1 session is read: in the Reader, in English (step 15; Language code: stage 2a).
 const KIND = { view: "Reader", language: "English", languageCode: "en" };

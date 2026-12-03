@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeText, oldEncodingFor } from "../src/text-decode.ts";
+import { decodeText, oldEncodingFor } from "../src/books/text-decode.ts";
 
 // Bytes written by hand: "中文" saved as GBK, "日本" as Shift-JIS, "한국" as EUC-KR,
 // "Мир" as Windows-1251, "café" as Windows-1252.

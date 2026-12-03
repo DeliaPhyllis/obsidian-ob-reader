@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropsTooMany } from "../src/safety-stop.ts";
+import { dropsTooMany } from "../src/records/safety-stop.ts";
 
 test("more Words, the same, or a few less: no stop", () => {
 	assert.equal(dropsTooMany(300, 450), false);

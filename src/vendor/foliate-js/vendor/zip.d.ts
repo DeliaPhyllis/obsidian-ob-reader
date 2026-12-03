@@ -1,5 +1,5 @@
 // Ob Reader's own TypeScript types (类型) for the few parts of zip.js that Ob Reader uses
-// (src/cbz-loader.ts). Not part of zip.js or foliate-js. zip.js is plain (minified) JavaScript,
+// (src/books/cbz-loader.ts). Not part of zip.js or foliate-js. zip.js is plain (minified) JavaScript,
 // so this file tells TypeScript what those parts look like; esbuild still builds zip.js itself.
 
 export function configure(options: { useWebWorkers?: boolean }): void;

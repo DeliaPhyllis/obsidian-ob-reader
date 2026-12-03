@@ -8,10 +8,10 @@
 // Step 10 (spec §8.5): a click on a comic's "Page 7 of 30" turns it into a box, "Page [ 7 ] of 30":
 // type a page number and press Enter to go there.
 
-import type { BookPlace } from "./foliate";
-import { barFraction, chapterName, clampFraction, progressPercent } from "./plain-moving";
-import { comicPageAt, pageBoxDigits, pageFromBox } from "./comic-pages";
-import { TEXTS } from "./texts";
+import type { BookPlace } from "../books/foliate";
+import { barFraction, chapterName, clampFraction, progressPercent } from "../books/plain-moving";
+import { comicPageAt, pageBoxDigits, pageFromBox } from "../books/comic-pages";
+import { TEXTS } from "../texts";
 
 // What the line asks Plain view to do.
 export interface ProgressActions {

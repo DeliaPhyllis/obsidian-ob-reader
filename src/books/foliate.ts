@@ -14,12 +14,12 @@ import {
 	type FoliateTocItem,
 	type FoliateView,
 	makeBook,
-} from "./vendor/foliate-js/view.js";
+} from "../vendor/foliate-js/view.js";
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
 import type { CbzComic } from "./cbz-loader";
-import type { Shown, ShownBook, TextPoint } from "./plain-reading";
+import type { Shown, ShownBook, TextPoint } from "../records/plain-reading";
 import {
 	type ShownPages,
 	atComicEnd,

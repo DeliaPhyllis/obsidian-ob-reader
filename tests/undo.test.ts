@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { UndoList } from "../src/undo.ts";
+import { UndoList } from "../src/words/undo.ts";
 
 test("an action can be undone once", () => {
 	const list = new UndoList<string>();

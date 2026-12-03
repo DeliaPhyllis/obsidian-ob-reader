@@ -19,12 +19,12 @@ import { FileSystemAdapter, Notice } from "obsidian";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { BOM } from "./csv";
+import { BOM } from "../csv";
 import { ankiExport } from "./anki-export";
-import type { VocabularyEntry } from "./vocabulary";
-import { VOCABULARY_FOLDER, isLockError } from "./vocabulary-file";
-import type ObReaderPlugin from "./main";
-import { TEXTS } from "./texts";
+import type { VocabularyEntry } from "../words/vocabulary";
+import { VOCABULARY_FOLDER, isLockError } from "../words/vocabulary-file";
+import type ObReaderPlugin from "../main";
+import { TEXTS } from "../texts";
 
 export const ANKI_EXPORT_NAME = "Anki export.csv";
 // Where it goes when there's no Downloads folder: inside the vault.

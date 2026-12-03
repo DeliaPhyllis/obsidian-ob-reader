@@ -6,8 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { Dictionary } from "../src/dictionary.ts";
-import { findWordForm, meaningSections, readExchange, readNote } from "../src/word-forms.ts";
+import { Dictionary } from "../src/words/dictionary.ts";
+import { findWordForm, meaningSections, readExchange, readNote } from "../src/words/word-forms.ts";
 import { TEXTS } from "../src/texts.ts";
 
 // word, translation (meaning lines parted by \n), exchange

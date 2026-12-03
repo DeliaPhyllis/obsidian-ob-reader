@@ -5,21 +5,21 @@
 // The Reader is our own kind of view.
 
 import { FileView, TFile, WorkspaceLeaf, debounce, setTooltip } from "obsidian";
-import type ObReaderPlugin from "./main";
-import { pageWithBlock, splitIntoPages } from "./pages";
-import { WORDS_PER_PAGE } from "./settings";
-import { TextBlock, readTextBlocks } from "./text-blocks";
-import { Token, tokenize } from "./tokenizer";
-import { STATUSES, STATUS_CLASSES, statusClass } from "./statuses";
+import type ObReaderPlugin from "../main";
+import { pageWithBlock, splitIntoPages } from "../books/pages";
+import { WORDS_PER_PAGE } from "../settings";
+import { TextBlock, readTextBlocks } from "../books/text-blocks";
+import { Token, tokenize } from "../words/tokenizer";
+import { STATUSES, STATUS_CLASSES, statusClass } from "../words/statuses";
 import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
-import { newWordsOnPage } from "./finish-page";
-import { type ClickedWord, sentenceAround } from "./sentences";
-import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "./reading-session";
-import { VIEWS, readingKind } from "./reading-log";
-import { renamedPath } from "./sentence-list";
+import { newWordsOnPage } from "../words/finish-page";
+import { type ClickedWord, sentenceAround } from "../words/sentences";
+import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
+import { VIEWS, readingKind } from "../records/reading-log";
+import { renamedPath } from "../words/sentence-list";
 import { BOOK_FILE_EXTENSIONS, VIEW_TYPE_PLAIN } from "./plain-view";
-import { ICONS } from "./icons";
-import { TEXTS } from "./texts";
+import { ICONS } from "../icons";
+import { TEXTS } from "../texts";
 
 // How long to hold the mouse over a part of the Count bar before its name shows:
 // 300 milliseconds (毫秒) = 0.3 seconds.

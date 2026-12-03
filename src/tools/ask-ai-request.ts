@@ -20,7 +20,7 @@ import {
 	readReply,
 	wordAsWritten,
 } from "./ask-ai";
-import { MEANING_LANGUAGE } from "./settings";
+import { MEANING_LANGUAGE } from "../settings";
 
 // How long to wait for a reply before giving up, in milliseconds.
 const TIME_LIMIT_MS = 30 * 1000;

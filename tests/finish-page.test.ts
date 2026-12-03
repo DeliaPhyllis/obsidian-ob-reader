@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newWordsOnPage } from "../src/finish-page.ts";
-import { tokenize } from "../src/tokenizer.ts";
-import type { Status } from "../src/statuses.ts";
+import { newWordsOnPage } from "../src/words/finish-page.ts";
+import { tokenize } from "../src/words/tokenizer.ts";
+import type { Status } from "../src/words/statuses.ts";
 import { TEXTS } from "../src/texts.ts";
 
 // Helper: a Page with these paragraphs, cut into Words the way the Reader does it.

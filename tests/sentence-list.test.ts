@@ -14,8 +14,8 @@ import {
 	withRenamedText,
 	withSentence,
 	withoutSentence,
-} from "../src/sentence-list.ts";
-import { Vocabulary } from "../src/vocabulary.ts";
+} from "../src/words/sentence-list.ts";
+import { Vocabulary } from "../src/words/vocabulary.ts";
 
 const one = (sentence: string, text = "Sample Texts/a.md"): SavedSentence => ({ sentence, text });
 const five = ["One.", "Two.", "Three.", "Four.", "Five."].map((sentence) => one(sentence));

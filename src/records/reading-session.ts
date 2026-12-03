@@ -20,7 +20,7 @@
 // told the time ("now", in milliseconds 毫秒). So the tests can use a fake clock (假时钟) and
 // check 10 minutes in a moment (tests/reading-session.test.ts).
 
-import { todayString } from "./vocabulary.ts";
+import { todayString } from "../words/vocabulary.ts";
 import type { ReadingKind } from "./reading-log";
 
 // After a click, scroll or Page turn, you count as reading for 2 minutes.

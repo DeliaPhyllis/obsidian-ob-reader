@@ -25,8 +25,8 @@ import {
 	setPlainViewPlace,
 	setReaderPlace,
 	tidyRecords,
-} from "../src/file-records.ts";
-import { backupDate, backupName, backupsToDelete, needsBackup } from "../src/backups.ts";
+} from "../src/records/file-records.ts";
+import { backupDate, backupName, backupsToDelete, needsBackup } from "../src/records/backups.ts";
 
 function read(text: string): FileRecords {
 	const result = readFilesJson(text);

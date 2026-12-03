@@ -1,12 +1,12 @@
-// Automatic tests for the Dictionary (src/dictionary.ts) and the Word rules that ask it (spec §8).
+// Automatic tests for the Dictionary (src/words/dictionary.ts) and the Word rules that ask it (spec §8).
 // Run them with: npm test
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { Dictionary, phoneticShown } from "../src/dictionary.ts";
-import { tokenize } from "../src/tokenizer.ts";
-import { cardMeanings } from "../src/meanings.ts";
+import { Dictionary, phoneticShown } from "../src/words/dictionary.ts";
+import { tokenize } from "../src/words/tokenizer.ts";
+import { cardMeanings } from "../src/words/meanings.ts";
 
 // A small Dictionary file, written like the real dictionary.tsv.
 const TSV = [

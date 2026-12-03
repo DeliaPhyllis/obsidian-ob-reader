@@ -18,7 +18,7 @@
 //
 // This file knows nothing about Obsidian, so the tests can check it (tests/merge.test.ts).
 
-import { Vocabulary, type WordRow } from "./vocabulary.ts";
+import { Vocabulary, type WordRow } from "../words/vocabulary.ts";
 
 // One Word's unsaved change: its row before your clicks, and after. null = no row (New).
 export interface Change {

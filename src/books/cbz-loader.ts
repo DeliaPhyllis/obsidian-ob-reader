@@ -7,7 +7,7 @@
 // never reads ComicInfo.xml. The pure parts (which files are pages, the label file) are in
 // comic-pages.ts, with tests.
 
-import { BlobReader, BlobWriter, TextWriter, ZipReader, type ZipEntry, configure } from "./vendor/foliate-js/vendor/zip.js";
+import { BlobReader, BlobWriter, TextWriter, ZipReader, type ZipEntry, configure } from "../vendor/foliate-js/vendor/zip.js";
 import { type ComicInfo, comicPages, isComicInfo, pictureType, readComicInfo } from "./comic-pages";
 import { BookOpenError } from "./foliate";
 

@@ -7,8 +7,8 @@
 
 import type { Status } from "./statuses";
 // The ".ts" at the end lets the tests (run by Node, not by the build) find these files.
-import { formatCsv, readCsv } from "./csv.ts";
-import { type DateOrder, dateOrderOf, readDate } from "./dates.ts";
+import { formatCsv, readCsv } from "../csv.ts";
+import { type DateOrder, dateOrderOf, readDate } from "../dates.ts";
 import { normalize } from "./tokenizer.ts";
 import { type SavedSentence, withRenamedText, withSentence, withoutSentence } from "./sentence-list.ts";
 

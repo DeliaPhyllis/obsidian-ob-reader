@@ -403,7 +403,7 @@ Ob Reader is written in TypeScript (`src/`). The build turns it into `main.js`.
 
 **The files Obsidian needs to run Ob Reader** are the five in [Installation](#installation): `manifest.json`, `main.js`, `styles.css`, `dictionary.tsv` and `ECDICT-LICENSE.txt`. Everything else here is only for building.
 
-**foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 5 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/foliate.ts` (and `src/cbz-loader.ts`, for zip.js) talks to it.
+**foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 5 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/books/foliate.ts` (and `src/books/cbz-loader.ts`, for zip.js) talks to it.
 
 ### Making `dictionary.tsv` again
 

@@ -23,10 +23,10 @@
 // This file only works with text, never with real files, so the tests can check it
 // (tests/reading-log.test.ts).
 
-import { BOM, formatCsv, readCsv } from "./csv.ts";
-import { type DateOrder, dateOrderOf, readDate } from "./dates.ts";
-import { renamedPath } from "./sentence-list.ts";
-import type { Languages } from "./languages";
+import { BOM, formatCsv, readCsv } from "../csv.ts";
+import { type DateOrder, dateOrderOf, readDate } from "../dates.ts";
+import { renamedPath } from "../words/sentence-list.ts";
+import type { Languages } from "../languages";
 import type { LogRow, SessionSnapshot } from "./reading-session";
 
 // The nine columns, in this order (stage 2a spec §12.1).

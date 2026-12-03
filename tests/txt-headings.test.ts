@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HEADING_MAX, findHeadings, headingLabel, headingListVersion, tidyLine } from "../src/txt-headings.ts";
+import { HEADING_MAX, findHeadings, headingLabel, headingListVersion, tidyLine } from "../src/books/txt-headings.ts";
 
 const FULL_WIDTH_SPACE = String.fromCharCode(0x3000);
 

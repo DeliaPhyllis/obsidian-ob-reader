@@ -9,7 +9,7 @@ import { FileSystemAdapter, Notice, type Plugin } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { Dictionary } from "./dictionary";
-import { TEXTS } from "./texts";
+import { TEXTS } from "../texts";
 
 export const DICTIONARY_FILE = "dictionary.tsv";
 

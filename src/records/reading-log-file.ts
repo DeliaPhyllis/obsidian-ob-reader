@@ -20,14 +20,14 @@
 import { FileSystemAdapter, Notice, TAbstractFile } from "obsidian";
 import * as fs from "fs";
 import * as path from "path";
-import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "./vocabulary-file";
+import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "../words/vocabulary-file";
 import { BACKUP_FOLDER_NAME, READING_LOG_BACKUP, backupName, backupsToDelete, needsBackup, BACKUPS_KEPT } from "./backups";
 import { type Rename, updateLog } from "./reading-log";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session";
-import { renamedPath } from "./sentence-list";
-import { todayString } from "./vocabulary";
-import type ObReaderPlugin from "./main";
-import { TEXTS } from "./texts";
+import { renamedPath } from "../words/sentence-list";
+import { todayString } from "../words/vocabulary";
+import type ObReaderPlugin from "../main";
+import { TEXTS } from "../texts";
 
 export const READING_LOG_PATH = `${VOCABULARY_FOLDER}/Reading log.csv`;
 

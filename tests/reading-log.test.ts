@@ -5,9 +5,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readTime, readingKind, readingLogDataFrom, updateLog } from "../src/reading-log.ts";
+import { readTime, readingKind, readingLogDataFrom, updateLog } from "../src/records/reading-log.ts";
 import { Languages } from "../src/languages.ts";
-import type { LogRow } from "../src/reading-session.ts";
+import type { LogRow } from "../src/records/reading-session.ts";
 
 const BOM = "﻿";
 const HEADER = "Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read\r\n";

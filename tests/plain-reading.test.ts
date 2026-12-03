@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type ShownBook, type ShownComic, countWords, movedPast, passedBlocks } from "../src/plain-reading.ts";
+import { type ShownBook, type ShownComic, countWords, movedPast, passedBlocks } from "../src/records/plain-reading.ts";
 
 // A section of 5 paragraphs, 4 words each ("p0 word word word" …).
 const BLOCKS = [0, 1, 2, 3, 4].map((i) => `p${i} one two three`);

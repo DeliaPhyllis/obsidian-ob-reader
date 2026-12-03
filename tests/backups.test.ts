@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backupDate, backupName, backupsToDelete, needsBackup } from "../src/backups.ts";
+import { backupDate, backupName, backupsToDelete, needsBackup } from "../src/records/backups.ts";
 
 test("a backup is named after its day", () => {
 	assert.equal(backupName("2026-11-25"), "English Vocabulary 2026-11-25.csv");

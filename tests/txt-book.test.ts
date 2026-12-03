@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cutBySize, escapeHtml, firstWords, makeTxtBook, sectionHtml, txtParagraphs, txtRule } from "../src/txt-book.ts";
+import { cutBySize, escapeHtml, firstWords, makeTxtBook, sectionHtml, txtParagraphs, txtRule } from "../src/books/txt-book.ts";
 
 const FULL_WIDTH_SPACE = String.fromCharCode(0x3000);
 

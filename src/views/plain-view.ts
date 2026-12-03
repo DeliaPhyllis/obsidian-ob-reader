@@ -16,7 +16,7 @@
 // do; Pages read and Words read from what you moved past (plain-reading.ts).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
-import type ObReaderPlugin from "./main";
+import type ObReaderPlugin from "../main";
 import {
 	type BookOptions,
 	type BookPages,
@@ -28,24 +28,24 @@ import {
 	openComic,
 	openTxtBook,
 	problemOf,
-} from "./foliate";
-import { openCbz } from "./cbz-loader";
-import { comicStartPage } from "./comic-pages";
-import type { TxtStamps } from "./file-records";
-import { type TxtBook, makeTxtBook, txtRule } from "./txt-book";
-import { LANGUAGE_CODES } from "./languages";
-import { bookCss } from "./book-css";
+} from "../books/foliate";
+import { openCbz } from "../books/cbz-loader";
+import { comicStartPage } from "../books/comic-pages";
+import type { TxtStamps } from "../records/file-records";
+import { type TxtBook, makeTxtBook, txtRule } from "../books/txt-book";
+import { LANGUAGE_CODES } from "../languages";
+import { bookCss } from "../books/book-css";
 import { HeaderPanel, drawComicLook, drawContents, drawLook } from "./plain-panels";
-import type { BookSettings, ComicSettings } from "./settings";
-import { WheelRolls } from "./plain-moving";
-import { type Shown, movedPast } from "./plain-reading";
-import { type LogRow, type SessionSnapshot, ReadingTracker } from "./reading-session";
-import { VIEWS, readingKind } from "./reading-log";
-import { renamedPath } from "./sentence-list";
+import type { BookSettings, ComicSettings } from "../settings";
+import { WheelRolls } from "../books/plain-moving";
+import { type Shown, movedPast } from "../records/plain-reading";
+import { type LogRow, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
+import { VIEWS, readingKind } from "../records/reading-log";
+import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
-import { type LanguageBox, askLanguage } from "./language-modal";
-import { ICONS } from "./icons";
-import { TEXTS } from "./texts";
+import { type LanguageBox, askLanguage } from "../modals/language-modal";
+import { ICONS } from "../icons";
+import { TEXTS } from "../texts";
 
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";

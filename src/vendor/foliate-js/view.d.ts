@@ -1,6 +1,6 @@
 // Ob Reader's own TypeScript types (类型) for foliate-js's view.js. Not part of foliate-js.
 // foliate-js is plain JavaScript with no types, so this file tells TypeScript what the parts
-// Ob Reader uses look like. Only src/foliate.ts (the facade) imports view.js.
+// Ob Reader uses look like. Only src/books/foliate.ts (the facade) imports view.js.
 // TypeScript reads this file instead of view.js; esbuild still builds view.js itself.
 
 // What a "load" or "data" message from a book's loader carries (epub.js, class Loader).

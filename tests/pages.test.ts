@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pageWithBlock, splitIntoPages } from "../src/pages.ts";
+import { pageWithBlock, splitIntoPages } from "../src/books/pages.ts";
 
 // Helper: paragraphs with these Word counts.
 function paragraphs(...counts: number[]) {

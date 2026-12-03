@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readTextBlocks } from "../src/text-blocks.ts";
+import { readTextBlocks } from "../src/books/text-blocks.ts";
 
 // Helper: each block as "kind: text".
 function shown(content: string, extension = "md"): string[] {

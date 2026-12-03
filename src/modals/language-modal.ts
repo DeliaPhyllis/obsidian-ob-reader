@@ -8,8 +8,8 @@
 // under the box while you type. languages.ts decides what's in the list and what the box understands.
 
 import { AbstractInputSuggest, App, ButtonComponent, Modal, Setting } from "obsidian";
-import type { Language, Languages } from "./languages";
-import { TEXTS } from "./texts";
+import type { Language, Languages } from "../languages";
+import { TEXTS } from "../texts";
 
 export interface LanguageQuestion {
 	kind: "open" | "change";

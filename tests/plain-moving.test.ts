@@ -10,7 +10,7 @@ import {
 	barFraction,
 	chapterName,
 	progressPercent,
-} from "../src/plain-moving.ts";
+} from "../src/books/plain-moving.ts";
 import { TEXTS } from "../src/texts.ts";
 
 const PAGES: WheelPlace = { scrolled: false, atTop: false, atBottom: false };

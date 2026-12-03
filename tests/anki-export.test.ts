@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANKI_COLUMNS, ankiExport, withTextName } from "../src/anki-export.ts";
+import { ANKI_COLUMNS, ankiExport, withTextName } from "../src/tools/anki-export.ts";
 import { readCsv } from "../src/csv.ts";
-import type { VocabularyEntry } from "../src/vocabulary.ts";
+import type { VocabularyEntry } from "../src/words/vocabulary.ts";
 
 const HEADER =
 	"#separator:Comma\r\n" +

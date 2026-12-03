@@ -3,7 +3,7 @@
 // The rule for "a lot" is in safety-stop.ts.
 
 import { App, Modal, Setting } from "obsidian";
-import { TEXTS } from "./texts";
+import { TEXTS } from "../texts";
 
 // What you chose:
 // - "use-file": take the file as it is now (you deleted those Words on purpose).

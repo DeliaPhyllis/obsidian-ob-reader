@@ -17,7 +17,7 @@
 // The request is the "chat completions" kind (OpenAI's style), which most AI companies accept.
 // So another company works by changing the three settings: address, key and model name (spec §6).
 
-import { meaningText } from "./meanings.ts";
+import { meaningText } from "../words/meanings.ts";
 
 // The Ask AI settings (spec §12), as kept in data.json. Only the secret's NAME is kept here
 // ("deepseek"); the key itself is in Obsidian's secret storage, outside the vault.

@@ -14,7 +14,7 @@ import {
 	isSetUp,
 	readReply,
 	wordAsWritten,
-} from "../src/ask-ai.ts";
+} from "../src/tools/ask-ai.ts";
 
 const SETTINGS: AskAiSettings = {
 	show: true,

@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize, type HasWord } from "../src/tokenizer.ts";
+import { tokenize, type HasWord } from "../src/words/tokenizer.ts";
 
 // A tiny pretend Dictionary for the rules that ask it (the real one comes in step 9).
 const smallDictionary: HasWord = (word) => ["it's", "let's", "well-known", "twenty-one"].includes(word);

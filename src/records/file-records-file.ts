@@ -24,7 +24,7 @@
 import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
 import * as fs from "fs";
 import * as path from "path";
-import { VOCABULARY_FOLDER } from "./vocabulary-file";
+import { VOCABULARY_FOLDER } from "../words/vocabulary-file";
 import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, FILES_BACKUP, backupDate, backupName, backupsToDelete, needsBackup } from "./backups";
 import {
 	type FileRecords,
@@ -51,9 +51,9 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { todayString } from "./vocabulary";
-import type ObReaderPlugin from "./main";
-import { TEXTS } from "./texts";
+import { todayString } from "../words/vocabulary";
+import type ObReaderPlugin from "../main";
+import { TEXTS } from "../texts";
 
 export const FILES_PATH = `${VOCABULARY_FOLDER}/Files.json`;
 const JSON_ENDING = ".json";

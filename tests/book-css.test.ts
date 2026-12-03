@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FONT_SIZE, LINE_SPACING, allSteps, bookCss, scaleFontSizes, stepped, withinLimits } from "../src/book-css.ts";
+import { FONT_SIZE, LINE_SPACING, allSteps, bookCss, scaleFontSizes, stepped, withinLimits } from "../src/books/book-css.ts";
 
 test("Font size: A+ and A− move 10% and stop at 60% and 200%", () => {
 	assert.equal(stepped(100, 1, FONT_SIZE), 110);

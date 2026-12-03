@@ -7,8 +7,8 @@
 // Like tokenizer.ts, this file knows nothing about Obsidian or the screen,
 // so it can be tested on its own (tests/count-bar.test.ts, run with "npm test").
 
-import { STATUSES, type Status } from "./statuses.ts";
-import type { Token } from "./tokenizer.ts";
+import { STATUSES, type Status } from "../words/statuses.ts";
+import type { Token } from "../words/tokenizer.ts";
 
 // "How often will I meet a New word?" (the Count bar's last line).
 export interface NewShare {

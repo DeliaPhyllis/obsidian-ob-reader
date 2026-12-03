@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vocabulary, todayString } from "../src/vocabulary.ts";
+import { Vocabulary, todayString } from "../src/words/vocabulary.ts";
 
 const HEADER = "Word,Status,Added,Status changed\r\n";
 

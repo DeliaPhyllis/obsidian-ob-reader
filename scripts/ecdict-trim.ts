@@ -10,7 +10,7 @@
 // and runs the script again ("npm run dictionary", see make-dictionary.ts).
 
 import { parseCsv } from "../src/csv.ts";
-import { normalize } from "../src/tokenizer.ts";
+import { normalize } from "../src/words/tokenizer.ts";
 
 // The columns of Ob Reader's Dictionary file, in this order. The file's first line
 // says the same, so you can read it in a text editor.

@@ -5,10 +5,10 @@
 // One panel piece (HeaderPanel) is used for both: it opens under its icon, and closes on a click
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
 
-import type { BookContents, ContentsItem } from "./foliate";
-import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "./book-css";
-import type { BookSettings, ComicSettings } from "./settings";
-import { TEXTS } from "./texts";
+import type { BookContents, ContentsItem } from "../books/foliate";
+import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "../books/book-css";
+import type { BookSettings, ComicSettings } from "../settings";
+import { TEXTS } from "../texts";
 
 export class HeaderPanel {
 	private readonly host: HTMLElement; // the tab's own box (the panel is placed inside it)

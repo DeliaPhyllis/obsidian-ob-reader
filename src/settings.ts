@@ -8,10 +8,10 @@
 import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
-import { type Change, changesFrom } from "./merge";
-import { type ReadingLogData, readingLogDataFrom } from "./reading-log";
-import { type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./ask-ai";
-import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./book-css";
+import { type Change, changesFrom } from "./records/merge";
+import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
+import { type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
+import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese in v1, so Ask AI asks
 // for "Simplified Chinese". It's kept here, not in the prompt, because a later stage makes it a

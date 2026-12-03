@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sentenceAround } from "../src/sentences.ts";
-import { tokenize } from "../src/tokenizer.ts";
+import { sentenceAround } from "../src/words/sentences.ts";
+import { tokenize } from "../src/words/tokenizer.ts";
 
 // Helper: the sentence around the first token with this Word.
 function sentenceOf(text: string, word: string): string {

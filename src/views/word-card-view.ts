@@ -12,7 +12,7 @@
 //   5. The plugin saves it in the Vocabulary, repaints every open Reader, and redraws the card.
 
 import { ItemView, WorkspaceLeaf, setTooltip } from "obsidian";
-import type ObReaderPlugin from "./main";
+import type ObReaderPlugin from "../main";
 import {
 	type MeaningLine,
 	canFold,
@@ -20,15 +20,15 @@ import {
 	foldLine,
 	meaningText,
 	switchState,
-} from "./meanings";
-import type { ClickedWord } from "./sentences";
-import { addState, renamedPath, sameSentence, textName } from "./sentence-list";
-import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "./word-forms";
-import { type AskAnswer, type AskProblem, answerMeaning } from "./ask-ai";
-import { phoneticShown } from "./dictionary";
-import { STATUSES } from "./statuses";
-import { ICONS } from "./icons";
-import { TEXTS } from "./texts";
+} from "../words/meanings";
+import type { ClickedWord } from "../words/sentences";
+import { addState, renamedPath, sameSentence, textName } from "../words/sentence-list";
+import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "../words/word-forms";
+import { type AskAnswer, type AskProblem, answerMeaning } from "../tools/ask-ai";
+import { phoneticShown } from "../words/dictionary";
+import { STATUSES } from "../words/statuses";
+import { ICONS } from "../icons";
+import { TEXTS } from "../texts";
 
 // A unique name for our second kind of view.
 export const VIEW_TYPE_WORD_CARD = "ob-reader-word-card";

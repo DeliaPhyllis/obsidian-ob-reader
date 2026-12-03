@@ -52,7 +52,7 @@ export default tseslint.config(
 		"versions.json",
 		"main.js",
 		// Stage 2a: foliate-js, someone else's code, copied in (src/vendor/foliate-js/FOLIATE-CHANGES.md).
-		// We don't check or change its style; src/foliate.ts is the only file that talks to it.
+		// We don't check or change its style; src/books/foliate.ts is the only file that talks to it.
 		"src/vendor",
 	]),
 );

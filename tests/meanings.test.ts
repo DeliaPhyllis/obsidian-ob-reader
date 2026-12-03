@@ -11,7 +11,7 @@ import {
 	foldLine,
 	meaningText,
 	switchState,
-} from "../src/meanings.ts";
+} from "../src/words/meanings.ts";
 
 // "run" in the real Dictionary.
 const RUN = [

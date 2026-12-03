@@ -3,7 +3,7 @@
 // both). You stay in Plain view, at the same place.
 
 import { App, Modal, Setting } from "obsidian";
-import { TEXTS } from "./texts";
+import { TEXTS } from "../texts";
 
 // "languageName": the book's language, by its own name ("Deutsch"), or a name saved as typed.
 export function showReaderOnlyEnglish(app: App, languageName: string): void {

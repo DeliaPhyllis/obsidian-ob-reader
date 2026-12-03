@@ -1,0 +1,23 @@
+# Folder map (文件夹地图) of `src/`
+
+Where each kind of file lives. When you add a new `.ts` file, put it in the folder
+that fits it best. If none fits, it can stay in `src/` or get a new folder.
+
+| Folder | What's in it | Files |
+|---|---|---|
+| `src/` (top) | The start of the plugin, and small things every part uses | `main.ts` (Obsidian starts here), `settings.ts`, `texts.ts` (every button and message text), `icons.ts`, `languages.ts`, `csv.ts`, `dates.ts` |
+| `views/` | What you see: the pages and tabs, and the small parts drawn on them | `reader-view.ts` (the Reader), `plain-view.ts` (Plain view), `word-card-view.ts` (the Word card), `plain-panels.ts`, `progress-line.ts`, `count-bar.ts` |
+| `modals/` | Boxes that pop up in the middle of the screen and ask something | `language-modal.ts`, `reader-language-modal.ts`, `safety-stop-modal.ts` |
+| `books/` | Opening book files (.epub, .cbz, .txt) and cutting them into pages and pieces | `foliate.ts` (the only file that talks to foliate-js), `cbz-loader.ts`, `comic-pages.ts`, `txt-book.ts`, `txt-headings.ts`, `text-decode.ts`, `book-css.ts`, `text-blocks.ts`, `pages.ts`, `plain-moving.ts` |
+| `words/` | Words: the Vocabulary, Statuses, the Dictionary, and what the Word card shows | `vocabulary.ts`, `vocabulary-file.ts`, `statuses.ts`, `tokenizer.ts`, `sentences.ts`, `sentence-list.ts`, `word-forms.ts`, `meanings.ts`, `dictionary.ts`, `dictionary-file.ts`, `finish-page.ts`, `undo.ts` |
+| `records/` | What Ob Reader saves about your reading: the Reading log, File records, backups | `reading-log.ts`, `reading-log-file.ts`, `reading-session.ts`, `plain-reading.ts`, `file-records.ts`, `file-records-file.ts`, `backups.ts`, `merge.ts`, `safety-stop.ts` |
+| `tools/` | Extra tools that send your words somewhere else | `anki-export.ts`, `anki-export-file.ts`, `ask-ai.ts`, `ask-ai-request.ts` |
+| `vendor/` | Other people's code, copied in. We don't change its style | `foliate-js/` (see its `FOLIATE-CHANGES.md`) |
+
+## Two patterns in the names
+
+- **`xxx.ts` and `xxx-file.ts`**: `xxx.ts` holds the rules, with no Obsidian, so it can be
+  tested (`tests/xxx.test.ts`). `xxx-file.ts` reads and writes the real file in the vault.
+  Both go in the same folder.
+- **`xxx-view.ts`** and **`xxx-modal.ts`**: something you see. They go in `views/` and
+  `modals/`.

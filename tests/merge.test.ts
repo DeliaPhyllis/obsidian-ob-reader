@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vocabulary } from "../src/vocabulary.ts";
-import { applyChanges, changesBetween, changesFrom } from "../src/merge.ts";
+import { Vocabulary } from "../src/words/vocabulary.ts";
+import { applyChanges, changesBetween, changesFrom } from "../src/records/merge.ts";
 
 const HEADER = "Word,Status,Added,Status changed\r\n";
 

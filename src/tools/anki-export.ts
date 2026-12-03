@@ -30,10 +30,10 @@
 // Like csv.ts, this file knows nothing about Obsidian (tests/anki-export.test.ts).
 // anki-export-file.ts writes the text to the file.
 
-import { formatCsv } from "./csv.ts";
-import { phoneticShown } from "./dictionary.ts";
-import { textName } from "./sentence-list.ts";
-import { STATUS_IN_FILE, type VocabularyEntry } from "./vocabulary.ts";
+import { formatCsv } from "../csv.ts";
+import { phoneticShown } from "../words/dictionary.ts";
+import { textName } from "../words/sentence-list.ts";
+import { STATUS_IN_FILE, type VocabularyEntry } from "../words/vocabulary.ts";
 
 // The deck (牌组) Anki's import dialog picks first (your choice in build step 17). You can pick
 // another one there. If it doesn't exist yet, Anki makes it. Updated notes stay in their own deck.

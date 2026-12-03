@@ -1,15 +1,15 @@
 // Every button and message text lives here, in one place,
 // so a later stage can translate them (spec §1, §17).
 // "export" (导出) lets the other files use this list.
-import type { Status } from "./statuses";
-import type { ReadProblem } from "./vocabulary";
-import type { NewShare } from "./count-bar";
-import type { ExamTag } from "./dictionary";
-import type { FormKind } from "./word-forms";
-import type { LogProblem } from "./reading-log";
-import type { AskProblem } from "./ask-ai";
-import type { BookProblem } from "./foliate";
-import type { ShownPages } from "./comic-pages";
+import type { Status } from "./words/statuses";
+import type { ReadProblem } from "./words/vocabulary";
+import type { NewShare } from "./views/count-bar";
+import type { ExamTag } from "./words/dictionary";
+import type { FormKind } from "./words/word-forms";
+import type { LogProblem } from "./records/reading-log";
+import type { AskProblem } from "./tools/ask-ai";
+import type { BookProblem } from "./books/foliate";
+import type { ShownPages } from "./books/comic-pages";
 
 export const TEXTS = {
 	ribbonTooltip: "Ob Reader",
