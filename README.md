@@ -6,18 +6,22 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 > open a Text → each Word is colored by its Status → click a Word to look it up → save it to your Vocabulary.
 
+Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From a `.txt` book, **🎓** opens it in the Reader.
+
+> **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
+
 Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses none of their code.
 
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.
 - **It needs Obsidian 1.14.4 or newer.**
-- **It never changes your Texts.** The colors are only painted on the screen.
+- **It never changes your Texts or books.** The colors are only painted on the screen.
 - **It works offline**, except the optional ✨ Ask AI button (see [Network use](#network-use)).
 
 ---
 
 ## ⚠️ Important: the `_Ob Reader` folder is where your words live
 
-> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, backups and Reading log are inside.**
+> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups and Reading log are inside.**
 
 - You **may** open the folder in Windows Explorer and open its files in Excel, to look at your words (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)).
 - **Don't delete, move or rename** the folder or the files in it. Ob Reader always looks for them in exactly this place.
@@ -65,6 +69,8 @@ To update by hand, download the new `manifest.json`, `main.js` and `styles.css` 
 
 Your words are saved by themselves; there's no Save button.
 
+**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time.
+
 ---
 
 ## Settings
@@ -76,6 +82,8 @@ Settings → **Ob Reader**:
 | **Page size** | Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). |
 | **Message time** | How long Ob Reader's messages stay (5 seconds by default). Messages with **Undo** can be undone for this long. |
 | **Exam labels** | Show grey labels such as CET4 or IELTS on the Word card. |
+| **Books** | How every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages. The same as a book's [Aa panel](#the-aa-panel-how-books-look). |
+| **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
 | **✨ Ask AI** | Optional: see below. |
 | **Export for Anki** | Writes your Learning Words into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
 
@@ -101,6 +109,10 @@ Your API key is kept in **Obsidian's secret storage**, on this computer only, ou
 
 The Dictionary (ECDICT) is built in and works offline.
 
+**Plain view never goes online.** A book's pages may show only pictures, fonts and styles from inside the book itself. A web link in a book (`http:`, `https:` or `mailto:`) opens in your web browser only when you click it; other kinds of links in a book do nothing.
+
+**Scripts in a book never run.** An EPUB can carry small programs (scripts). Inside Obsidian such a script could reach your files, so Plain view always removes them before a page shows.
+
 ---
 
 ## How reading works
@@ -109,11 +121,11 @@ The Dictionary (ECDICT) is built in and works offline.
 
 1. **Right-click** the file in the file list → **🎓 Open in Ob Reader**.
 2. In a normal note, click the **🎓** icon at the top right. In the Reader, **✕** goes back to the normal note.
-3. **Click a `.txt` file.** `.txt` files always open in the Reader.
+3. **A `.txt` file** opens in Plain view when you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [🎓 on a `.txt` book](#-on-a-txt-book)).
 
 ### The Reader belongs to one file
 
-If you leave a Text and later click it in the file list, it opens as a **normal note**. Click 🎓 to read it again, or use Obsidian's **←** button to go back to the Reader.
+If you leave a Text and later click it in the file list, it opens as a **normal note** (a `.txt`: in Plain view). Click 🎓 to read it again, or use Obsidian's **←** button to go back to the Reader.
 
 ### Colors and Statuses
 
@@ -154,28 +166,148 @@ The colored bar above the Text counts **the whole Text**, not only this Page. It
 
 ---
 
+## Reading books in Plain view
+
+**Plain view** is for reading, not for learning words: no colors, no Word card, just the book in Obsidian's light or dark colors. It works for every language.
+
+| File | How it opens in Plain view |
+|---|---|
+| `.epub` | An e-book, with its own pictures, fonts and layout. The text and background always take Obsidian's colors. |
+| `.txt` | As a book: the lines are joined into paragraphs, and the book is cut into chapters at heading lines such as "Chapter 3" or "第三章" (in English, Chinese, German, French, Spanish, Italian, Portuguese, Russian, Japanese and Korean). A `.txt` with no headings is cut into parts of about the same size. |
+| `.cbz` | A comic: the pictures inside the `.cbz` (a zip file), in the order of their names. |
+
+Click the file in the file list to open it. `.md` notes still open as normal notes, and PDF files in Obsidian's own PDF view.
+
+### The first time: the book's language
+
+The first time you open a book, a box asks **"What language is this book?"**. Type its name in your Obsidian language, its own name or its 2-letter code (`德语`, `Deutsch` or `de`), pick it from the list and click **Open book**. For most EPUBs, and comics with a `ComicInfo.xml` (see [Comics](#comics)), the box is already filled in from the book.
+
+If you close the box without an answer, the tab says "Choose this book's language to open it." with a button to ask again.
+
+Ob Reader uses the language for a `.txt`'s chapter headings and old encoding, for 🎓 (the Reader is English only), for counting words, and for the Reading log.
+
+**To change a book's language later: right-click the file in the file list → "Change language…".**
+
+### Moving through a book
+
+- **← and →** under the book turn the page. They're grey at the very start and the very end.
+- **The keys:** ← →, Page Up and Page Down, while the book's tab is in front (click the page first).
+- **The mouse wheel:** one roll turns one page.
+- **The Progress line** between ← and → names the chapter and how far you are: "Chapter III. A Caucus-Race · 31%". **Click or drag its bar** to go to any place in the book.
+- **☰ (Contents)** at the top right lists the book's chapters. Click one to go there.
+- **Links** inside the book jump to their place.
+- **Scrolling:** with **Move: Scroll** (in the Aa panel), you scroll down through each chapter. At a chapter's end, one more roll of the wheel goes on to the next chapter.
+
+### The Aa panel: how books look
+
+Click **Aa** at the top right of a book's tab. A change shows at once, in every open book, and stays for all books.
+
+| Setting | Choices |
+|---|---|
+| **Move** | Turn pages (the default) or Scroll |
+| **Font size** | 60% … 200% of the book's own size (100% by default) |
+| **Line spacing** | 1.0 (tight) … 2.4 (very open), 1.4 by default |
+| **Pages** | One page, or Two pages side by side (the default). Two pages only show when you turn pages and the tab is wider than tall. |
+
+The same four settings are in **Settings → Ob Reader → Books**.
+
+### Comics
+
+- **The cover shows alone**, then two pages side by side: "Pages 2–3 of 12" on the Progress line.
+- ← →, the keys, the wheel and the bar move through a comic as through a book. A comic has no ☰.
+- **Go to page:** click "Page 7 of 30" on the Progress line, type a page number and press **Enter**. Esc, or a click somewhere else, cancels.
+- **A comic's Aa panel** has:
+  - **Pages:** One page or Two pages (the default).
+  - **Fit:** Whole page (the default) or Page width. With Page width, the page fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.
+  - Under **This comic**, **Direction:** Left to right, or Right to left (manga, 漫画). In Right to left, ← goes forward and the bar fills from the right.
+- **Pages and Fit are for every comic**, and also in **Settings → Ob Reader → Comics**. **Direction belongs to this comic only**, so it's only in the comic's Aa panel.
+- **`ComicInfo.xml`:** many `.cbz` files carry this small file inside. If it says `<Manga>YesAndRightToLeft</Manga>`, the comic reads right to left; its `<LanguageISO>` fills in the language box. A direction you choose in the Aa panel always wins.
+
+### A `.txt` that isn't saved as UTF-8
+
+Ob Reader reads a `.txt` as UTF-8 (today's usual way to save text). If that fails, it tries the old encoding (编码) of the book's language, such as GBK for Chinese or Windows-1252 for English. If that fails too, the tab says:
+
+> This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.
+
+So: open the file in Windows **Notepad**, click **File → Save as**, choose **Encoding: UTF-8** at the bottom, and save it over the old file. The book's tab reads it again by itself.
+
+### Where you were (Bookmarks)
+
+Every book reopens where you left it, also after Obsidian restarts. Its **Bookmark** is saved after you move (not when you only resize the window), in `_Ob Reader/Files.json`. If a `.txt` changes while it's open (you edit it in another program), it reloads at about the same place.
+
+### 🎓 on a `.txt` book
+
+A `.txt` in Plain view has **🎓** at the top right (EPUB books and comics don't, for now).
+
+- **An English book:** 🎓 opens it in the Reader, at the Reader's own page. **✕** in the Reader goes back to Plain view, at Plain view's own place. The two places never move each other.
+- **Another language:** a message says the Reader supports only English for now, and you keep reading in Plain view.
+
+### Popout windows
+
+You can drag a book's tab into its own window (a popout window), but **the page you're on loses Ob Reader's look there**: it shows in the book's own colors (often black on white, also in a dark theme), with the book's own font size and line spacing, and it doesn't follow a theme change. Turning to the next chapter, or closing and opening the book again in that window, brings the look back. A book opened in the main window isn't affected.
+
+---
+
 ## The files Ob Reader writes
 
 | File | What's in it |
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading session (see below). |
-| `_Ob Reader/Backups/` | **Daily backups** of both files, such as `English Vocabulary 2026-11-25.csv`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, and a comic's direction if you chose one. |
+| `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
-Ob Reader writes nothing else. Your reading places (which Page you were on) and settings are in the plugin's own `data.json`.
+Ob Reader writes nothing else. Your settings are in the plugin's own `data.json`.
 
-All the `.csv` files open in Excel, and Chinese shows correctly.
+All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
 To find the folder on your computer: in Obsidian, right-click `_Ob Reader` in the file list → **Show in system explorer**.
 
-### Rename and move Texts inside Obsidian
+### Rename and move files inside Obsidian
 
-When you rename or move a Text (or a folder) **inside Obsidian**, the Text next to each Sentence in your Vocabulary follows, and so does the Text column of the Reading log. If you rename it outside Obsidian (in Windows Explorer), they keep the old name.
+When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Reader follows it: its Bookmarks and language in `Files.json`, the Text next to each Sentence in your Vocabulary, and the File column of the Reading log.
 
-### How the Reading log counts minutes
+If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed. The same for a file you delete: put it back from the trash within 30 days, and its Bookmark is back too.
 
-Only time with the Reader in front counts, up to 2 minutes after your last click, scroll or Page turn. 10 minutes without one ends the session; the next click starts a new row.
+### If `Files.json` is broken
+
+If `Files.json` can't be read (for example after a hand edit with a mistake), Ob Reader keeps it as `Files (broken 2026-11-30).json` and loads the newest backup. A message says which day's backup it loaded; Bookmarks saved after that day are lost. (If Obsidian is open, Ob Reader writes the File records it still has in memory into `Files.json` again instead, and nothing is lost.)
+
+### The Reading log
+
+`Reading log.csv` has one row per reading session:
+
+```
+Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
+2026-11-30,20:15,23,Books/Alice.epub,Plain view,English,en,9,2140
+2026-11-30,22:00,15,Comics/Batman 01.cbz,Plain view,English,en,12,
+```
+
+| Column | What's in it |
+|---|---|
+| **Date, Start, Minutes** | When you read, and for how long |
+| **File** | The file's path in your vault |
+| **View** | **Reader** (learning words) or **Plain view** (just reading) |
+| **Language** | The language's own name: English, Deutsch, 中文 … |
+| **Language code** | Its 2-letter code: en, de, zh … |
+| **Pages read, Words read** | What you read in this session (see the next table) |
+
+What "Pages read" and "Words read" count depends on the View and the file:
+
+| View | File | "Pages read" counts | "Words read" counts |
+|---|---|---|---|
+| Reader | `.md`, `.txt` | the Reader's Pages | the Reader's Words |
+| Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
+| Plain view | `.cbz` | the comic's pages you turned forward from | empty |
+
+- **An empty cell means "not counted"**; 0 means "counted, and there was nothing".
+- In Plain view, only what you **moved past** counts, each part once per session: turning back, and chapters you skipped with ☰, the bar or a link, don't count. A book's last page counts as soon as it shows.
+- In Plain view, words are counted by the browser's word cutter for every language, so Chinese and Japanese count words, not characters.
+
+**How the minutes count:** only time with the Reader or Plain view in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row.
+
+**Changed in version 1.1.0:** the column **Text** is now called **File**, and **Language code** is new, right after Language. Your old rows got `en`, and your own columns stay. **If you have your own Excel formula that looks for the column "Text", change it to "File".**
 
 Ob Reader only records this for now. A later version will show reading statistics from it.
 
@@ -186,7 +318,7 @@ First, get it back: a folder deleted in Obsidian or in Windows Explorer goes to 
 - **Obsidian is still open:** your Words are still in Ob Reader's memory, so nothing is lost yet. **Restore the folder before you click anything in the Reader.** (If you click first, Ob Reader makes a new `English Vocabulary.csv` with all your Words, but without the backups and the old Reading log. Restoring then asks whether to replace files: choose **Skip** for `English Vocabulary.csv`, so the newer file stays, and **Replace** for `Reading log.csv`, so its old rows come back.)
 - **Obsidian was closed or restarted:** Ob Reader finds no Vocabulary, so every Word is blue, and the safety stop asks "A lot of words are missing". Choose **Stop saving for now**, then restore the folder. Ob Reader notices it by itself and says "English Vocabulary.csv can be read again". **Don't choose "Use the file as it is (0 words)"** unless you really want to start again with no words.
 
-Your settings and reading places are in `data.json`, not in `_Ob Reader`, so they aren't affected.
+Your settings are in `data.json`, not in `_Ob Reader`, so they aren't affected. Your Bookmarks are in `_Ob Reader/Files.json`: restoring the folder brings them back.
 
 ---
 
@@ -219,6 +351,8 @@ If something goes wrong with your Vocabulary, you can put a backup back. There's
 Clicks that Ob Reader couldn't save are added back. If the backup has a lot fewer Words than your last save, the **safety stop** asks what to do: choose **"Use the file as it is"**.
 
 A backup is your file as it was **before the first save of that day**.
+
+`Reading log.csv` and `Files.json` are put back the same way, from their own backups (such as `Reading log 2026-11-25.csv` and `Files 2026-11-25.json`).
 
 ---
 
@@ -269,6 +403,8 @@ Ob Reader is written in TypeScript (`src/`). The build turns it into `main.js`.
 
 **The files Obsidian needs to run Ob Reader** are the five in [Installation](#installation): `manifest.json`, `main.js`, `styles.css`, `dictionary.tsv` and `ECDICT-LICENSE.txt`. Everything else here is only for building.
 
+**foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 5 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/foliate.ts` (and `src/cbz-loader.ts`, for zip.js) talks to it.
+
 ### Making `dictionary.tsv` again
 
 `dictionary.tsv` (about 25 MB) is made from ECDICT's `ecdict.csv`, which you can download from [ECDICT on GitHub](https://github.com/skywind3000/ECDICT). Git doesn't keep it, because this command makes it again. In the plugin folder, run:
@@ -309,4 +445,63 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+**Plain view** draws books and comics with [foliate-js](https://github.com/johnfactotum/foliate-js), "Copyright (c) 2022 John Factotum", under the **MIT License**. It's built into `main.js`. Its notice (also in [`src/vendor/foliate-js/LICENSE`](src/vendor/foliate-js/LICENSE)):
+
+```
+MIT License
+
+Copyright (c) 2022 John Factotum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+foliate-js reads EPUB and `.cbz` files with **zip.js** by Gildas Lormeau, "Copyright (c) 2023, Gildas Lormeau", under the **BSD 3-Clause License**. It's built into `main.js` too. Its notice (also in [`src/vendor/foliate-js/LICENSE-zip.js.txt`](src/vendor/foliate-js/LICENSE-zip.js.txt)):
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2023, Gildas Lormeau
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
