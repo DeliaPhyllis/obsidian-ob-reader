@@ -1,0 +1,141 @@
+// Automatic tests for shelf-numbers.ts: a Book card's numbers (stage 2b spec §4.1, §11).
+// Adding up the Reading log: Plain view vs Reader rows, renamed paths (also renames still waiting),
+// waiting rows, the session going on, a row deleted by hand. Then the % and how numbers are written.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { addUpReading, cardProgress, dayAgo, logRows } from "../src/records/shelf-numbers.ts";
+import type { LogRow, SessionSnapshot } from "../src/records/reading-session.ts";
+import { TEXTS } from "../src/texts.ts";
+
+const HEADER = "Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read";
+const csv = (...rows: string[]) => [HEADER, ...rows].join("\r\n") + "\r\n";
+
+const LOG = csv(
+	"2026-12-01,20:06,23,Books/Alice.epub,Plain view,English,en,10,2000",
+	"2026-12-02,09:00,7,Books/Alice.epub,Plain view,English,en,3,600",
+	"2026-12-03,21:15,40,Books/Alice.epub,Reader,English,en,5,900", // Learning time: not Reading time
+	"2026-12-02,10:00,12,Comics/Batman.cbz,Plain view,English,en,8,",
+	"2026-11-30,18:00,5,Notes/Town.md,Reader,English,en,2,300",
+);
+
+function waitingRow(row: Partial<LogRow>): LogRow {
+	return { date: "2026-12-04", start: "10:00", minutes: 1, file: "x", view: "Plain view", language: "English", languageCode: "en", pages: 1, words: 1, ...row };
+}
+
+function numbers(text: string | null, waiting: LogRow[] = [], renames: { oldPath: string; newPath: string }[] = [], open: SessionSnapshot[] = []) {
+	return addUpReading(logRows(text, waiting, renames, "dmy"), open);
+}
+
+test("Reading time = Plain view rows only; Last read day = the newest row of either view", () => {
+	const books = numbers(LOG);
+	assert.deepEqual(books.get("Books/Alice.epub"), { minutes: 30, lastDay: "2026-12-03" });
+	assert.deepEqual(books.get("Comics/Batman.cbz"), { minutes: 12, lastDay: "2026-12-02" });
+	// Read only in the Reader: no Reading time, but a Last read day.
+	assert.deepEqual(books.get("Notes/Town.md"), { minutes: null, lastDay: "2026-11-30" });
+	assert.equal(books.get("Never read.epub"), undefined);
+});
+
+test("a row deleted by hand is simply not counted", () => {
+	const without = csv(
+		"2026-12-01,20:06,23,Books/Alice.epub,Plain view,English,en,10,2000",
+		"2026-12-03,21:15,40,Books/Alice.epub,Reader,English,en,5,900",
+	);
+	assert.deepEqual(numbers(without).get("Books/Alice.epub"), { minutes: 23, lastDay: "2026-12-03" });
+});
+
+test("renamed paths: the File column already follows; renames still waiting are applied", () => {
+	// A folder renamed while the log was locked: its rows still say the old path in the file.
+	const books = numbers(LOG, [], [{ oldPath: "Books", newPath: "Library" }]);
+	assert.equal(books.get("Books/Alice.epub"), undefined);
+	assert.deepEqual(books.get("Library/Alice.epub"), { minutes: 30, lastDay: "2026-12-03" });
+	// Two renames one after the other: Alice → Wonderland, then the folder.
+	const twice = numbers(LOG, [], [
+		{ oldPath: "Books/Alice.epub", newPath: "Books/Wonderland.epub" },
+		{ oldPath: "Books", newPath: "Library" },
+	]);
+	assert.deepEqual(twice.get("Library/Wonderland.epub"), { minutes: 30, lastDay: "2026-12-03" });
+});
+
+test("rows waiting in data.json count too (Excel held the file)", () => {
+	const waiting = [waitingRow({ file: "Books/Alice.epub", date: "2026-12-04", minutes: 5 })];
+	assert.deepEqual(numbers(LOG, waiting).get("Books/Alice.epub"), { minutes: 35, lastDay: "2026-12-04" });
+	// No file at all yet: only the waiting rows.
+	assert.deepEqual(numbers(null, waiting).get("Books/Alice.epub"), { minutes: 5, lastDay: "2026-12-04" });
+});
+
+test("a broken log: only the waiting rows (2a's rule 6)", () => {
+	const broken = 'Date,Start,Minutes,File,View\r\n2026-12-01,"20:06'; // a quote never closed
+	const waiting = [waitingRow({ file: "Books/Alice.epub", minutes: 2 })];
+	assert.deepEqual(numbers(broken, waiting).get("Books/Alice.epub"), { minutes: 2, lastDay: "2026-12-04" });
+});
+
+test("a row both in the file and still waiting counts once", () => {
+	const waiting = [waitingRow({ file: "Books/Alice.epub", date: "2026-12-02", start: "09:00", minutes: 7 })];
+	assert.equal(numbers(LOG, waiting).get("Books/Alice.epub")?.minutes, 30);
+});
+
+test("the session going on now counts, as the row it would become", () => {
+	const startMs = new Date(2026, 11, 4, 8, 0).getTime();
+	const session: SessionSnapshot = {
+		file: "Books/Alice.epub",
+		view: "Plain view",
+		language: "English",
+		languageCode: "en",
+		startMs,
+		activeMs: 4 * 60000 + 40000, // 4 min 40 s → 5 (rounded, as its row will be)
+		pages: 2,
+		words: 300,
+	};
+	assert.deepEqual(numbers(LOG, [], [], [session]).get("Books/Alice.epub"), { minutes: 35, lastDay: "2026-12-04" });
+	// Just opened, nothing read yet: not counted (it wouldn't become a row).
+	const nothing = { ...session, activeMs: 0, pages: 0, words: 0 };
+	assert.deepEqual(numbers(LOG, [], [], [nothing]).get("Books/Alice.epub"), { minutes: 30, lastDay: "2026-12-03" });
+	// A Reader session on the same book: a Last read day, no Reading time.
+	const reader = { ...session, view: "Reader" };
+	assert.deepEqual(numbers(LOG, [], [], [reader]).get("Books/Alice.epub"), { minutes: 30, lastDay: "2026-12-04" });
+});
+
+test("dates written by Excel are read; a Minutes cell that isn't a number is 0", () => {
+	const excel = csv("3/12/2026,8:15 PM,abc,Books/Alice.epub,Plain view,English,en,1,1", "4/12/2026,9:00,6,Books/Alice.epub,Plain view,English,en,1,1");
+	assert.deepEqual(numbers(excel).get("Books/Alice.epub"), { minutes: 6, lastDay: "2026-12-04" });
+});
+
+test("Reading progress: Plain view's own rule", () => {
+	assert.equal(cardProgress(undefined), null);
+	assert.equal(cardProgress({ page: 7, image: "p7.png" }), null); // a comic's Bookmark from before 2b
+	assert.deepEqual(cardProgress({ cfi: "x", fraction: 0.556 }), { percent: 55, bar: 0.556 });
+	assert.deepEqual(cardProgress({ cfi: "x", fraction: 0.999 }), { percent: 99, bar: 0.999 }); // 100% only at the end
+	assert.deepEqual(cardProgress({ cfi: "x", fraction: 0.97, atEnd: true }), { percent: 100, bar: 1 });
+	assert.deepEqual(cardProgress({ page: 1, fraction: 0, pages: 30 }), { percent: 0, bar: 0 });
+});
+
+test("Reading time is written < 1 min, 45 min, 3 h, 3 h 20 min", () => {
+	assert.equal(TEXTS.readingTime(0.6), "< 1 min");
+	assert.equal(TEXTS.readingTime(0), "< 1 min");
+	assert.equal(TEXTS.readingTime(45), "45 min");
+	assert.equal(TEXTS.readingTime(60), "1 h");
+	assert.equal(TEXTS.readingTime(180), "3 h");
+	assert.equal(TEXTS.readingTime(200), "3 h 20 min");
+});
+
+test("the Last read day: Today, Yesterday, 3 days ago, 4 Dec, 4 Dec 2025", () => {
+	const today = "2026-12-04";
+	const said = (day: string) => {
+		const ago = dayAgo(day, today);
+		return ago === null ? null : TEXTS.lastRead(ago);
+	};
+	assert.equal(said("2026-12-04"), "Today");
+	assert.equal(said("2026-12-05"), "Today"); // a clock that was wrong
+	assert.equal(said("2026-12-03"), "Yesterday");
+	assert.equal(said("2026-12-01"), "3 days ago");
+	assert.equal(said("2026-11-28"), "6 days ago");
+	assert.equal(said("2026-11-27"), "27 Nov");
+	assert.equal(said("2026-01-04"), "4 Jan");
+	assert.equal(said("2025-12-04"), "4 Dec 2025");
+	assert.equal(said("not a day"), null);
+	// Across a month and a year end.
+	assert.deepEqual(dayAgo("2025-12-31", "2026-01-01"), { kind: "yesterday" });
+	// Across the summer-time change (Europe, 29 March 2026): still whole days.
+	assert.deepEqual(dayAgo("2026-03-28", "2026-03-30"), { kind: "days", days: 2 });
+});

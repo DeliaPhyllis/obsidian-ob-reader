@@ -10,10 +10,13 @@ import type { LogProblem } from "./records/reading-log";
 import type { AskProblem } from "./tools/ask-ai";
 import type { BookProblem } from "./books/foliate";
 import type { ShownPages } from "./books/comic-pages";
+import type { DayAgo } from "./records/shelf-numbers";
+import type { ReadingState } from "./records/shelf";
+
+// Short month names, for the Shelf's days ("4 Dec").
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const TEXTS = {
-	ribbonTooltip: "Ob Reader",
-	helloMessage: "Hello from Ob Reader!",
 	loadedLog: "Ob Reader loaded",
 
 	// Step 2: opening a Text
@@ -440,4 +443,46 @@ export const TEXTS = {
 	// Stage 2b, step 1: the upgrade, once (spec §13).
 	shelfUpgraded: (count: number) =>
 		count === 1 ? "1 book you'd started is now on the Shelf." : `${count} books you'd started are now on the Shelf.`,
+
+	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
+	shelfTab: "Shelf",
+	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
+	shelfEmpty: "Your Shelf is empty",
+	shelfEmptyTip: "Tip: Import adds EPUB, CBZ and .txt books from your vault or your computer.",
+	importBooks: "Import books",
+	shelfCount: (count: number) => (count === 1 ? "1 book" : `${count} books`),
+	// The type label in a cover's top-left corner.
+	bookType: (extension: string) => (extension === "txt" ? "TXT" : extension.toUpperCase()),
+	// Reading time (spec §4.1): "< 1 min", "45 min", "3 h", "3 h 20 min".
+	readingTime: (minutes: number) => {
+		const whole = Math.floor(minutes);
+		if (whole < 1) return "< 1 min";
+		const hours = Math.floor(whole / 60);
+		const rest = whole % 60;
+		if (hours === 0) return `${rest} min`;
+		return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+	},
+	// The Last read day (spec §4.1): "Today", "Yesterday", "3 days ago", "4 Dec", "4 Dec 2025".
+	lastRead: (ago: DayAgo) => {
+		if (ago.kind === "today") return "Today";
+		if (ago.kind === "yesterday") return "Yesterday";
+		if (ago.kind === "days") return `${ago.days} days ago`;
+		const day = `${ago.day} ${MONTHS[ago.month] ?? ""}`;
+		return ago.year === null ? day : `${day} ${ago.year}`;
+	},
+	// A day with its year, "4 Dec 2026" (the Date added on hover). "day": "2026-12-04".
+	fullDay: (day: string) => {
+		const [year, month, date] = day.split("-").map(Number);
+		return `${date ?? ""} ${MONTHS[(month ?? 1) - 1] ?? ""} ${year ?? ""}`;
+	},
+	readingStates: {
+		"not-started": "Not started",
+		reading: "Reading",
+		finished: "Finished",
+		abandoned: "Abandoned",
+	} satisfies Record<ReadingState, string>,
+	// Hover on a card: "Pride and Prejudice.epub · Added 4 Dec 2026 · Reading".
+	cardHover: (fileName: string, added: string | null, state: string) =>
+		[fileName, added === null ? null : `Added ${added}`, state].filter((part) => part !== null).join(" · "),
+	joined: (parts: string[]) => parts.join(" · "),
 };

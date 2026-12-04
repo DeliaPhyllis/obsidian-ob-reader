@@ -27,6 +27,7 @@ import * as path from "path";
 import { VOCABULARY_FOLDER } from "../words/vocabulary-file";
 import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, FILES_BACKUP, backupDate, backupName, backupsToDelete, needsBackup } from "./backups";
 import {
+	type FileRecord,
 	type FileRecords,
 	type PlaceToTry,
 	type PlainViewBookmark,
@@ -241,6 +242,11 @@ export class FileRecordsFile {
 		return isShelfBook(this.records[path]);
 	}
 
+	// Every Shelf book's path and File record, for the Shelf page (read only: don't change them).
+	shelfBooks(): [string, Readonly<FileRecord>][] {
+		return Object.entries(this.records).filter(([, record]) => isShelfBook(record));
+	}
+
 	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, and
 	// Files.json is saved at once. "firstTimes": each file's first Plain view row in the Reading log.
 	// Returns how many joined, or null when Files.json couldn't be read (then the records in memory
@@ -273,6 +279,7 @@ export class FileRecordsFile {
 	// --- Saving ---
 
 	private saveSoon(): void {
+		this.plugin.shelfChanged(); // stage 2b: a record changed, so the Shelf page is drawn again
 		if (this.saveTimer !== null) return; // a save is already waiting: it takes this change too
 		this.saveTimer = window.setTimeout(() => {
 			this.saveTimer = null;
@@ -388,6 +395,7 @@ export class FileRecordsFile {
 		this.saved = copyRecords(records);
 		this.known = stat;
 		this.canReadAgain();
+		this.plugin.shelfChanged(); // a hand edit may have changed Shelf books
 	}
 
 	private cantRead(error: unknown): void {

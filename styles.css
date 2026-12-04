@@ -745,3 +745,156 @@
 	text-align: center;
 	font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Stage 2b: the Shelf page (spec §2–§5) ----------
+   Only Obsidian's colour variables (plus the cover's own dark colours), so light and dark both work. */
+
+.ob-reader-shelf {
+	padding: 10px 16px 40px;
+}
+
+/* "23 books" */
+.ob-reader-shelf-count {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	margin: 2px 0 8px;
+}
+
+/* The grid: cards about 150 px wide, as many in a row as the tab is wide. */
+.ob-reader-shelf-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 18px 14px;
+}
+
+.ob-reader-shelf-card {
+	cursor: pointer;
+	min-width: 0;
+}
+
+/* The cover: 2 wide to 3 tall. The Title card fills it (a real cover lies on top from step 3). */
+.ob-reader-shelf-cover {
+	position: relative;
+	aspect-ratio: 2 / 3;
+	border-radius: 4px;
+	overflow: hidden;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+	background: var(--background-secondary);
+}
+
+.ob-reader-shelf-card:hover .ob-reader-shelf-cover {
+	box-shadow: 0 0 0 2px var(--interactive-accent), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* The Title card (spec §5.2): the whole title in a medium serif size, from the top, up to 6 lines. */
+.ob-reader-shelf-title-card {
+	position: absolute;
+	inset: 0;
+	padding: 24% 12% 12%;
+	color: rgba(255, 255, 255, 0.9);
+	border-left: 3px solid rgba(255, 255, 255, 0.15);
+	background: linear-gradient(150deg, var(--ob-reader-title-card-from), var(--ob-reader-title-card-to));
+}
+
+.ob-reader-shelf-title-card-text {
+	font-family: Georgia, "Songti SC", "SimSun", serif;
+	font-size: 18px;
+	line-height: 1.3;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-line-clamp: 6;
+	-webkit-box-orient: vertical;
+	word-break: break-word;
+}
+
+/* EPUB / CBZ / TXT, in the top-left corner */
+.ob-reader-shelf-type {
+	position: absolute;
+	left: 4px;
+	top: 4px;
+	font-size: 9px;
+	font-weight: 600;
+	padding: 1px 4px;
+	border-radius: 3px;
+	background: rgba(0, 0, 0, 0.55);
+	color: #fff;
+	letter-spacing: 0.04em;
+}
+
+/* The dark strip over the cover's lower edge: "55% · 3 h 20 min" and the bar. */
+.ob-reader-shelf-strip {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 16px 6px 6px;
+	background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+	color: #fff;
+}
+
+.ob-reader-shelf-strip-text {
+	font-size: 11px;
+	text-shadow: 0 1px 2px #000;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ob-reader-shelf-bar {
+	margin-top: 3px;
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.3);
+	overflow: hidden;
+}
+
+.ob-reader-shelf-bar-fill {
+	height: 100%;
+	width: var(--ob-reader-shelf-fill);
+	background: var(--interactive-accent);
+}
+
+/* The title (2 lines at most) and the Last read day under the cover */
+.ob-reader-shelf-title {
+	margin-top: 6px;
+	font-size: var(--font-ui-small);
+	line-height: 1.3;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	word-break: break-word;
+}
+
+.ob-reader-shelf-day {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-top: 2px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The empty Shelf: in the middle of the tab (a little above it, which looks centred to the eye) */
+.ob-reader-shelf-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	gap: 10px;
+	padding: 0 20px 10%;
+	text-align: center;
+	color: var(--text-muted);
+}
+
+.ob-reader-shelf-empty-icon svg {
+	width: 48px;
+	height: 48px;
+	color: var(--text-faint);
+}
+
+.ob-reader-shelf-empty-title {
+	font-size: var(--font-ui-large);
+	color: var(--text-normal);
+}

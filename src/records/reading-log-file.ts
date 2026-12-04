@@ -22,7 +22,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "../words/vocabulary-file";
 import { BACKUP_FOLDER_NAME, READING_LOG_BACKUP, backupName, backupsToDelete, needsBackup, BACKUPS_KEPT } from "./backups";
-import { type ReadRow, type Rename, readLogRows, updateLog } from "./reading-log";
+import { type ReadRow, type Rename, updateLog } from "./reading-log";
+import { logRows } from "./shelf-numbers";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session";
 import { renamedPath } from "../words/sentence-list";
 import { todayString } from "../words/vocabulary";
@@ -73,7 +74,9 @@ export class ReadingLogFile {
 	watch(): void {
 		const plugin = this.plugin;
 		const onEvent = (file: TAbstractFile, oldPath?: string) => {
-			if (file.path === READING_LOG_PATH || oldPath === READING_LOG_PATH) this.tryAgain();
+			if (file.path !== READING_LOG_PATH && oldPath !== READING_LOG_PATH) return;
+			this.tryAgain();
+			plugin.shelfChanged(); // stage 2b: you changed the log (a row deleted by hand)
 		};
 		plugin.registerEvent(plugin.app.vault.on("modify", (file) => onEvent(file)));
 		plugin.registerEvent(plugin.app.vault.on("create", (file) => onEvent(file)));
@@ -95,18 +98,16 @@ export class ReadingLogFile {
 	// Every row of the log: the rows in the file, then the rows still waiting in data.json (Excel
 	// held the file, or it was broken). A file that can't be read gives only the waiting rows.
 	// (Read from the disk each time: the log is never kept in memory.)
+	// (The rule is logRows in shelf-numbers.ts, with tests.)
 	rows(): ReadRow[] {
-		const waiting: ReadRow[] = this.data.waiting.map(({ date, start, minutes, file, view }) => ({ date, start, minutes, file, view }));
+		let text: string | null = null;
 		const fullPath = this.fullPath();
-		if (fullPath === null || !fs.existsSync(fullPath)) return waiting;
 		try {
-			const read = readLogRows(fs.readFileSync(fullPath, "utf8"), this.data.renames, computerDateOrder());
-			if ("problem" in read) return waiting;
-			return [...read, ...waiting];
+			if (fullPath !== null && fs.existsSync(fullPath)) text = fs.readFileSync(fullPath, "utf8");
 		} catch (error) {
 			console.error("Ob Reader couldn't read the Reading log", error);
-			return waiting;
 		}
+		return logRows(text, this.data.waiting, this.data.renames, computerDateOrder());
 	}
 
 	// --- What the Readers tell it ---
@@ -119,6 +120,7 @@ export class ReadingLogFile {
 		this.data.open = open;
 		void this.plugin.saveSettings();
 		this.write();
+		this.plugin.shelfChanged(); // stage 2b: the Shelf's Reading time and Last read day
 	}
 
 	// Every 15 seconds or so: keep the sessions going on now in data.json, so a crash doesn't

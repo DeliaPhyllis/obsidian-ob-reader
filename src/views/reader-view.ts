@@ -18,12 +18,10 @@ import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } fro
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { BOOK_FILE_EXTENSIONS, VIEW_TYPE_PLAIN } from "./plain-view";
+import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
-// How long to hold the mouse over a part of the Count bar before its name shows:
-// 300 milliseconds (毫秒) = 0.3 seconds.
-const COUNT_TOOLTIP_DELAY = 300;
 // "No pages" (step 14): after you stop scrolling, wait this long, then look which blocks you
 // scrolled past (looking at every scroll would be slow on a long Text).
 const SCROLL_CHECK_DELAY = 500;
@@ -335,7 +333,7 @@ export class ReaderView extends FileView {
 			// the legend already has the numbers). Obsidian's own tooltips
 			// (提示框) wait about 2 seconds; this one shows after 0.3 seconds (your choice).
 			setTooltip(part, TEXTS.countPart(TEXTS.statusNames[status], barShare(counts[status], total)), {
-				delay: COUNT_TOOLTIP_DELAY,
+				delay: TOOLTIP_DELAY_MS,
 				placement: "top",
 			});
 		}

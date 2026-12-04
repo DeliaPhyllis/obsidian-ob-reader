@@ -31,6 +31,8 @@ import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
 import { bookLanguageLabel } from "./books/foliate";
 import { comicLanguageLabel } from "./books/cbz-loader";
 import { type DecodeResult, decodeText } from "./books/text-decode";
+import { ShelfView, VIEW_TYPE_SHELF } from "./views/shelf-view";
+import { type BookReading, addUpReading } from "./records/shelf-numbers";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -109,10 +111,11 @@ export default class ObReaderPlugin extends Plugin {
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
 		this.dictionaryReady = this.loadDictionary();
 
-		// The "hello" icon from step 1, in the left ribbon (功能区).
-		this.addRibbonIcon(ICONS.reader, TEXTS.ribbonTooltip, () => {
-			new Notice(TEXTS.helloMessage);
-		});
+		// Stage 2b: the Shelf page (spec §2). A 📚 icon in the left ribbon (功能区) and a command
+		// (Ctrl+P) open it, in its own tab. (v1's 🎓 "hello" icon is gone.)
+		this.registerView(VIEW_TYPE_SHELF, (leaf) => new ShelfView(leaf, this));
+		this.addRibbonIcon(ICONS.shelf, TEXTS.openShelf, () => void this.openShelf());
+		this.addCommand({ id: "open-shelf", name: TEXTS.openShelf, callback: () => void this.openShelf() });
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
@@ -297,6 +300,28 @@ export default class ObReaderPlugin extends Plugin {
 		await this.saveSettings();
 		// It stays until you click it: it comes only once, while Obsidian is still starting.
 		if (joined > 0) new Notice(TEXTS.shelfUpgraded(joined), 0);
+	}
+
+	// Open the Shelf page (spec §2). A Shelf tab that's already open is shown: never a second one.
+	async openShelf(): Promise<void> {
+		const workspace = this.app.workspace;
+		const leaf = workspace.getLeavesOfType(VIEW_TYPE_SHELF)[0] ?? workspace.getLeaf("tab");
+		if (!(leaf.view instanceof ShelfView)) await leaf.setViewState({ type: VIEW_TYPE_SHELF, active: true });
+		await workspace.revealLeaf(leaf);
+	}
+
+	// Each book's Reading time and Last read day, added up from the Reading log now: the rows in the
+	// file, the rows waiting in data.json, and the sessions going on now (spec §11.2).
+	shelfReading(): Map<string, BookReading> {
+		return addUpReading(this.readingLogFile.rows(), this.openSessions());
+	}
+
+	// Something the Shelf shows changed (a File record, a Reading log row): every Shelf tab is
+	// drawn again, at most about once a second (shelf-view.ts).
+	shelfChanged(): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_SHELF).forEach((leaf) => {
+			if (leaf.view instanceof ShelfView) leaf.view.drawSoon();
+		});
 	}
 
 	// --- The Dictionary (step 9) ---

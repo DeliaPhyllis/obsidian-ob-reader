@@ -3,11 +3,12 @@
 // Obsidian's own reading/editing switch uses "book-open" and "pencil",
 // so Ob Reader uses different icons to avoid mixing them up.
 export const ICONS = {
-	reader: "graduation-cap", // 🎓 Ob Reader: the note button, the tab, the right-click item, the ribbon
+	reader: "graduation-cap", // 🎓 Ob Reader: the note button, the tab, the right-click item
 	backToNote: "x", // ✕ in the Reader: back to the normal note
 	wordCard: "book-a", // the Word card's tab in the right sidebar (a book with an "A")
 	plainView: "book", // Plain view's tab (stage 2a): a closed book, not Obsidian's "book-open"
 	language: "languages", // the right-click item "Change language…" (stage 2a, spec §9.4)
 	contents: "menu", // ☰ in Plain view's tab header: the contents panel (spec §5)
 	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
+	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
 };

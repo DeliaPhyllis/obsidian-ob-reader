@@ -1,0 +1,108 @@
+// A Book card's numbers (stage 2b, spec §4.1, §11): the rules, with no Obsidian, so the tests can
+// check them (tests/shelf-numbers.test.ts).
+//
+// - Reading progress: from Plain view's Bookmark only, by Plain view's own rule (progressPercent),
+//   so the card always says what the Progress line says.
+// - Reading time and the Last read day: added up from the Reading log each time the Shelf is drawn,
+//   never kept as running totals. The log is the one place the truth lives, so a row you deleted
+//   by hand is simply not counted any more.
+//   - Reading time = the Minutes of the book's "Plain view" rows (Reader rows are Learning time).
+//   - Last read day = the newest Date of the book's rows from either view.
+//   - Rows not in the file yet count too: rows waiting in data.json, and the sessions going on now.
+
+import { type ReadRow, type Rename, VIEWS, readLogRows } from "./reading-log.ts";
+import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session.ts";
+import type { PlainViewBookmark } from "./file-records";
+import { barFraction, progressPercent } from "../books/plain-moving.ts";
+import type { DateOrder } from "../dates";
+
+// What the Reading log says about one book.
+export interface BookReading {
+	minutes: number | null; // Reading time (Plain view rows). null: no Plain view row at all
+	lastDay: string | null; // Last read day, "2026-12-04" (rows from either view). null: never read
+}
+
+// --- Adding up the Reading log (spec §11.2) ---
+
+// Every row of the log: the rows in the file (renames still waiting applied), then the rows waiting
+// in data.json. "text": the file (null = no file). A broken file gives only the waiting rows
+// (2a's rule 6: it can't be read). Waiting rows already have their new paths (renameFile).
+export function logRows(text: string | null, waiting: LogRow[], renames: Rename[], computerOrder: DateOrder): ReadRow[] {
+	const fromWaiting = waiting.map(({ date, start, minutes, file, view }) => ({ date, start, minutes, file, view }));
+	if (text === null) return fromWaiting;
+	const read = readLogRows(text, renames, computerOrder);
+	if ("problem" in read) return fromWaiting;
+	return [...read, ...fromWaiting];
+}
+
+// Each book's numbers, by its path. "rows": logRows(); "open": the sessions going on now (their
+// last snapshot), counted as the row they would become. A session that is in the file already (the
+// same Date, Start, File and View, after Obsidian quit) is counted once.
+export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<string, BookReading> {
+	const all: ReadRow[] = [...rows];
+	for (const snapshot of open) {
+		const row = rowFrom(snapshot);
+		if (worthKeeping(row)) all.push(row);
+	}
+	const seen = new Set<string>();
+	const books = new Map<string, BookReading>();
+	for (const row of all) {
+		const key = JSON.stringify([row.date, row.start, row.file, row.view]);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const book = books.get(row.file) ?? { minutes: null, lastDay: null };
+		if (row.view === VIEWS.plainView) book.minutes = (book.minutes ?? 0) + Math.max(0, row.minutes);
+		if (isDay(row.date) && (book.lastDay === null || row.date > book.lastDay)) book.lastDay = row.date;
+		books.set(row.file, book);
+	}
+	return books;
+}
+
+// --- Reading progress (spec §11.1) ---
+
+// The card's % and the bar's length (0–1), from Plain view's Bookmark. null: no Reading progress
+// (no Bookmark, or a comic's Bookmark from before 2b, with no fraction yet).
+export function cardProgress(bookmark: PlainViewBookmark | undefined): { percent: number; bar: number } | null {
+	if (bookmark?.fraction === undefined) return null;
+	const atEnd = bookmark.atEnd === true;
+	return { percent: progressPercent(bookmark.fraction, atEnd), bar: barFraction(bookmark.fraction, atEnd) };
+}
+
+// --- How the numbers are written (spec §4.1) ---
+// Reading time is written by TEXTS.readingTime; the Last read day by TEXTS.lastRead, from dayAgo.
+
+// How long ago a day was, by the computer's own calendar (the same day the log's Date column uses).
+export type DayAgo =
+	| { kind: "today" }
+	| { kind: "yesterday" }
+	| { kind: "days"; days: number } // 2–6 days ago
+	| { kind: "date"; day: number; month: number; year: number | null }; // month 0–11; year only if not this year
+
+// "day" and "today": "2026-12-04". A day after today (a computer clock that was wrong) counts as today.
+export function dayAgo(day: string, today: string): DayAgo | null {
+	if (!isDay(day) || !isDay(today)) return null;
+	const days = Math.round((utcOf(today) - utcOf(day)) / 86400000);
+	if (days <= 0) return { kind: "today" };
+	if (days === 1) return { kind: "yesterday" };
+	if (days <= 6) return { kind: "days", days };
+	const [year, month, date] = parts(day);
+	return { kind: "date", day: date, month: month - 1, year: year === parts(today)[0] ? null : year };
+}
+
+// --- Helpers ---
+
+function isDay(value: string): boolean {
+	return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function parts(day: string): [number, number, number] {
+	const [year, month, date] = day.split("-").map(Number);
+	return [year ?? 0, month ?? 1, date ?? 1];
+}
+
+// Midnight of that day, in milliseconds, with no time zone (so a summer-time change can't make a
+// day 23 hours long).
+function utcOf(day: string): number {
+	const [year, month, date] = parts(day);
+	return Date.UTC(year, month - 1, date);
+}
