@@ -17,19 +17,19 @@
 // sections (分组): Obsidian draws a line between two sections. The section names are ones Obsidian's
 // own file menu uses, so they come in this order: "open", then "action", then "danger" last.
 //
-// The READING STATE lines show the ✓ on the current state; choosing one does something from
-// build step 7.
+// The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
+// the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
 
 import { type App, Menu, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import type { ShelfBook } from "./book-card";
-import { readingState, stateFromBookmarks } from "../records/shelf";
+import { readingState, shelfTime, stateFromBookmarks } from "../records/shelf";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "../modals/remove-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
-export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent): void {
+export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent, redraw: () => void): void {
 	const { app } = plugin;
 	const { file } = book;
 	const menu = new Menu();
@@ -70,7 +70,11 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 			item
 				.setSection("action")
 				.setTitle(TEXTS.readingStates[state])
-				.setChecked(state === current),
+				.setChecked(state === current)
+				.onClick(() => {
+					plugin.fileRecords.setReadingState(file.path, state, shelfTime(new Date()));
+					redraw();
+				}),
 		);
 	}
 

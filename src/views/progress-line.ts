@@ -7,6 +7,9 @@
 // same. In a comic that reads right to left, ← is the next page and the bar fills from the right.
 // Step 10 (spec §8.5): a click on a comic's "Page 7 of 30" turns it into a box, "Page [ 7 ] of 30":
 // type a page number and press Enter to go there.
+// Stage 2b step 7 (spec §10.3): at the very end of a Shelf book (100%, or a comic's last page), a
+// small "✓ Mark as finished" button right after the words. A Finished book shows
+// "· ✓ Finished 4 Dec 2026" after the words on every page (the human's choice in build step 7).
 
 import type { BookPlace } from "../books/foliate";
 import { barFraction, chapterName, clampFraction, progressPercent } from "../books/plain-moving";
@@ -19,6 +22,10 @@ export interface ProgressActions {
 	next(): void;
 	jump(fraction: number): void;
 	goToPage(page: number): void; // a comic: "go to page", counted from 0
+	// The book's Shelf state, asked each time the line is drawn: null = not on the
+	// Shelf (no button); else its Finished time ("2026-12-20T21:05"), or null when not Finished.
+	shelf(): { finished: string | null } | null;
+	markFinished(): void;
 }
 
 export class ProgressLine {
@@ -68,6 +75,11 @@ export class ProgressLine {
 		this.draw();
 	}
 
+	// Something else changed (the book was set Finished on the Shelf, or taken off it): draw again.
+	refresh(): void {
+		this.draw();
+	}
+
 	private draw(): void {
 		const place = this.place;
 		const rightToLeft = this.rightToLeft();
@@ -89,22 +101,41 @@ export class ProgressLine {
 		if (this.pageBox) return;
 		if (this.dragFraction !== null) {
 			// While you drag, the % (a comic: the page) follows the mouse; the chapter isn't known yet.
-			this.wordsEl.setText(this.dragWords(this.dragFraction));
+			this.writeWords(this.dragWords(this.dragFraction), null);
 			this.setBar(this.dragFraction);
 			return;
 		}
 		if (place === null) {
-			this.wordsEl.setText("");
+			this.writeWords("", null);
 			this.setBar(0);
 			return;
 		}
-		if (place.comic) {
-			this.wordsEl.setText(TEXTS.comicProgress(place.comic.shown, place.comic.total));
-			this.setBar(place.fraction);
-			return;
-		}
-		this.wordsEl.setText(TEXTS.progressLine(chapterName(place.chapter), progressPercent(place.fraction, place.atEnd)));
-		this.setBar(barFraction(place.fraction, place.atEnd));
+		const words = place.comic
+			? TEXTS.comicProgress(place.comic.shown, place.comic.total)
+			: TEXTS.progressLine(chapterName(place.chapter), progressPercent(place.fraction, place.atEnd));
+		this.writeWords(words, this.actions.shelf(), place.atEnd);
+		this.setBar(place.comic ? place.fraction : barFraction(place.fraction, place.atEnd));
+	}
+
+	// The middle words (spec §10.3). A Finished Shelf book: "· ✓ Finished 4 Dec 2026" after them, on
+	// every page. A Shelf book not Finished, at the very end ("atEnd"): the "✓ Mark as finished"
+	// button. "shelf" null: neither (not a Shelf book, or while you drag on the bar).
+	private writeWords(words: string, shelf: { finished: string | null } | null, atEnd = false): void {
+		this.wordsEl.empty();
+		const finished = shelf?.finished ?? null;
+		const button = atEnd && shelf !== null && finished === null;
+		// With a button, the words and the button sit side by side; a long chapter name ends in "…"
+		// but the button always shows.
+		this.wordsEl.toggleClass("has-button", button);
+		const text = finished === null ? words : TEXTS.joined([words, TEXTS.finishedOn(TEXTS.fullDay(finished.slice(0, 10)))]);
+		this.wordsEl.createSpan({ cls: "ob-reader-plain-progress-text", text });
+		if (!button) return;
+		const markButton = this.wordsEl.createEl("button", { cls: "ob-reader-mark-finished", text: TEXTS.markAsFinished });
+		markButton.addEventListener("click", (event) => {
+			event.stopPropagation(); // not a click on a comic's words ("go to page")
+			this.actions.markFinished();
+			this.draw();
+		});
 	}
 
 	// Does the book on screen read right to left (a manga, spec §8.3)?
@@ -130,6 +161,7 @@ export class ProgressLine {
 		if (!comic || this.pageBox) return;
 		const total = comic.total;
 		this.wordsEl.empty();
+		this.wordsEl.removeClass("has-button");
 		this.wordsEl.addClass("is-editing");
 		this.wordsEl.removeAttribute("aria-label"); // no hover hint over the box
 		this.wordsEl.appendText(`${TEXTS.pageBoxBefore} `);
@@ -154,7 +186,7 @@ export class ProgressLine {
 				if (page === null) return; // an empty box: nothing happens, the box stays open
 				this.closePageBox();
 				// Show the new page at once; the comic's own place follows when it gets there.
-				this.wordsEl.setText(TEXTS.comicProgress({ first: page, last: page }, total));
+				this.writeWords(TEXTS.comicProgress({ first: page, last: page }, total), null);
 				this.actions.goToPage(page);
 			} else if (event.key === "Escape") {
 				event.preventDefault();
@@ -208,7 +240,7 @@ export class ProgressLine {
 			const fraction = fractionAt(event);
 			this.dragFraction = null;
 			// Show the new place at once; the book's own place follows when it gets there.
-			this.wordsEl.setText(this.dragWords(fraction));
+			this.writeWords(this.dragWords(fraction), null);
 			this.setBar(fraction);
 			this.actions.jump(fraction);
 		});

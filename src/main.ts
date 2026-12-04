@@ -335,6 +335,10 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_SHELF).forEach((leaf) => {
 			if (leaf.view instanceof ShelfView) leaf.view.drawSoon();
 		});
+		// Step 7: Plain view's Progress line shows a Finished day, or the button at the end (spec §10.3).
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView) leaf.view.shelfChanged();
+		});
 	}
 
 	// --- The Dictionary (step 9) ---

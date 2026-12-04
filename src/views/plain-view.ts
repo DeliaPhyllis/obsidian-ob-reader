@@ -43,6 +43,7 @@ import { type LogRow, type SessionSnapshot, ReadingTracker } from "../records/re
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
+import { shelfTime } from "../records/shelf";
 import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -93,6 +94,9 @@ export class PlainView extends FileView {
 	// book showed (a .txt that changes is read again there).
 	private txtStamps: TxtStamps | null = null;
 	private lastPlace: BookPlace | null = null;
+	// The line under the book (null: no book shown). Stage 2b step 7: drawn again when the book's
+	// Reading state changes elsewhere (shelfChanged).
+	private progressLine: ProgressLine | null = null;
 	// Step 12 (spec §12.4): what was on screen before your move, for the Reading log's counting.
 	private readingShown: Shown | null = null;
 	// Step 12: this tab's reading session (reading-session.ts). null = no book shown yet.
@@ -283,7 +287,11 @@ export class PlainView extends FileView {
 			next: () => this.move("next"),
 			jump: (fraction) => this.jump(fraction),
 			goToPage: (page) => this.goToPage(page),
+			// "✓ Mark as finished" at the very end of a Shelf book (stage 2b, spec §10.3).
+			shelf: () => (this.isShelfBook() ? { finished: this.plugin.fileRecords.finishedOn(file.path) } : null),
+			markFinished: () => this.plugin.fileRecords.setReadingState(file.path, "finished", shelfTime(new Date())),
 		});
+		this.progressLine = line;
 		try {
 			const options: BookOptions = {
 				css: this.css(),
@@ -506,6 +514,17 @@ export class PlainView extends FileView {
 		return this.file ? this.plugin.fileRecords.directionOf(this.file.path) === "rtl" : false;
 	}
 
+	// Stage 2b: a File record changed (main.ts shelfChanged): the book may have been set Finished on
+	// the Shelf, or taken off it, so the Progress line is drawn again (spec §10.3).
+	shelfChanged(): void {
+		this.progressLine?.refresh();
+	}
+
+	// Is the book in this tab on the Shelf? (It may have been renamed: the file's path now.)
+	private isShelfBook(): boolean {
+		return this.file !== null && this.plugin.fileRecords.isShelfBook(this.file.path);
+	}
+
 	// A comic's direction was saved (main.ts): this tab opens it again if it shows that comic.
 	directionSaved(path: string): void {
 		if (this.file?.path === path && this.book?.isComic) this.openComicAgain();
@@ -557,6 +576,7 @@ export class PlainView extends FileView {
 		this.txtStamps = null;
 		this.lastPlace = null;
 		this.readingShown = null;
+		this.progressLine = null;
 	}
 
 	// ← → (the buttons and the keys), and the wheel: one page, one screen, or one section on.

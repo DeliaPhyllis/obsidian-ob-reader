@@ -281,7 +281,7 @@ export class ShelfView extends ItemView {
 			// Right-click: the card's menu (spec §8).
 			card.addEventListener("contextmenu", (event) => {
 				event.preventDefault();
-				showCardMenu(this.plugin, book, event);
+				showCardMenu(this.plugin, book, event, () => this.drawIn(0));
 			});
 		}
 		el.scrollTop = scrollTop;

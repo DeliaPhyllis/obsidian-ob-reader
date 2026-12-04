@@ -1,7 +1,8 @@
 // A Book card on the Shelf page (stage 2b, spec §4, §5.2):
 //
 //   ┌────────┐
-//   │EPUB    │ ← type label
+//   │EPUB  ▼ │ ← type label; the green ribbon flag of a Finished book (an Abandoned one: a pale
+//   │        │   cover and an "Abandoned" tag in the top-right corner)
 //   │ cover  │ ← the Cover on top of the Title card (step 3); the Title card shows
 //   │        │   until the cover comes, and when there's none
 //   │55% · 3 h 20 min│ ← the dark strip: Reading progress · Reading time
@@ -13,13 +14,14 @@
 //
 // The card only draws; the Shelf page (shelf-view.ts) says what to do when you click it.
 
-import { setTooltip } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
 import type { ListBook } from "../records/shelf-list";
 import { cardProgress, dayAgo } from "../records/shelf-numbers";
 import { readingState } from "../records/shelf";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
+import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
 // What one card shows. From ListBook (the list rules in shelf-list.ts use these): path, record,
@@ -67,6 +69,16 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 
 	cover.createDiv({ cls: "ob-reader-shelf-type", text: TEXTS.bookType(book.file.extension) });
 
+	// The Reading state's look (spec §4): Finished = a green ribbon flag (书签角标) with a white ✓,
+	// hanging from the cover's top edge; Abandoned = a pale cover with a small "Abandoned" tag.
+	// Not started and Reading have no mark.
+	const state = readingState(book.record);
+	if (state === "finished") setIcon(cover.createDiv({ cls: "ob-reader-shelf-finished" }), ICONS.finished);
+	if (state === "abandoned") {
+		card.addClass("is-abandoned");
+		cover.createDiv({ cls: "ob-reader-shelf-abandoned", text: TEXTS.readingStates.abandoned });
+	}
+
 	// The dark strip: "55% · 3 h 20 min" and the bar. No Bookmark and no Reading time: no strip.
 	const progress = cardProgress(book.record.plainView);
 	const minutes = book.reading?.minutes ?? null;
@@ -91,8 +103,8 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 	// Hover (悬停): the full file name, the Date added and the Reading state. Above the card (your
 	// choice: you look at the upper part of the screen), after 0.3 seconds like the Count bar.
 	const added = book.record.shelf?.added;
-	const state = TEXTS.readingStates[readingState(book.record)];
-	setTooltip(card, TEXTS.cardHover(book.file.name, added === undefined ? null : TEXTS.fullDay(added.slice(0, 10)), state), {
+	const hoverDay = added === undefined ? null : TEXTS.fullDay(added.slice(0, 10));
+	setTooltip(card, TEXTS.cardHover(book.file.name, hoverDay, TEXTS.readingStates[state]), {
 		placement: "top",
 		delay: TOOLTIP_DELAY_MS,
 	});

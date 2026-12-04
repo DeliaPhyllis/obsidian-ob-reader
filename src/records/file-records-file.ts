@@ -52,7 +52,7 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { addToShelf, isShelfBook, removeFromShelf, upgradeToShelf } from "./shelf";
+import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -266,6 +266,21 @@ export class FileRecordsFile {
 		this.saveSoon();
 		this.flush();
 		return true;
+	}
+
+	// A Shelf book's Finished day ("2026-12-20T21:05"), or null (not Finished, or not on the Shelf).
+	// Plain view's Progress line shows it at the end of the book (spec §10.3).
+	finishedOn(path: string): string | null {
+		const record = this.records[path];
+		return isShelfBook(record) ? (record?.shelf?.finished ?? null) : null;
+	}
+
+	// Choose a Reading state by hand (spec §10.2, §10.3): one hand-set state at a time, the date is
+	// now. Saved at once, like addToShelf.
+	setReadingState(path: string, state: ReadingState, now: string): void {
+		if (!setReadingState(this.records, path, state, now)) return;
+		this.saveSoon();
+		this.flush();
 	}
 
 	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, and

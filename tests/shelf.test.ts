@@ -11,6 +11,7 @@ import {
 	isShelfBook,
 	readingState,
 	removeFromShelf,
+	setReadingState,
 	shelfGroupFrom,
 	shelfTime,
 	stateFromBookmarks,
@@ -79,6 +80,37 @@ test("the state the Bookmarks give, without Finished or Abandoned", () => {
 	assert.equal(stateFromBookmarks({ shelf: { added: "2026-12-04T10:31", finished: "2026-12-20T21:05" } }), "not-started");
 	assert.equal(stateFromBookmarks({ reader: 3, shelf: { abandoned: "2026-12-20T21:05" } }), "reading");
 	assert.equal(stateFromBookmarks({ plainView: { fraction: 0 } }), "reading");
+});
+
+test("choosing a Reading state by hand: one at a time, Bookmarks stay", () => {
+	const records: FileRecords = {
+		"a.epub": { plainView: { fraction: 0.4 }, shelf: { added: "2026-12-04T10:31" } },
+		"paper.epub": { shelf: { added: "2026-12-04T10:31" } },
+		"not-on-shelf.txt": { language: "en" },
+		"deleted.epub": { shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-05" },
+	};
+	assert.equal(setReadingState(records, "a.epub", "finished", "2026-12-20T21:05"), true);
+	assert.deepEqual(records["a.epub"]?.shelf, { added: "2026-12-04T10:31", finished: "2026-12-20T21:05" });
+	// Finished again: the first date stays, nothing changes.
+	assert.equal(setReadingState(records, "a.epub", "finished", "2026-12-21T08:00"), false);
+	assert.equal(records["a.epub"]?.shelf?.finished, "2026-12-20T21:05");
+	// Abandoned takes Finished's place.
+	assert.equal(setReadingState(records, "a.epub", "abandoned", "2026-12-22T08:00"), true);
+	assert.deepEqual(records["a.epub"]?.shelf, { added: "2026-12-04T10:31", abandoned: "2026-12-22T08:00" });
+	assert.equal(readingState(records["a.epub"] ?? {}), "abandoned");
+	// "Reading" (what its Bookmark gives) takes both away; the Bookmark stays.
+	assert.equal(setReadingState(records, "a.epub", "reading", "2026-12-23T08:00"), true);
+	assert.deepEqual(records["a.epub"], { plainView: { fraction: 0.4 }, shelf: { added: "2026-12-04T10:31" } });
+	assert.equal(setReadingState(records, "a.epub", "reading", "2026-12-23T08:00"), false);
+	// A book never opened (read on paper) can be Finished.
+	assert.equal(setReadingState(records, "paper.epub", "finished", "2026-12-20T21:05"), true);
+	assert.equal(readingState(records["paper.epub"] ?? {}), "finished");
+	// Not on the Shelf, deleted, or no record: nothing changes.
+	assert.equal(setReadingState(records, "not-on-shelf.txt", "finished", "2026-12-20T21:05"), false);
+	assert.deepEqual(records["not-on-shelf.txt"], { language: "en" });
+	assert.equal(setReadingState(records, "deleted.epub", "finished", "2026-12-20T21:05"), false);
+	assert.equal(setReadingState(records, "missing.epub", "finished", "2026-12-20T21:05"), false);
+	assert.equal("missing.epub" in records, false);
 });
 
 const row = (file: string, date: string, start: string, view = PLAIN): LoggedRow => ({ file, date, start, view });

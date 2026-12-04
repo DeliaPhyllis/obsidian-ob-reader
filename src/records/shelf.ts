@@ -43,6 +43,29 @@ export function stateFromBookmarks(record: FileRecord): "not-started" | "reading
 	return record.plainView !== undefined || record.reader !== undefined ? "reading" : "not-started";
 }
 
+// Choose a Reading state by hand (the card's menu, spec §10.2; "✓ Mark as finished", §10.3).
+// One hand-set state at a time (spec §10.1): Finished deletes "abandoned", Abandoned deletes
+// "finished", and "Not started"/"Reading" delete both. Bookmarks always stay. "now" is the time to
+// save (shelfTime). A book already in the chosen state keeps its first date. Only Shelf books.
+// Returns true when something changed.
+export function setReadingState(records: FileRecords, path: string, state: ReadingState, now: string): boolean {
+	const record = records[path];
+	const group = record?.shelf;
+	if (group === undefined || !isShelfBook(record)) return false;
+	const before = JSON.stringify(group);
+	if (state === "finished") {
+		group.finished ??= now;
+		delete group.abandoned;
+	} else if (state === "abandoned") {
+		group.abandoned ??= now;
+		delete group.finished;
+	} else {
+		delete group.finished;
+		delete group.abandoned;
+	}
+	return JSON.stringify(group) !== before;
+}
+
 // --- Times in the shelf group ---
 
 // A time as the shelf group saves it: "2026-12-04T10:31" (your computer's own clock).

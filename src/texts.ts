@@ -543,4 +543,9 @@ export const TEXTS = {
 	removeButton: "Remove",
 	removed: (title: string) => `${title} removed from the Shelf`,
 	couldntTrash: (fileName: string, reason: string) => `Ob Reader couldn't move ${fileName} to the trash: ${reason}`,
+
+	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
+	markAsFinished: "✓ Mark as finished",
+	// After the Progress line's words: "Chapter XII · 100% · ✓ Finished 4 Dec 2026". "day": fullDay.
+	finishedOn: (day: string) => `✓ Finished ${day}`,
 };
