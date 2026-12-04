@@ -1,0 +1,49 @@
+// Copying a book in from your computer (stage 2b, spec §7.3, §7.4): which name it gets in
+// _Ob Reader/Books/, with no Obsidian, so the tests can check it (tests/import-names.test.ts).
+//
+// The name-clash rule (重名规则, spec §7.4):
+// - same name and same size = the same book: nothing is copied;
+// - same name, a different size: the copy is called "Emma (2).epub", then "Emma (3).epub"…
+// - capitals don't count: Windows treats "emma.epub" and "Emma.epub" as one file.
+// A rare miss is accepted: two different books with the same name and exactly the same size.
+
+// The book file endings that can be copied in (as Plain view opens them).
+const BOOK_ENDINGS = ["epub", "cbz", "txt"];
+
+// A file picked on your computer → the name its copy gets: the ending in small letters
+// ("Emma.EPUB" → "Emma.epub", so Obsidian opens it in Plain view). Not a book file → null.
+export function bookFileName(picked: string): string | null {
+	const dot = picked.lastIndexOf(".");
+	if (dot <= 0) return null;
+	const ending = picked.slice(dot + 1).toLowerCase();
+	if (!BOOK_ENDINGS.includes(ending)) return null;
+	return `${picked.slice(0, dot)}.${ending}`;
+}
+
+// A file already in _Ob Reader/Books/.
+export interface BooksFolderFile {
+	name: string; // "Emma.epub"
+	size: number; // in bytes
+}
+
+// What to do with one picked file:
+// - "same": that book is already in the folder (its name there, which may be "Emma (2).epub");
+// - "copy": copy it in under this name.
+export type ImportPlan = { kind: "same"; name: string } | { kind: "copy"; name: string };
+
+// "name": the copy's name from bookFileName; "size": the picked file's size.
+// "Emma.epub", then "Emma (2).epub", "Emma (3).epub"… are looked at in turn: one with the same
+// size is the same book; the first name not taken is the copy's name.
+export function importPlan(name: string, size: number, inFolder: BooksFolderFile[]): ImportPlan {
+	const taken = new Map<string, BooksFolderFile>();
+	for (const file of inFolder) taken.set(file.name.toLowerCase(), file);
+	const dot = name.lastIndexOf(".");
+	const base = name.slice(0, dot);
+	const ending = name.slice(dot);
+	for (let number = 1; ; number++) {
+		const candidate = number === 1 ? name : `${base} (${number})${ending}`;
+		const there = taken.get(candidate.toLowerCase());
+		if (there === undefined) return { kind: "copy", name: candidate };
+		if (there.size === size) return { kind: "same", name: there.name };
+	}
+}

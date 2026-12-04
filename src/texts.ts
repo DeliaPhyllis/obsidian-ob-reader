@@ -508,4 +508,23 @@ export const TEXTS = {
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
 	shelfNoMatch: "No books match",
 	clearSearchAndFilters: "Clear search and filters",
+
+	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
+	importSearch: "Search file name or folder…",
+	importNoFiles: "There are no EPUB, CBZ or .txt files in this vault yet.",
+	importNoMatch: "No book files match",
+	onTheShelf: "On the Shelf",
+	tickAllShown: "Tick all shown",
+	fromYourComputer: "From your computer…",
+	importCount: (count: number) => (count === 1 ? "Import 1 book" : `Import ${count} books`),
+	booksAdded: (count: number) => (count === 1 ? "1 book added to the Shelf" : `${count} books added to the Shelf`),
+	booksCopied: (count: number) => (count === 1 ? "1 book copied to the Shelf" : `${count} books copied to the Shelf`),
+	alreadyOnShelf: (fileName: string) => `Already on the Shelf: ${fileName}`,
+	notABookFile: (fileName: string) => `Only EPUB, CBZ and .txt files can be added: ${fileName}`,
+	copyingBigFile: (fileName: string) => `Copying a big file, this may take a moment: ${fileName}`,
+	couldntCopy: (fileName: string, reason: string) => `Ob Reader couldn't copy ${fileName}: ${reason}`,
+	copiedLog: (fileName: string, bytes: number, seconds: number) =>
+		`Ob Reader: copied ${fileName} (${Math.round(bytes / 1024 / 1024)} MB) in ${seconds.toFixed(1)} s`,
+	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
+	addToShelfLine: "Add to the Shelf",
 };

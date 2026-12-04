@@ -753,6 +753,12 @@
 	padding: 0 16px 40px;
 }
 
+/* No room above the top row: Obsidian gives a tab's content some padding on top, and cards
+   scrolling under the top row would show through that gap (the human's change in step 5). */
+.workspace-leaf-content .view-content.ob-reader-shelf {
+	padding-top: 0;
+}
+
 /* The top row (step 4, spec §3): search, three filters, Sort with ⇅, Import on the right.
    One row that wraps in a narrow tab; it stays at the top while you scroll the cards. */
 .ob-reader-shelf-top {
@@ -763,7 +769,9 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	padding: 10px 0 6px;
+	/* Reaches out over the tab's side padding too, so no card shows beside it. */
+	margin: 0 -16px;
+	padding: 10px 16px 6px;
 	background-color: var(--background-primary);
 }
 
@@ -977,4 +985,102 @@
 .ob-reader-shelf-empty-title {
 	font-size: var(--font-ui-large);
 	color: var(--text-normal);
+}
+
+/* ---------- Stage 2b, step 5: the Import box (spec §7) ---------- */
+
+.ob-reader-import {
+	width: min(640px, 92vw);
+}
+
+.ob-reader-import-search {
+	width: 100%;
+	margin-bottom: var(--size-4-2);
+}
+
+/* The list scrolls inside the box; the buttons stay under it. */
+.ob-reader-import-list {
+	height: min(420px, 55vh);
+	overflow-y: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+/* One row: ☐, the name with its folder under it, "On the Shelf", the type tag. */
+.ob-reader-import-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-1) var(--size-4-2);
+	cursor: pointer;
+}
+
+.ob-reader-import-row:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+/* A book already on the Shelf: greyed, and it can't be unticked. */
+.ob-reader-import-row.is-on-shelf {
+	cursor: default;
+	opacity: 0.55;
+}
+
+.ob-reader-import-row.is-on-shelf:hover {
+	background-color: transparent;
+}
+
+.ob-reader-import-names {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ob-reader-import-name {
+	overflow-wrap: anywhere;
+}
+
+.ob-reader-import-folder {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.ob-reader-import-on-shelf {
+	flex: 0 0 auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.ob-reader-import-type {
+	flex: 0 0 auto;
+	min-width: 3.2em;
+	text-align: right;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.ob-reader-import-none {
+	padding: var(--size-4-4);
+	text-align: center;
+	color: var(--text-muted);
+}
+
+.ob-reader-import-tick-all {
+	margin-top: var(--size-4-2);
+}
+
+/* From your computer… on the left, Import N books on the right. */
+.ob-reader-import-buttons {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+}
+
+/* The "☐ Add to the Shelf" line in the first-open language box (spec §7.6). */
+.ob-reader-language-shelf {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding-top: var(--size-4-2);
+	cursor: pointer;
 }

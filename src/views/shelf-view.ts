@@ -44,6 +44,7 @@ import {
 	shelfList,
 } from "../records/shelf-list";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
+import { ImportModal } from "../modals/import-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -178,9 +179,10 @@ export class ShelfView extends ItemView {
 		});
 		this.drawDirection();
 
-		// Import, on the right. (It opens the Import box from step 5.)
+		// Import, on the right: the Import box (spec §7).
 		top.createDiv({ cls: "ob-reader-shelf-top-space" });
-		top.createEl("button", { cls: "mod-cta", text: TEXTS.importButton });
+		const importButton = top.createEl("button", { cls: "mod-cta", text: TEXTS.importButton });
+		importButton.addEventListener("click", () => this.openImport());
 	}
 
 	// The drop-downs' choices: "File type: All", then the filter's own choices. Only the Language
@@ -296,13 +298,19 @@ export class ShelfView extends ItemView {
 		clear.addEventListener("click", () => this.clearSearchAndFilters());
 	}
 
-	// The empty Shelf (spec §2). (Import books opens the Import box from step 5.)
+	// The empty Shelf (spec §2). Import books opens the Import box.
 	private drawEmpty(el: HTMLElement): void {
 		const empty = el.createDiv({ cls: "ob-reader-shelf-empty" });
 		setIcon(empty.createDiv({ cls: "ob-reader-shelf-empty-icon" }), ICONS.shelf);
 		empty.createDiv({ cls: "ob-reader-shelf-empty-title", text: TEXTS.shelfEmpty });
 		empty.createDiv({ text: TEXTS.shelfEmptyTip });
-		empty.createEl("button", { cls: "mod-cta", text: TEXTS.importBooks });
+		const importButton = empty.createEl("button", { cls: "mod-cta", text: TEXTS.importBooks });
+		importButton.addEventListener("click", () => this.openImport());
+	}
+
+	// The Import box (spec §7). The books it adds show here by themselves (shelfChanged).
+	private openImport(): void {
+		new ImportModal(this.app, this.plugin).open();
 	}
 
 	// Every Shelf book that's in the vault, with its numbers (in no special order: shelfList sorts).

@@ -52,7 +52,7 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { isShelfBook, upgradeToShelf } from "./shelf";
+import { addToShelf, isShelfBook, upgradeToShelf } from "./shelf";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -245,6 +245,18 @@ export class FileRecordsFile {
 	// Every Shelf book's path and File record, for the Shelf page (read only: don't change them).
 	shelfBooks(): [string, Readonly<FileRecord>][] {
 		return Object.entries(this.records).filter(([, record]) => isShelfBook(record));
+	}
+
+	// Put books on the Shelf (Import, spec §7; the "Add to the Shelf" line, §7.6), with the Date
+	// added. Saved at once: it's something you asked for. Returns how many joined (books already on
+	// the Shelf keep their group and aren't counted).
+	addToShelf(paths: string[], added: string): number {
+		const joined = paths.filter((path) => addToShelf(this.records, path, added)).length;
+		if (joined > 0) {
+			this.saveSoon();
+			this.flush();
+		}
+		return joined;
 	}
 
 	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, and

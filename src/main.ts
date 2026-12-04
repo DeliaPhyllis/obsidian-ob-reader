@@ -26,7 +26,7 @@ import { firstPlainViewTimes, shelfTime } from "./records/shelf";
 import { VIEWS } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
 import { Languages } from "./languages";
-import { askLanguage } from "./modals/language-modal";
+import { type LanguageBox, askLanguage } from "./modals/language-modal";
 import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
 import { bookLanguageLabel } from "./books/foliate";
 import { comicLanguageLabel } from "./books/cbz-loader";
@@ -738,6 +738,22 @@ export default class ObReaderPlugin extends Plugin {
 		if (answer !== null) this.setLanguage(file.path, answer);
 	}
 
+	// The language box the first time a book file opens (Plain view, and 🎓 on a .txt, 2a spec §9.1).
+	// Stage 2b (spec §7.6): a book file not on the Shelf gets the "☐ Add to the Shelf" line; ticked
+	// and answered, the book joins the Shelf now (before its language is saved and it opens, so its
+	// first Plain view session counts).
+	firstLanguageBox(file: TFile, filled: string): LanguageBox {
+		const shelfLine = BOOK_FILE_EXTENSIONS.includes(file.extension) && !this.fileRecords.isShelfBook(file.path);
+		const box = askLanguage(this.app, this.languages, { kind: "open", fileName: file.name, filled, shelfLine });
+		const answer = box.answer.then((language) => {
+			if (language !== null && shelfLine && box.addToShelf()) {
+				this.fileRecords.addToShelf([file.path], shelfTime(new Date()));
+			}
+			return language;
+		});
+		return { ...box, answer };
+	}
+
 	// A file (or a folder) was renamed or moved. "rename" is the event (事件) Obsidian sends for it.
 	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
 	// - Its File record (its Bookmarks, stage 2a) moves with it.
@@ -803,7 +819,7 @@ export default class ObReaderPlugin extends Plugin {
 		let language = this.fileRecords.languageOf(file.path);
 		if (language === undefined) {
 			const filled = await this.languageToFill(file);
-			const answer = await askLanguage(this.app, this.languages, { kind: "open", fileName: file.name, filled }).answer;
+			const answer = await this.firstLanguageBox(file, filled).answer;
 			if (answer === null) return;
 			this.setLanguage(file.path, answer);
 			language = answer;

@@ -43,7 +43,7 @@ import { type LogRow, type SessionSnapshot, ReadingTracker } from "../records/re
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
-import { type LanguageBox, askLanguage } from "../modals/language-modal";
+import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -227,7 +227,7 @@ export class PlainView extends FileView {
 	private async askLanguageFirst(file: TFile, opening: number): Promise<void> {
 		const filled = await this.plugin.languageToFill(file);
 		if (opening !== this.opening) return;
-		const box = askLanguage(this.app, this.plugin.languages, { kind: "open", fileName: file.name, filled });
+		const box = this.plugin.firstLanguageBox(file, filled);
 		this.languageBox = box;
 		const answer = await box.answer;
 		if (this.languageBox === box) this.languageBox = null;

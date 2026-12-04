@@ -3,6 +3,8 @@
 // anything else happens. Two kinds:
 // - "open": the first time a book file opens, with [Open book] (Plain view waits for it);
 // - "change": right-click the file → "Change language…", with [Cancel] [Save].
+// Stage 2b (spec §7.6): the "open" box of a book file not on the Shelf has one more line,
+// "☐ Add to the Shelf", unticked.
 //
 // The "Language:" typing box uses Obsidian's own suggestion tool (AbstractInputSuggest): the list
 // under the box while you type. languages.ts decides what's in the list and what the box understands.
@@ -15,6 +17,7 @@ export interface LanguageQuestion {
 	kind: "open" | "change";
 	fileName: string; // shown under the title: "Alice's Adventures in Wonderland.epub"
 	filled: string; // what the box starts with ("English"), or "" for an empty box
+	shelfLine?: boolean; // stage 2b: show "☐ Add to the Shelf" (spec §7.6)
 }
 
 // The box on screen. "answer" is kept when you answered or closed it:
@@ -22,6 +25,7 @@ export interface LanguageQuestion {
 export interface LanguageBox {
 	answer: Promise<string | null>;
 	close(): void; // close it from outside (the tab closed): the answer is null
+	addToShelf(): boolean; // stage 2b: was "Add to the Shelf" ticked when you answered?
 }
 
 export function askLanguage(app: App, languages: Languages, question: LanguageQuestion): LanguageBox {
@@ -29,7 +33,7 @@ export function askLanguage(app: App, languages: Languages, question: LanguageQu
 	const answer = new Promise<string | null>((done) => (resolve = done));
 	const modal = new LanguageModal(app, languages, question, resolve);
 	modal.open();
-	return { answer, close: () => modal.close() };
+	return { answer, close: () => modal.close(), addToShelf: () => modal.addToShelf };
 }
 
 class LanguageModal extends Modal {
@@ -38,6 +42,7 @@ class LanguageModal extends Modal {
 	private suggest: LanguageSuggest | null = null;
 	private mainButton: ButtonComponent | null = null;
 	private warningEl: HTMLElement | null = null;
+	addToShelf = false; // the "Add to the Shelf" tick (stage 2b)
 
 	constructor(
 		app: App,
@@ -69,6 +74,14 @@ class LanguageModal extends Modal {
 		// (hidden until you press Open book or Save with a name not found)
 		this.warningEl = contentEl.createDiv({ cls: "ob-reader-language-warning" });
 		this.warningEl.hide();
+
+		// ☐ Add to the Shelf (stage 2b, spec §7.6): unticked at first.
+		if (question.kind === "open" && question.shelfLine === true) {
+			const line = contentEl.createEl("label", { cls: "ob-reader-language-shelf" });
+			const tick = line.createEl("input", { type: "checkbox" });
+			line.appendText(TEXTS.addToShelfLine);
+			tick.addEventListener("change", () => (this.addToShelf = tick.checked));
+		}
 
 		const buttons = new Setting(contentEl);
 		if (question.kind === "change") {
