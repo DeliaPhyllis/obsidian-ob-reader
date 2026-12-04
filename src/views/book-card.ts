@@ -2,8 +2,8 @@
 //
 //   ┌────────┐
 //   │EPUB    │ ← type label
-//   │ Title  │ ← the Title card (a real cover comes in step 3)
-//   │ card   │
+//   │ cover  │ ← the Cover on top of the Title card (step 3); the Title card shows
+//   │        │   until the cover comes, and when there's none
 //   │55% · 3 h 20 min│ ← the dark strip: Reading progress · Reading time
 //   │▬▬▬▬────│ ← the progress bar
 //   └────────┘
@@ -27,7 +27,8 @@ export interface ShelfBook {
 	file: TFile;
 	record: Readonly<FileRecord>;
 	reading: BookReading | null; // from the Reading log; null: never read
-	title: string; // the title shown: the file name without its ending (an EPUB's own title in step 3)
+	title: string; // the title shown: an EPUB's own title once read, else the file name without its ending
+	cover: string | null; // the cover's "blob:" address, if it's ready now (else it comes later: showCover)
 }
 
 // The Title card's colour pairs (spec §5.2): dark and quiet, a diagonal gradient (the prototype's).
@@ -63,6 +64,7 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 	const titleCard = cover.createDiv({ cls: "ob-reader-shelf-title-card" });
 	titleCard.setCssProps({ "--ob-reader-title-card-from": from, "--ob-reader-title-card-to": to });
 	titleCard.createDiv({ cls: "ob-reader-shelf-title-card-text", text: book.title });
+	if (book.cover !== null) showCover(card, book.cover, false);
 
 	cover.createDiv({ cls: "ob-reader-shelf-type", text: TEXTS.bookType(book.file.extension) });
 
@@ -96,4 +98,18 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 		delay: TOOLTIP_DELAY_MS,
 	});
 	return card;
+}
+
+// Put a real cover on a card, over its Title card (spec §5.4): under the type label and the strip,
+// so they stay on top. "fadeIn": a cover that arrives later fades in gently, instead of popping.
+// A picture that can't be shown is taken away again, so the Title card shows (no broken-picture icon).
+export function showCover(card: HTMLElement, url: string, fadeIn = true): void {
+	const cover = card.querySelector<HTMLElement>(".ob-reader-shelf-cover");
+	const titleCard = card.querySelector<HTMLElement>(".ob-reader-shelf-title-card");
+	if (cover === null || titleCard === null) return;
+	cover.querySelector(".ob-reader-shelf-cover-picture")?.remove();
+	const picture = cover.createEl("img", { cls: "ob-reader-shelf-cover-picture", attr: { src: url, alt: "" } });
+	if (fadeIn) picture.addClass("ob-reader-shelf-cover-fade");
+	picture.addEventListener("error", () => picture.remove());
+	titleCard.after(picture);
 }

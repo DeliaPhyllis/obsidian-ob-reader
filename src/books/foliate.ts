@@ -322,6 +322,26 @@ export async function bookLanguageLabel(data: ArrayBuffer, fileName: string): Pr
 	}
 }
 
+// Stage 2b (spec §5.1, §4): an EPUB's cover picture and its own title, read without showing the
+// book (like the language label above). Only a picture counts as a cover (a type starting with
+// "image/"): an old EPUB 2 book can point to a cover *page* (cover.xhtml) instead, and that's no
+// cover. Throws when the book can't be opened (the Shelf then notes the failure).
+export async function bookCover(data: ArrayBuffer, fileName: string): Promise<{ picture: Blob | null; title: unknown }> {
+	let book: (FoliateBook & { getCover?(): Promise<Blob | null> }) | null = null;
+	try {
+		book = await withTimeLimit(makeBook(new File([data], fileName.toLowerCase())));
+		const found = (await withTimeLimit(book.getCover?.() ?? Promise.resolve(null))) ?? null;
+		const picture = found !== null && found.type.startsWith("image/") ? found : null;
+		return { picture, title: book.metadata?.title };
+	} finally {
+		try {
+			book?.destroy?.();
+		} catch {
+			// nothing was loaded
+		}
+	}
+}
+
 // One of our listeners on a page of the book, kept so it can be removed again.
 interface PageListener {
 	doc: Document;
@@ -785,7 +805,8 @@ function openWebLink(href: string): void {
 
 // Wait for a promise, but give up after TIME_LIMIT_SECONDS.
 // (A race, Promise.race: whichever ends first, the opening or the time limit, wins.)
-async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
+// Also used for reading a comic's cover (books/covers.ts), with the same limit.
+export async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
 	let timer = 0;
 	const timeLimit = new Promise<never>((_, reject) => {
 		timer = window.setTimeout(

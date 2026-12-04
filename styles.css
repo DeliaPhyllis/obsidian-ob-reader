@@ -807,6 +807,30 @@
 	word-break: break-word;
 }
 
+/* A real cover (spec §5): over the Title card, filling the 2:3 box (a cover of another shape is cut
+   a little at its edges). One that arrives later fades in. */
+.ob-reader-shelf-cover-picture {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.ob-reader-shelf-cover-fade {
+	animation: ob-reader-cover-fade 0.25s ease-out;
+}
+
+@keyframes ob-reader-cover-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
 /* EPUB / CBZ / TXT, in the top-left corner */
 .ob-reader-shelf-type {
 	position: absolute;

@@ -32,6 +32,7 @@ import { bookLanguageLabel } from "./books/foliate";
 import { comicLanguageLabel } from "./books/cbz-loader";
 import { type DecodeResult, decodeText } from "./books/text-decode";
 import { ShelfView, VIEW_TYPE_SHELF } from "./views/shelf-view";
+import { CoversFile } from "./records/covers-file";
 import { type BookReading, addUpReading } from "./records/shelf-numbers";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
@@ -65,6 +66,8 @@ export default class ObReaderPlugin extends Plugin {
 	private ankiExportFile = new AnkiExportFile(this);
 	// Stage 2a: the File records and their Bookmarks, _Ob Reader/Files.json (spec §11).
 	readonly fileRecords = new FileRecordsFile(this);
+	// Stage 2b: the Shelf's cover pictures and EPUB titles, in the hidden _Ob Reader/.covers/ (spec §5).
+	readonly covers = new CoversFile(this);
 	// Stage 2a: every language, with its names in Obsidian's interface language (spec §9.2).
 	// Built from the browser's own knowledge (Intl) when Ob Reader starts; never saved.
 	readonly languages = new Languages(getLanguage());
@@ -168,6 +171,13 @@ export default class ObReaderPlugin extends Plugin {
 		// 5. Keep reading places right when a Text is renamed, moved or deleted.
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onFileRenamed(file, oldPath)));
 		this.registerEvent(this.app.vault.on("delete", (file) => this.onFileDeleted(file)));
+		//    Stage 2b: a Shelf book's file changed (a new version of the book): the Shelf is drawn
+		//    again, and its cover made again (spec §5.4).
+		this.registerEvent(
+			this.app.vault.on("modify", (file) => {
+				if (this.fileRecords.isShelfBook(file.path)) this.shelfChanged();
+			}),
+		);
 		//    A file that appears (put back from the trash) gets its File record back. Only after
 		//    Obsidian has started: while starting, it sends "create" for every file in the vault.
 		this.app.workspace.onLayoutReady(() =>
@@ -195,6 +205,9 @@ export default class ObReaderPlugin extends Plugin {
 		// Step 14: reading sessions end, and their rows are written now.
 		this.endAllReading();
 		this.readingLogFile.close();
+		// Stage 2b: the covers list is written, and the pictures in memory freed.
+		this.covers.saveNow();
+		this.covers.forget();
 		this.noteButtons.forEach((button) => button.remove());
 		this.noteButtons.clear();
 		// Undo messages still on screen can't work any more: take them away.
@@ -746,7 +759,11 @@ export default class ObReaderPlugin extends Plugin {
 			if (leaf.view instanceof WordCardView) leaf.view.textRenamed(oldPath, file.path);
 		});
 
-		if (!isOwnFile) this.fileRecords.renamed(oldPath, file.path);
+		if (!isOwnFile) {
+			this.fileRecords.renamed(oldPath, file.path);
+			// Stage 2b: its cover and EPUB title follow (spec §5.3).
+			void this.covers.renamed(oldPath, file.path);
+		}
 	}
 
 	// A file (or a folder) was deleted: its File records are kept 30 days, with the day (spec §11.4).

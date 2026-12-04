@@ -1,0 +1,80 @@
+// Making a cover for the Shelf (stage 2b, spec §5.1, §5.3): the picture out of a book file, shrunk
+// to a small WebP picture, and an EPUB's own title.
+//
+// - EPUB: foliate's getCover(), through foliate.ts (the facade). Only a picture counts.
+// - CBZ: page 0 (the first picture), through our own cbz-loader.ts, which unpacks only that one.
+// - .txt: no cover (the Title card shows); this file is never asked.
+//
+// Shrinking happens in the browser itself: the picture is decoded (解码) once, made about 300 px
+// wide (2× the card, sharp on high-density screens), drawn on a canvas (画布) and saved as WebP.
+// A picture that's already small isn't made bigger. An SVG picture (矢量图) the browser can't
+// decode this way is kept as it is (it's small, and an <img> shows it sharp at any size).
+
+import { bookCover, withTimeLimit } from "./foliate";
+import { openCbz } from "./cbz-loader";
+import { ownTitle } from "../records/covers";
+
+// About 2× the card's width on screen (spec §5.3).
+const COVER_WIDTH = 300;
+// WebP quality, 0–1: small files that still look clean.
+const WEBP_QUALITY = 0.8;
+
+// What one book gave: its small picture (null: no cover, the Title card shows) and its own title.
+export interface MadeCover {
+	picture: Blob | null;
+	title: string | null;
+}
+
+// Make the cover of one book file, from its bytes. Throws when the book or its picture can't be read
+// (a broken book, a broken picture, the 10-second time limit): the Shelf notes the failure.
+export async function makeCover(data: ArrayBuffer, fileName: string, extension: string): Promise<MadeCover> {
+	if (extension === "epub") {
+		const { picture, title } = await bookCover(data, fileName);
+		return { picture: picture === null ? null : await shrink(picture), title: ownTitle(title) };
+	}
+	if (extension === "cbz") {
+		const comic = await withTimeLimit(openCbz(data));
+		try {
+			const page = await withTimeLimit(comic.loadPage(0));
+			return { picture: await shrink(page), title: null };
+		} finally {
+			comic.close();
+		}
+	}
+	return { picture: null, title: null };
+}
+
+// A picture → a small WebP (or PNG, if this computer can't write WebP: the browser then gives PNG).
+async function shrink(picture: Blob): Promise<Blob> {
+	let full: ImageBitmap;
+	try {
+		full = await createImageBitmap(picture);
+	} catch (error) {
+		// An SVG cover the browser can't decode here: kept as it is (spec §5.3).
+		if (picture.type === "image/svg+xml") return picture;
+		throw error;
+	}
+	let small: ImageBitmap = full;
+	try {
+		if (full.width > COVER_WIDTH) {
+			small = await createImageBitmap(full, {
+				resizeWidth: COVER_WIDTH,
+				resizeHeight: Math.max(1, Math.round((full.height * COVER_WIDTH) / full.width)),
+				resizeQuality: "high",
+			});
+		}
+		const canvas = document.createElement("canvas");
+		canvas.width = small.width;
+		canvas.height = small.height;
+		const context = canvas.getContext("2d");
+		if (context === null) throw new Error("No canvas to shrink the cover on");
+		context.drawImage(small, 0, 0);
+		const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", WEBP_QUALITY));
+		if (blob === null) throw new Error("The cover couldn't be saved as a picture");
+		return blob;
+	} finally {
+		// Free the decoded pictures at once (a big cover is many MB in memory).
+		full.close();
+		if (small !== full) small.close();
+	}
+}
