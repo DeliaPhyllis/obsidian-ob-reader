@@ -409,6 +409,12 @@ export const TEXTS = {
 	readerLanguageTip: (language: string) =>
 		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
 	ok: "OK",
+	// Stage 2b (spec §14): the same boxes for a note.
+	noteLanguageBoxTitle: "What language is this note?",
+	languageOpenInReader: "Open in the Reader",
+	noteReaderOnlyEnglish: "The Reader supports only English for now. Your note stays as it is.",
+	noteReaderLanguageTip: (language: string) =>
+		`Tip: if this note's language (${language}) is wrong, right-click the note in the file list and choose "Change language…".`,
 
 	// Stage 2a, step 9: comics in Plain view (spec §8.2, §8.4). ← and → use previousPage / nextPage.
 	// The Progress line: "Page 7 of 30", or "Pages 6–7 of 30" when two show. The numbers start at 1.

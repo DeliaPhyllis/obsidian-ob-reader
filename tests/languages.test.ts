@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LANGUAGE_CODES, Languages, type NameOf, simple } from "../src/languages.ts";
+import { LANGUAGE_CODES, Languages, type NameOf, propertyLabel, simple } from "../src/languages.ts";
 
 const english = new Languages("en");
 const chinese = new Languages("zh");
@@ -122,4 +122,15 @@ test("simple(): no capitals, no accents, no spaces around", () => {
 	assert.equal(simple("  Français "), "francais");
 	assert.equal(simple("Norsk Bokmål"), "norsk bokmal");
 	assert.equal(simple("德语"), "德语");
+});
+
+test("2b: a note's language: property fills the box (spec §14)", () => {
+	assert.equal(propertyLabel("de"), "de");
+	assert.equal(propertyLabel(["German", "en"]), "German");
+	assert.equal(propertyLabel([3, "fr"]), "fr");
+	assert.equal(propertyLabel(7), undefined);
+	assert.equal(propertyLabel(null), undefined);
+	assert.equal(propertyLabel(undefined), undefined);
+	assert.equal(english.fromLabel(propertyLabel("Deutsch")), "Deutsch (German)");
+	assert.equal(english.fromLabel(propertyLabel("German")), "Deutsch (German)");
 });

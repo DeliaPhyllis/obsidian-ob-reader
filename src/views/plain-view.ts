@@ -7,7 +7,7 @@
 // Step 6: a .txt opens here too, as a fake book (spec §7.1, §7.2, §7.4).
 // Step 7: a .txt is cut into chapters at its headings, picked by the book's language (spec §7.3).
 // Changing the language cuts it again (its rule stamp changes, languageSaved).
-// Step 8: 🎓 on a .txt opens the Reader in this same tab (spec §10; main.ts openTxtInReader).
+// Step 8: 🎓 on a .txt opens the Reader in this same tab (spec §10; main.ts openTextInReader).
 // Step 9: a .cbz comic opens here too (spec §8.1, §8.2, §8.4, §8.6): our own CBZ loader
 // (cbz-loader.ts), ← → following the comic's direction, "Pages 2–3 of 12", its Bookmark.
 // Step 10: a comic's own Aa panel (Pages, Fit, Direction), Page width's wheel, and "go to page"
@@ -165,7 +165,7 @@ export class PlainView extends FileView {
 		// before it, so 🎓 comes first, then Aa, then ☰, to read "☰ Aa 🎓".
 		// Step 8 (spec §10): 🎓 opens the Reader. Shown only on a .txt (onLoadFile).
 		this.readerIcon = this.addAction(ICONS.reader, TEXTS.openInReader, () => {
-			if (this.file) void this.plugin.openTxtInReader(this.file, this.leaf);
+			if (this.file) void this.plugin.openTextInReader(this.file, this.leaf);
 		});
 		this.readerIcon.hide();
 		const lookIcon = this.addAction(ICONS.look, TEXTS.lookPanel, () => this.lookPanel?.toggle());

@@ -35,6 +35,7 @@ import {
 	copyRecords,
 	directionOf,
 	filesJsonText,
+	hasRecord,
 	languageOf,
 	markBack,
 	markDeleted,
@@ -225,6 +226,11 @@ export class FileRecordsFile {
 
 	languageOf(path: string): string | undefined {
 		return languageOf(this.records, path);
+	}
+
+	// Stage 2b (spec §14): does this file have a File record? (Notes show 🎓 only then.)
+	hasRecord(path: string): boolean {
+		return hasRecord(this.records, path);
 	}
 
 	// You chose it in the language box: saved at once (not 5 seconds later), because it's an

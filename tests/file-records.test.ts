@@ -9,6 +9,7 @@ import {
 	daysBetween,
 	directionOf,
 	filesJsonText,
+	hasRecord,
 	languageOf,
 	markBack,
 	markDeleted,
@@ -364,4 +365,16 @@ test("Files.json's daily backups have their own name and ending", () => {
 	assert.equal(needsBackup(["Files 2026-11-30.json"], "2026-11-30", "Files", ".json"), false);
 	const names = ["Reading log 2026-11-01.csv", ...[1, 2, 3, 4, 5, 6, 7, 8].map((day) => `Files 2026-11-0${day}.json`)];
 	assert.deepEqual(backupsToDelete(names, 7, "Files", ".json"), ["Files 2026-11-01.json"]);
+});
+
+test("2b: a note has a File record only while its file is there (🎓 on notes, spec §14)", () => {
+	const records: FileRecords = {
+		"Old note.md": { reader: 4 },
+		"German note.md": { language: "de" },
+		"Gone.md": { reader: 2, deletedOn: "2026-12-01" },
+	};
+	assert.equal(hasRecord(records, "Old note.md"), true);
+	assert.equal(hasRecord(records, "German note.md"), true);
+	assert.equal(hasRecord(records, "Gone.md"), false);
+	assert.equal(hasRecord(records, "Shopping list.md"), false);
 });

@@ -3,6 +3,7 @@
 // anything else happens. Two kinds:
 // - "open": the first time a book file opens, with [Open book] (Plain view waits for it);
 // - "change": right-click the file → "Change language…", with [Cancel] [Save].
+// Stage 2b (spec §14): a note gets the same box, with "note" in its title.
 // Stage 2b (spec §7.6): the "open" box of a book file not on the Shelf has one more line,
 // "☐ Add to the Shelf", unticked.
 //
@@ -18,6 +19,7 @@ export interface LanguageQuestion {
 	fileName: string; // shown under the title: "Alice's Adventures in Wonderland.epub"
 	filled: string; // what the box starts with ("English"), or "" for an empty box
 	shelfLine?: boolean; // stage 2b: show "☐ Add to the Shelf" (spec §7.6)
+	note?: boolean; // stage 2b: a note (spec §14): "What language is this note?", [Open in the Reader]
 }
 
 // The box on screen. "answer" is kept when you answered or closed it:
@@ -55,7 +57,7 @@ class LanguageModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl, question } = this;
-		this.setTitle(TEXTS.languageBoxTitle);
+		this.setTitle(question.note === true ? TEXTS.noteLanguageBoxTitle : TEXTS.languageBoxTitle);
 		contentEl.addClass("ob-reader-language-box");
 		contentEl.createDiv({ cls: "ob-reader-language-file", text: question.fileName });
 
@@ -90,7 +92,7 @@ class LanguageModal extends Modal {
 		buttons.addButton((button) => {
 			this.mainButton = button;
 			button
-				.setButtonText(question.kind === "open" ? TEXTS.languageOpenBook : TEXTS.languageSave)
+				.setButtonText(this.mainButtonText())
 				.setCta()
 				.onClick(() => this.submit());
 		});
@@ -111,6 +113,12 @@ class LanguageModal extends Modal {
 			if (question.filled === "") this.input?.focus();
 			else this.mainButton?.buttonEl.focus();
 		}, 0);
+	}
+
+	// [Open book], [Open in the Reader] (a note, stage 2b), or [Save] (Change language…).
+	private mainButtonText(): string {
+		if (this.question.kind === "change") return TEXTS.languageSave;
+		return this.question.note === true ? TEXTS.languageOpenInReader : TEXTS.languageOpenBook;
 	}
 
 	// Closed with Esc, ×, Cancel, or from outside: no answer.

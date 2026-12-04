@@ -8,20 +8,22 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From a `.txt` book, **🎓** opens it in the Reader.
 
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)).
+
 > **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
 
 Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses none of their code.
 
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.
 - **It needs Obsidian 1.14.4 or newer.**
-- **It never changes your Texts or books.** The colors are only painted on the screen.
+- **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
 - **It works offline**, except the optional ✨ Ask AI button (see [Network use](#network-use)).
 
 ---
 
 ## ⚠️ Important: the `_Ob Reader` folder is where your words live
 
-> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups and Reading log are inside.**
+> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups, Reading log and the books you copied in are inside.**
 
 - You **may** open the folder in Windows Explorer and open its files in Excel, to look at your words (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)).
 - **Don't delete, move or rename** the folder or the files in it. Ob Reader always looks for them in exactly this place.
@@ -61,7 +63,7 @@ To update by hand, download the new `manifest.json`, `main.js` and `styles.css` 
 
 ## Quick start
 
-1. **Open a Text:** right-click a `.md` note or a `.txt` file in the file list → **🎓 Open in Ob Reader**.
+1. **Open a Text:** right-click a `.md` note or a `.txt` file in the file list → **🎓 Open in Ob Reader**. The first time, Ob Reader asks the Text's language: choose **English**.
 2. **Click a blue Word.** The Word card opens in the right sidebar with its Chinese meanings.
 3. **Click the meaning that fits.** The Word is saved as **Learning 1** and turns yellow, everywhere.
 4. **Click a Status button** on the Word card when you know a Word better: Learning 2, Learning 3, Known.
@@ -70,6 +72,8 @@ To update by hand, download the new `manifest.json`, `main.js` and `styles.css` 
 Your words are saved by themselves; there's no Save button.
 
 **To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time.
+
+**To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it. Reading time is recorded only for books on the Shelf.
 
 ---
 
@@ -119,9 +123,19 @@ The Dictionary (ECDICT) is built in and works offline.
 
 ### Three ways to open a Text
 
-1. **Right-click** the file in the file list → **🎓 Open in Ob Reader**.
-2. In a normal note, click the **🎓** icon at the top right. In the Reader, **✕** goes back to the normal note.
+1. **Right-click** the file in the file list → **🎓 Open in Ob Reader**. This is the way in the first time.
+2. In a note you've read in the Reader before, click the **🎓** icon at the top right. In the Reader, **✕** goes back to the normal note (see [Notes and 🎓](#notes-and-)).
 3. **A `.txt` file** opens in Plain view when you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [🎓 on a `.txt` book](#-on-a-txt-book)).
+
+### Notes and 🎓
+
+- **The first time a note opens in the Reader**, a box asks **"What language is this note?"**. Choose its language and click **Open in the Reader**. The answer is saved in `_Ob Reader/Files.json`, so it's asked only once.
+  - **English:** the Reader opens.
+  - **Another language:** a message says the Reader supports only English for now, and you stay in the note. (So a German note never fills your English Vocabulary.)
+- **A `language:` property** (属性) in the note, such as `language: de`, `German` or `Deutsch`, **fills in the box** for you; you still click to confirm. Ob Reader only reads the property; **it never writes into your note**.
+- **🎓 shows only on notes you've read in the Reader before** (or given a language), and only if their language is English (or not chosen yet). A shopping list or a diary has no 🎓. For any other note, use right-click → **Open in Ob Reader**.
+- **To change a note's language: right-click it in the file list → "Change language…".** Changing it to English brings its 🎓 back.
+- Notes are never on the Shelf: the Shelf is for books.
 
 ### The Reader belongs to one file
 
@@ -181,6 +195,8 @@ Click the file in the file list to open it. `.md` notes still open as normal not
 ### The first time: the book's language
 
 The first time you open a book, a box asks **"What language is this book?"**. Type its name in your Obsidian language, its own name or its 2-letter code (`德语`, `Deutsch` or `de`), pick it from the list and click **Open book**. For most EPUBs, and comics with a `ComicInfo.xml` (see [Comics](#comics)), the box is already filled in from the book.
+
+A book that isn't on the Shelf also has a line **"☐ Add to the Shelf"** in this box, unticked. Tick it to put the book on the [Shelf](#the-shelf) as it opens.
 
 If you close the box without an answer, the tab says "Choose this book's language to open it." with a button to ask again.
 
@@ -248,13 +264,128 @@ You can drag a book's tab into its own window (a popout window), but **the page 
 
 ---
 
+## The Shelf
+
+The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`.cbz`) and `.txt` files. The **Shelf page** shows them as a gallery of **Book cards**.
+
+**Reading time is recorded only for books on the Shelf.** A book that isn't on it still opens in Plain view as always, but its reading isn't written in the Reading log. (The Reader is different: its Learning time counts for every file.)
+
+**To open the Shelf:** click **📚** on the left edge (the ribbon, 功能区), or press Ctrl+P and run **"Open the Shelf"**. It opens in its own tab; if it's already open, that tab comes to the front.
+
+### A Book card
+
+```
+┌────────┐
+│EPUB  ▼✓│ ← the type (EPUB, CBZ, TXT); a green flag with ✓ = Finished
+│ cover  │
+│55%·3 h │ ← how far you are · Reading time
+│▬▬▬▬────│ ← the progress bar
+└────────┘
+Pride and Prejudice   ← the title
+3 days ago            ← the Last read day
+```
+
+- **The cover:** an EPUB's own cover, or a comic's first page. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
+- **The title:** an EPUB's own title from inside the book, else the file name.
+- **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
+- **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it, in Plain view or the Reader. Never read: nothing.
+- **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
+- **Hover** over a card to see its file name, the day you added it and its Reading state.
+- **Click** a card to open the book in Plain view in this tab (Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
+
+The page stays up to date while it's open: a new Reading time, a renamed book, a book you added, all show by themselves.
+
+### Search, filters and sorting
+
+The row at the top of the Shelf:
+
+- **Search:** type words from the title or the folder, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`.
+- **Three filters:** **File type** (EPUB, CBZ, .txt), **Language** ("Not set" for books whose language was never asked) and **Reading state** (Not started, Reading, Abandoned, Finished). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
+- **Sort** by Title, Reading progress, Last read or Date added. **⇅** turns the order round. Books with no % or never read always stay at the end.
+- When nothing matches, **Clear search and filters** shows every book again.
+
+The Shelf opens sorted by Last read, newest first. Search, filters and sort aren't saved when you close the tab.
+
+### Import: putting books on the Shelf
+
+Click **Import** (at the top right of the Shelf, or **Import books** on an empty Shelf). The **Import books** box lists every EPUB, CBZ and `.txt` file in your vault.
+
+- **Search** the list by file name or folder, then **tick** the books you want. **Tick all shown** ticks every book the search shows. Your ticks stay when you search again, so you can collect books from several searches.
+- Books already on the Shelf are ticked, greyed and say **"On the Shelf"**.
+- Click **Import N books**. The box closes, and the new cards are on the Shelf.
+
+There are two more ways a book joins the Shelf:
+
+- The **"☐ Add to the Shelf"** line in the language box, the first time a book opens (see [The first time: the book's language](#the-first-time-the-books-language)).
+- **Books you'd already started** joined the Shelf by themselves, once, when you first started this version of Ob Reader (a message said how many).
+
+Opening a book never puts it on the Shelf by itself. Notes (`.md`) and PDF files can't go on the Shelf.
+
+A new book's language is asked the first time you open it, as always. To set it earlier, right-click its card → **Change language…**.
+
+#### From your computer…
+
+**From your computer…** at the bottom of the Import box opens Windows' window for choosing files. Pick one book or several (only EPUB, CBZ and `.txt` files are shown).
+
+- Each book is **copied into `_Ob Reader/Books/`** in your vault and put on the Shelf. **The original on your computer is never touched.**
+- The Import box stays open, so the ticks you'd made aren't lost.
+- **The same book again** (same name, same size): nothing is copied; "Already on the Shelf: Emma.epub".
+- **A different book with the same name:** it's copied as `Emma (2).epub`, then `Emma (3).epub`…
+- **A big file** (over 300 MB) shows "Copying a big file, this may take a moment" first: the whole file is in memory for a moment.
+
+If you use Git for your vault, see [Git users](#git-users).
+
+### The card's menu
+
+Right-click a card:
+
+| Line | What it does |
+|---|---|
+| **Open in new tab** | Opens the book in Plain view in a new tab. |
+| **Open in the Reader** | Only on a `.txt`: the same as 🎓 (see [🎓 on a `.txt` book](#-on-a-txt-book)). |
+| **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
+| **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
+| **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
+
+### Reading states
+
+Every book on the Shelf is in one of four **Reading states**:
+
+| State | When |
+|---|---|
+| **Not started** | You haven't turned a page yet. |
+| **Reading** | You've turned at least one page, in Plain view or the Reader. |
+| **Finished** | You set it. |
+| **Abandoned** | You set it. |
+
+- **Finished and Abandoned are only ever set by you**, in the card's menu under READING STATE. Choose "Reading" (or "Not started") there to take them away again. Reaching the last page never makes a book Finished by itself.
+- **At the very end of a Shelf book** in Plain view (100%, or a comic's last page), the Progress line shows a small **[✓ Mark as finished]** button. Click it to set Finished.
+- **A Finished book's Progress line says so on every page:** "· ✓ Finished 4 Dec 2026".
+- The Reader's Finish page ("✓ … New → Known, next page") is about Words: it never sets a Reading state.
+- You can set any state on any Shelf book, for example Finished for a book you read on paper.
+
+### Removing a book
+
+**Remove from Shelf** asks first, and tells you what happens:
+
+- **Only the book's place on the Shelf goes**: its Date added and its Finished or Abandoned mark (the box warns you if it has one).
+- **Kept:** the book file, its Bookmarks, its language, and all its Reading log rows. It still opens in Plain view where you left it, but records no new Reading time.
+- **A book you copied in** (it's in `_Ob Reader/Books/`) has one more line: **"☐ Also move Emma.epub to the trash"**. Tick it to delete the copy too (it goes to the trash your Obsidian setting uses). The original on your computer is never touched.
+- **Import a removed book again:** its % and Reading time are all back; its Date added is new; Finished or Abandoned doesn't come back.
+
+A book file you delete loses its card too. Put it back from the trash within 30 days and its card comes back with everything. Renaming or moving a book inside Obsidian: its card follows.
+
+---
+
 ## The files Ob Reader writes
 
 | File | What's in it |
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, and a comic's direction if you chose one. |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, a comic's direction if you chose one, and for a Shelf book its `shelf` group (Date added, Finished or Abandoned). |
+| `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
+| `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
@@ -263,6 +394,20 @@ Ob Reader writes nothing else. Your settings are in the plugin's own `data.json`
 All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
 To find the folder on your computer: in Obsidian, right-click `_Ob Reader` in the file list → **Show in system explorer**.
+
+### Git users
+
+If you keep your vault in Git (for example with the Obsidian Git plugin), **add these two lines to your vault's `.gitignore` file**:
+
+```
+_Ob Reader/Books/
+_Ob Reader/.covers/
+```
+
+- `Books/`: a big comic can be over **GitHub's limit of 100 MB per file**, and then a push fails.
+- `.covers/`: the covers are made again anyway, so there's no need to keep them.
+
+Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload `Books/`, like any other file.
 
 ### Rename and move files inside Obsidian
 
@@ -276,7 +421,7 @@ If `Files.json` can't be read (for example after a hand edit with a mistake), Ob
 
 ### The Reading log
 
-`Reading log.csv` has one row per reading session:
+`Reading log.csv` has one row per reading session. **Plain view writes rows only for books on the Shelf**; the Reader writes rows for every Text.
 
 ```
 Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
@@ -309,7 +454,9 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.1.0:** the column **Text** is now called **File**, and **Language code** is new, right after Language. Your old rows got `en`, and your own columns stay. **If you have your own Excel formula that looks for the column "Text", change it to "File".**
 
-Ob Reader only records this for now. A later version will show reading statistics from it.
+**Changed in version 1.2.0:** Plain view records reading only for books on the [Shelf](#the-shelf). The books you'd already started joined the Shelf by themselves, so their time keeps counting. The 🎓 "hello" icon on the left edge is gone; 📚 (the Shelf) is there instead.
+
+The Shelf adds up each book's Reading time and Last read day from this file. Other reading statistics come in a later version.
 
 ### If you deleted the `_Ob Reader` folder
 

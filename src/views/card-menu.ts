@@ -50,7 +50,7 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 				.setSection("open")
 				.setTitle(TEXTS.openInTheReader)
 				.setIcon(ICONS.reader)
-				.onClick(() => void plugin.openTxtInReader(file, null)),
+				.onClick(() => void plugin.openTextInReader(file, null)),
 		);
 	}
 	menu.addItem((item) =>

@@ -229,6 +229,13 @@ export function languageOf(records: FileRecords, path: string): string | undefin
 	return language ? language : undefined;
 }
 
+// Stage 2b (spec §14): does this file have a File record (opened in the Reader before, or given a
+// language)? A record kept only because its file was deleted doesn't count. Notes show 🎓 only then.
+export function hasRecord(records: FileRecords, path: string): boolean {
+	const record = records[path];
+	return record !== undefined && record.deletedOn === undefined;
+}
+
 // Save the file's language. On a file never opened, this makes its record, with just the language
 // (spec §9.4). Returns true when something changed.
 export function setLanguage(records: FileRecords, path: string, language: string): boolean {

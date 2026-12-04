@@ -6,22 +6,25 @@ import { App, Modal, Setting } from "obsidian";
 import { TEXTS } from "../texts";
 
 // "languageName": the book's language, by its own name ("Deutsch"), or a name saved as typed.
-export function showReaderOnlyEnglish(app: App, languageName: string): void {
-	new ReaderOnlyEnglishModal(app, languageName).open();
+// Stage 2b (spec §14): "note" for a note, which stays as it is (no Plain view).
+export function showReaderOnlyEnglish(app: App, languageName: string, note = false): void {
+	new ReaderOnlyEnglishModal(app, languageName, note).open();
 }
 
 class ReaderOnlyEnglishModal extends Modal {
 	constructor(
 		app: App,
 		private readonly languageName: string,
+		private readonly note: boolean,
 	) {
 		super(app);
 	}
 
 	onOpen(): void {
 		const { contentEl } = this;
-		contentEl.createEl("p", { text: TEXTS.readerOnlyEnglish });
-		contentEl.createEl("p", { text: TEXTS.readerLanguageTip(this.languageName) });
+		const { languageName, note } = this;
+		contentEl.createEl("p", { text: note ? TEXTS.noteReaderOnlyEnglish : TEXTS.readerOnlyEnglish });
+		contentEl.createEl("p", { text: (note ? TEXTS.noteReaderLanguageTip : TEXTS.readerLanguageTip)(languageName) });
 		new Setting(contentEl).addButton((button) =>
 			button
 				.setButtonText(TEXTS.ok)

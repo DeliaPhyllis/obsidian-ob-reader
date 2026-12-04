@@ -25,7 +25,7 @@ import { FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file
 import { firstPlainViewTimes, shelfTime } from "./records/shelf";
 import { VIEWS } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
-import { Languages } from "./languages";
+import { Languages, propertyLabel } from "./languages";
 import { type LanguageBox, askLanguage } from "./modals/language-modal";
 import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
 import { bookLanguageLabel } from "./books/foliate";
@@ -137,6 +137,7 @@ export default class ObReaderPlugin extends Plugin {
 		// 3. Right-click a .md or .txt file → "Open in Ob Reader" (in a new tab).
 		//    "file-menu" is the event Obsidian sends when it builds a file's right-click menu.
 		//    Stage 2a: on a .txt it does what 🎓 does in Plain view (spec §10): the language first.
+		//    Stage 2b (spec §14): a note follows the same rule.
 		this.registerEvent(
 			this.app.workspace.on("file-menu", (menu, file) => {
 				if (!(file instanceof TFile)) return;
@@ -145,14 +146,11 @@ export default class ObReaderPlugin extends Plugin {
 						item
 							.setTitle(TEXTS.openInReader)
 							.setIcon(ICONS.reader)
-							.onClick(() => {
-								if (file.extension === "txt") void this.openTxtInReader(file, null);
-								else void this.openInReader(file, this.app.workspace.getLeaf("tab"));
-							}),
+							.onClick(() => void this.openTextInReader(file, null)),
 					);
 				}
-				//    Stage 2a: right-click a book file → "Change language…" (spec §9.4).
-				if (BOOK_FILE_EXTENSIONS.includes(file.extension)) {
+				//    Stage 2a: right-click a book file → "Change language…" (spec §9.4). Stage 2b: a note too.
+				if (BOOK_FILE_EXTENSIONS.includes(file.extension) || isNote(file)) {
 					menu.addItem((item) =>
 						item
 							.setTitle(TEXTS.changeLanguage)
@@ -163,10 +161,12 @@ export default class ObReaderPlugin extends Plugin {
 			}),
 		);
 
-		// 4. A 🎓 button at the top right of every normal note.
-		//    "layout-change" is sent whenever tabs open, close or change.
+		// 4. A 🎓 button at the top right of a note, only if the note has a File record (stage 2b,
+		//    spec §14). "layout-change" is sent whenever tabs open, close or change; "file-open" when
+		//    a tab shows another note.
 		this.app.workspace.onLayoutReady(() => this.addNoteButtons());
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.addNoteButtons()));
+		this.registerEvent(this.app.workspace.on("file-open", () => this.showNoteButtons()));
 
 		// 5. Keep reading places right when a Text is renamed, moved or deleted.
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onFileRenamed(file, oldPath)));
@@ -339,6 +339,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
 			if (leaf.view instanceof PlainView) leaf.view.shelfChanged();
 		});
+		// Step 8: a File record changed, so a note may have one now (its 🎓 shows, spec §14).
+		this.showNoteButtons();
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -711,6 +713,12 @@ export default class ObReaderPlugin extends Plugin {
 	async languageToFill(file: TFile, data?: ArrayBuffer): Promise<string> {
 		const saved = this.fileRecords.languageOf(file.path);
 		if (saved !== undefined) return this.languages.labelOf(saved);
+		// Stage 2b (spec §14): a note's "language:" property (属性), read from Obsidian's metadata
+		// cache (元数据缓存). Ob Reader never writes into the note.
+		if (isNote(file)) {
+			const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			return this.languages.fromLabel(propertyLabel(frontmatter?.language));
+		}
 		if (file.extension !== "epub" && file.extension !== "cbz") return "";
 		try {
 			const bytes = data ?? (await this.app.vault.readBinary(file));
@@ -738,7 +746,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Stage 2b: the Shelf card's menu uses it too (spec §8.1).
 	async changeLanguage(file: TFile): Promise<void> {
 		const filled = await this.languageToFill(file);
-		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled });
+		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled, note: isNote(file) });
 		const answer = await box.answer;
 		if (answer !== null) this.setLanguage(file.path, answer);
 	}
@@ -746,10 +754,11 @@ export default class ObReaderPlugin extends Plugin {
 	// The language box the first time a book file opens (Plain view, and 🎓 on a .txt, 2a spec §9.1).
 	// Stage 2b (spec §7.6): a book file not on the Shelf gets the "☐ Add to the Shelf" line; ticked
 	// and answered, the book joins the Shelf now (before its language is saved and it opens, so its
-	// first Plain view session counts).
+	// first Plain view session counts). A note (spec §14) never gets the line.
 	firstLanguageBox(file: TFile, filled: string): LanguageBox {
 		const shelfLine = BOOK_FILE_EXTENSIONS.includes(file.extension) && !this.fileRecords.isShelfBook(file.path);
-		const box = askLanguage(this.app, this.languages, { kind: "open", fileName: file.name, filled, shelfLine });
+		const question = { kind: "open" as const, fileName: file.name, filled, shelfLine, note: isNote(file) };
+		const box = askLanguage(this.app, this.languages, question);
 		const answer = box.answer.then((language) => {
 			if (language !== null && shelfLine && box.addToShelf()) {
 				this.fileRecords.addToShelf([file.path], shelfTime(new Date()));
@@ -814,13 +823,15 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// 🎓 on a .txt (stage 2a, spec §10): in Plain view's tab header, or right-click → "Open in Ob Reader".
-	// One rule for both:
+	// Stage 2b (spec §14): a note follows the same rule, from its own 🎓 or right-click.
+	// One rule for all:
 	// - the language box first, if the file's language was never asked (closed without an answer:
 	//   nothing happens);
 	// - English → the Reader, at the Reader's own Bookmark (Plain view's Bookmark doesn't move);
-	// - any other language → the "not supported" box, and the file stays (or opens) in Plain view.
-	// "leaf": the tab to use (Plain view's own tab), or null for a new tab (the right-click item).
-	async openTxtInReader(file: TFile, leaf: WorkspaceLeaf | null): Promise<void> {
+	// - any other language → the "not supported" box, and the file stays (or opens) in Plain view;
+	//   a note stays (or opens) as a note.
+	// "leaf": the tab to use (Plain view's or the note's own tab), or null for a new tab (right-click).
+	async openTextInReader(file: TFile, leaf: WorkspaceLeaf | null): Promise<void> {
 		let language = this.fileRecords.languageOf(file.path);
 		if (language === undefined) {
 			const filled = await this.languageToFill(file);
@@ -828,6 +839,15 @@ export default class ObReaderPlugin extends Plugin {
 			if (answer === null) return;
 			this.setLanguage(file.path, answer);
 			language = answer;
+		}
+		// The language by its own name ("Deutsch"); a name not found, as it was typed.
+		const languageName = this.languages.find(language)?.ownName ?? language;
+		if (isNote(file) && language !== READER_LANGUAGE) {
+			// Right-click on a note that isn't the one in front: it opens, as a note, in a new tab.
+			const inFront = this.app.workspace.getActiveViewOfType(MarkdownView)?.file === file;
+			if (leaf === null && !inFront) await this.app.workspace.getLeaf("tab").openFile(file);
+			showReaderOnlyEnglish(this.app, languageName, true);
+			return;
 		}
 		const tab = leaf ?? this.app.workspace.getLeaf("tab");
 		if (language === READER_LANGUAGE) {
@@ -837,11 +857,10 @@ export default class ObReaderPlugin extends Plugin {
 		if (!(tab.view instanceof PlainView && tab.view.file === file)) {
 			await tab.setViewState({ type: VIEW_TYPE_PLAIN, state: { file: file.path }, active: true });
 		}
-		// The language by its own name ("Deutsch"); a name not found, as it was typed.
-		showReaderOnlyEnglish(this.app, this.languages.find(language)?.ownName ?? language);
+		showReaderOnlyEnglish(this.app, languageName);
 	}
 
-	// Look at every open tab. Each normal note without a 🎓 button gets one.
+	// Look at every open tab. Each normal note without a 🎓 button gets one (shown or hidden below).
 	private addNoteButtons(): void {
 		// Forget buttons whose note was closed.
 		this.noteButtons.forEach((button, view) => {
@@ -852,10 +871,24 @@ export default class ObReaderPlugin extends Plugin {
 			const view = leaf.view;
 			if (!(view instanceof MarkdownView) || this.noteButtons.has(view)) return;
 			const button = view.addAction(ICONS.reader, TEXTS.openInReader, () => {
-				// Open the note in the Reader, in this same tab.
-				if (view.file) void this.openInReader(view.file, view.leaf);
+				// Open the note in the Reader, in this same tab (its language first, stage 2b).
+				if (view.file) void this.openTextInReader(view.file, view.leaf);
 			});
 			this.noteButtons.set(view, button);
+		});
+		this.showNoteButtons();
+	}
+
+	// Stage 2b (spec §14): 🎓 shows only on a note that has a File record (opened in the Reader
+	// before, or given a language). A shopping list or a diary has none. A note whose language isn't
+	// English has none either (the human's choice in step 8): the Reader can't read it yet, and
+	// right-click → "Change language…" → English brings 🎓 back.
+	private showNoteButtons(): void {
+		this.noteButtons.forEach((button, view) => {
+			const path = view.file?.path;
+			const language = path === undefined ? undefined : this.fileRecords.languageOf(path);
+			const readable = language === undefined || language === READER_LANGUAGE;
+			button.toggle(path !== undefined && this.fileRecords.hasRecord(path) && readable);
 		});
 	}
 }
@@ -871,6 +904,11 @@ function isOwnPath(path: string): boolean {
 // Is "path" this file or folder, or inside it?
 function isInside(path: string, folder: string): boolean {
 	return path === folder || path.startsWith(folder + "/");
+}
+
+// Is this file a note (a Markdown file)?
+function isNote(file: TFile): boolean {
+	return file.extension === "md";
 }
 
 // Is this file a Text the Reader can open?

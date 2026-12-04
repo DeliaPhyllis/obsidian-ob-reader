@@ -162,6 +162,15 @@ export class Languages {
 	}
 }
 
+// Stage 2b (spec §14): a note's "language:" property (属性, in the note's frontmatter), as a label
+// for fromLabel. A property can be text ("de", "German"), a list (the first text in it), or
+// anything else (nothing).
+export function propertyLabel(value: unknown): string | undefined {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) return value.find((item): item is string => typeof item === "string");
+	return undefined;
+}
+
 // --- Matching what you typed ---
 
 const NOT_FOUND = 4;
