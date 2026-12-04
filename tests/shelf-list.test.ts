@@ -1,0 +1,147 @@
+// Automatic tests for shelf-list.ts: the Shelf's search, filters and sorting (stage 2b spec §6).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { FileRecord } from "../src/records/file-records.ts";
+import {
+	ALL,
+	FILTERS,
+	FIRST_SORT,
+	type ListBook,
+	NOT_SET,
+	allChoices,
+	isNarrowed,
+	matchesSearch,
+	naturalSort,
+	searchWords,
+	shelfList,
+	sortBooks,
+} from "../src/records/shelf-list.ts";
+
+function book(path: string, title: string, record: FileRecord = {}, lastDay: string | null = null): ListBook {
+	return { path, title, record: { shelf: {}, ...record }, reading: lastDay === null ? null : { minutes: 5, lastDay } };
+}
+
+const titles = (books: ListBook[]) => books.map((b) => b.title);
+
+// --- Search ---
+
+test("search: every word, any order, over the title and the path, capitals don't matter", () => {
+	const texts = ["Emma", "Books/Austen/Emma.epub"];
+	assert.equal(matchesSearch(searchWords("austen epub"), texts), true);
+	assert.equal(matchesSearch(searchWords("EPUB   Austen"), texts), true);
+	assert.equal(matchesSearch(searchWords("emma"), texts), true);
+	assert.equal(matchesSearch(searchWords("austen cbz"), texts), false); // every word must be there
+	assert.equal(matchesSearch(searchWords(""), texts), true); // an empty box: everything
+	assert.equal(matchesSearch(searchWords("   "), texts), true);
+});
+
+test("search: accents don't matter, and the title shown counts", () => {
+	assert.equal(matchesSearch(searchWords("francais"), ["Le Français facile", "x.epub"]), true);
+	assert.equal(matchesSearch(searchWords("wonderland"), ["Alice's Adventures in Wonderland", "Books/alice.epub"]), true);
+});
+
+// --- Filters ---
+
+const shelf: ListBook[] = [
+	book("A/Emma.epub", "Emma", { language: "en", plainView: { fraction: 0.5 } }, "2026-12-03"),
+	book("A/Manga v2.cbz", "Manga v2", { language: "ja" }),
+	book("A/Notes.txt", "Notes", { language: "de", shelf: { finished: "2026-12-01T10:00" } }),
+	book("A/New.epub", "New"), // language never asked
+	book("A/Old.epub", "Old", { language: "en", shelf: { abandoned: "2026-11-01T10:00" }, reader: 3 }),
+];
+
+test("the filters: file type, language, Reading state", () => {
+	const only = (id: string, value: string) => titles(shelfList(shelf, "", { ...allChoices(), [id]: value }, naturalSort("title")));
+	assert.deepEqual(only("type", "epub"), ["Emma", "New", "Old"]);
+	assert.deepEqual(only("type", "cbz"), ["Manga v2"]);
+	assert.deepEqual(only("type", "txt"), ["Notes"]);
+	assert.deepEqual(only("language", "en"), ["Emma", "Old"]);
+	assert.deepEqual(only("language", NOT_SET), ["New"]);
+	assert.deepEqual(only("state", "not-started"), ["Manga v2", "New"]);
+	assert.deepEqual(only("state", "reading"), ["Emma"]);
+	assert.deepEqual(only("state", "finished"), ["Notes"]);
+	assert.deepEqual(only("state", "abandoned"), ["Old"]);
+	// Two together, and with the search.
+	assert.deepEqual(titles(shelfList(shelf, "", { type: "epub", language: "en", state: ALL }, naturalSort("title"))), ["Emma", "Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "old", { type: "epub", language: "en", state: ALL }, naturalSort("title"))), ["Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "", { type: "cbz", language: "en", state: ALL }, naturalSort("title"))), []);
+});
+
+test("the Language choices: each language on the Shelf, A–Z by name, Not set last only when needed", () => {
+	const language = FILTERS.find((filter) => filter.id === "language");
+	assert.ok(language);
+	const names: Record<string, string> = { en: "English", ja: "日本語", de: "Deutsch", xx: "Klingon" };
+	const nameOf = (value: string) => names[value] ?? value;
+	assert.deepEqual(language.choices(shelf, nameOf), ["de", "en", "ja", NOT_SET]);
+	assert.deepEqual(language.choices(shelf.slice(0, 2), nameOf), ["en", "ja"]); // no Not set
+	// A language typed by hand is sorted by what was typed.
+	assert.deepEqual(language.choices([book("a.epub", "a", { language: "Elvish" }), book("b.epub", "b", { language: "en" })], nameOf), [
+		"Elvish",
+		"en",
+	]);
+});
+
+test("isNarrowed: a search word or a filter not on All", () => {
+	assert.equal(isNarrowed("", allChoices()), false);
+	assert.equal(isNarrowed("  ", allChoices()), false);
+	assert.equal(isNarrowed("emma", allChoices()), true);
+	assert.equal(isNarrowed("", { ...allChoices(), state: "reading" }), true);
+});
+
+// --- Sorting ---
+
+test("Title: natural order, capitals don't matter; ⇅ turns it round", () => {
+	const books = [book("1.cbz", "Vol 10"), book("2.cbz", "vol 2"), book("3.cbz", "Vol 1"), book("4.epub", "alpha")];
+	assert.deepEqual(titles(sortBooks(books, naturalSort("title"))), ["alpha", "Vol 1", "vol 2", "Vol 10"]);
+	assert.deepEqual(titles(sortBooks(books, { key: "title", descending: true })), ["Vol 10", "vol 2", "Vol 1", "alpha"]);
+});
+
+test("Reading progress: most first; no Bookmark last both ways; equal by title", () => {
+	const books = [
+		book("a.epub", "B half", { plainView: { fraction: 0.5 } }),
+		book("b.epub", "None"),
+		book("c.epub", "A half", { plainView: { fraction: 0.505 } }), // 50% too: by title
+		book("d.epub", "End", { plainView: { fraction: 1, atEnd: true } }),
+		book("e.epub", "Little", { plainView: { fraction: 0.1 } }),
+		book("f.epub", "Also none"),
+	];
+	assert.deepEqual(titles(sortBooks(books, naturalSort("progress"))), ["End", "A half", "B half", "Little", "Also none", "None"]);
+	assert.deepEqual(titles(sortBooks(books, { key: "progress", descending: false })), [
+		"Little",
+		"A half",
+		"B half",
+		"End",
+		"Also none",
+		"None",
+	]);
+});
+
+test("Last read: newest first (the Shelf's first sort); never read last both ways", () => {
+	const books = [
+		book("a.epub", "Old", {}, "2026-11-01"),
+		book("b.epub", "Never"),
+		book("c.epub", "New", {}, "2026-12-04"),
+		book("d.epub", "Also new", {}, "2026-12-04"),
+	];
+	assert.deepEqual(FIRST_SORT, { key: "lastRead", descending: true });
+	assert.deepEqual(titles(sortBooks(books, FIRST_SORT)), ["Also new", "New", "Old", "Never"]);
+	assert.deepEqual(titles(sortBooks(books, { key: "lastRead", descending: false })), ["Old", "Also new", "New", "Never"]);
+});
+
+test("Date added: newest first; imported together (the same time) by title; none last", () => {
+	const books = [
+		book("a.epub", "Zed", { shelf: { added: "2026-12-04T10:31" } }),
+		book("b.epub", "First", { shelf: { added: "2026-11-30T09:00" } }),
+		book("c.epub", "Amy", { shelf: { added: "2026-12-04T10:31" } }),
+		book("d.epub", "Bad time", { shelf: {} }),
+	];
+	assert.deepEqual(titles(sortBooks(books, naturalSort("added"))), ["Amy", "Zed", "First", "Bad time"]);
+	assert.deepEqual(titles(sortBooks(books, { key: "added", descending: false })), ["First", "Amy", "Zed", "Bad time"]);
+});
+
+test("sorting doesn't change the list it's given", () => {
+	const books = [book("b.epub", "B"), book("a.epub", "A")];
+	sortBooks(books, naturalSort("title"));
+	assert.deepEqual(titles(books), ["B", "A"]);
+});

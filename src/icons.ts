@@ -11,4 +11,6 @@ export const ICONS = {
 	contents: "menu", // ☰ in Plain view's tab header: the contents panel (spec §5)
 	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
 	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
+	sortDescending: "arrow-down-wide-narrow", // ⇅ on the Shelf: Z → A, most first, newest first
+	sortAscending: "arrow-up-narrow-wide", // ⇅ on the Shelf: A → Z, least first, oldest first
 };

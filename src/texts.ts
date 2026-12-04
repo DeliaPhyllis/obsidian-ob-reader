@@ -12,6 +12,7 @@ import type { BookProblem } from "./books/foliate";
 import type { ShownPages } from "./books/comic-pages";
 import type { DayAgo } from "./records/shelf-numbers";
 import type { ReadingState } from "./records/shelf";
+import type { FilterId, SortKey } from "./records/shelf-list";
 
 // Short month names, for the Shelf's days ("4 Dec").
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -485,4 +486,26 @@ export const TEXTS = {
 	cardHover: (fileName: string, added: string | null, state: string) =>
 		[fileName, added === null ? null : `Added ${added}`, state].filter((part) => part !== null).join(" · "),
 	joined: (parts: string[]) => parts.join(" · "),
+
+	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
+	shelfSearch: "Search title or folder…",
+	importButton: "Import",
+	filterNames: { type: "File type", language: "Language", state: "Reading state" } satisfies Record<FilterId, string>,
+	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
+	fileTypes: { epub: "EPUB", cbz: "CBZ", txt: ".txt" } as Record<string, string>,
+	languageNotSet: "Not set",
+	sortKeys: { title: "Title", progress: "Reading progress", lastRead: "Last read", added: "Date added" } satisfies Record<
+		SortKey,
+		string
+	>,
+	sortBy: (sortName: string) => `Sort: ${sortName}`,
+	// ⇅'s hint: which way the books go now.
+	sortDirection: (key: SortKey, descending: boolean) => {
+		if (key === "title") return descending ? "Z → A" : "A → Z";
+		if (key === "progress") return descending ? "Most read first" : "Least read first";
+		return descending ? "Newest first" : "Oldest first";
+	},
+	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
+	shelfNoMatch: "No books match",
+	clearSearchAndFilters: "Clear search and filters",
 };

@@ -4,10 +4,17 @@
 // 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one.
 //
 // What it draws, top to bottom:
-// - a grey line: "23 books";
+// - the top row (step 4, spec §3, §6): the search box, the three filter drop-downs (下拉菜单), Sort
+//   with ⇅, and Import on the right. It's drawn ONCE, when the tab opens, so typing in the search
+//   box never loses its place when the books below are drawn again. It stays at the top while
+//   you scroll. (The Language drop-down's choices are brought up to date at each drawing.)
+// - a grey line: "23 books", or "5 of 23 books" while searching or filtering;
 // - the grid (网格) of cards, as many in a row as the tab is wide (CSS grid, styles.css);
-// - or, with no Shelf books, the empty Shelf: "Your Shelf is empty", a tip and Import books.
-// (The top row with search, filters, sorting and Import comes in step 4.)
+// - or "No books match" with Clear search and filters;
+// - or, with no Shelf books at all, the empty Shelf (no top row): "Your Shelf is empty", a tip
+//   and Import books.
+// Which books show and in which order: shelf-list.ts (the rules, tested). Search, filters and
+// sorting stay while the tab is open; they aren't saved (spec §3).
 //
 // Covers (step 3, spec §5.4): every card is drawn at once with its Title card; real covers fill in
 // one by one as plugin.covers makes or reads them (covers-file.ts). Covers already in memory show at
@@ -17,10 +24,26 @@
 // delete), at most about once a second, keeping the scroll position; and at once when you come
 // back to its tab, so the minutes you just read in another tab are there.
 
-import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "./plain-view";
 import { type ShelfBook, drawBookCard, showCover } from "./book-card";
+import {
+	ALL,
+	FILTERS,
+	FIRST_SORT,
+	type FilterChoices,
+	type FilterId,
+	NOT_SET,
+	SORT_KEYS,
+	type Sort,
+	type SortKey,
+	allChoices,
+	isNarrowed,
+	naturalSort,
+	shelfList,
+} from "../records/shelf-list";
+import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -34,6 +57,18 @@ export class ShelfView extends ItemView {
 	private drawTimer: number | null = null;
 	// The cards drawn now, by book path, so a cover that arrives finds its card.
 	private cards = new Map<string, HTMLElement>();
+
+	// What you chose in the top row (not saved: the Shelf opens with these each time).
+	private search = "";
+	private chosen: FilterChoices = allChoices();
+	private sort: Sort = FIRST_SORT;
+
+	// The top row's parts, drawn once; and the part below it, drawn again and again.
+	private top: HTMLElement | null = null;
+	private searchBox: HTMLInputElement | null = null;
+	private dropdowns = new Map<FilterId, HTMLSelectElement>();
+	private directionButton: HTMLElement | null = null;
+	private body: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -56,6 +91,8 @@ export class ShelfView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass("ob-reader-shelf");
+		this.drawTop(this.contentEl.createDiv({ cls: "ob-reader-shelf-top" }));
+		this.body = this.contentEl.createDiv({ cls: "ob-reader-shelf-body" });
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		this.draw();
@@ -95,20 +132,139 @@ export class ShelfView extends ItemView {
 		this.drawTimer = null;
 	}
 
-	// --- Drawing ---
+	// --- The top row (spec §3, §6), drawn once ---
+
+	private drawTop(top: HTMLElement): void {
+		this.top = top;
+
+		// The search box: the books are drawn again as you type.
+		const search = top.createEl("input", {
+			type: "search",
+			cls: "ob-reader-shelf-search",
+			attr: { placeholder: TEXTS.shelfSearch, spellcheck: "false" },
+		});
+		search.addEventListener("input", () => {
+			this.search = search.value;
+			this.draw();
+		});
+		this.searchBox = search;
+
+		// The filters, one drop-down each, all drawn the same way from the list (FILTERS).
+		for (const filter of FILTERS) {
+			const select = top.createEl("select", { cls: "dropdown ob-reader-shelf-filter" });
+			this.dropdowns.set(filter.id, select);
+			select.addEventListener("change", () => {
+				this.chosen[filter.id] = select.value;
+				this.markChosen(select);
+				this.draw();
+			});
+		}
+
+		// Sort, and ⇅ beside it.
+		const sortSelect = top.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
+		for (const key of SORT_KEYS) sortSelect.createEl("option", { value: key, text: TEXTS.sortBy(TEXTS.sortKeys[key]) });
+		sortSelect.value = this.sort.key;
+		sortSelect.addEventListener("change", () => {
+			// Another sort starts in its own natural direction (spec §6.3).
+			this.sort = naturalSort(sortSelect.value as SortKey);
+			this.drawDirection();
+			this.draw();
+		});
+		this.directionButton = top.createEl("button", { cls: "clickable-icon ob-reader-shelf-direction" });
+		this.directionButton.addEventListener("click", () => {
+			this.sort = { ...this.sort, descending: !this.sort.descending };
+			this.drawDirection();
+			this.draw();
+		});
+		this.drawDirection();
+
+		// Import, on the right. (It opens the Import box from step 5.)
+		top.createDiv({ cls: "ob-reader-shelf-top-space" });
+		top.createEl("button", { cls: "mod-cta", text: TEXTS.importButton });
+	}
+
+	// The drop-downs' choices: "File type: All", then the filter's own choices. Only the Language
+	// drop-down's choices can change (books with a new language); it's drawn again only then.
+	private drawChoices(books: ShelfBook[]): void {
+		for (const filter of FILTERS) {
+			const select = this.dropdowns.get(filter.id);
+			if (select === undefined) continue;
+			const name = (value: string) => this.choiceName(filter.id, value);
+			const values = [ALL, ...filter.choices(books, name)];
+			const drawn = Array.from(select.options).map((option) => option.value);
+			if (drawn.join("\n") === values.join("\n")) continue;
+			select.empty();
+			for (const value of values) {
+				const text = value === ALL ? TEXTS.filterAll(TEXTS.filterNames[filter.id]) : name(value);
+				select.createEl("option", { value, text });
+			}
+			// The language you chose has gone from the Shelf: back to All.
+			if (!values.includes(this.chosen[filter.id])) this.chosen[filter.id] = ALL;
+			select.value = this.chosen[filter.id];
+			this.markChosen(select);
+		}
+	}
+
+	// A choice as the drop-down shows it: "EPUB", "Deutsch", "Not set", "Reading".
+	private choiceName(id: FilterId, value: string): string {
+		if (id === "type") return TEXTS.fileTypes[value] ?? value;
+		if (id === "state") return TEXTS.readingStates[value as keyof typeof TEXTS.readingStates] ?? value;
+		if (value === NOT_SET) return TEXTS.languageNotSet;
+		// Its own name (Deutsch, 日本語), as everywhere in Ob Reader; a name typed by hand as typed.
+		return this.plugin.languages.find(value)?.ownName ?? value;
+	}
+
+	// A filter that isn't on All gets a coloured border (spec §6.2).
+	private markChosen(select: HTMLSelectElement): void {
+		select.toggleClass("is-chosen", select.value !== ALL);
+	}
+
+	// ⇅'s picture and hint follow the direction: "Newest first", "A → Z"…
+	private drawDirection(): void {
+		const button = this.directionButton;
+		if (button === null) return;
+		button.empty();
+		setIcon(button, this.sort.descending ? ICONS.sortDescending : ICONS.sortAscending);
+		setTooltip(button, TEXTS.sortDirection(this.sort.key, this.sort.descending), { delay: TOOLTIP_DELAY_MS });
+	}
+
+	// "Clear search and filters": the search box empty and every filter on All (the sort stays).
+	private clearSearchAndFilters(): void {
+		this.search = "";
+		if (this.searchBox !== null) this.searchBox.value = "";
+		this.chosen = allChoices();
+		for (const select of this.dropdowns.values()) {
+			select.value = ALL;
+			this.markChosen(select);
+		}
+		this.draw();
+	}
+
+	// --- Drawing the books ---
 
 	private draw(): void {
+		const body = this.body;
+		if (body === null) return;
 		const el = this.contentEl;
 		const scrollTop = el.scrollTop; // kept, so a new drawing doesn't jump to the top
-		el.empty();
+		body.empty();
 		this.cards.clear();
-		const books = this.books();
-		if (books.length === 0) {
-			this.drawEmpty(el);
+		const all = this.books();
+		this.top?.toggleClass("is-hidden", all.length === 0);
+		body.toggleClass("is-empty-shelf", all.length === 0);
+		if (all.length === 0) {
+			this.drawEmpty(body);
 			return;
 		}
-		el.createDiv({ cls: "ob-reader-shelf-count", text: TEXTS.shelfCount(books.length) });
-		const grid = el.createDiv({ cls: "ob-reader-shelf-grid" });
+		this.drawChoices(all);
+		const books = shelfList(all, this.search, this.chosen, this.sort);
+		const count = isNarrowed(this.search, this.chosen) ? TEXTS.shelfCountOf(books.length, all.length) : TEXTS.shelfCount(all.length);
+		body.createDiv({ cls: "ob-reader-shelf-count", text: count });
+		if (books.length === 0) {
+			this.drawNoMatch(body);
+			return;
+		}
+		const grid = body.createDiv({ cls: "ob-reader-shelf-grid" });
 		for (const book of books) {
 			const card = drawBookCard(grid, book);
 			this.cards.set(book.file.path, card);
@@ -132,6 +288,14 @@ export class ShelfView extends ItemView {
 		if (titleChanged) this.drawSoon();
 	}
 
+	// Search or filters hide every book (spec §2).
+	private drawNoMatch(el: HTMLElement): void {
+		const none = el.createDiv({ cls: "ob-reader-shelf-no-match" });
+		none.createDiv({ cls: "ob-reader-shelf-empty-title", text: TEXTS.shelfNoMatch });
+		const clear = none.createEl("button", { text: TEXTS.clearSearchAndFilters });
+		clear.addEventListener("click", () => this.clearSearchAndFilters());
+	}
+
 	// The empty Shelf (spec §2). (Import books opens the Import box from step 5.)
 	private drawEmpty(el: HTMLElement): void {
 		const empty = el.createDiv({ cls: "ob-reader-shelf-empty" });
@@ -141,7 +305,7 @@ export class ShelfView extends ItemView {
 		empty.createEl("button", { cls: "mod-cta", text: TEXTS.importBooks });
 	}
 
-	// Every Shelf book that's in the vault, with its numbers, newest Last read first.
+	// Every Shelf book that's in the vault, with its numbers (in no special order: shelfList sorts).
 	private books(): ShelfBook[] {
 		const reading = this.plugin.shelfReading();
 		const books: ShelfBook[] = [];
@@ -150,25 +314,14 @@ export class ShelfView extends ItemView {
 			if (file === null || !BOOK_FILE_EXTENSIONS.includes(file.extension)) continue;
 			books.push({
 				file,
+				path,
 				record,
 				reading: reading.get(path) ?? null,
 				title: this.plugin.covers.titleOf(path) ?? file.basename,
 				cover: this.plugin.covers.coverNow(file),
 			});
 		}
-		// Last read, newest first; never read last; equal ones by title. (Step 4 brings every sort.)
-		const byTitle = (a: ShelfBook, b: ShelfBook) =>
-			a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" });
-		return books.sort((a, b) => {
-			const dayA = a.reading?.lastDay ?? null;
-			const dayB = b.reading?.lastDay ?? null;
-			if (dayA !== dayB) {
-				if (dayA === null) return 1;
-				if (dayB === null) return -1;
-				return dayA < dayB ? 1 : -1;
-			}
-			return byTitle(a, b);
-		});
+		return books;
 	}
 
 	// A click opens the book in Plain view in this tab; Ctrl+click (or a middle click) in a new one.

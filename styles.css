@@ -750,7 +750,63 @@
    Only Obsidian's colour variables (plus the cover's own dark colours), so light and dark both work. */
 
 .ob-reader-shelf {
-	padding: 10px 16px 40px;
+	padding: 0 16px 40px;
+}
+
+/* The top row (step 4, spec §3): search, three filters, Sort with ⇅, Import on the right.
+   One row that wraps in a narrow tab; it stays at the top while you scroll the cards. */
+.ob-reader-shelf-top {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 0 6px;
+	background-color: var(--background-primary);
+}
+
+.ob-reader-shelf-top.is-hidden {
+	display: none;
+}
+
+.ob-reader-shelf-search {
+	flex: 1 1 180px;
+	min-width: 140px;
+}
+
+/* A filter that isn't on All: a coloured border (spec §6.2). */
+.ob-reader-shelf-filter.is-chosen {
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 1px var(--interactive-accent);
+	color: var(--text-accent);
+}
+
+/* ⇅ sits right next to Sort. */
+.ob-reader-shelf-direction {
+	margin-left: -6px;
+}
+
+/* Pushes Import to the right end of the row. */
+.ob-reader-shelf-top-space {
+	flex: 1 1 0;
+}
+
+/* With no Shelf books, the body fills the tab, so the empty Shelf sits in its middle. */
+.ob-reader-shelf-body.is-empty-shelf {
+	height: 100%;
+	padding-top: 10px;
+}
+
+/* "No books match": under the count line, not in the middle of the tab. */
+.ob-reader-shelf-no-match {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 60px 20px;
+	color: var(--text-muted);
 }
 
 /* "23 books" */

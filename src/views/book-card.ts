@@ -15,19 +15,18 @@
 
 import { setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
-import type { FileRecord } from "../records/file-records";
-import { type BookReading, cardProgress, dayAgo } from "../records/shelf-numbers";
+import type { ListBook } from "../records/shelf-list";
+import { cardProgress, dayAgo } from "../records/shelf-numbers";
 import { readingState } from "../records/shelf";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { TEXTS } from "../texts";
 
-// What one card shows.
-export interface ShelfBook {
+// What one card shows. From ListBook (the list rules in shelf-list.ts use these): path, record,
+// reading (null: never read), and title, the title shown (an EPUB's own title once read, else the
+// file name without its ending).
+export interface ShelfBook extends ListBook {
 	file: TFile;
-	record: Readonly<FileRecord>;
-	reading: BookReading | null; // from the Reading log; null: never read
-	title: string; // the title shown: an EPUB's own title once read, else the file name without its ending
 	cover: string | null; // the cover's "blob:" address, if it's ready now (else it comes later: showCover)
 }
 
