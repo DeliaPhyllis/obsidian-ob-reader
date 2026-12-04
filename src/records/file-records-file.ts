@@ -52,7 +52,7 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { addToShelf, isShelfBook, upgradeToShelf } from "./shelf";
+import { addToShelf, isShelfBook, removeFromShelf, upgradeToShelf } from "./shelf";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -257,6 +257,15 @@ export class FileRecordsFile {
 			this.flush();
 		}
 		return joined;
+	}
+
+	// Take a book off the Shelf (spec §9): only its "shelf" group goes; Bookmarks and language stay.
+	// Saved at once, like addToShelf. Returns true when it was on the Shelf.
+	removeFromShelf(path: string): boolean {
+		if (!removeFromShelf(this.records, path)) return false;
+		this.saveSoon();
+		this.flush();
+		return true;
 	}
 
 	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, and

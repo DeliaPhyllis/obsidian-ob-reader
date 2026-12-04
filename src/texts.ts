@@ -527,4 +527,20 @@ export const TEXTS = {
 		`Ob Reader: copied ${fileName} (${Math.round(bytes / 1024 / 1024)} MB) in ${seconds.toFixed(1)} s`,
 	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
 	addToShelfLine: "Add to the Shelf",
+
+	// Stage 2b, step 6: the card's menu (spec §8) and removing a book (spec §9).
+	openInNewTab: "Open in new tab",
+	openInTheReader: "Open in the Reader", // only on a .txt card
+	readingStateLabel: "READING STATE", // the menu's grey label
+	removeFromShelf: "Remove from Shelf", // the menu's red line
+	removeBoxTitle: "Remove from the Shelf",
+	removeQuestion: (title: string) => `Remove "${title}" from the Shelf?`,
+	removeKept: "Your Bookmarks and Reading time are kept.",
+	// Only for a Finished or Abandoned book: "Its Finished mark (20 Dec 2026) will be removed too."
+	removeStateMark: (state: string, day: string) => `Its ${state} mark (${day}) will be removed too.`,
+	// Only for a book copied into _Ob Reader/Books/.
+	removeTrash: (fileName: string) => `Also move ${fileName} to the trash`,
+	removeButton: "Remove",
+	removed: (title: string) => `${title} removed from the Shelf`,
+	couldntTrash: (fileName: string, reason: string) => `Ob Reader couldn't move ${fileName} to the trash: ${reason}`,
 };

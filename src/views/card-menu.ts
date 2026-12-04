@@ -1,0 +1,117 @@
+// The card's menu (右键菜单, stage 2b, spec §8): right-click a Book card on the Shelf.
+//
+//   ┌────────────────────────────┐
+//   │ Open in new tab            │
+//   │ Open in the Reader 🎓      │  ← .txt books only
+//   │ Change language…           │
+//   ├────────────────────────────┤
+//   │ READING STATE              │  ← grey label
+//   │ ✓ Reading                  │
+//   │   Finished                 │
+//   │   Abandoned                │
+//   ├────────────────────────────┤
+//   │ Remove from Shelf          │  ← red
+//   └────────────────────────────┘
+//
+// Ob Reader's own Menu, with only its own lines (it isn't Obsidian's file menu). It's built in
+// sections (分组): Obsidian draws a line between two sections. The section names are ones Obsidian's
+// own file menu uses, so they come in this order: "open", then "action", then "danger" last.
+//
+// The READING STATE lines show the ✓ on the current state; choosing one does something from
+// build step 7.
+
+import { type App, Menu, Notice, TFile } from "obsidian";
+import type ObReaderPlugin from "../main";
+import type { ShelfBook } from "./book-card";
+import { readingState, stateFromBookmarks } from "../records/shelf";
+import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
+import { askRemove } from "../modals/remove-modal";
+import { ICONS } from "../icons";
+import { TEXTS } from "../texts";
+
+export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent): void {
+	const { app } = plugin;
+	const { file } = book;
+	const menu = new Menu();
+	// Obsidian's own menu, not the computer's: only it can draw the grey label and the red line.
+	menu.setUseNativeMenu(false);
+
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.openInNewTab)
+			.setIcon(ICONS.newTab)
+			.onClick(() => void app.workspace.getLeaf("tab").openFile(file, { active: true })),
+	);
+	if (file.extension === "txt") {
+		// What 🎓 does (2a spec §10): the language first if never asked; English → the Reader in a new tab.
+		menu.addItem((item) =>
+			item
+				.setSection("open")
+				.setTitle(TEXTS.openInTheReader)
+				.setIcon(ICONS.reader)
+				.onClick(() => void plugin.openTxtInReader(file, null)),
+		);
+	}
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.changeLanguage)
+			.setIcon(ICONS.language)
+			.onClick(() => void plugin.changeLanguage(file)),
+	);
+
+	// The READING STATE group (spec §10.2): "Not started" or "Reading" (whichever the Bookmarks give),
+	// Finished, Abandoned, with ✓ on the current one.
+	menu.addItem((item) => item.setSection("action").setTitle(TEXTS.readingStateLabel).setIsLabel(true));
+	const current = readingState(book.record);
+	for (const state of [stateFromBookmarks(book.record), "finished", "abandoned"] as const) {
+		menu.addItem((item) =>
+			item
+				.setSection("action")
+				.setTitle(TEXTS.readingStates[state])
+				.setChecked(state === current),
+		);
+	}
+
+	menu.addItem((item) =>
+		item
+			.setSection("danger")
+			.setTitle(TEXTS.removeFromShelf)
+			.setIcon(ICONS.removeFromShelf)
+			.setWarning(true)
+			.onClick(() => void removeBook(plugin, book)),
+	);
+
+	menu.showAtMouseEvent(event);
+}
+
+// "Remove from Shelf" (spec §9): ask first; then only the shelf group goes, and the file goes to
+// the trash only if you ticked it (a copied-in book). The card goes by itself (shelfChanged).
+async function removeBook(plugin: ObReaderPlugin, book: ShelfBook): Promise<void> {
+	const { app } = plugin;
+	const { file, record } = book;
+	const state = readingState(record);
+	const markTime = state === "finished" ? record.shelf?.finished : state === "abandoned" ? record.shelf?.abandoned : undefined;
+	const answer = await askRemove(app, {
+		title: book.title,
+		fileName: file.name,
+		mark: markTime === undefined ? null : { state: TEXTS.readingStates[state], day: TEXTS.fullDay(markTime.slice(0, 10)) },
+		copiedIn: file.path.startsWith(SHELF_BOOKS_FOLDER + "/"),
+	});
+	if (answer === null) return;
+	plugin.fileRecords.removeFromShelf(file.path);
+	new Notice(TEXTS.removed(book.title));
+	if (answer.trash) await moveToTrash(app, file);
+}
+
+// Your trash setting in Obsidian decides where it goes (the computer's trash or the vault's .trash).
+// The original outside the vault is never touched: this is only the copy in _Ob Reader/Books/.
+async function moveToTrash(app: App, file: TFile): Promise<void> {
+	try {
+		await app.fileManager.trashFile(file);
+	} catch (error) {
+		new Notice(TEXTS.couldntTrash(file.name, error instanceof Error ? error.message : String(error)));
+		console.error(error);
+	}
+}

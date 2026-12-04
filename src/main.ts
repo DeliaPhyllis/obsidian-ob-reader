@@ -731,7 +731,8 @@ export default class ObReaderPlugin extends Plugin {
 	// Right-click → "Change language…": the same box, filled in, with [Cancel] [Save] (spec §9.4).
 	// On a file never opened, Save makes its File record, with just the language.
 	// A Plain view session going on in that file ends, its row with the old language (spec §12.5).
-	private async changeLanguage(file: TFile): Promise<void> {
+	// Stage 2b: the Shelf card's menu uses it too (spec §8.1).
+	async changeLanguage(file: TFile): Promise<void> {
 		const filled = await this.languageToFill(file);
 		const box = askLanguage(this.app, this.languages, { kind: "change", fileName: file.name, filled });
 		const answer = await box.answer;

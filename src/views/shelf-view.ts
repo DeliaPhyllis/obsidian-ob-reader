@@ -23,11 +23,14 @@
 // It's drawn again when something it shows changes (a Bookmark, a Reading log row, a rename or
 // delete), at most about once a second, keeping the scroll position; and at once when you come
 // back to its tab, so the minutes you just read in another tab are there.
+//
+// A click on a card opens the book; a right-click shows the card's menu (step 6, card-menu.ts).
 
 import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "./plain-view";
 import { type ShelfBook, drawBookCard, showCover } from "./book-card";
+import { showCardMenu } from "./card-menu";
 import {
 	ALL,
 	FILTERS,
@@ -274,6 +277,11 @@ export class ShelfView extends ItemView {
 			// A middle click opens it in a new tab, as in Obsidian's file list.
 			card.addEventListener("auxclick", (event) => {
 				if (event.button === 1) void this.openBook(book.file, event, true);
+			});
+			// Right-click: the card's menu (spec §8).
+			card.addEventListener("contextmenu", (event) => {
+				event.preventDefault();
+				showCardMenu(this.plugin, book, event);
 			});
 		}
 		el.scrollTop = scrollTop;

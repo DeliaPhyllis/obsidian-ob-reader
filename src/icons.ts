@@ -13,4 +13,6 @@ export const ICONS = {
 	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
 	sortDescending: "arrow-down-wide-narrow", // ⇅ on the Shelf: Z → A, most first, newest first
 	sortAscending: "arrow-up-narrow-wide", // ⇅ on the Shelf: A → Z, least first, oldest first
+	newTab: "file-plus", // the card's menu: "Open in new tab" (Obsidian's own file menu uses it too)
+	removeFromShelf: "book-x", // the card's menu: "Remove from Shelf" (a book with an ✕)
 };

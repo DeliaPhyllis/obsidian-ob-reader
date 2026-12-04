@@ -1084,3 +1084,20 @@
 	padding-top: var(--size-4-2);
 	cursor: pointer;
 }
+
+/* Stage 2b, step 6: the Remove box (spec §9). */
+.ob-reader-remove-box > div:not(.setting-item) {
+	padding-bottom: var(--size-4-1);
+}
+
+.ob-reader-remove-mark {
+	color: var(--text-warning);
+}
+
+.ob-reader-remove-trash {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding-top: var(--size-4-2);
+	cursor: pointer;
+}

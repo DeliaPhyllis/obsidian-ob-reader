@@ -33,8 +33,14 @@ export function isShelfBook(record: FileRecord | undefined): boolean {
 export function readingState(record: FileRecord): ReadingState {
 	if (record.shelf?.finished !== undefined) return "finished";
 	if (record.shelf?.abandoned !== undefined) return "abandoned";
-	if (record.plainView !== undefined || record.reader !== undefined) return "reading";
-	return "not-started";
+	return stateFromBookmarks(record);
+}
+
+// The state the Bookmarks alone give, without a hand-set Finished or Abandoned: Reading when it has
+// a Bookmark (Plain view's or the Reader's), else Not started. The card's menu shows this one as the
+// first line of its READING STATE group (spec §10.2).
+export function stateFromBookmarks(record: FileRecord): "not-started" | "reading" {
+	return record.plainView !== undefined || record.reader !== undefined ? "reading" : "not-started";
 }
 
 // --- Times in the shelf group ---
@@ -70,6 +76,19 @@ export function addToShelf(records: FileRecords, path: string, added: string): b
 	if (isShelfBook(record)) return false;
 	delete record.deletedOn;
 	record.shelf = { added };
+	return true;
+}
+
+// --- Leaving the Shelf (spec §9) ---
+
+// Take a book off the Shelf: only its "shelf" group goes (Date added, Finished, Abandoned).
+// Its Bookmarks, language and a comic's direction stay. A record left with nothing in it (a book
+// imported and never opened) goes too. Returns true when something changed.
+export function removeFromShelf(records: FileRecords, path: string): boolean {
+	const record = records[path];
+	if (record?.shelf === undefined) return false;
+	delete record.shelf;
+	if (Object.keys(record).length === 0) delete records[path];
 	return true;
 }
 

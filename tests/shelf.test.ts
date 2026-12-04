@@ -10,8 +10,10 @@ import {
 	firstPlainViewTimes,
 	isShelfBook,
 	readingState,
+	removeFromShelf,
 	shelfGroupFrom,
 	shelfTime,
+	stateFromBookmarks,
 	upgradeToShelf,
 } from "../src/records/shelf.ts";
 
@@ -47,6 +49,36 @@ test("adding a book to the Shelf, and not twice", () => {
 	assert.deepEqual(records["a.epub"], { language: "en", shelf: { added: "2026-12-04T10:31" } });
 	addToShelf(records, "new.cbz", "2026-12-04T10:40");
 	assert.deepEqual(records["new.cbz"], { shelf: { added: "2026-12-04T10:40" } });
+});
+
+test("removing a book takes only its shelf group", () => {
+	const records: FileRecords = {
+		"a.epub": {
+			language: "en",
+			plainView: { fraction: 0.4 },
+			shelf: { added: "2026-12-04T10:31", finished: "2026-12-20T21:05" },
+		},
+		"never-opened.cbz": { shelf: { added: "2026-12-04T10:40" } },
+		"not-on-shelf.txt": { language: "en" },
+	};
+	assert.equal(removeFromShelf(records, "a.epub"), true);
+	assert.deepEqual(records["a.epub"], { language: "en", plainView: { fraction: 0.4 } });
+	assert.equal(isShelfBook(records["a.epub"]), false);
+	// Imported again: its Bookmark is still there, the date added is new, Finished doesn't come back.
+	addToShelf(records, "a.epub", "2026-12-06T09:00");
+	assert.equal(readingState(records["a.epub"]), "reading");
+	// Nothing left in the record: the record goes.
+	assert.equal(removeFromShelf(records, "never-opened.cbz"), true);
+	assert.equal("never-opened.cbz" in records, false);
+	// Not on the Shelf, or no record: nothing changes.
+	assert.equal(removeFromShelf(records, "not-on-shelf.txt"), false);
+	assert.equal(removeFromShelf(records, "missing.epub"), false);
+});
+
+test("the state the Bookmarks give, without Finished or Abandoned", () => {
+	assert.equal(stateFromBookmarks({ shelf: { added: "2026-12-04T10:31", finished: "2026-12-20T21:05" } }), "not-started");
+	assert.equal(stateFromBookmarks({ reader: 3, shelf: { abandoned: "2026-12-20T21:05" } }), "reading");
+	assert.equal(stateFromBookmarks({ plainView: { fraction: 0 } }), "reading");
 });
 
 const row = (file: string, date: string, start: string, view = PLAIN): LoggedRow => ({ file, date, start, view });
