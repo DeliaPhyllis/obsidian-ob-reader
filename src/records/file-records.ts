@@ -9,17 +9,26 @@
 // JSON (a format for data) is plain text: { } holds named values, [ ] a list, "…" a piece of text.
 // You can open the file in a text editor and read it.
 //
+// Stage 2b adds a "shelf" group (the book is on the Shelf, shelf.ts) and three Bookmark values:
+// "atEnd" (on the very last page) and a comic's "fraction" and "pages" (spec §11.1, §15).
+//
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
+
+import { type ShelfGroup, shelfGroupFrom } from "./shelf.ts";
 
 // --- What a File record holds (spec §11.1) ---
 
 // Plain view's Bookmark. An EPUB: its exact place (a CFI, EPUB 定位符) and how far into the
 // whole book (0–1), in case the CFI breaks. A .txt: the same, plus its two stamps (spec §7.4).
 // A comic: its page number (from 1) and that page's picture name (spec §8.6).
+// Stage 2b (spec §11.1): "atEnd" on the very last page, and a comic's fraction and page count, so
+// the Shelf reads every book's Reading progress with one rule.
 export interface PlainViewBookmark {
 	cfi?: string;
-	fraction?: number;
+	fraction?: number; // a comic too, since 2b: the bar's fraction, (last page on screen + 1) / pages
+	atEnd?: true; // on the very last page (missing otherwise)
+	pages?: number; // a comic's page count (2b)
 	page?: number; // a comic's page (comic), from 1: the first page of the pair on screen
 	image?: string; // … and its picture's name inside the CBZ, "page07.PNG"
 	rule?: string; // a .txt's rule stamp (规则标记): its language and how it's cut, "en-0"
@@ -42,6 +51,7 @@ export interface FileRecord {
 	plainView?: PlainViewBookmark;
 	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
+	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	[other: string]: unknown;
 }
 
@@ -99,8 +109,15 @@ function recordFrom(raw: unknown): FileRecord | null {
 			if (bookmark.changed !== undefined && !isStampNumber(bookmark.changed)) delete bookmark.changed;
 			if (bookmark.page !== undefined && !(isPlace(bookmark.page) && bookmark.page >= 1)) delete bookmark.page;
 			if (bookmark.image !== undefined && typeof bookmark.image !== "string") delete bookmark.image;
+			if (bookmark.atEnd !== undefined && bookmark.atEnd !== true) delete bookmark.atEnd;
+			if (bookmark.pages !== undefined && !(isPlace(bookmark.pages) && bookmark.pages >= 1)) delete bookmark.pages;
 			record.plainView = bookmark;
 		}
+	}
+	if (record.shelf !== undefined) {
+		const shelf = shelfGroupFrom(record.shelf);
+		if (shelf) record.shelf = shelf;
+		else delete record.shelf;
 	}
 	return record;
 }
@@ -126,16 +143,18 @@ export function setReaderPlace(records: FileRecords, path: string, block: number
 }
 
 // Save Plain view's Bookmark (after a real move, spec §11.3). A .txt gives its stamps too.
+// "atEnd": the very last page is on screen (2b, spec §11.1); moving back takes it away.
 // Returns true when something changed. Other values in the Bookmark (from later steps) are kept.
 export function setPlainViewPlace(
 	records: FileRecords,
 	path: string,
-	place: { cfi?: string; fraction: number; stamps?: TxtStamps },
+	place: { cfi?: string; fraction: number; atEnd: boolean; stamps?: TxtStamps },
 ): boolean {
 	const record = liveRecord(records, path);
 	const bookmark: PlainViewBookmark = { ...record.plainView, fraction: place.fraction };
 	if (place.cfi) bookmark.cfi = place.cfi;
 	else delete bookmark.cfi;
+	setAtEnd(bookmark, place.atEnd);
 	if (place.stamps) Object.assign(bookmark, place.stamps);
 	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
 	record.plainView = bookmark;
@@ -143,13 +162,31 @@ export function setPlainViewPlace(
 }
 
 // Save a comic's Bookmark in Plain view (after a real move, spec §8.6): the page number (from 1)
-// and its picture's name. Returns true when something changed. Other values are kept.
-export function setComicPlace(records: FileRecords, path: string, place: { page: number; image: string }): boolean {
+// and its picture's name. Since 2b also the bar's fraction, the page count and "atEnd" (spec §11.1).
+// Returns true when something changed. Other values are kept.
+export function setComicPlace(
+	records: FileRecords,
+	path: string,
+	place: { page: number; image: string; fraction: number; pages: number; atEnd: boolean },
+): boolean {
 	const record = liveRecord(records, path);
-	const bookmark: PlainViewBookmark = { ...record.plainView, page: place.page, image: place.image };
+	const bookmark: PlainViewBookmark = {
+		...record.plainView,
+		page: place.page,
+		image: place.image,
+		fraction: place.fraction,
+		pages: place.pages,
+	};
+	setAtEnd(bookmark, place.atEnd);
 	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
 	record.plainView = bookmark;
 	return true;
+}
+
+// "atEnd": true only on the very last page; otherwise the key isn't there at all (spec §15).
+function setAtEnd(bookmark: PlainViewBookmark, atEnd: boolean): void {
+	if (atEnd) bookmark.atEnd = true;
+	else delete bookmark.atEnd;
 }
 
 // A comic's direction saved in its record (only after you changed it, spec §8.3), or undefined:

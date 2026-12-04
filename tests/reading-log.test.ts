@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readTime, readingKind, readingLogDataFrom, updateLog } from "../src/records/reading-log.ts";
+import { readLogRows, readTime, readingKind, readingLogDataFrom, updateLog } from "../src/records/reading-log.ts";
 import { Languages } from "../src/languages.ts";
 import type { LogRow } from "../src/records/reading-session.ts";
 
@@ -360,4 +360,18 @@ test("a comic's row (stage 2a): Words read empty = not counted; 0 stays 0", () =
 	// A comic session waiting in data.json keeps its empty Words read.
 	const saved = { open: [], waiting: [comic], renames: [] };
 	assert.equal(readingLogDataFrom(saved).waiting[0]?.words, null);
+});
+
+test("2b: reading the rows back, in Ob Reader's style, with renames still waiting", () => {
+	const text =
+		BOM +
+		"Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read,My note\r\n" +
+		"12/1/2026,8:06 PM,4,Books/Alice.epub,Plain view,English,en,22,3577,good\r\n" +
+		"2026-12-02,09:00,x,Books/Alice.epub,Reader,English,en,1,10,\r\n";
+	const rows = readLogRows(text, [{ oldPath: "Books", newPath: "Read" }], "mdy");
+	assert.deepEqual(rows, [
+		{ date: "2026-12-01", start: "20:06", minutes: 4, file: "Read/Alice.epub", view: "Plain view" },
+		{ date: "2026-12-02", start: "09:00", minutes: 0, file: "Read/Alice.epub", view: "Reader" },
+	]);
+	assert.ok("problem" in readLogRows("Date,Start\r\n", [], "mdy")); // a broken file
 });

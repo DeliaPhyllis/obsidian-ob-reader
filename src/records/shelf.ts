@@ -1,0 +1,113 @@
+// The Shelf (书架, stage 2b): the rules that say which books are on it, with no Obsidian, so the
+// tests can check them (tests/shelf.test.ts).
+//
+// A book is on the Shelf when its File record (Files.json) has a "shelf" group and no "deletedOn"
+// (spec §15). Everything the Shelf knows about one book lives in that one group:
+//
+//   "shelf": { "added": "2026-12-04T10:31", "finished": "2026-12-20T21:05" }
+//
+// - added: the Date added, with the time ("2026-12-04T10:31"); the Shelf page shows only the day.
+// - finished / abandoned: when you set Finished or Abandoned by hand (at most one of them).
+
+import type { FileRecord, FileRecords } from "./file-records";
+
+export interface ShelfGroup {
+	added?: string;
+	finished?: string;
+	abandoned?: string;
+	// Values this version of Ob Reader doesn't know yet (tags, later) are kept as they are.
+	[other: string]: unknown;
+}
+
+// The four Reading states (阅读状态, spec §10.1).
+export type ReadingState = "not-started" | "reading" | "finished" | "abandoned";
+
+// --- "Is this a Shelf book?" (the one test, used everywhere) ---
+
+export function isShelfBook(record: FileRecord | undefined): boolean {
+	return record?.shelf !== undefined && record.deletedOn === undefined;
+}
+
+// A Shelf book's Reading state (spec §10.1): Finished or Abandoned only when you set it; else
+// Reading when it has a Bookmark (Plain view's or the Reader's), else Not started.
+export function readingState(record: FileRecord): ReadingState {
+	if (record.shelf?.finished !== undefined) return "finished";
+	if (record.shelf?.abandoned !== undefined) return "abandoned";
+	if (record.plainView !== undefined || record.reader !== undefined) return "reading";
+	return "not-started";
+}
+
+// --- Times in the shelf group ---
+
+// A time as the shelf group saves it: "2026-12-04T10:31" (your computer's own clock).
+export function shelfTime(now: Date): string {
+	const two = (value: number) => String(value).padStart(2, "0");
+	const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+	return `${day}T${two(now.getHours())}:${two(now.getMinutes())}`;
+}
+
+export function isShelfTime(value: unknown): value is string {
+	return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
+}
+
+// The shelf group as it's read from Files.json. Not a group ({ }) → null: not on the Shelf.
+// A bad time is left out, but the group stays: the book is still on the Shelf (spec §15).
+export function shelfGroupFrom(raw: unknown): ShelfGroup | null {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+	const group: ShelfGroup = { ...(raw as Record<string, unknown>) };
+	for (const key of ["added", "finished", "abandoned"] as const) {
+		if (group[key] !== undefined && !isShelfTime(group[key])) delete group[key];
+	}
+	return group;
+}
+
+// --- Joining the Shelf ---
+
+// Put a book on the Shelf, with its Date added. A book already on it keeps its group.
+// Returns true when something changed.
+export function addToShelf(records: FileRecords, path: string, added: string): boolean {
+	const record = (records[path] ??= {});
+	if (isShelfBook(record)) return false;
+	delete record.deletedOn;
+	record.shelf = { added };
+	return true;
+}
+
+// --- The upgrade, once (spec §13) ---
+
+// One row of the Reading log, as far as the upgrade needs it.
+export interface LoggedRow {
+	date: string; // "2026-12-01"
+	start: string; // "20:06"
+	file: string;
+	view: string; // "Plain view" or "Reader"
+}
+
+// The time of each file's first Plain view row: "2026-12-01T20:06" (when you really started it).
+// "plainView" is the word in the View column (VIEWS.plainView). Rows with a bad date or time
+// are skipped.
+export function firstPlainViewTimes(rows: LoggedRow[], plainView: string): Map<string, string> {
+	const first = new Map<string, string>();
+	for (const row of rows) {
+		if (row.view !== plainView) continue;
+		const time = `${row.date}T${row.start}`;
+		if (!isShelfTime(time)) continue;
+		const known = first.get(row.file);
+		if (known === undefined || time < known) first.set(row.file, time);
+	}
+	return first;
+}
+
+// The upgrade: every book file with a Plain view Bookmark joins the Shelf, except records with a
+// "deletedOn" day and .md notes (books opened only in the Reader have no Plain view Bookmark).
+// Date added: its first Plain view row, else "now". Returns the paths that joined.
+export function upgradeToShelf(records: FileRecords, firstTimes: Map<string, string>, now: string): string[] {
+	const joined: string[] = [];
+	for (const [path, record] of Object.entries(records)) {
+		if (record.plainView === undefined || record.deletedOn !== undefined) continue;
+		if (path.toLowerCase().endsWith(".md") || isShelfBook(record)) continue;
+		record.shelf = { added: firstTimes.get(path) ?? now };
+		joined.push(path);
+	}
+	return joined.sort();
+}

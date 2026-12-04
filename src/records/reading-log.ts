@@ -172,6 +172,43 @@ export function updateLog(
 	return { text: after, upgraded };
 }
 
+// The rows in the file, as Ob Reader reads them (stage 2b: the upgrade's first Plain view rows; the
+// Shelf's Reading time from step 2). Dates and times come back in Ob Reader's style, as updateLog
+// would write them; a Minutes cell that isn't a number counts as 0. Rows you deleted are simply gone.
+// "renames": renamed files not written into the file yet (their rows get the new path here).
+export interface ReadRow {
+	date: string;
+	start: string;
+	minutes: number;
+	file: string;
+	view: string;
+}
+
+export function readLogRows(text: string, renames: Rename[], computerOrder: DateOrder): ReadRow[] | { problem: LogProblem } {
+	const read = readTable(text);
+	if ("problem" in read) return read;
+	const { table, header, columns } = read;
+	const body = table.slice(header + 1);
+	const order = dateOrderOf(
+		body.map((row) => row[columns.date] ?? ""),
+		computerOrder,
+	);
+	return body.map((row) => {
+		const date = row[columns.date] ?? "";
+		const start = row[columns.start] ?? "";
+		let file = row[columns.file] ?? "";
+		for (const rename of renames) file = renamedPath(file, rename.oldPath, rename.newPath);
+		const minutes = Number(row[columns.minutes]);
+		return {
+			date: readDate(date, order) ?? date,
+			start: readTime(start) ?? start,
+			minutes: Number.isFinite(minutes) ? minutes : 0,
+			file,
+			view: (row[columns.view] ?? "").trim(),
+		};
+	});
+}
+
 // "20:15", "8:15 PM", "20:15:00" → "20:15". Anything else → null (then it's kept as written).
 export function readTime(written: string): string | null {
 	const match = /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(am|pm)?$/i.exec(written.trim());

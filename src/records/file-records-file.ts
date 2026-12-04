@@ -51,11 +51,15 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
+import { isShelfBook, upgradeToShelf } from "./shelf";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 
 export const FILES_PATH = `${VOCABULARY_FOLDER}/Files.json`;
+// Stage 2b: books copied in from your computer go here (spec §7.3). Unlike Ob Reader's other files,
+// they're followed when renamed or deleted, like any book (spec §9.1).
+export const SHELF_BOOKS_FOLDER = `${VOCABULARY_FOLDER}/Books`;
 const JSON_ENDING = ".json";
 
 // Save at most once every 5 seconds while you read (spec §11.3).
@@ -190,7 +194,7 @@ export class FileRecordsFile {
 	}
 
 	// After a real move in Plain view (spec §11.3). A .txt gives its stamps too (spec §7.4).
-	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number; stamps?: TxtStamps }): void {
+	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number; atEnd: boolean; stamps?: TxtStamps }): void {
 		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
 	}
 
@@ -199,8 +203,8 @@ export class FileRecordsFile {
 		return this.records[path]?.plainView;
 	}
 
-	// After a real move in a comic (spec §8.6).
-	setComicPlace(path: string, place: { page: number; image: string }): void {
+	// After a real move in a comic (spec §8.6; 2b: also its fraction, page count and atEnd).
+	setComicPlace(path: string, place: { page: number; image: string; fraction: number; pages: number; atEnd: boolean }): void {
 		if (setComicPlace(this.records, path, place)) this.saveSoon();
 	}
 
@@ -228,6 +232,27 @@ export class FileRecordsFile {
 		if (!setLanguage(this.records, path, language)) return;
 		this.saveSoon();
 		this.flush();
+	}
+
+	// --- The Shelf (stage 2b, shelf.ts) ---
+
+	// Is this book on the Shelf? (A "shelf" group and no "deletedOn": the one test, spec §1.)
+	isShelfBook(path: string): boolean {
+		return isShelfBook(this.records[path]);
+	}
+
+	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, and
+	// Files.json is saved at once. "firstTimes": each file's first Plain view row in the Reading log.
+	// Returns how many joined, or null when Files.json couldn't be read (then the records in memory
+	// aren't the real ones, and the upgrade must wait for the next start).
+	upgradeToShelf(firstTimes: Map<string, string>, now: string): number | null {
+		if (!this.readable || this.fullPath() === null) return null;
+		const joined = upgradeToShelf(this.records, firstTimes, now);
+		if (joined.length > 0) {
+			this.saveSoon();
+			this.flush();
+		}
+		return joined.length;
 	}
 
 	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---

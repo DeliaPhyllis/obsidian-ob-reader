@@ -436,4 +436,8 @@ export const TEXTS = {
 	pageBoxBefore: "Page",
 	pageBoxAfter: (total: number) => `of ${total}`,
 	pageBoxHelp: "Type a page number, then press Enter",
+
+	// Stage 2b, step 1: the upgrade, once (spec §13).
+	shelfUpgraded: (count: number) =>
+		count === 1 ? "1 book you'd started is now on the Shelf." : `${count} books you'd started are now on the Shelf.`,
 };

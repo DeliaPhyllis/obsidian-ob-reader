@@ -21,7 +21,10 @@ import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
 import type { AskResult } from "./tools/ask-ai";
 import { askAi, askAiReady } from "./tools/ask-ai-request";
 import { AnkiExportFile } from "./tools/anki-export-file";
-import { FileRecordsFile } from "./records/file-records-file";
+import { FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
+import { firstPlainViewTimes, shelfTime } from "./records/shelf";
+import { VIEWS } from "./records/reading-log";
+import { todayString } from "./words/vocabulary";
 import { Languages } from "./languages";
 import { askLanguage } from "./modals/language-modal";
 import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
@@ -96,6 +99,11 @@ export default class ObReaderPlugin extends Plugin {
 		//    crashed in the middle) become rows now, before any Reader opens.
 		await this.readingLogFile.start();
 		this.app.workspace.onLayoutReady(() => this.readingLogFile.watch());
+		//    Stage 2b: the upgrade, once (spec §13): books you'd started join the Shelf. It needs
+		//    Files.json and the Reading log (read above), and must come before Plain view is
+		//    registered below: a Plain view tab Obsidian puts back can only start after that, so its
+		//    session never starts without the shelf group.
+		await this.upgradeToShelf();
 		this.startReadingLog();
 		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
@@ -274,6 +282,21 @@ export default class ObReaderPlugin extends Plugin {
 	noteReadingActivity(): void {
 		const front = this.app.workspace.getMostRecentLeaf();
 		if (front?.view instanceof ReaderView) front.view.noteActivity();
+	}
+
+	// --- The Shelf (stage 2b) ---
+
+	// The upgrade, once (spec §13): every book file with a Plain view Bookmark joins the Shelf, with
+	// its first Plain view row as its Date added. Its day goes into data.json, so it never runs again.
+	private async upgradeToShelf(): Promise<void> {
+		if (this.settings.shelfUpgraded !== undefined) return;
+		const firstTimes = firstPlainViewTimes(this.readingLogFile.rows(), VIEWS.plainView);
+		const joined = this.fileRecords.upgradeToShelf(firstTimes, shelfTime(new Date()));
+		if (joined === null) return; // Files.json couldn't be read: the next start tries again
+		this.settings.shelfUpgraded = todayString();
+		await this.saveSettings();
+		// It stays until you click it: it comes only once, while Obsidian is still starting.
+		if (joined > 0) new Notice(TEXTS.shelfUpgraded(joined), 0);
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -775,8 +798,16 @@ export default class ObReaderPlugin extends Plugin {
 }
 
 // Is this one of Ob Reader's own files (the _Ob Reader folder)? Their safe saves rename .tmp files.
+// Stage 2b (spec §9.1): books copied into _Ob Reader/Books/ are your books, not Ob Reader's own
+// files, so they're followed like any other.
 function isOwnPath(path: string): boolean {
-	return path === VOCABULARY_FOLDER || path.startsWith(VOCABULARY_FOLDER + "/");
+	if (isInside(path, SHELF_BOOKS_FOLDER)) return false;
+	return isInside(path, VOCABULARY_FOLDER);
+}
+
+// Is "path" this file or folder, or inside it?
+function isInside(path: string, folder: string): boolean {
+	return path === folder || path.startsWith(folder + "/");
 }
 
 // Is this file a Text the Reader can open?

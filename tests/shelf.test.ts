@@ -1,0 +1,96 @@
+// Automatic tests for shelf.ts: "is this a Shelf book?", the Reading state, the shelf group's
+// times, and the upgrade, once (stage 2b spec §10.1, §13, §15).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { FileRecords } from "../src/records/file-records.ts";
+import {
+	type LoggedRow,
+	addToShelf,
+	firstPlainViewTimes,
+	isShelfBook,
+	readingState,
+	shelfGroupFrom,
+	shelfTime,
+	upgradeToShelf,
+} from "../src/records/shelf.ts";
+
+const PLAIN = "Plain view";
+
+test("a Shelf book: a shelf group and no deletedOn", () => {
+	assert.equal(isShelfBook({ shelf: { added: "2026-12-04T10:31" } }), true);
+	assert.equal(isShelfBook({ shelf: {} }), true); // a bad "added" was left out: still on the Shelf
+	assert.equal(isShelfBook({ shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-05" }), false);
+	assert.equal(isShelfBook({ plainView: { fraction: 0.3 } }), false);
+	assert.equal(isShelfBook(undefined), false);
+});
+
+test("the Reading state", () => {
+	assert.equal(readingState({ shelf: {} }), "not-started");
+	assert.equal(readingState({ shelf: {}, plainView: { fraction: 0 } }), "reading");
+	assert.equal(readingState({ shelf: {}, reader: 0 }), "reading"); // the Reader's Bookmark counts too
+	assert.equal(readingState({ shelf: { finished: "2026-12-20T21:05" }, plainView: { fraction: 0.4 } }), "finished");
+	assert.equal(readingState({ shelf: { abandoned: "2026-12-10T08:00" } }), "abandoned"); // read on paper
+});
+
+test("shelf times: date and time on your computer's clock", () => {
+	assert.equal(shelfTime(new Date(2026, 11, 4, 9, 5)), "2026-12-04T09:05");
+	assert.deepEqual(shelfGroupFrom({ added: "2026-12-04T09:05", finished: "4 Dec" }), { added: "2026-12-04T09:05" });
+	assert.equal(shelfGroupFrom(null), null);
+	assert.equal(shelfGroupFrom(["2026-12-04T09:05"]), null);
+});
+
+test("adding a book to the Shelf, and not twice", () => {
+	const records: FileRecords = { "a.epub": { language: "en" } };
+	assert.equal(addToShelf(records, "a.epub", "2026-12-04T10:31"), true);
+	assert.equal(addToShelf(records, "a.epub", "2026-12-05T08:00"), false);
+	assert.deepEqual(records["a.epub"], { language: "en", shelf: { added: "2026-12-04T10:31" } });
+	addToShelf(records, "new.cbz", "2026-12-04T10:40");
+	assert.deepEqual(records["new.cbz"], { shelf: { added: "2026-12-04T10:40" } });
+});
+
+const row = (file: string, date: string, start: string, view = PLAIN): LoggedRow => ({ file, date, start, view });
+
+test("each file's first Plain view row", () => {
+	const rows = [
+		row("a.epub", "2026-12-01", "21:00"),
+		row("a.epub", "2026-12-01", "20:06"),
+		row("a.epub", "2026-11-30", "09:00", "Reader"), // the Reader doesn't count
+		row("b.txt", "2026-12-03", "8:15"), // not Ob Reader's way of writing a time: skipped
+		row("c.cbz", "2026-12-04", "12:24"),
+	];
+	const first = firstPlainViewTimes(rows, PLAIN);
+	assert.deepEqual([...first.entries()].sort(), [
+		["a.epub", "2026-12-01T20:06"],
+		["c.cbz", "2026-12-04T12:24"],
+	]);
+});
+
+test("the upgrade: books with a Plain view Bookmark join, the rest don't", () => {
+	const records: FileRecords = {
+		"Books/a.epub": { language: "en", plainView: { cfi: "epubcfi(/6/8!/4/2)", fraction: 0.3 } },
+		"Books/b.cbz": { plainView: { page: 4, image: "p4.png" } },
+		"Books/gone.epub": { plainView: { fraction: 0.5 }, deletedOn: "2026-12-03" }, // deleted
+		"Notes/town.md": { reader: 11, plainView: { fraction: 0.1 } }, // a note, never
+		"Books/reader only.txt": { language: "en", reader: 4 }, // opened only in the Reader
+		"Books/language only.epub": { language: "de" }, // never moved in Plain view
+		"Books/on shelf.epub": { plainView: { fraction: 0.2 }, shelf: { added: "2026-12-02T08:00", finished: "2026-12-03T09:00" } },
+	};
+	const first = new Map([["Books/a.epub", "2026-12-01T20:06"]]);
+	const joined = upgradeToShelf(records, first, "2026-12-04T10:31");
+	assert.deepEqual(joined, ["Books/a.epub", "Books/b.cbz"]);
+	assert.deepEqual(records["Books/a.epub"]?.shelf, { added: "2026-12-01T20:06" }); // its first row
+	assert.deepEqual(records["Books/b.cbz"]?.shelf, { added: "2026-12-04T10:31" }); // no row: now
+	assert.equal(records["Books/gone.epub"]?.shelf, undefined);
+	assert.equal(records["Notes/town.md"]?.shelf, undefined);
+	assert.equal(records["Books/reader only.txt"]?.shelf, undefined);
+	assert.equal(records["Books/language only.epub"]?.shelf, undefined);
+	// a book already on the Shelf keeps its group as it is
+	assert.deepEqual(records["Books/on shelf.epub"]?.shelf, { added: "2026-12-02T08:00", finished: "2026-12-03T09:00" });
+	// Run again: nobody joins (the "done" mark in data.json stops it anyway).
+	assert.deepEqual(upgradeToShelf(records, first, "2026-12-05T10:00"), []);
+});
+
+test("the upgrade on a new install: nothing joins", () => {
+	assert.deepEqual(upgradeToShelf({}, new Map(), "2026-12-04T10:31"), []);
+});

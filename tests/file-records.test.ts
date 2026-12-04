@@ -65,7 +65,7 @@ test("values Ob Reader can't use are left out; values it doesn't know are kept",
 	const records = read(
 		JSON.stringify({
 			files: {
-				"a.md": { reader: "eleven", language: 5, shelf: true },
+				"a.md": { reader: "eleven", language: 5, shelf: true, later: 1 },
 				"b.epub": { plainView: { cfi: 7, fraction: 2, page: 4 }, deletedOn: "yesterday" },
 				"c.epub": { plainView: "somewhere" },
 				"d.md": "not a record",
@@ -74,7 +74,7 @@ test("values Ob Reader can't use are left out; values it doesn't know are kept",
 		}),
 	);
 	assert.deepEqual(records, {
-		"a.md": { shelf: true },
+		"a.md": { later: 1 }, // "shelf" must be a group (stage 2b)
 		"b.epub": { plainView: { page: 4 } },
 		"c.epub": {},
 		"e.md": {},
@@ -92,15 +92,15 @@ test("the Reader's Bookmark", () => {
 
 test("Plain view's Bookmark keeps the record's other values", () => {
 	const records: FileRecords = { "a.epub": { language: "en", reader: 3, plainView: { fraction: 0.1, page: 2 } } };
-	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2 }), true);
-	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2 }), false);
+	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2, atEnd: false }), true);
+	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/4!/4/2)", fraction: 0.2, atEnd: false }), false);
 	assert.deepEqual(records["a.epub"], {
 		language: "en",
 		reader: 3,
 		plainView: { fraction: 0.2, page: 2, cfi: "epubcfi(/6/4!/4/2)" },
 	});
 	// no CFI this time: the old one goes (it would point somewhere else)
-	setPlainViewPlace(records, "a.epub", { fraction: 0.5 });
+	setPlainViewPlace(records, "a.epub", { fraction: 0.5, atEnd: false });
 	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.5, page: 2 });
 });
 
@@ -121,11 +121,69 @@ test("a comic's Bookmark: page and picture name; its direction", () => {
 	});
 	assert.equal(directionOf(records, "a.cbz"), "rtl");
 	assert.equal(directionOf(records, "b.cbz"), undefined);
-	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png" }), true);
-	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png" }), false);
-	assert.deepEqual(records["a.cbz"], { direction: "rtl", plainView: { page: 9, image: "page09.png" } });
-	setComicPlace(records, "new.cbz", { page: 1, image: "p1.jpg" });
-	assert.deepEqual(records["new.cbz"], { plainView: { page: 1, image: "p1.jpg" } });
+	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png", fraction: 0.6, pages: 15, atEnd: false }), true);
+	assert.equal(setComicPlace(records, "a.cbz", { page: 9, image: "page09.png", fraction: 0.6, pages: 15, atEnd: false }), false);
+	assert.deepEqual(records["a.cbz"], {
+		direction: "rtl",
+		plainView: { page: 9, image: "page09.png", fraction: 0.6, pages: 15 },
+	});
+	setComicPlace(records, "new.cbz", { page: 1, image: "p1.jpg", fraction: 0.1, pages: 20, atEnd: false });
+	assert.deepEqual(records["new.cbz"], { plainView: { page: 1, image: "p1.jpg", fraction: 0.1, pages: 20 } });
+});
+
+test("2b: atEnd is saved on the very last page, and taken away when you move back", () => {
+	const records: FileRecords = {};
+	setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/20!/4/2)", fraction: 0.97, atEnd: true });
+	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.97, cfi: "epubcfi(/6/20!/4/2)", atEnd: true });
+	assert.equal(setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/20!/4/2)", fraction: 0.97, atEnd: true }), false);
+	setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/18!/4/2)", fraction: 0.95, atEnd: false });
+	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.95, cfi: "epubcfi(/6/18!/4/2)" });
+	// A comic: the same, with its fraction and page count.
+	setComicPlace(records, "c.cbz", { page: 29, image: "p29.png", fraction: 1, pages: 30, atEnd: true });
+	assert.deepEqual(records["c.cbz"]?.plainView, { page: 29, image: "p29.png", fraction: 1, pages: 30, atEnd: true });
+	setComicPlace(records, "c.cbz", { page: 27, image: "p27.png", fraction: 28 / 30, pages: 30, atEnd: false });
+	assert.equal(records["c.cbz"]?.plainView?.atEnd, undefined);
+});
+
+test("2b: bad atEnd and pages values are left out when read", () => {
+	const records = read(
+		JSON.stringify({
+			files: {
+				"a.epub": { plainView: { fraction: 1, atEnd: true } },
+				"b.epub": { plainView: { fraction: 1, atEnd: "yes" } },
+				"c.cbz": { plainView: { page: 3, pages: 30 } },
+				"d.cbz": { plainView: { page: 3, pages: 0 } },
+				"e.cbz": { plainView: { page: 3, pages: "30" } },
+			},
+		}),
+	);
+	assert.deepEqual(records, {
+		"a.epub": { plainView: { fraction: 1, atEnd: true } },
+		"b.epub": { plainView: { fraction: 1 } },
+		"c.cbz": { plainView: { page: 3, pages: 30 } },
+		"d.cbz": { plainView: { page: 3 } },
+		"e.cbz": { plainView: { page: 3 } },
+	});
+});
+
+test("2b: the shelf group is read, its bad times left out, and kept with what it doesn't know", () => {
+	const records = read(
+		JSON.stringify({
+			files: {
+				"a.epub": { shelf: { added: "2026-12-04T10:31", finished: "2026-12-20T21:05", tags: ["x"] } },
+				"b.epub": { shelf: { added: "yesterday", abandoned: "2026-12-10" } },
+				"c.epub": { shelf: [] },
+				"d.epub": { shelf: "yes" },
+			},
+		}),
+	);
+	assert.deepEqual(records, {
+		"a.epub": { shelf: { added: "2026-12-04T10:31", finished: "2026-12-20T21:05", tags: ["x"] } },
+		"b.epub": { shelf: {} }, // still on the Shelf (spec §15)
+		"c.epub": {},
+		"d.epub": {},
+	});
+	assert.deepEqual(read(filesJsonText(records)), records);
 });
 
 test("a comic's direction is saved only when you change it", () => {
@@ -178,7 +236,7 @@ test("a book opens at its CFI, then its fraction, then the start", () => {
 test("a .txt's Bookmark keeps its two stamps, and its CFI is used only when both match", () => {
 	const records: FileRecords = { "a.txt": { language: "en" } };
 	const stamps = { rule: "en-0", size: 182034, changed: 1764400000000 };
-	setPlainViewPlace(records, "a.txt", { cfi: "epubcfi(/6/4!/4/2/10)", fraction: 0.31, stamps });
+	setPlainViewPlace(records, "a.txt", { cfi: "epubcfi(/6/4!/4/2/10)", fraction: 0.31, atEnd: false, stamps });
 	const bookmark = records["a.txt"]?.plainView;
 	assert.deepEqual(bookmark, { fraction: 0.31, cfi: "epubcfi(/6/4!/4/2/10)", rule: "en-0", size: 182034, changed: 1764400000000 });
 	// The same stamps: the CFI, then the fraction.

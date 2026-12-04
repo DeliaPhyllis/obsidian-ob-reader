@@ -424,13 +424,21 @@ export class PlainView extends FileView {
 	private keepBookmark(place: BookPlace): void {
 		if (place.move === null || !this.file) return;
 		// A comic: the first page of the pair on screen (counted from 1) and its picture (spec §8.6).
+		// Since 2b also the bar's fraction, the page count and atEnd (spec §11.1).
 		if (place.comic) {
-			const { shown, image } = place.comic;
-			this.plugin.fileRecords.setComicPlace(this.file.path, { page: shown.first + 1, image });
+			const { shown, image, total } = place.comic;
+			this.plugin.fileRecords.setComicPlace(this.file.path, {
+				page: shown.first + 1,
+				image,
+				fraction: place.fraction,
+				pages: total,
+				atEnd: place.atEnd,
+			});
 			return;
 		}
 		this.plugin.fileRecords.setPlainViewPlace(this.file.path, {
 			fraction: place.fraction,
+			atEnd: place.atEnd,
 			...(place.cfi ? { cfi: place.cfi } : {}),
 			...(this.txtStamps ? { stamps: this.txtStamps } : {}),
 		});
@@ -449,6 +457,8 @@ export class PlainView extends FileView {
 			return;
 		}
 		this.readingShown = shown;
+		// Stage 2b (spec §12): a book put on the Shelf while it's open counts from this move on.
+		if (!this.tracker) this.startReading(this.file);
 		const language = this.plugin.fileRecords.languageOf(this.file.path) ?? "";
 		const passed = movedPast(before, shown, place.move, place.atEnd, language);
 		const tracker = this.tracker;
@@ -643,7 +653,11 @@ export class PlainView extends FileView {
 
 	// A book is on screen: this tab's session, if it has none. Its row says Plain view and the
 	// book's language (readingKind: "de" → Deutsch, de). A comic's Words read stays empty.
+	// Stage 2b (spec §12): only for a Shelf book. Any other book file has no session, so nothing is
+	// recorded, and Plain view looks the same. (A book removed from the Shelf while it's open keeps
+	// its session: this is asked only when a session starts.)
 	private startReading(file: TFile): void {
+		if (!this.tracker && !this.plugin.fileRecords.isShelfBook(file.path)) return;
 		if (!this.tracker) {
 			const kind = readingKind(VIEWS.plainView, this.plugin.fileRecords.languageOf(file.path) ?? "", this.plugin.languages);
 			this.tracker = new ReadingTracker(file.path, kind, this.isInFront(), file.extension !== "cbz");

@@ -22,7 +22,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "../words/vocabulary-file";
 import { BACKUP_FOLDER_NAME, READING_LOG_BACKUP, backupName, backupsToDelete, needsBackup, BACKUPS_KEPT } from "./backups";
-import { type Rename, updateLog } from "./reading-log";
+import { type ReadRow, type Rename, readLogRows, updateLog } from "./reading-log";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session";
 import { renamedPath } from "../words/sentence-list";
 import { todayString } from "../words/vocabulary";
@@ -88,6 +88,25 @@ export class ReadingLogFile {
 		this.stopRetrying();
 		this.stateNotice?.hide();
 		this.stateNotice = null;
+	}
+
+	// --- Reading the rows (stage 2b) ---
+
+	// Every row of the log: the rows in the file, then the rows still waiting in data.json (Excel
+	// held the file, or it was broken). A file that can't be read gives only the waiting rows.
+	// (Read from the disk each time: the log is never kept in memory.)
+	rows(): ReadRow[] {
+		const waiting: ReadRow[] = this.data.waiting.map(({ date, start, minutes, file, view }) => ({ date, start, minutes, file, view }));
+		const fullPath = this.fullPath();
+		if (fullPath === null || !fs.existsSync(fullPath)) return waiting;
+		try {
+			const read = readLogRows(fs.readFileSync(fullPath, "utf8"), this.data.renames, computerDateOrder());
+			if ("problem" in read) return waiting;
+			return [...read, ...waiting];
+		} catch (error) {
+			console.error("Ob Reader couldn't read the Reading log", error);
+			return waiting;
+		}
 	}
 
 	// --- What the Readers tell it ---

@@ -100,6 +100,9 @@ export interface ObReaderSettings {
 	books: BookSettings;
 	// Stage 2a, step 10: Settings → Comics (Plain view).
 	comics: ComicSettings;
+	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
+	// With it here, the upgrade never runs again. You never set this yourself.
+	shelfUpgraded?: string;
 }
 
 // Turn whatever is in data.json into good settings. Anything missing or broken
@@ -132,6 +135,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		comics,
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
+	if (typeof data.shelfUpgraded === "string") settings.shelfUpgraded = data.shelfUpgraded;
 	return settings;
 }
 
