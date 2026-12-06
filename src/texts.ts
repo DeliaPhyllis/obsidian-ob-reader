@@ -17,6 +17,13 @@ import type { FilterId, SortKey } from "./records/shelf-list";
 // Short month names, for the Shelf's days ("4 Dec").
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// A list in words: ["EPUB", "CBZ", ".txt"] and "and" → "EPUB, CBZ and .txt" (stage 3.5: the book
+// types' names come from records/book-types.ts).
+function inWords(names: readonly string[], last: "and" | "or"): string {
+	if (names.length <= 1) return names.join("");
+	return `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
+}
+
 export const TEXTS = {
 	loadedLog: "Ob Reader loaded",
 
@@ -26,7 +33,7 @@ export const TEXTS = {
 	readerTabNoFile: "Ob Reader",
 	emptyText: "This Text has nothing to read.",
 	// Since stage 2a: for every file type Ob Reader opens (.txt, .epub …).
-	fileTypeTaken: (extensions: string[]) =>
+	fileTypeTaken: (extensions: readonly string[]) =>
 		`Ob Reader can't open ${extensions.map((extension) => "." + extension).join(" and ")} files, because another plugin already opens them.`,
 
 	// Step 4: Pages and Settings
@@ -257,9 +264,9 @@ export const TEXTS = {
 	ankiExportCloseExcel: "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.",
 	ankiExportFailed: "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.",
 
-	// Step 6: the Vocabulary file (spec §9)
-	vocabularyProblem: (problem: ReadProblem) => {
-		const file = "English Vocabulary.csv";
+	// Step 6: the Vocabulary file (spec §9). "file" is its name, from the Language record
+	// ("English Vocabulary.csv", stage 3.5).
+	vocabularyProblem: (file: string, problem: ReadProblem) => {
 		const what =
 			problem.kind === "not-utf8"
 				? `${file} isn't saved as UTF-8, so its Chinese can't be read. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
@@ -275,39 +282,39 @@ export const TEXTS = {
 		// Rule 6 (step 13): nothing is lost while the file is broken.
 		return `${what} Ob Reader stopped saving, and keeps your clicks until you fix the file or put a backup back.`;
 	},
-	vocabularyUnreadable:
-		"Ob Reader couldn't read English Vocabulary.csv. It stopped saving, and keeps your clicks until the file can be read.",
-	vocabularyNotSaved:
-		"Ob Reader couldn't save English Vocabulary.csv. Your words are kept, and the next click tries again.",
-	closeExcelToRead:
-		"Close English Vocabulary.csv in Excel: Ob Reader can't read your words while Excel has the file open. Your clicks are kept.",
+	vocabularyUnreadable: (file: string) =>
+		`Ob Reader couldn't read ${file}. It stopped saving, and keeps your clicks until the file can be read.`,
+	vocabularyNotSaved: (file: string) =>
+		`Ob Reader couldn't save ${file}. Your words are kept, and the next click tries again.`,
+	closeExcelToRead: (file: string) =>
+		`Close ${file} in Excel: Ob Reader can't read your words while Excel has the file open. Your clicks are kept.`,
 
 	// Step 13: keep your words safe (spec §9.4, §9.5)
-	closeExcel: "Close English Vocabulary.csv in Excel to save your words",
-	savedAfterExcel: "Excel let go of English Vocabulary.csv: your words are saved.",
-	vocabularyFixed: "English Vocabulary.csv can be read again: Ob Reader saves your words again.",
-	readAgain: (count: number) =>
-		`English Vocabulary.csv changed outside Obsidian, so Ob Reader read it again (${count === 1 ? "1 word" : `${count} words`} changed).`,
-	handEditWon: (words: string[]) => {
+	closeExcel: (file: string) => `Close ${file} in Excel to save your words`,
+	savedAfterExcel: (file: string) => `Excel let go of ${file}: your words are saved.`,
+	vocabularyFixed: (file: string) => `${file} can be read again: Ob Reader saves your words again.`,
+	readAgain: (file: string, count: number) =>
+		`${file} changed outside Obsidian, so Ob Reader read it again (${count === 1 ? "1 word" : `${count} words`} changed).`,
+	handEditWon: (file: string, words: string[]) => {
 		const shown = words
 			.slice(0, 5)
 			.map((word) => `"${word}"`)
 			.join(", ");
 		const more = words.length > 5 ? ` and ${words.length - 5} more` : "";
 		const them = words.length === 1 ? "it" : "them";
-		return `You also changed ${shown}${more} by hand in English Vocabulary.csv. The hand edit wins, so your click on ${them} wasn't saved.`;
+		return `You also changed ${shown}${more} by hand in ${file}. The hand edit wins, so your click on ${them} wasn't saved.`;
 	},
 	waitingClicksBack: (count: number) =>
 		`Ob Reader saved ${count === 1 ? "1 word" : `${count} words`} you clicked while the file couldn't be saved.`,
 	// The safety stop (spec §9.4)
 	dropTitle: "A lot of words are missing",
-	dropText: (fileWords: number, goodWords: number) =>
-		`English Vocabulary.csv now has ${fileWords} words, but it had ${goodWords} when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.`,
+	dropText: (file: string, fileWords: number, goodWords: number) =>
+		`${file} now has ${fileWords} words, but it had ${goodWords} when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.`,
 	dropKeepMine: (words: number) => `Keep Ob Reader's ${words} words`,
 	dropUseFile: (words: number) => `Use the file as it is (${words} words)`,
 	dropLater: "Stop saving for now",
-	stoppedSaving:
-		"Ob Reader stopped saving English Vocabulary.csv, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over English Vocabulary.csv, then start Obsidian again.",
+	stoppedSaving: (file: string) =>
+		`Ob Reader stopped saving ${file}, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over ${file}, then start Obsidian again.`,
 
 	// Step 14: the Reading log (spec §11)
 	readingLogCloseExcel: "Close Reading log.csv in Excel to save your reading time",
@@ -489,7 +496,7 @@ export const TEXTS = {
 	shelfTab: "Shelf",
 	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
 	shelfEmpty: "Your Shelf is empty",
-	shelfEmptyTip: "Tip: Import adds EPUB, CBZ and .txt books from your vault or your computer.",
+	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
 	importBooks: "Import books",
 	shelfCount: (count: number) => (count === 1 ? "1 book" : `${count} books`),
 	// The type label in a cover's top-left corner.
@@ -532,7 +539,6 @@ export const TEXTS = {
 	importButton: "Import",
 	filterNames: { type: "File type", language: "Language", state: "Reading state" } satisfies Record<FilterId, string>,
 	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
-	fileTypes: { epub: "EPUB", cbz: "CBZ", txt: ".txt" } as Record<string, string>,
 	languageNotSet: "Not set",
 	sortKeys: { title: "Title", progress: "Reading progress", lastRead: "Last read", added: "Date added" } satisfies Record<
 		SortKey,
@@ -558,7 +564,7 @@ export const TEXTS = {
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
 	importSearch: "Search file name or folder…",
-	importNoFiles: "There are no EPUB, CBZ or .txt files in this vault yet.",
+	importNoFiles: (types: readonly string[]) => `There are no ${inWords(types, "or")} files in this vault yet.`,
 	importNoMatch: "No book files match",
 	onTheShelf: "On the Shelf",
 	tickAllShown: "Tick all shown",
@@ -567,7 +573,7 @@ export const TEXTS = {
 	booksAdded: (count: number) => (count === 1 ? "1 book added to the Shelf" : `${count} books added to the Shelf`),
 	booksCopied: (count: number) => (count === 1 ? "1 book copied to the Shelf" : `${count} books copied to the Shelf`),
 	alreadyOnShelf: (fileName: string) => `Already on the Shelf: ${fileName}`,
-	notABookFile: (fileName: string) => `Only EPUB, CBZ and .txt files can be added: ${fileName}`,
+	notABookFile: (types: readonly string[], fileName: string) => `Only ${inWords(types, "and")} files can be added: ${fileName}`,
 	copyingBigFile: (fileName: string) => `Copying a big file, this may take a moment: ${fileName}`,
 	couldntCopy: (fileName: string, reason: string) => `Ob Reader couldn't copy ${fileName}: ${reason}`,
 	copiedLog: (fileName: string, bytes: number, seconds: number) =>

@@ -27,6 +27,7 @@ import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { BOM } from "../csv";
+import { READER_LANGUAGE_RECORD } from "../language-records";
 import type { Status } from "./statuses";
 import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
 import type { DateOrder } from "../dates";
@@ -39,7 +40,8 @@ import { TEXTS } from "../texts";
 
 // Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
 export const VOCABULARY_FOLDER = "_Ob Reader";
-export const VOCABULARY_PATH = `${VOCABULARY_FOLDER}/English Vocabulary.csv`;
+export const VOCABULARY_FILE = READER_LANGUAGE_RECORD.vocabularyFile;
+export const VOCABULARY_PATH = `${VOCABULARY_FOLDER}/${VOCABULARY_FILE}`;
 
 // How long to wait after the last click before saving, in milliseconds (1000 = 1 second).
 const SAVE_DELAY_MS = 500;
@@ -111,14 +113,14 @@ export class VocabularyFile {
 			// Excel can hold the file so that Ob Reader can't even read it. Then the Words come
 			// in when you close Excel (Ob Reader looks again when you come back to Obsidian).
 			console.error(disk.error);
-			this.enterState("broken", isLockError(disk.error) ? TEXTS.closeExcelToRead : TEXTS.vocabularyUnreadable);
+			this.enterState("broken", isLockError(disk.error) ? TEXTS.closeExcelToRead(VOCABULARY_FILE) : TEXTS.vocabularyUnreadable(VOCABULARY_FILE));
 		} else if (disk.kind === "read") {
 			this.known = disk.stat;
 			const { vocabulary, problems } = Vocabulary.fromCsv(disk.text, computerDateOrder());
 			this.saved = vocabulary;
 			const firstProblem = problems[0];
 			// Rule 6: the Words that could be read are shown, but the file is never written over.
-			if (firstProblem) this.enterState("broken", TEXTS.vocabularyProblem(firstProblem));
+			if (firstProblem) this.enterState("broken", TEXTS.vocabularyProblem(VOCABULARY_FILE, firstProblem));
 		}
 
 		// Clicks that couldn't be saved before Obsidian closed (Excel held the file, or it was
@@ -279,7 +281,7 @@ export class VocabularyFile {
 			await this.keepWaitingClicks();
 			if (isLockError(error)) return this.waitForExcel(writing);
 			console.error(error);
-			this.tell(TEXTS.vocabularyNotSaved);
+			this.tell(TEXTS.vocabularyNotSaved(VOCABULARY_FILE));
 			return;
 		}
 
@@ -291,7 +293,7 @@ export class VocabularyFile {
 			this.stopRetrying();
 			this.stateNotice?.hide();
 			this.stateNotice = null;
-			if (this.toldAboutExcel) this.tell(TEXTS.savedAfterExcel);
+			if (this.toldAboutExcel) this.tell(TEXTS.savedAfterExcel(VOCABULARY_FILE));
 			this.toldAboutExcel = false;
 		}
 		await this.rememberGoodVersion();
@@ -304,7 +306,7 @@ export class VocabularyFile {
 		this.state = "locked";
 		if (!this.toldAboutExcel && changesBetween(this.saved, writing).length > 0) {
 			this.stateNotice?.hide();
-			this.stateNotice = new Notice(TEXTS.closeExcel, 0); // 0 = it stays until Excel lets go
+			this.stateNotice = new Notice(TEXTS.closeExcel(VOCABULARY_FILE), 0); // 0 = it stays until Excel lets go
 			this.toldAboutExcel = true;
 		}
 		if (this.retryTimer === null) {
@@ -366,7 +368,7 @@ export class VocabularyFile {
 			// Excel can hold a file so that even reading waits. Try again at the next look.
 			if (isLockError(disk.error)) return;
 			console.error(disk.error);
-			this.enterState("broken", TEXTS.vocabularyUnreadable);
+			this.enterState("broken", TEXTS.vocabularyUnreadable(VOCABULARY_FILE));
 			return;
 		}
 
@@ -376,7 +378,7 @@ export class VocabularyFile {
 			// Rule 6: keep everything in memory as it is, and don't touch the file. Remember this
 			// version, so it isn't read again and again; the next change (your fix) is.
 			this.known = disk.stat;
-			this.enterState("broken", TEXTS.vocabularyProblem(firstProblem));
+			this.enterState("broken", TEXTS.vocabularyProblem(VOCABULARY_FILE, firstProblem));
 			await this.keepWaitingClicks();
 			return;
 		}
@@ -404,9 +406,9 @@ export class VocabularyFile {
 		if (this.notSaving()) {
 			// You fixed the file, or put a backup back.
 			this.leaveState();
-			this.tell(TEXTS.vocabularyFixed);
+			this.tell(TEXTS.vocabularyFixed(VOCABULARY_FILE));
 		} else if (changed > 0) {
-			this.tell(TEXTS.readAgain(changed));
+			this.tell(TEXTS.readAgain(VOCABULARY_FILE, changed));
 		}
 		// Write it back when there are clicks to add, or when Excel changed how it's written
 		// (its dates, rule 3). Otherwise the file is already right.
@@ -422,7 +424,7 @@ export class VocabularyFile {
 	private mergeClicks(clicks: Change[], before: Vocabulary | null): number {
 		const { vocabulary, handEditWon } = applyChanges(this.saved, clicks);
 		this.vocabulary = vocabulary;
-		if (handEditWon.length > 0) this.tell(TEXTS.handEditWon(handEditWon));
+		if (handEditWon.length > 0) this.tell(TEXTS.handEditWon(VOCABULARY_FILE, handEditWon));
 		if (before === null) return 0;
 		const changed = changesBetween(before, vocabulary).map((change) => change.word);
 		if (changed.length > 0) this.plugin.vocabularyChangedOnDisk(changed);
@@ -435,7 +437,7 @@ export class VocabularyFile {
 	// "realClicks" are your own unsaved clicks: "Use the file" keeps those.
 	private async safetyStop(realClicks: Change[]): Promise<void> {
 		this.clicksAtStop = realClicks;
-		this.enterState("stopped", TEXTS.stoppedSaving);
+		this.enterState("stopped", TEXTS.stoppedSaving(VOCABULARY_FILE));
 		await this.keepWaitingClicks();
 		if (this.asking) return; // the question is already on screen
 		const goodWords = this.goodCount ?? 0;

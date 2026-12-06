@@ -4,6 +4,7 @@
 
 import { App, Modal, Setting } from "obsidian";
 import { TEXTS } from "../texts";
+import { VOCABULARY_FILE } from "../words/vocabulary-file";
 
 // What you chose:
 // - "use-file": take the file as it is now (you deleted those Words on purpose).
@@ -36,7 +37,7 @@ class DropModal extends Modal {
 	onOpen(): void {
 		const { fileWords, goodWords, keepWords } = this.question;
 		this.setTitle(TEXTS.dropTitle);
-		this.contentEl.createEl("p", { text: TEXTS.dropText(fileWords, goodWords) });
+		this.contentEl.createEl("p", { text: TEXTS.dropText(VOCABULARY_FILE, fileWords, goodWords) });
 		const buttons = new Setting(this.contentEl);
 		if (keepWords !== null) {
 			buttons.addButton((button) =>

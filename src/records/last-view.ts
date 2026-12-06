@@ -12,18 +12,21 @@
 // (tests/last-view.test.ts). views/last-view-patch.ts uses it when a tab opens.
 
 import type { FileRecord } from "./file-records.ts";
+import { BOOK_ENDINGS, READER_ENDINGS } from "./book-types.ts";
+import { READER_LANGUAGE_RECORD } from "../language-records.ts";
 
 export type BookView = "reader" | "plain";
 
-// The one language the Reader supports for now (2a spec §10).
-export const READER_LANGUAGE = "en";
+// The one language the Reader supports for now (2a spec §10): its code, from its Language record.
+export const READER_LANGUAGE = READER_LANGUAGE_RECORD.code;
 
 // Book files: they open in Plain view or the Reader, never in Obsidian's editor (2a spec §1).
-export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
+// Made from the one list of book file types (records/book-types.ts).
+export const BOOK_FILE_EXTENSIONS = BOOK_ENDINGS;
 
 // The book files the Reader can show: .txt, and EPUB since stage 3 build step 2. Comics wait for
-// stage 4 (OCR).
-export const READER_BOOK_EXTENSIONS = ["txt", "epub"];
+// stage 4 (OCR). Made from the book types whose Reader flag is on.
+export const READER_BOOK_EXTENSIONS = READER_ENDINGS;
 
 // "Books/Alice.epub" → "epub". A dot in a folder's name doesn't count; no dot → "".
 export function extensionOf(path: string): string {

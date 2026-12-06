@@ -7,8 +7,8 @@
 // - capitals don't count: Windows treats "emma.epub" and "Emma.epub" as one file.
 // A rare miss is accepted: two different books with the same name and exactly the same size.
 
-// The book file endings that can be copied in (as Plain view opens them).
-const BOOK_ENDINGS = ["epub", "cbz", "txt"];
+// The book file endings that can be copied in: every book type (as Plain view opens them).
+import { BOOK_ENDINGS } from "./book-types.ts";
 
 // A file picked on your computer → the name its copy gets: the ending in small letters
 // ("Emma.EPUB" → "Emma.epub", so Obsidian opens it in Plain view). Not a book file → null.

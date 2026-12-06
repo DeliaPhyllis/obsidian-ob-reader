@@ -878,9 +878,9 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Tell Obsidian: files with these endings open in this view.
-	private openFileTypes(extensions: string[], viewType: string): void {
+	private openFileTypes(extensions: readonly string[], viewType: string): void {
 		try {
-			this.registerExtensions(extensions, viewType);
+			this.registerExtensions([...extensions], viewType);
 		} catch (error) {
 			// This only fails if another plugin already opens these files.
 			new Notice(TEXTS.fileTypeTaken(extensions));

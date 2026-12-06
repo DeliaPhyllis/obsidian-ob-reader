@@ -19,7 +19,7 @@ import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { BOOK_FILE_EXTENSIONS, isTypingIn } from "./plain-view";
 import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../books/reader-moving";
-import { READER_BOOK_EXTENSIONS } from "../records/last-view";
+import { READER_BOOK_EXTENSIONS, READER_LANGUAGE } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
 import { type SyncTarget, syncTarget } from "../books/sync-place";
@@ -178,8 +178,9 @@ export class ReaderView extends FileView {
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
 		// Step 15: its row says how you read it (the Reader) and the Text's language. The Reader
-		// reads only English, so a Reader row always says English, en (stage 2a spec §12.1).
-		const kind = readingKind(VIEWS.reader, "en", this.plugin.languages);
+		// reads only English, so a Reader row always says English, en (stage 2a spec §12.1): the
+		// Reader's language, from its Language record (stage 3.5).
+		const kind = readingKind(VIEWS.reader, READER_LANGUAGE, this.plugin.languages);
 		this.tracker = new ReadingTracker(file.path, kind, this.isInFront());
 		if (this.app.workspace.layoutReady) this.noteActivity();
 		// Open the Text where you stopped last time (step 4).
@@ -254,7 +255,7 @@ export class ReaderView extends FileView {
 				notText = "problem" in read;
 				// The Reader reads only English, so the .txt's headings are found by the English list.
 				if ("text" in read) {
-					const txt = makeTxtBook(read.text, { title: file.basename, language: "en", partLabel: TEXTS.txtPart });
+					const txt = makeTxtBook(read.text, { title: file.basename, language: READER_LANGUAGE, partLabel: TEXTS.txtPart });
 					book = txtReaderBook(txt, countWords);
 				}
 			} else {
@@ -291,7 +292,7 @@ export class ReaderView extends FileView {
 	// stamp, read with the English list), and the file's size and change time.
 	private bookStamps(file: TFile): BookStamps {
 		return {
-			rule: readerRule(file.extension === "txt" ? txtRule("en") : undefined),
+			rule: readerRule(file.extension === "txt" ? txtRule(READER_LANGUAGE) : undefined),
 			size: file.stat.size,
 			changed: file.stat.mtime,
 		};

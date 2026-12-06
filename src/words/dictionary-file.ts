@@ -10,8 +10,9 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import { Dictionary } from "./dictionary";
 import { TEXTS } from "../texts";
+import { READER_LANGUAGE_RECORD } from "../language-records";
 
-export const DICTIONARY_FILE = "dictionary.tsv";
+export const DICTIONARY_FILE = READER_LANGUAGE_RECORD.dictionaryFile;
 
 // Read the Dictionary from the plugin folder. If it's missing or can't be read,
 // say so in a message, and give back an empty Dictionary: the Reader still works,

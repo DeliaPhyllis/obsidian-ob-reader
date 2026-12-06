@@ -16,6 +16,7 @@ import type { BookReading } from "./shelf-numbers";
 import { cardNumbers } from "./shelf-numbers.ts";
 import { type ReadingState, readingState } from "./shelf.ts";
 import { simple } from "../languages.ts";
+import { BOOK_ENDINGS } from "./book-types.ts";
 
 // What the list rules need to know about one Shelf book.
 export interface ListBook {
@@ -61,7 +62,8 @@ export interface ShelfFilter {
 }
 
 // The file types on the Shelf, in the drop-down's order.
-export const FILE_TYPES = ["epub", "cbz", "txt"] as const;
+// Made from the one list of book file types (book-types.ts).
+export const FILE_TYPES: readonly string[] = BOOK_ENDINGS;
 // The Reading states, in the drop-down's order (§6.2).
 export const STATE_ORDER: readonly ReadingState[] = ["not-started", "reading", "abandoned", "finished"];
 

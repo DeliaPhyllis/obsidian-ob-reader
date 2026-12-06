@@ -14,6 +14,7 @@ import { TFile, debounce } from "obsidian";
 import { VOCABULARY_FOLDER } from "../words/vocabulary-file";
 import { makeCover } from "../books/covers";
 import { problemOf } from "../books/foliate";
+import { COVER_ENDINGS } from "./book-types";
 import {
 	COVERS_FOLDER_NAME,
 	COVERS_LIST_NAME,
@@ -39,7 +40,7 @@ const LIST_PATH = `${COVERS_FOLDER}/${COVERS_LIST_NAME}`;
 const SAVE_DELAY_MS = 1000;
 
 // Books that can have a cover. (.txt never has one: always the Title card.)
-const COVER_EXTENSIONS = ["epub", "cbz"];
+const COVER_EXTENSIONS = COVER_ENDINGS;
 
 // What the Shelf hears when a cover is ready: its "blob:" address (null: no cover, the Title card
 // stays), and whether the book's own title is new (then the Shelf is drawn again).

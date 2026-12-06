@@ -31,6 +31,7 @@
 import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "./plain-view";
+import { BOOK_TYPE_NAMES, bookTypeName } from "../records/book-types";
 import { type ShelfBook, drawBookCard, showCover } from "./book-card";
 import { showCardMenu } from "./card-menu";
 import {
@@ -228,7 +229,7 @@ export class ShelfView extends ItemView {
 
 	// A choice as the drop-down shows it: "EPUB", "Deutsch", "Not set", "Reading".
 	private choiceName(id: FilterId, value: string): string {
-		if (id === "type") return TEXTS.fileTypes[value] ?? value;
+		if (id === "type") return bookTypeName(value);
 		if (id === "state") return TEXTS.readingStates[value as keyof typeof TEXTS.readingStates] ?? value;
 		if (value === NOT_SET) return TEXTS.languageNotSet;
 		// Its own name (Deutsch, 日本語), as everywhere in Ob Reader; a name typed by hand as typed.
@@ -346,7 +347,7 @@ export class ShelfView extends ItemView {
 		const empty = el.createDiv({ cls: "ob-reader-shelf-empty" });
 		setIcon(empty.createDiv({ cls: "ob-reader-shelf-empty-icon" }), ICONS.shelf);
 		empty.createDiv({ cls: "ob-reader-shelf-empty-title", text: TEXTS.shelfEmpty });
-		empty.createDiv({ text: TEXTS.shelfEmptyTip });
+		empty.createDiv({ text: TEXTS.shelfEmptyTip(BOOK_TYPE_NAMES) });
 		const importButton = empty.createEl("button", { cls: "mod-cta", text: TEXTS.importBooks });
 		importButton.addEventListener("click", () => this.openImport());
 	}

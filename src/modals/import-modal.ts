@@ -23,6 +23,7 @@
 import { App, Modal, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
+import { BOOK_TYPE_NAMES } from "../records/book-types";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { type BooksFolderFile, bookFileName, importPlan } from "../records/import-names";
 import { matchesSearch, searchWords } from "../records/shelf-list";
@@ -123,7 +124,7 @@ export class ImportModal extends Modal {
 		const words = searchWords(this.search);
 		this.shown = all.filter((file) => matchesSearch(words, [file.path]));
 		if (this.shown.length === 0) {
-			list.createDiv({ cls: "ob-reader-import-none", text: all.length === 0 ? TEXTS.importNoFiles : TEXTS.importNoMatch });
+			list.createDiv({ cls: "ob-reader-import-none", text: all.length === 0 ? TEXTS.importNoFiles(BOOK_TYPE_NAMES) : TEXTS.importNoMatch });
 		}
 		for (const file of this.shown) this.drawRow(list, file);
 		list.scrollTop = scrollTop;
@@ -202,7 +203,7 @@ export class ImportModal extends Modal {
 	private async copyOne(file: File): Promise<"copied" | "added" | "nothing"> {
 		const name = bookFileName(file.name);
 		if (name === null) {
-			new Notice(TEXTS.notABookFile(file.name));
+			new Notice(TEXTS.notABookFile(BOOK_TYPE_NAMES, file.name));
 			return "nothing";
 		}
 		try {
