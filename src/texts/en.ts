@@ -1,0 +1,604 @@
+// The English text set (英文文本集, stage 3.5 spec §2.4): every button and message text Ob Reader
+// shows, in English. Its shape is the type Texts (at the end): every other text set (zh.ts) must
+// have exactly the same names, and each small function the same inputs, or TypeScript won't build.
+// The rest of the code doesn't import this file: it writes TEXTS.something (src/texts.ts), and
+// TEXTS points at the set chosen when Ob Reader starts.
+import type { Status } from "../words/statuses";
+import type { ReadProblem } from "../words/vocabulary";
+import type { NewShare } from "../views/count-bar";
+import type { ExamTag } from "../words/dictionary";
+import type { FormKind } from "../words/word-forms";
+import type { LogProblem } from "../records/reading-log";
+import type { AskAiButton, AskProblem } from "../tools/ask-ai";
+import type { BookProblem } from "../books/foliate";
+import type { ShownPages } from "../books/comic-pages";
+import type { DayAgo } from "../records/shelf-numbers";
+import type { ReadingState } from "../records/shelf";
+import type { FilterId, SortKey } from "../records/shelf-list";
+
+// Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A list in words: ["EPUB", "CBZ", ".txt"] and "and" → "EPUB, CBZ and .txt" (stage 3.5: the book
+// types' names come from records/book-types.ts).
+function inWords(names: readonly string[], last: "and" | "or"): string {
+	if (names.length <= 1) return names.join("");
+	return `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
+}
+
+export const EN = {
+	loadedLog: "Ob Reader loaded",
+
+	// Stage 3.5 (spec §2.1): Settings → General → Interface language. The setting's own name is in
+	// both languages in every set, so someone who picked the wrong one can still find it. The two
+	// language names ("English", "简体中文") are in src/texts.ts: they're the same in every set.
+	settingsGeneral: "General",
+	settingsInterfaceLanguage: "Interface language · 界面语言",
+	interfaceFollowObsidian: "Follow Obsidian",
+	interfaceRestart: "Restart Obsidian to see the new language.",
+	interfaceRestartOther: "Turning Ob Reader off and on in Settings → Community plugins works too.",
+
+	// Step 2: opening a Text
+	openInReader: "Open in Ob Reader",
+	backToNote: "Back to the note",
+	readerTabNoFile: "Ob Reader",
+	emptyText: "This Text has nothing to read.",
+	// Since stage 2a: for every file type Ob Reader opens (.txt, .epub …).
+	fileTypeTaken: (extensions: readonly string[]) =>
+		`Ob Reader can't open ${extensions.map((extension) => "." + extension).join(" and ")} files, because another plugin already opens them.`,
+
+	// Step 4: Pages and Settings
+	pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
+	previousPage: "Previous page",
+	nextPage: "Next page",
+	// Stage 3 (spec §6.1): on the book's last Page, under the Text.
+	endOfBook: "End of the book.",
+	settingsReading: "Reading",
+	settingsPageSize: "Page size",
+	settingsPageSizeHelp: "How much of a Text you see at one time. A Page always ends where a paragraph ends.",
+	pageSizeShort: "Short (about 180 words)",
+	pageSizeLong: "Long (about 320 words)",
+	pageSizeNone: "No pages",
+
+	// Step 5: the Word card (spec §5)
+	wordCardTab: "Word card",
+	wordCardEmpty: "Click any word in the Text to look it up.",
+	// The six Status buttons. "satisfies" makes TypeScript check that every Status has a name.
+	statusNames: {
+		new: "New",
+		"learning-1": "Learning 1",
+		"learning-2": "Learning 2",
+		"learning-3": "Learning 3",
+		known: "Known",
+		ignored: "Ignored",
+	} satisfies Record<Status, string>,
+
+	// Step 7: the Count bar (spec §4)
+	countPart: (statusName: string, share: string) => `${statusName}: ${share}`, // "New: 93%"
+	countNumber: (count: number) => `(${count})`, // in the legend: "Learning 1 (3)"
+	countSummary: (words: number, different: number, knownPercent: number) =>
+		`Words ${words} · Different ${different} · Known ${knownPercent}%`, // name first, like the legend
+	// "Reading: 1 New word in every 5 (21%)"
+	newShare: (share: NewShare) => {
+		const percent = share.lessThanOnePercent ? "<1%" : `${share.percent}%`;
+		if (share.percent === 0 && !share.lessThanOnePercent) return "Reading: no New words (0%)";
+		if (share.oneInEvery === null) {
+			// "1 New word in every 1" would be silly.
+			return share.percent === 100
+				? "Reading: every word is New (100%)"
+				: `Reading: almost every word is New (${percent})`;
+		}
+		return `Reading: 1 New word in every ${share.oneInEvery} (${percent})`;
+	},
+
+	// Step 8: Finish page and the Undo message (spec §3.4, §7)
+	// The button. With no New Words left on a Page that isn't the last, it only turns the Page.
+	// (On the last Page with no New Words, the button isn't shown: it would do nothing.)
+	// Stage 3 (spec §6.2): "then" is where the button goes after marking: the next Page, the next
+	// Chapter (or Part) of a book, or nowhere ("end": a note's or the book's last Page).
+	finishPage: (newCount: number, then: "page" | "chapter" | "end") => {
+		if (then === "end") return `✓ Finish: ${newCount} New → Known`;
+		if (newCount === 0) return then === "chapter" ? "✓ Next chapter" : "✓ Next page";
+		return `✓ ${newCount} New → Known, next ${then}`;
+	},
+	// Stage 3 (spec §6.3): the tooltip names the key.
+	finishPageHelp: "Mark every blue word on this page as Known (Enter)",
+	undo: "Undo",
+	// Shown when you hold the mouse over a grey Undo button (the safe rule, spec §7).
+	undoBlocked: "Can't undo: a newer change touched the same words.",
+	finishedMessage: (count: number) => (count === 1 ? "1 word marked Known." : `${count} words marked Known.`),
+	removedMessage: (word: string) => `"${word}" is New again: removed from your Vocabulary.`,
+	// Renamed in step 13: this time is for every short message now, not only the ones with Undo.
+	settingsMessageTime: "Message time",
+	settingsMessageTimeHelp:
+		"How long Ob Reader's messages stay. Messages with Undo can be undone for this long. Warnings stay until the problem is solved.",
+	seconds: (count: number) => `${count} seconds`,
+
+	// Step 9: the Dictionary (spec §5.1, §12, §13)
+	notInDictionary: "Not in the Dictionary",
+	// The grey exam labels, by ECDICT's short names. "satisfies" checks that every tag has a label.
+	examLabels: {
+		zk: "中考",
+		gk: "高考",
+		cet4: "CET4",
+		cet6: "CET6",
+		ky: "考研",
+		ielts: "IELTS",
+		toefl: "TOEFL",
+		gre: "GRE",
+	} satisfies Record<ExamTag, string>,
+	settingsExamLabels: "Exam labels",
+	settingsExamLabelsHelp: "Show grey labels such as CET4 or IELTS on the Word card, for Words on those exams' lists.",
+	dictionaryMissing:
+		"Ob Reader couldn't read its Dictionary (dictionary.tsv in the plugin folder). You can still click and save Words, but the Word card shows no meanings.",
+	dictionaryReadyLog: (words: number, milliseconds: number) =>
+		`Ob Reader: the Dictionary is ready (${words.toLocaleString("en")} words, ${milliseconds} ms)`,
+
+	// Step 10: meaning buttons and saving Meanings (spec §5.1, §5.3)
+	picked: "✓", // after a picked button's word: "经营 ✓"
+	pickHelp: "Save this meaning (click again to remove it)",
+	moreButtons: (count: number) => `+${count}`, // the rest of a folded line
+	moreButtonsHelp: (count: number) => (count === 1 ? "Show 1 more meaning" : `Show ${count} more meanings`),
+	foldLine: "−",
+	foldLineHelp: "Fold this line again",
+	showAll: "Show all",
+	showLess: "Show less",
+	more: "More ▸", // special subjects ([医], [计], [网络] …), folded
+	moreOpen: "More ▾",
+	typedMeaningBox: "Type your own meaning, then press Enter",
+	removeMark: "×",
+	removeMeaning: "Delete this meaning",
+
+	// Step 11: the Word card for Word forms (spec §5.2)
+	// The kinds of Word form, in plain English. "satisfies" checks that every kind has a name.
+	formKinds: {
+		"past-tense": "past tense",
+		"past-participle": "past participle",
+		"ing-form": "-ing form",
+		"s-form": "-s form",
+		plural: "plural",
+		comparative: "comparative",
+		superlative: "superlative",
+	} satisfies Record<FormKind, string>,
+	// (The same kinds in the Meaning language, 过去式…, are in its record: language-records.ts.)
+	// The "→" line: "saw → see (past tense · 过去式)". "kinds" is already made by formKindsText
+	// (words/word-forms.ts, stage 3.5 spec §8). Without kinds: "are → be".
+	formLine: (word: string, base: string, kinds: string): string =>
+		kinds === "" ? `${word} → ${base}` : `${word} → ${base} (${kinds})`,
+	// The grey line when the Base form is saved: "see: Learning 2 · vt. 看见; vi. 看".
+	baseSaved: (base: string, statusName: string, meanings: string[]) =>
+		meanings.length === 0 ? `${base}: ${statusName}` : `${base}: ${statusName} · ${meanings.join("; ")}`,
+	baseSavedHelp: "Only information: what you saved for the Base form. The buttons save the word you clicked.",
+	ownMeanings: (word: string) => `${word}'s own meanings`,
+
+	// Step 12: Sentences in the Word card (spec §5.4)
+	sentencesHeading: "Sentences",
+	addSentence: "+ Add this sentence",
+	addSentenceHelp: (sentence: string) => `Save the sentence you're reading: "${sentence}"`,
+	sentencesFull: "5 sentences saved. Delete one to add this one.",
+	removeSentence: "Delete this sentence",
+	sentenceFrom: (path: string) => `From ${path}`, // the whole path, when you hold the mouse over the Text's name
+	sentenceDeletedMessage: (word: string) => `Sentence deleted from "${word}".`,
+
+	// Step 16: ✨ Ask AI (spec §6, §12)
+	askAi: "✨ Ask AI",
+	askAiHelp: "Ask the AI for the one meaning that fits this sentence",
+	askAiAsking: "✨ Asking…",
+	askAiNeedsSetUp: "Needs set-up: Settings → Ob Reader",
+	// The message when you click the grey ✨ button.
+	askAiSetUpHelp:
+		'✨ Ask AI needs set-up: in Settings → Ob Reader, fill in the API address, your API key and the model name. Don\'t want it? Choose "Hide" under "✨ Ask AI button" there.',
+	// The AI's answer, as one button: "✨ 经营", or "✨ 经营 ✓" once it's saved.
+	askAiAnswer: (meaning: string, picked: boolean) => (picked ? `✨ ${meaning} ✓` : `✨ ${meaning}`),
+	askAiAnswerHelp: "The AI's meaning for this sentence. Click to save it (click again to remove it)",
+	// Stage 3 (spec §13.4): ↻ next to a kept answer.
+	askAiAgain: "↻",
+	askAiAgainHelp: "Ask again: one more request to the AI company. The new answer takes this one's place.",
+	// Why asking didn't work: short, and what to do about it.
+	askAiProblem: (problem: AskProblem): string => {
+		switch (problem.kind) {
+			case "not-set-up":
+				return "Ask AI isn't set up: fill in the API address, the API key and the model name in Settings → Ob Reader.";
+			case "no-connection":
+				return `Couldn't reach ${problem.host}. Check your internet connection and the API address.`;
+			case "too-slow":
+				return "The AI company didn't answer within 30 seconds. Try again later.";
+			case "wrong-key":
+				return `The AI company didn't accept your API key (${problem.status}). Check the key in Settings → Ob Reader.`;
+			case "no-balance":
+				return "Your account at the AI company has no money left (402). Top it up on the company's website.";
+			case "not-found":
+				return `The API address or the model name looks wrong (404${problem.detail === "" ? "" : `: ${problem.detail}`}).`;
+			case "refused":
+				return `The AI company refused the request (${problem.status}${problem.detail === "" ? "" : `: ${problem.detail}`}). Check the model name.`;
+			case "too-many":
+				return "Too many requests just now (429). Wait a moment, then try again.";
+			case "server":
+				return `The AI company's server has a problem (${problem.status}). Try again later.`;
+			case "strange-reply":
+				return "The AI's reply couldn't be read. Try again, or check the model name.";
+		}
+	},
+	settingsAskAi: "✨ Ask AI",
+	settingsAskAiHelp:
+		"Ask AI sends the Word and its sentence to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
+	settingsApiAddress: "API address",
+	settingsApiAddressHelp:
+		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",
+	settingsApiAddressExample: "https://api.deepseek.com",
+	settingsApiKey: "API key",
+	settingsApiKeyHelp:
+		"Click the box, type a name you choose (such as deepseek), then paste your API key. The key stays on this computer, outside your vault.",
+	settingsModel: "Model name",
+	settingsModelHelp: "Check the company's page for the current name.",
+	settingsModelExample: "deepseek-chat",
+	settingsAskAiTest: "Test",
+	settingsAskAiTestHelp: 'Asks about "run" in "They run a small shop." and shows the answer, so you know your key works.',
+	askAiTestButton: "Test",
+	askAiTesting: "Asking…",
+	askAiTestAnswer: (word: string, meaning: string) => `✓ It works: ${word} → ${meaning}`,
+	// Stage 3 (spec §13.1, §13.2)
+	settingsAskAiButton: "✨ Ask AI button",
+	settingsAskAiButtonHelp:
+		"Asking by itself sends a request for almost every New Word you click. DeepSeek costs very little; bigger models can cost 10–50× more.",
+	askAiButtonNames: { hide: "Hide", click: "Ask when I click", newWords: "Ask by itself for New Words" } as Record<AskAiButton, string>,
+	settingsSendBookName: "Send the book name to Ask AI",
+	settingsSendBookNameHelp: "For an EPUB, its title; for other files and notes, the file name.",
+
+	// Step 17: Export for Anki (spec §10, §12)
+	settingsVocabulary: "Vocabulary",
+	settingsAnkiExport: "Export for Anki",
+	settingsAnkiExportHelp:
+		'Writes "Anki export.csv" into your Downloads folder (into _Ob Reader if there\'s no Downloads folder), with your Learning 1, 2 and 3 words, for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
+	ankiExportButton: "Export for Anki",
+	ankiExported: (count: number, folder: string) =>
+		count === 0
+			? `No Learning words to export yet: Anki export.csv in ${folder} has no cards.`
+			: `Exported ${count === 1 ? "1 word" : `${count} words`} to Anki export.csv in ${folder}.`,
+	ankiShowFile: "Show file",
+	ankiShowFileFailed: (fullPath: string) => `Ob Reader couldn't open the folder. The file is here: ${fullPath}`,
+	ankiExportCloseExcel: "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.",
+	ankiExportFailed: "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.",
+
+	// Step 6: the Vocabulary file (spec §9). "file" is its name, from the Language record
+	// ("English Vocabulary.csv", stage 3.5).
+	vocabularyProblem: (file: string, problem: ReadProblem) => {
+		const what =
+			problem.kind === "not-utf8"
+				? `${file} isn't saved as UTF-8, so its Chinese can't be read. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				: problem.kind === "open-quote"
+					? `${file} has a quote mark (") that's never closed.`
+					: problem.kind === "missing-column"
+						? `${file} has no "${problem.column}" column.`
+						: problem.kind === "unknown-status"
+							? `Row ${problem.row} of ${file} has a Status Ob Reader doesn't know: "${problem.status}".`
+							: problem.kind === "no-word"
+								? `Row ${problem.row} of ${file} has no Word.`
+								: `"${problem.word}" is in ${file} twice (the second time in row ${problem.row}).`;
+		// Rule 6 (step 13): nothing is lost while the file is broken.
+		return `${what} Ob Reader stopped saving, and keeps your clicks until you fix the file or put a backup back.`;
+	},
+	vocabularyUnreadable: (file: string) =>
+		`Ob Reader couldn't read ${file}. It stopped saving, and keeps your clicks until the file can be read.`,
+	vocabularyNotSaved: (file: string) =>
+		`Ob Reader couldn't save ${file}. Your words are kept, and the next click tries again.`,
+	closeExcelToRead: (file: string) =>
+		`Close ${file} in Excel: Ob Reader can't read your words while Excel has the file open. Your clicks are kept.`,
+
+	// Step 13: keep your words safe (spec §9.4, §9.5)
+	closeExcel: (file: string) => `Close ${file} in Excel to save your words`,
+	savedAfterExcel: (file: string) => `Excel let go of ${file}: your words are saved.`,
+	vocabularyFixed: (file: string) => `${file} can be read again: Ob Reader saves your words again.`,
+	readAgain: (file: string, count: number) =>
+		`${file} changed outside Obsidian, so Ob Reader read it again (${count === 1 ? "1 word" : `${count} words`} changed).`,
+	handEditWon: (file: string, words: string[]) => {
+		const shown = words
+			.slice(0, 5)
+			.map((word) => `"${word}"`)
+			.join(", ");
+		const more = words.length > 5 ? ` and ${words.length - 5} more` : "";
+		const them = words.length === 1 ? "it" : "them";
+		return `You also changed ${shown}${more} by hand in ${file}. The hand edit wins, so your click on ${them} wasn't saved.`;
+	},
+	waitingClicksBack: (count: number) =>
+		`Ob Reader saved ${count === 1 ? "1 word" : `${count} words`} you clicked while the file couldn't be saved.`,
+	// The safety stop (spec §9.4)
+	dropTitle: "A lot of words are missing",
+	dropText: (file: string, fileWords: number, goodWords: number) =>
+		`${file} now has ${fileWords} words, but it had ${goodWords} when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.`,
+	dropKeepMine: (words: number) => `Keep Ob Reader's ${words} words`,
+	dropUseFile: (words: number) => `Use the file as it is (${words} words)`,
+	dropLater: "Stop saving for now",
+	stoppedSaving: (file: string) =>
+		`Ob Reader stopped saving ${file}, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over ${file}, then start Obsidian again.`,
+
+	// Step 14: the Reading log (spec §11)
+	readingLogCloseExcel: "Close Reading log.csv in Excel to save your reading time",
+	readingLogSavedAfterExcel: "Excel let go of Reading log.csv: your reading time is saved.",
+	readingLogFixed: "Reading log.csv can be read again: Ob Reader writes your reading time to it again.",
+	readingLogNotSaved: "Ob Reader couldn't save Reading log.csv. Your reading time is kept, and it tries again later.",
+	readingLogProblem: (problem: LogProblem) => {
+		const file = "Reading log.csv";
+		const what =
+			problem.kind === "not-utf8"
+				? `${file} isn't saved as UTF-8. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				: problem.kind === "open-quote"
+					? `${file} has a quote mark (") that's never closed.`
+					: `${file} has no "${problem.column}" column.`;
+		return `${what} Ob Reader stopped writing to it, and keeps your reading time until you fix the file or put a backup back.`;
+	},
+
+	// Stage 2a, step 1: Plain view (spec §2)
+	plainTabNoFile: "Plain view",
+	bookOpenFailed: (problem: BookProblem) => {
+		const reason =
+			problem.kind === "empty"
+				? "the file is empty."
+				: problem.kind === "broken"
+					? `the file is broken, or it isn't really a .${problem.extension} file.`
+					: problem.kind === "time-limit"
+						? `a part of it still hadn't loaded after ${problem.seconds} seconds.`
+						: problem.kind === "no-pictures"
+							? "the comic has no pictures in it."
+							: problem.message;
+		return `Ob Reader couldn't open this book: ${reason}`;
+	},
+
+	// Stage 2a, step 2: moving through a book (spec §4, §13). ← and → use previousPage / nextPage.
+	// The Progress line: "Chapter III. A Caucus-Race · 31%", or "31%" before the first chapter.
+	progressLine: (chapter: string | null, percent: number) => (chapter ? `${chapter} · ${percent}%` : `${percent}%`),
+	progressBarHelp: "Click or drag to go to another place in the book",
+	bookMoveFailed: (problem: BookProblem) =>
+		problem.kind === "time-limit"
+			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
+			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
+	settingsBooks: "Books",
+	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files). The same as the Aa panel in a book's tab.",
+	settingsMove: "Move",
+	settingsMoveHelp:
+		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
+	moveTurnPages: "Turn pages",
+	moveScroll: "Scroll",
+
+	// Stage 2a, step 3: Files.json, the File records and Bookmarks (spec §11.5).
+	filesRestored: (backupDay: string, brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and loaded the backup from ${backupDay}. Bookmarks saved after that day are lost.`,
+	filesRestoredNoBackup: (brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and started with no File records, because there was no backup.`,
+	filesRepaired: (brokenName: string) =>
+		`Files.json was broken. Ob Reader kept it as "${brokenName}" and wrote its File records into Files.json again.`,
+	filesNotSaved:
+		"Ob Reader couldn't save Files.json (your Bookmarks). They're kept, and it tries again in a moment. The console (Ctrl+Shift+I) says why.",
+	filesUnreadable:
+		"Ob Reader couldn't read Files.json (your Bookmarks), so books and Texts open at their start. It doesn't write the file until it can read it.",
+	filesSavedAgain: "Files.json is saved again.",
+
+	// Stage 2a, step 4: each book's language (spec §9). The language names themselves come from
+	// the browser (languages.ts), not from this list.
+	languageBoxTitle: "What language is this book?",
+	languageLabel: "Language:",
+	languageHelp: "Type a name in your Obsidian language, its own name, or its 2-letter code (e.g. 德语, Deutsch, de).",
+	languageOpenBook: "Open book",
+	languageCancel: "Cancel",
+	languageSave: "Save",
+	languageNotFound: (typed: string) => `⚠ "${typed}" isn't a language Ob Reader knows.`,
+	languageFixIt: "Fix it",
+	languageUseAnyway: (typed: string) => `Use "${typed}" anyway`,
+	chooseLanguageLine: "Choose this book's language to open it.",
+	chooseLanguageButton: "Choose language",
+	changeLanguage: "Change language…",
+
+	// Stage 2a, step 5: the ☰ and Aa panels (spec §5, §6, §13). The icons' tooltips first.
+	contentsPanel: "Contents",
+	lookPanel: "Font size, line spacing and pages",
+	noContents: "This book has no contents list.",
+	lookMove: "Move:",
+	lookFontSize: "Font size:",
+	lookLineSpacing: "Line spacing:",
+	lookPages: "Pages:",
+	fontSmaller: "A−",
+	fontSmallerHelp: "Smaller text",
+	fontBigger: "A+",
+	fontBiggerHelp: "Bigger text",
+	spacingLess: "−",
+	spacingLessHelp: "Less room between lines",
+	spacingMore: "+",
+	spacingMoreHelp: "More room between lines",
+	pagesOne: "One page",
+	pagesTwo: "Two pages",
+	percent: (value: number) => `${value}%`,
+	lineSpacing: (value: number) => value.toFixed(1),
+	settingsFontSize: "Font size",
+	settingsFontSizeHelp: "A percentage of the book's own size.",
+	settingsLineSpacing: "Line spacing",
+	settingsLineSpacingHelp: "The room between lines: 1.0 is tight, 2.4 is very open.",
+	settingsPages: "Pages",
+	settingsPagesHelp: "Two pages side by side when the tab is wider than tall. Only when turning pages.",
+
+	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
+	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",
+	// A part of a .txt with no headings, in ☰ and on the Progress line: "Part 1: Alice was beginning…".
+	txtPart: (number: number, firstWords: string) => `Part ${number}: ${firstWords}`,
+
+	// Stage 3, step 2: a book in the Reader (spec §2, §3, §7).
+	openingBook: "Opening the book…",
+	// A Part of a long Chapter (spec §3.3): "THE LURE OF THE WYRM (part 2)".
+	chapterPart: (chapterName: string, number: number) => `${chapterName} (part ${number})`,
+	// A Part of a book with no Contents (spec §3.4, §3.5): "Part 2".
+	bookPart: (number: number) => `Part ${number}`,
+	// A Part's line in the Reader's ☰, pushed in under its Chapter (spec §7): "part 2".
+	contentsPart: (number: number) => `part ${number}`,
+
+	// Stage 3, step 5: "Sync reading progress" (spec §10). The icon's tooltip, the command, the box,
+	// the message after it.
+	syncHelp: "Sync reading progress: Plain view opens at this chapter",
+	syncCommand: "Sync reading progress",
+	syncBoxTitle: "Sync reading progress",
+	syncTarget: (name: string, percent: number) => `Plain view will open at "${name}" (${percent}%).`,
+	syncReplaces: (percent: number) => `Its place now (${percent}%) will be replaced.`,
+	syncNoPlaceYet: "Plain view has no place yet.",
+	syncButton: "Sync",
+	syncDone: (name: string) => `Plain view now opens at ${name}.`,
+
+	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
+	backToPlainView: "Back to Plain view",
+	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",
+	readerLanguageTip: (language: string) =>
+		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
+	ok: "OK",
+	// Stage 2b (spec §14): the same boxes for a note.
+	noteLanguageBoxTitle: "What language is this note?",
+	languageOpenInReader: "Open in the Reader",
+	noteReaderOnlyEnglish: "The Reader supports only English for now. Your note stays as it is.",
+	noteReaderLanguageTip: (language: string) =>
+		`Tip: if this note's language (${language}) is wrong, right-click the note in the file list and choose "Change language…".`,
+
+	// Stage 2a, step 9: comics in Plain view (spec §8.2, §8.4). ← and → use previousPage / nextPage.
+	// The Progress line: "Page 7 of 30", or "Pages 6–7 of 30" when two show. The numbers start at 1.
+	comicProgress: (shown: ShownPages, total: number) =>
+		shown.first === shown.last
+			? `Page ${shown.first + 1} of ${total}`
+			: `Pages ${shown.first + 1}–${shown.last + 1} of ${total}`,
+	comicBarHelp: "Click or drag to go to another page",
+
+	// Stage 2a, step 10: a comic's Aa panel, Settings → Comics and "go to page" (spec §8.3, §8.5, §13).
+	// Pages uses lookPages, pagesOne and pagesTwo, like books.
+	comicLookPanel: "Pages, fit and direction",
+	lookFit: "Fit:",
+	fitPage: "Whole page",
+	fitWidth: "Page width",
+	lookThisComic: "This comic",
+	lookDirection: "Direction:",
+	directionLtr: "Left to right",
+	directionRtl: "Right to left",
+	settingsComics: "Comics",
+	settingsComicsHelp:
+		"How every comic (.cbz file) shows in Plain view. The same as the Aa panel in a comic's tab. Each comic's direction is in its own Aa panel.",
+	settingsComicPagesHelp: "Two pages side by side when the tab is wider than tall. The cover always shows alone.",
+	settingsFit: "Fit",
+	settingsFitHelp:
+		"Whole page shows each page whole. Page width fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.",
+	// "Page [ 7 ] of 30": the words around the box, and the hover hint on "Page 7 of 30".
+	goToPageHelp: "Click to go to a page",
+	pageBoxBefore: "Page",
+	pageBoxAfter: (total: number) => `of ${total}`,
+	pageBoxHelp: "Type a page number, then press Enter",
+
+	// Stage 2b, step 1: the upgrade, once (spec §13).
+	shelfUpgraded: (count: number) =>
+		count === 1 ? "1 book you'd started is now on the Shelf." : `${count} books you'd started are now on the Shelf.`,
+
+	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
+	shelfTab: "Shelf",
+	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
+	shelfEmpty: "Your Shelf is empty",
+	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
+	importBooks: "Import books",
+	shelfCount: (count: number) => (count === 1 ? "1 book" : `${count} books`),
+	// The type label in a cover's top-left corner.
+	bookType: (extension: string) => (extension === "txt" ? "TXT" : extension.toUpperCase()),
+	// Reading time (spec §4.1): "< 1 min", "45 min", "3 h", "3 h 20 min".
+	readingTime: (minutes: number) => {
+		const whole = Math.floor(minutes);
+		if (whole < 1) return "< 1 min";
+		const hours = Math.floor(whole / 60);
+		const rest = whole % 60;
+		if (hours === 0) return `${rest} min`;
+		return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+	},
+	// The Last read day (spec §4.1): "Today", "Yesterday", "3 days ago", "4 Dec", "4 Dec 2025".
+	lastRead: (ago: DayAgo) => {
+		if (ago.kind === "today") return "Today";
+		if (ago.kind === "yesterday") return "Yesterday";
+		if (ago.kind === "days") return `${ago.days} days ago`;
+		const day = `${ago.day} ${MONTHS[ago.month] ?? ""}`;
+		return ago.year === null ? day : `${day} ${ago.year}`;
+	},
+	// A day with its year, "4 Dec 2026" (the Date added on hover). "day": "2026-12-04".
+	fullDay: (day: string) => {
+		const [year, month, date] = day.split("-").map(Number);
+		return `${date ?? ""} ${MONTHS[(month ?? 1) - 1] ?? ""} ${year ?? ""}`;
+	},
+	readingStates: {
+		"not-started": "Not started",
+		reading: "Reading",
+		finished: "Finished",
+		abandoned: "Abandoned",
+	} satisfies Record<ReadingState, string>,
+	// Hover on a card: "Pride and Prejudice.epub · Added 4 Dec 2026 · Reading".
+	cardHover: (fileName: string, added: string | null, state: string) =>
+		[fileName, added === null ? null : `Added ${added}`, state].filter((part) => part !== null).join(" · "),
+	joined: (parts: string[]) => parts.join(" · "),
+
+	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
+	shelfSearch: "Search title or folder…",
+	importButton: "Import",
+	filterNames: { type: "File type", language: "Language", state: "Reading state" } satisfies Record<FilterId, string>,
+	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
+	languageNotSet: "Not set",
+	sortKeys: { title: "Title", progress: "Reading progress", lastRead: "Last read", added: "Date added" } satisfies Record<
+		SortKey,
+		string
+	>,
+	// Stage 3 (spec §11.1): with "Show LWT progress" on, two sorts follow the Reader's numbers.
+	sortKeysLwt: { progress: "Reader progress", lastRead: "Last studied" } as Partial<Record<SortKey, string>>,
+	sortBy: (sortName: string) => `Sort: ${sortName}`,
+	// ⇅'s hint: which way the books go now.
+	sortDirection: (key: SortKey, descending: boolean) => {
+		if (key === "title") return descending ? "Z → A" : "A → Z";
+		if (key === "progress") return descending ? "Most read first" : "Least read first";
+		return descending ? "Newest first" : "Oldest first";
+	},
+	// Stage 3 (spec §11.1): the button after Sort, and a card with nothing for the Reader.
+	showLwtProgress: "Show Reader progress", // the interface says "Reader", never "LWT" (spec §11.1)
+	showLwtProgressHint: (on: boolean) =>
+		on ? "Cards show the Reader's numbers. Click to show Plain view's." : "Cards show Plain view's numbers. Click to show the Reader's.",
+	noData: "No data",
+	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
+	shelfNoMatch: "No books match",
+	clearSearchAndFilters: "Clear search and filters",
+
+	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
+	importSearch: "Search file name or folder…",
+	importNoFiles: (types: readonly string[]) => `There are no ${inWords(types, "or")} files in this vault yet.`,
+	importNoMatch: "No book files match",
+	onTheShelf: "On the Shelf",
+	tickAllShown: "Tick all shown",
+	fromYourComputer: "From your computer…",
+	importCount: (count: number) => (count === 1 ? "Import 1 book" : `Import ${count} books`),
+	booksAdded: (count: number) => (count === 1 ? "1 book added to the Shelf" : `${count} books added to the Shelf`),
+	booksCopied: (count: number) => (count === 1 ? "1 book copied to the Shelf" : `${count} books copied to the Shelf`),
+	alreadyOnShelf: (fileName: string) => `Already on the Shelf: ${fileName}`,
+	notABookFile: (types: readonly string[], fileName: string) => `Only ${inWords(types, "and")} files can be added: ${fileName}`,
+	copyingBigFile: (fileName: string) => `Copying a big file, this may take a moment: ${fileName}`,
+	couldntCopy: (fileName: string, reason: string) => `Ob Reader couldn't copy ${fileName}: ${reason}`,
+	copiedLog: (fileName: string, bytes: number, seconds: number) =>
+		`Ob Reader: copied ${fileName} (${Math.round(bytes / 1024 / 1024)} MB) in ${seconds.toFixed(1)} s`,
+	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
+	addToShelfLine: "Add to the Shelf",
+
+	// Stage 2b, step 6: the card's menu (spec §8) and removing a book (spec §9).
+	openInNewTab: "Open in new tab",
+	openInTheReader: "Open in the Reader", // the card's menu (stage 3: EPUB and .txt, not comics)
+	openInPlainView: "Open in Plain view", // the card's menu, next to it (stage 3, spec §11.2: ✓ on the view used last)
+	readingStateLabel: "READING STATE", // the menu's grey label
+	removeFromShelf: "Remove from Shelf", // the menu's red line
+	removeBoxTitle: "Remove from the Shelf",
+	removeQuestion: (title: string) => `Remove "${title}" from the Shelf?`,
+	removeKept: "Your Bookmarks and Reading time are kept.",
+	// Only for a Finished or Abandoned book: "Its Finished mark (20 Dec 2026) will be removed too."
+	removeStateMark: (state: string, day: string) => `Its ${state} mark (${day}) will be removed too.`,
+	// Only for a book copied into _Ob Reader/Books/.
+	removeTrash: (fileName: string) => `Also move ${fileName} to the trash`,
+	removeButton: "Remove",
+	removed: (title: string) => `${title} removed from the Shelf`,
+	couldntTrash: (fileName: string, reason: string) => `Ob Reader couldn't move ${fileName} to the trash: ${reason}`,
+
+	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
+	markAsFinished: "✓ Mark as finished",
+	// After the Progress line's words: "Chapter XII · 100% · ✓ Finished 4 Dec 2026". "day": fullDay.
+	finishedOn: (day: string) => `✓ Finished ${day}`,
+};
+
+// The shape every text set must have: the same names, and the same inputs for each small function.
+export type Texts = typeof EN;

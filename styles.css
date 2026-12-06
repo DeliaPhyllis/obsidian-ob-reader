@@ -470,6 +470,16 @@
 .ob-reader-ask-test-result.is-problem {
 	color: var(--text-error);
 }
+/* Stage 3.5: "Restart Obsidian to see the new language." under Interface language, and its small
+   grey second line. */
+.ob-reader-setting-restart {
+	margin-top: var(--size-4-1);
+	color: var(--text-normal);
+}
+.ob-reader-setting-small {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
 .ob-reader-ask-test-result.is-ok {
 	color: var(--text-success);
 }

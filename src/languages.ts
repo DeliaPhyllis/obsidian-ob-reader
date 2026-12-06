@@ -56,23 +56,30 @@ export type NameOf = (code: string, inLanguage: string) => string | undefined;
 export interface Language {
 	code: string; // "de"
 	ownName: string; // its own name, with a capital first letter: "Deutsch"
-	label: string; // the line in the list: "Deutsch (German)", or "Deutsch（德语）" in Chinese Obsidian
+	label: string; // the line in the list: "Deutsch (German)", or "Deutsch（德语）" with the 简体中文 interface
 }
 
 // One language with every name the box understands for it (made simple, see simple()).
 interface Entry {
 	language: Language;
-	keys: string[]; // its code, its own name, its English name, its name in Obsidian's language, its label
+	keys: string[]; // its code, its own name, its English name, its names in the two languages below, its label
 }
 
-// All the languages, with their names in one interface language (Obsidian's, "en" or "zh").
+// All the languages, with their names on screen in Ob Reader's interface language ("en" or "zh",
+// stage 3.5 spec §2.2). "typedLanguage" is Obsidian's own language: a name typed in it is understood
+// too (德语 in a Chinese Obsidian with the English interface), as the box's help text says.
 export class Languages {
 	private readonly entries: Entry[];
 	// What you typed (made simple) → its language. If two languages share a name, the first wins.
 	private readonly byKey = new Map<string, Entry>();
 	private readonly nameOf: NameOf;
 
-	constructor(interfaceLanguage: string, nameOf: NameOf = browserName, codes: readonly string[] = LANGUAGE_CODES) {
+	constructor(
+		interfaceLanguage: string,
+		nameOf: NameOf = browserName,
+		codes: readonly string[] = LANGUAGE_CODES,
+		typedLanguage: string = interfaceLanguage,
+	) {
 		this.nameOf = nameOf;
 		// Chinese and Japanese write full-width brackets: Deutsch（德语）.
 		const fullWidth = /^(zh|ja)\b/i.test(interfaceLanguage);
@@ -81,11 +88,12 @@ export class Languages {
 			// A language the browser has no own name for gets its English name.
 			const ownName = capitalized(nameOf(code, code) ?? englishName);
 			const interfaceName = nameOf(code, interfaceLanguage) ?? englishName;
+			const typedName = nameOf(code, typedLanguage) ?? englishName;
 			const same = simple(interfaceName) === simple(ownName);
 			const label = same ? ownName : fullWidth ? `${ownName}（${interfaceName}）` : `${ownName} (${interfaceName})`;
 			return {
 				language: { code, ownName, label },
-				keys: [code, ownName, englishName, interfaceName, label].map(simple),
+				keys: [code, ownName, englishName, interfaceName, typedName, label].map(simple),
 			};
 		});
 		// The order of the full list: English first, then A–Z by the own name.

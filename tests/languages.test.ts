@@ -134,3 +134,12 @@ test("2b: a note's language: property fills the box (spec §14)", () => {
 	assert.equal(english.fromLabel(propertyLabel("Deutsch")), "Deutsch (German)");
 	assert.equal(english.fromLabel(propertyLabel("German")), "Deutsch (German)");
 });
+
+// Stage 3.5 (spec §2.2): the names on screen follow Ob Reader's interface language; a name typed in
+// Obsidian's own language is still understood.
+test("English interface in a Chinese Obsidian: English labels, and 德语 is still understood", () => {
+	const languages = new Languages("en", undefined, LANGUAGE_CODES, "zh");
+	assert.equal(languages.find("de")?.label, "Deutsch (German)");
+	assert.equal(languages.find("德语")?.code, "de");
+	assert.equal(english.find("德语"), null); // without it, an English interface doesn't know 德语
+});

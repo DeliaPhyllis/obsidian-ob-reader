@@ -6,7 +6,7 @@
 
 import { type ContentsItem, readEpubForReader } from "./foliate";
 import { blocksFromPieces } from "./book-blocks";
-import { type BookLine, type ReaderBook, makeReaderBook } from "./book-chapters";
+import { type BookLine, type PartNames, type ReaderBook, makeReaderBook } from "./book-chapters";
 import { type TxtBook, firstWords, txtBookSource } from "./txt-book";
 import { type PlainStart, chapterStarts } from "./sync-place";
 import { looksLikeFileName, ownTitle } from "../records/covers";
@@ -23,7 +23,11 @@ export interface ReaderBookShown {
 	starts: (PlainStart | null)[];
 }
 
-const PART_NAMES = { part: TEXTS.chapterPart, bookPart: TEXTS.bookPart };
+// The names the Reader gives Parts ("Chapter 2 (part 1)", "Part 1"). Read when a book is made, not
+// when this file loads: the text set is chosen later, in onload (stage 3.5, spec §2.2).
+function partNames(): PartNames {
+	return { part: TEXTS.chapterPart, bookPart: TEXTS.bookPart };
+}
 
 // An EPUB → the book for the Reader. "fileTitle": the file name without ".epub" (the title when the
 // book has no good title of its own: the Shelf's rule, 2b spec §4).
@@ -34,7 +38,7 @@ export async function readEpubBook(data: ArrayBuffer, fileName: string, fileTitl
 	const lines: BookLine[] = epub.lines.map((line) => ({ name: line.item.label, section: line.section, fragment: line.fragment }));
 	const sections = epub.sections.map(blocksFromPieces);
 	const source = { title, sections, lines };
-	const book = makeReaderBook(source, countWords, PART_NAMES);
+	const book = makeReaderBook(source, countWords, partNames());
 	// Sync (spec §10): a line's own href, as Plain view's ☰ jumps to it.
 	const starts = chapterStarts(source, book, epub.sizes, (line) => epub.lines[line]?.item.href ?? null);
 	return withContents(title, book, epub.contents, epub.lines.map((line) => line.item), starts);
@@ -43,7 +47,7 @@ export async function readEpubBook(data: ArrayBuffer, fileName: string, fileTitl
 // A .txt (its fake book, txt-book.ts) → the book for the Reader (spec §3.5).
 export function txtReaderBook(txt: TxtBook, countWords: (text: string) => number): ReaderBookShown {
 	const { source, labels } = txtBookSource(txt, TEXTS.bookPart);
-	const book = makeReaderBook(source, countWords, PART_NAMES);
+	const book = makeReaderBook(source, countWords, partNames());
 	const items: ContentsItem[] = labels.map((label, index) => ({ label, href: `line-${index}`, children: [] }));
 	// Sync (spec §10): a line's Plain view section ("part-3"), weighed by its size as Plain view does.
 	const sizes = txt.sections.map((section) => Math.max(0, section.size));

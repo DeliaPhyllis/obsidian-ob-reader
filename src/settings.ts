@@ -5,9 +5,9 @@
 // saveData() writes that file and loadData() reads it. It's plain text (JSON),
 // so you can open it in a text editor and look.
 
-import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { App, PluginSettingTab, SecretComponent, Setting, getLanguage } from "obsidian";
 import type ObReaderPlugin from "./main";
-import { TEXTS } from "./texts";
+import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
 import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
 import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
@@ -86,6 +86,9 @@ function shelfSettingsFrom(saved: unknown): ShelfSettings {
 
 // Everything in data.json.
 export interface ObReaderSettings {
+	// Stage 3.5 (spec §2.1, §14): Settings → General → Interface language. "obsidian" = Follow
+	// Obsidian (at first). Read once when Ob Reader starts (main.ts): a change shows after a restart.
+	interfaceLanguage: InterfaceSetting;
 	pageSize: PageSize;
 	undoSeconds: number; // step 8: the "Message time" setting (step 13)
 	examLabels: boolean; // step 9: grey exam labels on the Word card (spec §5.1, §12)
@@ -140,6 +143,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const comics = comicSettingsFrom(data.comics);
 	const shelf = shelfSettingsFrom(data.shelf);
 	const settings: ObReaderSettings = {
+		interfaceLanguage: interfaceSettingFrom(data.interfaceLanguage),
 		pageSize,
 		undoSeconds,
 		examLabels,
@@ -169,6 +173,29 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+
+		// Stage 3.5 (spec §2.1): General → Interface language, at the very top.
+		new Setting(containerEl).setName(TEXTS.settingsGeneral).setHeading();
+		const language = new Setting(containerEl).setName(TEXTS.settingsInterfaceLanguage);
+		// "Restart Obsidian to see the new language.": only while the setting asks for another text set
+		// than the one Ob Reader started with (so changing it back hides the line again).
+		const restart = language.descEl.createDiv({ text: TEXTS.interfaceRestart, cls: "ob-reader-setting-restart" });
+		restart.createDiv({ text: TEXTS.interfaceRestartOther, cls: "ob-reader-setting-small" });
+		const showRestart = () =>
+			restart.toggle(interfaceLanguageOf(this.plugin.settings.interfaceLanguage, getLanguage()) !== this.plugin.interfaceLanguage);
+		showRestart();
+		language.addDropdown((dropdown) =>
+			dropdown
+				.addOption("obsidian", TEXTS.interfaceFollowObsidian)
+				.addOption("en", INTERFACE_LANGUAGE_NAMES.en)
+				.addOption("zh", INTERFACE_LANGUAGE_NAMES.zh)
+				.setValue(this.plugin.settings.interfaceLanguage)
+				.onChange(async (value) => {
+					this.plugin.settings.interfaceLanguage = interfaceSettingFrom(value);
+					await this.plugin.saveSettings();
+					showRestart();
+				}),
+		);
 
 		new Setting(containerEl).setName(TEXTS.settingsReading).setHeading();
 

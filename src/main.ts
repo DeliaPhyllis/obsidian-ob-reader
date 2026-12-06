@@ -27,7 +27,7 @@ import { FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file
 import { firstPlainViewTimes, shelfTime } from "./records/shelf";
 import { VIEWS } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
-import { Languages, propertyLabel } from "./languages";
+import { LANGUAGE_CODES, Languages, browserName, propertyLabel } from "./languages";
 import { type LanguageBox, askLanguage } from "./modals/language-modal";
 import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
 import { bookLanguageLabel } from "./books/foliate";
@@ -42,7 +42,7 @@ import { askSync } from "./modals/sync-modal";
 import { progressPercent } from "./books/plain-moving";
 import { txtRule } from "./books/txt-book";
 import { ICONS } from "./icons";
-import { TEXTS } from "./texts";
+import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -80,9 +80,14 @@ export default class ObReaderPlugin extends Plugin {
 	readonly fileRecords = new FileRecordsFile(this);
 	// Stage 2b: the Shelf's cover pictures and EPUB titles, in the hidden _Ob Reader/.covers/ (spec §5).
 	readonly covers = new CoversFile(this);
-	// Stage 2a: every language, with its names in Obsidian's interface language (spec §9.2).
-	// Built from the browser's own knowledge (Intl) when Ob Reader starts; never saved.
-	readonly languages = new Languages(getLanguage());
+	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
+	// TEXTS points at. Chosen once in onload, right after data.json is read.
+	interfaceLanguage: InterfaceLanguage = "en";
+	// Stage 2a: every language, with its names on screen in the interface language (stage 3.5, spec
+	// §2.2; before, Obsidian's language). Built from the browser's own knowledge (Intl) in onload,
+	// after the interface language is chosen; never saved. (Made here at first, it would be made
+	// before data.json is read.)
+	languages: Languages = new Languages("en", browserName, []);
 
 	// The Dictionary (step 9): empty until dictionary.tsv is read.
 	private dictionary = new Dictionary();
@@ -103,6 +108,11 @@ export default class ObReaderPlugin extends Plugin {
 		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
 		const saved = (await this.loadData()) as { askAi?: unknown } | null;
 		this.settings = settingsFrom(saved);
+		//    Stage 3.5 (spec §2): choose the text set now, before any view, command, ribbon icon or
+		//    message is made. The Language box still understands names typed in Obsidian's language.
+		this.interfaceLanguage = interfaceLanguageOf(this.settings.interfaceLanguage, getLanguage());
+		useTextSet(this.interfaceLanguage);
+		this.languages = new Languages(this.interfaceLanguage, browserName, LANGUAGE_CODES, getLanguage());
 		//    Stage 3 (spec §13.2): v1's "Show Ask AI" became the "✨ Ask AI button". Save once now,
 		//    so the old "show" leaves data.json at the first start.
 		if (needsAskAiUpgrade(saved?.askAi)) await this.saveSettings();
