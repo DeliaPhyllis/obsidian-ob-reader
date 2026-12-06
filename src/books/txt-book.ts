@@ -14,6 +14,8 @@
 // This file only works with text, so the tests can check it (tests/txt-book.test.ts).
 
 import { findHeadings, headingLabel, headingListVersion, tidyLine } from "./txt-headings.ts";
+import type { BookBlock } from "./book-blocks.ts";
+import type { BookLine, BookSource } from "./book-chapters.ts";
 
 // A section is cut after the paragraph that brings it to about this many characters (spec §7.3).
 export const PART_SIZE = 12000;
@@ -190,6 +192,33 @@ export function firstWords(text: string, max: number = FIRST_WORDS): string {
 		if (lastSpace > max / 2) words = words.slice(0, lastSpace);
 	}
 	return words.trimEnd() + "…";
+}
+
+// --- Stage 3: the book for the Reader's Chapter rules (spec §3.5) ---
+
+// The .txt book → what book-chapters.ts needs, and each Contents line's ☰ label.
+// - With headings: each heading's section is a Contents line (its name: the heading, as in Plain
+//   view's ☰); the heading is the section's first block, so the Chapter rules hide it under the big
+//   name (spec §4.2). The text before the first heading has no line: it's named after the book.
+// - With no headings: Plain view's own sections, each a line named "Part 1, Part 2, …" (bookPart),
+//   so Part 3 is the same text in both views; ☰ shows Plain view's "Part 3: first words…".
+export function txtBookSource(txt: TxtBook, bookPart: (number: number) => string): { source: BookSource; labels: string[] } {
+	const hasHeadings = txt.sections.some((section) => section.heading.length > 0);
+	const lines: BookLine[] = [];
+	const labels: string[] = [];
+	const sections = txt.sections.map((section, index): BookBlock[] => {
+		if (!hasHeadings || section.heading.length > 0) {
+			lines.push({ name: hasHeadings ? section.label : bookPart(index + 1), section: index, fragment: null });
+			labels.push(section.label);
+		}
+		const heading: BookBlock[] =
+			section.heading.length > 0 ? [{ kind: "heading", level: 2, text: section.heading.join("\n"), line: 0, marks: [] }] : [];
+		const paragraphs = section.paragraphs.map(
+			(text, at): BookBlock => ({ kind: "paragraph", level: 0, text, line: heading.length + at, marks: [] }),
+		);
+		return [...heading, ...paragraphs];
+	});
+	return { source: { title: txt.title, sections, lines }, labels };
 }
 
 // --- 3. A section's page ---

@@ -202,12 +202,12 @@ function readMarkdown(lines: string[]): TextBlock[] {
 // an invisible stand-in character (U+E000, which no Text uses). It isn't "white space",
 // so cleanInline doesn't squash it into a space, and "**bold**" over two lines still
 // loses its marks. Afterwards keepLineBreaks turns it into a real line break ("\n").
-const LINE_BREAK_MARK = "\uE000";
+export const LINE_BREAK_MARK = "\uE000";
 
 // The stand-ins become line breaks. Several in a row, with any spaces around them (a line
 // can end up empty, such as a line with only an image), become one line break.
 // At the very start or end of the block, they go.
-function keepLineBreaks(text: string): string {
+export function keepLineBreaks(text: string): string {
 	return text.replace(/\s*\uE000[\s\uE000]*/g, "\n").replace(/^\n|\n$/g, "");
 }
 

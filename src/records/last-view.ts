@@ -21,9 +21,9 @@ export const READER_LANGUAGE = "en";
 // Book files: they open in Plain view or the Reader, never in Obsidian's editor (2a spec §1).
 export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
 
-// The book files the Reader can show today. Stage 3 build step 2 adds "epub"; comics wait for
-// stage 4 (OCR). Until then, an EPUB whose last view is the Reader still opens in Plain view.
-export const READER_BOOK_EXTENSIONS = ["txt"];
+// The book files the Reader can show: .txt, and EPUB since stage 3 build step 2. Comics wait for
+// stage 4 (OCR).
+export const READER_BOOK_EXTENSIONS = ["txt", "epub"];
 
 // "Books/Alice.epub" → "epub". A dot in a folder's name doesn't count; no dot → "".
 export function extensionOf(path: string): string {

@@ -108,7 +108,7 @@ export function drawContents(panelEl: HTMLElement, contents: BookContents | null
 			} else {
 				rowEl.addEventListener("click", () => pick(item));
 			}
-			if (item === contents.current) rowEl.addClass("is-current");
+			if (item === contents.current || contents.marked?.includes(item)) rowEl.addClass("is-current");
 			drawItems(item.children, depth + 1);
 		}
 	};

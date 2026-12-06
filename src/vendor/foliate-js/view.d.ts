@@ -31,6 +31,9 @@ export interface FoliateSection {
 	size?: number; // how big it is: the % is weighted by each section's size
 	load?(): string | Promise<string>; // its page's address (a blob: URL), made when it's needed
 	unload?(): void; // the page is no longer shown: its address can be freed
+	// EPUB only (stage 3): the section's page, read from the zip with DOMParser, never shown. Its
+	// scripts can't run, as long as nothing from it is put into Obsidian's page (research 09 §2).
+	createDocument?(): Promise<Document>;
 }
 
 // A book, as makeBook gives it, or as Ob Reader makes one itself from a .txt (a fake book).
@@ -50,6 +53,8 @@ export interface FoliateBook {
 	splitTOCHref?(href: unknown): [unknown, unknown];
 	getTOCFragment?(doc: Document, fragment: unknown): Node | null;
 	isExternal?(href: string): boolean;
+	// EPUB only (stage 3): a file inside the book, as text ("OEBPS/ch3.xhtml").
+	loadText?(path: string): Promise<string | null>;
 	destroy?(): void;
 }
 

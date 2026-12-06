@@ -44,6 +44,7 @@ import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
 import { shelfTime } from "../records/shelf";
+import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -163,7 +164,7 @@ export class PlainView extends FileView {
 		);
 		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
 		// before it, so 🎓 comes first, then Aa, then ☰, to read "☰ Aa 🎓".
-		// Step 8 (spec §10): 🎓 opens the Reader. Shown only on a .txt (onLoadFile).
+		// Step 8 (spec §10): 🎓 opens the Reader. Shown only on a .txt or an EPUB (onLoadFile).
 		this.readerIcon = this.addAction(ICONS.reader, TEXTS.openInReader, () => {
 			if (this.file) void this.plugin.openTextInReader(this.file, this.leaf);
 		});
@@ -198,8 +199,8 @@ export class PlainView extends FileView {
 	// Obsidian puts a file into this tab.
 	async onLoadFile(file: TFile): Promise<void> {
 		await super.onLoadFile(file);
-		// 🎓 only on a .txt in 2a: the Reader opens EPUB and CBZ only in stages 3 and 4 (spec §3).
-		this.readerIcon?.toggle(file.extension === "txt");
+		// 🎓 on a .txt and (since stage 3, spec §2) an EPUB; a comic waits for stage 4.
+		this.readerIcon?.toggle(READER_BOOK_EXTENSIONS.includes(file.extension));
 		// A comic has no ☰ (spec §8); its Aa has its own panel and tooltip (spec §8.3).
 		const comic = file.extension === "cbz";
 		this.contentsIcon?.toggle(!comic);

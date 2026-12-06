@@ -1178,3 +1178,10 @@
 	line-height: 1.5;
 	cursor: pointer;
 }
+
+/* Stage 3 (spec §5): in a book, the book's title over the Text's name, small and grey. */
+.ob-reader-book-title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin-bottom: 0.2em;
+}

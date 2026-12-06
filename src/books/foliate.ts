@@ -11,6 +11,7 @@ import {
 	type FoliateLoadDetail,
 	type FoliatePageDetail,
 	type FoliateRendererRelocateDetail,
+	type FoliateSection,
 	type FoliateTocItem,
 	type FoliateView,
 	makeBook,
@@ -18,6 +19,7 @@ import {
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
+import type { BookPiece } from "./book-blocks";
 import type { CbzComic } from "./cbz-loader";
 import type { Shown, ShownBook, TextPoint } from "../records/plain-reading";
 import {
@@ -96,6 +98,8 @@ export interface ContentsItem {
 export interface BookContents {
 	items: ContentsItem[];
 	current: ContentsItem | null;
+	// Stage 3 (the Reader's ☰, spec §7): more lines marked as "you're here" (a joined Chapter's lines).
+	marked?: ContentsItem[];
 }
 
 // Pages (spec §6): 1 = One page, 2 = Two pages side by side (only when the tab is wider than tall).
@@ -830,7 +834,8 @@ export async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
 const BLOCK_ELEMENTS =
 	"p, h1, h2, h3, h4, h5, h6, li, dt, dd, blockquote, pre, figcaption, caption, td, th, div, section, " +
 	"article, aside, header, footer, nav, main, address, figure, table, ul, ol, dl, body";
-const NOT_COUNTED = "script, style, rt, rp";
+const NOT_COUNTED_LIST = ["script", "style", "rt", "rp"];
+const NOT_COUNTED = NOT_COUNTED_LIST.join(", ");
 
 // A section's text: the paragraphs' texts, and where each text node (文本节点, a piece of text in the
 // page's code) is: in which paragraph, how many characters in.
@@ -894,6 +899,140 @@ function pointIn(text: SectionText, doc: Document, container: Node, offset: numb
 	}
 	const place = text.places[low];
 	return place ? { ...place } : { block: text.blocks.length, offset: 0 };
+}
+
+// --- Stage 3 (spec §2, §3, §4): a whole EPUB read for the Reader, as strings only ---
+
+// One line of the book's Contents, for the Reader: its ☰ entry (with its sub-lines) and where it
+// points (the section's number and the id inside it, as Plain view's ☰ and Progress line find it).
+export interface ReaderContentsLine {
+	item: ContentsItem; // its entry in the ☰ tree (the same object as in "contents")
+	section: number | null; // null: it points at no section of the book
+	fragment: string | null; // "chap03" of "ch3.xhtml#chap03"; null: the section's start
+}
+
+// An EPUB, read for the Reader. Nothing in it is a piece of the book's page: only strings.
+export interface ReaderEpub {
+	title: unknown; // the book's own title (a string, or a language map: records/covers.ts ownTitle)
+	contents: ContentsItem[]; // the ☰ tree
+	lines: ReaderContentsLine[]; // every line of it, every level, in Contents order
+	sections: BookPiece[][]; // each section's pieces (book-blocks.ts), in reading order
+}
+
+// Read every section of an EPUB without showing it (spec §2: the whole book is read once when it
+// opens). Each section's page comes from the zip through DOMParser (createDocument): a page that is
+// never shown, where nothing runs. The walk below takes only strings out of it (spec §19).
+// Throws a BookOpenError when the book can't be read.
+export async function readEpubForReader(data: ArrayBuffer, fileName: string): Promise<ReaderEpub> {
+	if (data.byteLength === 0) throw new BookOpenError({ kind: "empty" });
+	let book: FoliateBook | null = null;
+	try {
+		try {
+			book = await withTimeLimit(makeBook(new File([data], fileName.toLowerCase())));
+		} catch (error) {
+			throw error instanceof BookOpenError ? error : new BookOpenError({ kind: "broken", extension: "epub" }, error);
+		}
+		const opened = book;
+		// The sections' names (paths in the zip): a Contents line points at one of them (foliate's
+		// own matching, progress.js, so both views name a place the same way).
+		const ids = opened.sections.map((section) => (typeof section.id === "string" ? section.id : ""));
+		const lines: ReaderContentsLine[] = [];
+		const fragments = ids.map(() => new Set<string>());
+		const toLine = (tocItem: FoliateTocItem): ContentsItem => {
+			const href = typeof tocItem.href === "string" && tocItem.href !== "" ? tocItem.href : null;
+			const item: ContentsItem = { label: chapterName(tocItem.label) ?? "", href, children: [] };
+			const [path, fragment] = href === null ? [null, null] : (opened.splitTOCHref?.(href) ?? [href, null]);
+			const index = typeof path === "string" ? ids.indexOf(path) : -1;
+			const id = typeof fragment === "string" && fragment !== "" ? fragment : null;
+			if (index >= 0 && id !== null) fragments[index]?.add(id);
+			lines.push({ item, section: index >= 0 ? index : null, fragment: index >= 0 ? id : null });
+			item.children = (tocItem.subitems ?? []).map(toLine);
+			return item;
+		};
+		const contents = (opened.toc ?? []).map(toLine);
+		const sections: BookPiece[][] = [];
+		for (const [index, section] of opened.sections.entries()) {
+			sections.push(await withTimeLimit(sectionPieces(opened, section, fragments[index] ?? new Set())));
+		}
+		return { title: opened.metadata?.title, contents, lines, sections };
+	} finally {
+		try {
+			book?.destroy?.();
+		} catch {
+			// nothing was loaded
+		}
+	}
+}
+
+// One section's page → its pieces. A page that isn't good XHTML is read again as HTML (as foliate
+// does when it shows a page, and as cleanPage does). A section that can't be read gives nothing
+// (the rest of the book still opens).
+async function sectionPieces(book: FoliateBook, section: FoliateSection, fragments: Set<string>): Promise<BookPiece[]> {
+	try {
+		let doc = (await section.createDocument?.()) ?? null;
+		if (doc?.querySelector("parsererror") && typeof section.id === "string") {
+			const text = await book.loadText?.(section.id);
+			doc = text ? new DOMParser().parseFromString(text, "text/html") : null;
+		}
+		return doc ? piecesOf(doc, fragments) : [];
+	} catch (error) {
+		console.warn("Ob Reader couldn't read a section of the book for the Reader", section.id, error);
+		return [];
+	}
+}
+
+// Elements whose insides are never read (spec §4.1): Plain view's NOT_COUNTED, and pictures (an SVG
+// picture can hold text of its own).
+const NOT_READ = [...NOT_COUNTED_LIST, "svg", "img"];
+
+// The walk (遍历) over one section's page: every element and text node, in page order. Only strings
+// leave it: tag names, ids, and text. A new block starts where the nearest block element around
+// the text changes (Plain view's rule in sectionText, the same BLOCK_ELEMENTS: one rule, two outputs).
+function piecesOf(doc: Document, fragments: Set<string>): BookPiece[] {
+	const pieces: BookPiece[] = [];
+	const root = doc.body ?? doc.documentElement;
+	const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+		acceptNode: (node) =>
+			node.nodeType === Node.ELEMENT_NODE && NOT_READ.includes((node as Element).localName.toLowerCase())
+				? NodeFilter.FILTER_REJECT // skip it and everything inside it
+				: NodeFilter.FILTER_ACCEPT,
+	});
+	// The Contents id this element carries (its id, or an old-style name="…"), or null.
+	const targetId = (el: Element): string | null => {
+		if (fragments.size === 0) return null;
+		if (el.id !== "" && fragments.has(el.id)) return el.id;
+		const name = el.getAttribute("name");
+		return name !== null && fragments.has(name) ? name : null;
+	};
+	let blockEl: Element | null = null;
+	// Text (or a <br>) inside "parent": start its block, if it's a new one.
+	const inBlock = (parent: Element) => {
+		const nodeBlock = parent.closest(BLOCK_ELEMENTS);
+		if (nodeBlock === blockEl) return;
+		blockEl = nodeBlock;
+		pieces.push({ kind: "block", tag: nodeBlock?.localName ?? "p", target: nodeBlock !== null && targetId(nodeBlock) !== null });
+	};
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		if (node.nodeType === Node.ELEMENT_NODE) {
+			const el = node as Element;
+			const id = targetId(el);
+			if (id !== null) pieces.push({ kind: "mark", id });
+			if (el.localName.toLowerCase() === "br") {
+				inBlock(el);
+				pieces.push({ kind: "break" });
+			}
+			continue;
+		}
+		const text = (node as Text).data;
+		const parent = node.parentElement;
+		if (!parent) continue;
+		// Only spaces between two blocks (the page's own line breaks) start nothing.
+		if (text.trim() === "" && parent.closest(BLOCK_ELEMENTS) !== blockEl) continue;
+		inBlock(parent);
+		const wrapperEl = parent.closest("a, sup");
+		pieces.push({ kind: "text", text, wrapper: wrapperEl ? (wrapperEl.textContent ?? "") : null });
+	}
+	return pieces;
 }
 
 // --- Book scripts are always blocked (spec §14.3) ---

@@ -403,6 +403,15 @@ export const TEXTS = {
 	// A part of a .txt with no headings, in ☰ and on the Progress line: "Part 1: Alice was beginning…".
 	txtPart: (number: number, firstWords: string) => `Part ${number}: ${firstWords}`,
 
+	// Stage 3, step 2: a book in the Reader (spec §2, §3, §7).
+	openingBook: "Opening the book…",
+	// A Part of a long Chapter (spec §3.3): "THE LURE OF THE WYRM (part 2)".
+	chapterPart: (chapterName: string, number: number) => `${chapterName} (part ${number})`,
+	// A Part of a book with no Contents (spec §3.4, §3.5): "Part 2".
+	bookPart: (number: number) => `Part ${number}`,
+	// A Part's line in the Reader's ☰, pushed in under its Chapter (spec §7): "part 2".
+	contentsPart: (number: number) => `part ${number}`,
+
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "Back to Plain view",
 	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",

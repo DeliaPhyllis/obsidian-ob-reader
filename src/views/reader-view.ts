@@ -18,6 +18,11 @@ import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } fro
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { BOOK_FILE_EXTENSIONS } from "./plain-view";
+import { READER_BOOK_EXTENSIONS } from "../records/last-view";
+import { type ContentsItem, problemOf } from "../books/foliate";
+import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
+import { makeTxtBook } from "../books/txt-book";
+import { HeaderPanel, drawContents } from "./plain-panels";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -25,6 +30,10 @@ import { TEXTS } from "../texts";
 // "No pages" (step 14): after you stop scrolling, wait this long, then look which blocks you
 // scrolled past (looking at every scroll would be slow on a long Text).
 const SCROLL_CHECK_DELAY = 500;
+
+// Stage 3 (spec §2): "Opening the book…" shows only when reading a book takes longer than this, so a
+// small book shows no flash of text.
+const OPENING_MESSAGE_DELAY = 300;
 
 // A unique name for our kind of view. Obsidian uses it to find the Reader.
 export const VIEW_TYPE_READER = "ob-reader-view";
@@ -36,6 +45,15 @@ export class ReaderView extends FileView {
 
 	// The ✕ button at the top right of the Reader: back to the note, or to Plain view (stage 2a).
 	private backButton: HTMLElement;
+	// Stage 3 (spec §7): ☰ and its panel, left of ✕, only in a book.
+	private contentsIcon: HTMLElement;
+	private contentsPanel: HeaderPanel;
+
+	// Stage 3 (spec §2, §3): a book (EPUB or .txt) is read whole when it opens, and shown one Text at
+	// a time (one Chapter, or one Part of a long one). null: a note, or the book isn't read (yet).
+	private book: ReaderBookShown | null = null;
+	private textIndex = 0; // the book's Text on screen (0 = the first)
+	private bookProblem: string | null = null; // "Ob Reader couldn't open this book: …"
 
 	// What the Reader knows about the open Text (filled by loadText):
 	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
@@ -63,6 +81,10 @@ export class ReaderView extends FileView {
 		this.backButton = this.addAction(ICONS.backToNote, TEXTS.backToNote, () => {
 			void this.backToNote();
 		});
+		// addAction puts each new icon to the LEFT of the ones before, so this reads "☰ ✕" (spec §5).
+		this.contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel.toggle());
+		this.contentsIcon.hide();
+		this.contentsPanel = new HeaderPanel(this.containerEl, this.contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
 	}
 
 	getViewType(): string {
@@ -100,6 +122,7 @@ export class ReaderView extends FileView {
 		);
 		// One listener for clicks on the whole page (instead of one per Word).
 		this.registerDomEvent(this.contentEl, "click", (event) => this.onPageClick(event));
+		this.register(() => this.contentsPanel.close());
 		// Step 14: clicks, the mouse wheel, keys and scrolling show you're reading (spec §11).
 		// "passive" tells the browser we never stop a scroll, so scrolling stays smooth.
 		this.registerDomEvent(this.contentEl, "pointerdown", () => this.noteActivity());
@@ -121,6 +144,12 @@ export class ReaderView extends FileView {
 		await super.onLoadFile(file);
 		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
+		// Stage 3: a book opens at its first Text (its place is kept from build step 4).
+		this.contentsPanel.close();
+		this.contentsIcon.toggle(isReaderBook(file));
+		this.book = null;
+		this.textIndex = 0;
+		this.bookProblem = null;
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
 		// Step 15: its row says how you read it (the Reader) and the Text's language. The Reader
@@ -162,6 +191,7 @@ export class ReaderView extends FileView {
 	private async loadText(placeBlock: number): Promise<void> {
 		const file = this.file;
 		if (!file) return;
+		if (isReaderBook(file)) return this.loadBook(file, placeBlock);
 
 		// cachedRead: read the file only to show it. The Reader never writes to your Texts.
 		// Stage 2a: a .txt is read by the same function as in Plain view, in its encoding (spec §7.1).
@@ -173,7 +203,88 @@ export class ReaderView extends FileView {
 		if (this.file !== file) return;
 
 		this.notText = "problem" in read;
-		this.blocks = readTextBlocks("text" in read ? read.text : "", file.extension);
+		this.useBlocks(readTextBlocks("text" in read ? read.text : "", file.extension), placeBlock);
+	}
+
+	// Stage 3 (spec §2): read the whole book (EPUB or .txt) and make its Texts, then show one. When the
+	// book file changed while it's open, the same Text and block show again (if they're still there).
+	private async loadBook(file: TFile, placeBlock: number): Promise<void> {
+		const again = this.book !== null;
+		// "Opening the book…", only if it takes a while.
+		const timer = window.setTimeout(() => {
+			if (this.file !== file || again) return;
+			this.contentEl.empty();
+			this.contentEl.createDiv({ cls: "ob-reader-page" }).createEl("p", { text: TEXTS.openingBook, cls: "ob-reader-empty" });
+		}, OPENING_MESSAGE_DELAY);
+		let book: ReaderBookShown | null = null;
+		let problem: string | null = null;
+		let notText = false;
+		try {
+			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
+			await this.plugin.dictionaryReady;
+			const countWords = (text: string) => tokenize(text, this.plugin.hasWord).filter((token) => token.word !== null).length;
+			if (file.extension === "txt") {
+				const read = await this.plugin.readTxt(file);
+				notText = "problem" in read;
+				// The Reader reads only English, so the .txt's headings are found by the English list.
+				if ("text" in read) {
+					const txt = makeTxtBook(read.text, { title: file.basename, language: "en", partLabel: TEXTS.txtPart });
+					book = txtReaderBook(txt, countWords);
+				}
+			} else {
+				book = await readEpubBook(await this.app.vault.readBinary(file), file.name, file.basename, countWords);
+			}
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the book for the Reader", error);
+			problem = TEXTS.bookOpenFailed(problemOf(error));
+		} finally {
+			window.clearTimeout(timer);
+		}
+		// While it was read, another file may have been opened. Then stop here.
+		if (this.file !== file) return;
+		this.book = book;
+		this.bookProblem = problem;
+		this.notText = notText;
+		this.contentsPanel.close();
+		if (!book) {
+			this.useBlocks([], 0);
+			return;
+		}
+		this.textIndex = again ? Math.min(this.textIndex, book.book.texts.length - 1) : 0;
+		this.useBlocks(book.book.texts[this.textIndex]?.blocks ?? [], again ? placeBlock : 0);
+	}
+
+	// Stage 3 (spec §7): a line in ☰ opens that Chapter (or Part) at its first Page.
+	private openText(index: number): void {
+		const text = this.book?.book.texts[index];
+		if (!text) return;
+		this.textIndex = index;
+		this.useBlocks(text.blocks, 0);
+		this.contentEl.scrollTop = 0;
+	}
+
+	// ☰ in a book (spec §7): Plain view's panel, with every line of the open Chapter marked, and its
+	// Part's line under it.
+	private drawContentsPanel(panelEl: HTMLElement): void {
+		const book = this.book;
+		if (!book) {
+			drawContents(panelEl, null, () => {});
+			return;
+		}
+		const chapter = book.book.chapters[book.book.texts[this.textIndex]?.chapter ?? 0];
+		const marked: ContentsItem[] = (chapter?.lines ?? []).flatMap((line) => book.lineItems[line] ?? []);
+		const part = book.partItems.get(this.textIndex);
+		if (part) marked.push(part);
+		drawContents(panelEl, { items: book.contents, current: null, marked }, (item) => {
+			this.contentsPanel.close();
+			const index = book.opens.get(item);
+			if (index !== undefined) this.openText(index);
+		});
+	}
+
+	// The open Text's blocks: cut them into Words and Pages, and draw the Page with block "placeBlock".
+	private useBlocks(blocks: TextBlock[], placeBlock: number): void {
+		this.blocks = blocks;
 		this.blockTokens = this.blocks.map((block) => tokenize(block.text, this.plugin.hasWord));
 		// The Count bar counts the whole Text, every Page, so collect its Words once here.
 		this.textWords = differentWords(this.blockTokens);
@@ -218,7 +329,8 @@ export class ReaderView extends FileView {
 		this.pageIndex = next;
 		this.drawPage();
 		this.contentEl.scrollTop = 0; // start reading the new Page at its top
-		this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+		// Stage 3: a book's place is kept from build step 4 (a block number alone means nothing there).
+		if (!this.book) this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
 	}
 
 	// Undo after Finish page (step 8): show the Page with this block on it again.
@@ -256,10 +368,14 @@ export class ReaderView extends FileView {
 		this.finishButtonEl = null;
 		this.blockEls = [];
 		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
-		page.createEl("h1", { text: file.basename, cls: "ob-reader-title" });
+		// Stage 3 (spec §5): in a book, the book's title small and grey, then the Text's name big.
+		const text = this.book?.book.texts[this.textIndex];
+		if (this.book) page.createDiv({ text: this.book.title, cls: "ob-reader-book-title" });
+		page.createEl("h1", { text: text?.name ?? file.basename, cls: "ob-reader-title" });
 
 		if (this.blocks.length === 0) {
-			page.createEl("p", { text: this.notText ? TEXTS.txtNotUtf8 : TEXTS.emptyText, cls: "ob-reader-empty" });
+			const message = this.bookProblem ?? (this.notText ? TEXTS.txtNotUtf8 : TEXTS.emptyText);
+			page.createEl("p", { text: message, cls: "ob-reader-empty" });
 			return;
 		}
 
@@ -353,10 +469,11 @@ export class ReaderView extends FileView {
 		}
 	}
 
-	// The row under the Text: ←  Page 1 of 3  →. Not shown when there is only one Page.
+	// The row under the Text: ←  Page 1 of 3  →. Not shown when a note has only one Page; always
+	// shown in a book (stage 3, spec §5).
 	private drawPageButtons(page: HTMLElement): void {
 		const pageCount = this.pageStarts.length;
-		if (pageCount < 2) return;
+		if (pageCount < 2 && !this.book) return;
 
 		const row = page.createDiv({ cls: "ob-reader-page-row" });
 		const back = row.createEl("button", { text: "←", cls: "ob-reader-page-button" });
@@ -526,6 +643,11 @@ export class ReaderView extends FileView {
 		}
 		await this.leaf.setViewState({ type: "markdown", state: { file: this.file.path }, active: true });
 	}
+}
+
+// Stage 3: a book the Reader shows by its Chapters (EPUB, .txt).
+function isReaderBook(file: TFile): boolean {
+	return READER_BOOK_EXTENSIONS.includes(file.extension);
 }
 
 // A book file (EPUB, CBZ, .txt; spec §1 "Words") belongs to Plain view, not to Obsidian's editor.
