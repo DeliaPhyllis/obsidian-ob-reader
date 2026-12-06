@@ -142,10 +142,12 @@ export class ReadingTracker {
 
 	// You moved past a Page (→ or Finish page). "pageStart" is its first block; "blocks" are its
 	// blocks with their Words. A Page you read twice in one session counts once.
-	pagePassed(now: number, pageStart: number, blocks: ReadBlock[]): LogRow[] {
+	// Stage 3 (spec §12.3): in a book one session goes on across Chapters, so "text" names the
+	// Chapter and Part ("3:1"): block 42 of Chapter 3 isn't block 42 of Chapter 4. A note gives none.
+	pagePassed(now: number, pageStart: number, blocks: ReadBlock[], text?: string): LogRow[] {
 		const ended = this.activity(now);
-		this.open?.pages.set(pageStart, 1);
-		this.blocksRead(blocks.map((block) => ({ key: block.index, words: block.words })));
+		this.open?.pages.set(blockKey(pageStart, text), 1);
+		this.blocksRead(blocks.map((block) => ({ key: blockKey(block.index, text), words: block.words })));
 		return ended;
 	}
 
@@ -160,10 +162,10 @@ export class ReadingTracker {
 		return ended;
 	}
 
-	// "No pages": you scrolled past these blocks. Each block counts once.
-	scrolledPast(now: number, blocks: ReadBlock[]): LogRow[] {
+	// "No pages": you scrolled past these blocks. Each block counts once. "text": as in pagePassed.
+	scrolledPast(now: number, blocks: ReadBlock[], text?: string): LogRow[] {
 		const ended = this.activity(now);
-		this.blocksRead(blocks.map((block) => ({ key: block.index, words: block.words })));
+		this.blocksRead(blocks.map((block) => ({ key: blockKey(block.index, text), words: block.words })));
 		return ended;
 	}
 
@@ -243,6 +245,11 @@ export class ReadingTracker {
 		if (open === null) return;
 		for (const { key, words } of blocks) open.blocks.set(key, Math.max(words, open.blocks.get(key) ?? 0));
 	}
+}
+
+// A block's key in a session: its number in a note (42), the Chapter, Part and number in a book ("3:1:42").
+function blockKey(index: number, text?: string): number | string {
+	return text === undefined ? index : `${text}:${index}`;
 }
 
 // A session (ended, or found in data.json after a crash) → its row in the Reading log.

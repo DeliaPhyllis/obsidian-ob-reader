@@ -50,6 +50,7 @@ export interface BookText {
 	part: number; // its Part's number in that Chapter (0 = the first; a Chapter not cut has only 0)
 	blocks: TextBlock[]; // what it shows (a hidden repeated heading isn't in it)
 	words: number; // its Words (the Reader's own Words, §4.4)
+	blockWords: number[]; // each block's Words (stage 3 step 4: the Bookmark's fraction, spec §8)
 }
 
 // One Chapter: its name, its Contents lines (a joined Chapter has several), its Texts.
@@ -93,14 +94,15 @@ export function makeReaderBook(source: BookSource, countWords: (text: string) =>
 			const blocks = piece.blocks.slice(start, end).map(({ kind, level, text, line }) => ({ kind, level, text, line }));
 			const partName = starts.length === 1 ? name : hasContents ? names.part(name, part + 1) : names.bookPart(part + 1);
 			chapter.texts.push(texts.length);
-			texts.push({ name: partName, chapter: chapters.length, part, blocks, words: sumWords(sizes.slice(start, end)) });
+			const partSizes = sizes.slice(start, end);
+			texts.push({ name: partName, chapter: chapters.length, part, blocks, words: sumWords(partSizes), blockWords: partSizes.map((size) => size.words) });
 		});
 		chapters.push(chapter);
 	}
 	// A book with nothing to read at all still has one (empty) Text, so the Reader can say so (§2).
 	if (texts.length === 0) {
 		chapters.push({ name: source.title, lines: [], texts: [0] });
-		texts.push({ name: source.title, chapter: 0, part: 0, blocks: [], words: 0 });
+		texts.push({ name: source.title, chapter: 0, part: 0, blocks: [], words: 0, blockWords: [] });
 	}
 	return { texts, chapters, lineChapter: lineChapters(source.lines.length, chapters), hasContents };
 }

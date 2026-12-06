@@ -131,7 +131,7 @@ test("an EPUB with no Contents: one Chapter named after the book, or \"Part 1, P
 	assert.deepEqual(textNames({ sections: [[words(4000), words(4000)]], lines: [line("Nowhere", null)] }), ["Part 1", "Part 2"]);
 	assert.equal(book({ sections: [[words(300)]] }).hasContents, false);
 	// A book with nothing at all still has one empty Text.
-	assert.deepEqual(book({}).texts, [{ name: "The Book", chapter: 0, part: 0, blocks: [], words: 0 }]);
+	assert.deepEqual(book({}).texts, [{ name: "The Book", chapter: 0, part: 0, blocks: [], words: 0, blockWords: [] }]);
 });
 
 test("a line that points nowhere belongs to the Chapter of the line before", () => {

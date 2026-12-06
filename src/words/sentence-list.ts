@@ -99,10 +99,11 @@ export function statusSavesSentence(before: string, after: string, sentenceCount
 }
 
 // The name of a Text as the card shows it under a Sentence: the file name without its folder
-// and its ".md" or ".txt". "Sample Texts/Short story.md" → "Short story".
+// and its ending: ".md", ".txt", and since stage 3 (spec §12.2) ".epub" and ".cbz" too, so one rule
+// works for every file. "Sample Texts/Short story.md" → "Short story".
 export function textName(path: string): string {
 	const file = path.split("/").pop() ?? path;
-	return file.replace(/\.(md|txt)$/i, "") || path;
+	return file.replace(/\.(md|txt|epub|cbz)$/i, "") || path;
 }
 
 function copyList(saved: SavedSentence[]): SavedSentence[] {

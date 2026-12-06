@@ -12,12 +12,15 @@
 // Stage 2b adds a "shelf" group (the book is on the Shelf, shelf.ts) and three Bookmark values:
 // "atEnd" (on the very last page) and a comic's "fraction" and "pages" (spec §11.1, §15).
 //
-// Stage 3 adds "lastView": "reader" on a book file whose view used last is the Reader (last-view.ts).
+// Stage 3 adds "lastView": "reader" on a book file whose view used last is the Reader (last-view.ts),
+// and in a book the Reader's Bookmark becomes a group (Chapter, Part, block, fraction, stamps;
+// reader-bookmark.ts). A note keeps its number.
 //
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
 import { type ShelfGroup, shelfGroupFrom } from "./shelf.ts";
+import { type ReaderBookmark, isReaderBookmark } from "./reader-bookmark.ts";
 
 // --- What a File record holds (spec §11.1) ---
 
@@ -51,7 +54,9 @@ export interface FileRecord {
 	language?: string; // the book's language: its code ("de"), or a name not found, as typed (spec §9.3)
 	direction?: "ltr" | "rtl"; // a comic's direction, only after you changed it (spec §8.3, step 10)
 	plainView?: PlainViewBookmark;
-	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
+	// The Reader's Bookmark. A note: the first paragraph (block) on your page (Reader). A book (stage 3):
+	// its Chapter, Part, block, fraction and stamps (reader-bookmark.ts).
+	reader?: number | ReaderBookmark;
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
@@ -98,7 +103,7 @@ function recordFrom(raw: unknown): FileRecord | null {
 	if (!isObject(raw)) return null;
 	const record: FileRecord = { ...raw };
 	if (record.language !== undefined && typeof record.language !== "string") delete record.language;
-	if (record.reader !== undefined && !isPlace(record.reader)) delete record.reader;
+	if (record.reader !== undefined && !isPlace(record.reader) && !isReaderBookmark(record.reader)) delete record.reader;
 	if (record.deletedOn !== undefined && !isDay(record.deletedOn)) delete record.deletedOn;
 	if (record.direction !== undefined && record.direction !== "ltr" && record.direction !== "rtl") delete record.direction;
 	if (record.lastView !== undefined && record.lastView !== "reader") delete record.lastView;
@@ -133,9 +138,19 @@ export function copyRecords(records: FileRecords): FileRecords {
 
 // --- Bookmarks ---
 
-// The Reader's Bookmark: the first block on your page (Reader). 0 = the start.
+// The Reader's Bookmark in a note: the first block on your page (Reader). 0 = the start (also when a
+// book's Bookmark is there: a block number alone means nothing in a book).
 export function readerPlace(records: FileRecords, path: string): number {
-	return records[path]?.reader ?? 0;
+	const reader = records[path]?.reader;
+	return typeof reader === "number" ? reader : 0;
+}
+
+// Stage 3 (spec §8): save the Reader's Bookmark in a book. Returns true when something changed.
+export function setReaderBookmark(records: FileRecords, path: string, bookmark: ReaderBookmark): boolean {
+	const record = liveRecord(records, path);
+	if (JSON.stringify(record.reader) === JSON.stringify(bookmark)) return false;
+	record.reader = { ...bookmark };
+	return true;
 }
 
 // Save the Reader's Bookmark. Returns true when something changed.

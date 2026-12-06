@@ -50,11 +50,13 @@ import {
 	setDirection,
 	setLanguage,
 	setPlainViewPlace,
+	setReaderBookmark,
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
 import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
+import type { ReaderBookmark } from "./reader-bookmark";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -189,6 +191,16 @@ export class FileRecordsFile {
 
 	setReaderPlace(path: string, block: number): void {
 		if (setReaderPlace(this.records, path, block)) this.saveSoon();
+	}
+
+	// Stage 3 (spec §8): the Reader's Bookmark in a book, as Files.json has it (an old number, a
+	// Bookmark, or nothing). reader-bookmark.ts decides what it's worth.
+	readerBookmark(path: string): unknown {
+		return this.records[path]?.reader;
+	}
+
+	setReaderBookmark(path: string, bookmark: ReaderBookmark): void {
+		if (setReaderBookmark(this.records, path, bookmark)) this.saveSoon();
 	}
 
 	// Where Plain view tries to open this book, in order (then the start). A .txt gives its stamps.

@@ -22,7 +22,8 @@ import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFi
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
-import { makeTxtBook } from "../books/txt-book";
+import { makeTxtBook, txtRule } from "../books/txt-book";
+import { type BookStamps, bookFraction, makeBookmark, placeAtFraction, placeToOpen, readerRule } from "../records/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
@@ -162,7 +163,7 @@ export class ReaderView extends FileView {
 		await super.onLoadFile(file);
 		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
-		// Stage 3: a book opens at its first Text (its place is kept from build step 4).
+		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
 		this.contentsPanel.close();
 		this.contentsIcon.toggle(isReaderBook(file));
 		this.book = null;
@@ -209,7 +210,7 @@ export class ReaderView extends FileView {
 	private async loadText(placeBlock: number): Promise<void> {
 		const file = this.file;
 		if (!file) return;
-		if (isReaderBook(file)) return this.loadBook(file, placeBlock);
+		if (isReaderBook(file)) return this.loadBook(file);
 
 		// cachedRead: read the file only to show it. The Reader never writes to your Texts.
 		// Stage 2a: a .txt is read by the same function as in Plain view, in its encoding (spec §7.1).
@@ -225,9 +226,10 @@ export class ReaderView extends FileView {
 	}
 
 	// Stage 3 (spec §2): read the whole book (EPUB or .txt) and make its Texts, then show one. When the
-	// book file changed while it's open, the same Text and block show again (if they're still there).
-	private async loadBook(file: TFile, placeBlock: number): Promise<void> {
+	// book file changed while it's open, it opens again at the same fraction (spec §8).
+	private async loadBook(file: TFile): Promise<void> {
 		const again = this.book !== null;
+		const fractionBefore = this.book ? bookFraction(this.book.book.texts, { text: this.textIndex, block: this.firstBlockOnPage() }) : 0;
 		// "Opening the book…", only if it takes a while.
 		const timer = window.setTimeout(() => {
 			if (this.file !== file || again) return;
@@ -268,8 +270,43 @@ export class ReaderView extends FileView {
 			this.useBlocks([], 0);
 			return;
 		}
-		this.textIndex = again ? Math.min(this.textIndex, book.book.texts.length - 1) : 0;
-		this.useBlocks(book.book.texts[this.textIndex]?.blocks ?? [], again ? placeBlock : 0);
+		// Stage 3 (spec §8): where the book opens. The first time: the Reader's Bookmark (exact place,
+		// else its fraction, else the start). A book changed while open: the same fraction as before.
+		const stamps = this.bookStamps(file);
+		const place = again
+			? placeAtFraction(book.book.texts, fractionBefore)
+			: placeToOpen(this.plugin.fileRecords.readerBookmark(file.path), book.book.texts, stamps);
+		this.textIndex = place.text;
+		this.useBlocks(book.book.texts[place.text]?.blocks ?? [], place.block);
+		if (again) this.saveBookPlace();
+	}
+
+	// The book's stamps as it is now (spec §8): the Reader's rule stamp (a .txt adds its heading rule
+	// stamp, read with the English list), and the file's size and change time.
+	private bookStamps(file: TFile): BookStamps {
+		return {
+			rule: readerRule(file.extension === "txt" ? txtRule("en") : undefined),
+			size: file.stat.size,
+			changed: file.stat.mtime,
+		};
+	}
+
+	// Stage 3 (spec §8): save the Reader's Bookmark in a book, after every move (a Page, a Chapter, ☰,
+	// Undo). Saved in memory now, in Files.json a few seconds later.
+	private saveBookPlace(): void {
+		const book = this.book;
+		const file = this.file;
+		if (!book || !file) return;
+		const place = { text: this.textIndex, block: this.firstBlockOnPage() };
+		const bookmark = makeBookmark(book.book.texts, place, this.bookStamps(file), isEndOfAll(this.place()));
+		this.plugin.fileRecords.setReaderBookmark(file.path, bookmark);
+	}
+
+	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.
+	// undefined in a note.
+	private textKey(): string | undefined {
+		const text = this.book?.book.texts[this.textIndex];
+		return text ? `${text.chapter}:${text.part}` : undefined;
 	}
 
 	// Stage 3 (spec §7): a line in ☰ opens that Chapter (or Part) at its first Page.
@@ -279,6 +316,7 @@ export class ReaderView extends FileView {
 		this.textIndex = index;
 		this.useBlocks(text.blocks, 0);
 		this.contentEl.scrollTop = 0;
+		this.saveBookPlace();
 	}
 
 	// ☰ in a book (spec §7): Plain view's panel, with every line of the open Chapter marked, and its
@@ -377,26 +415,28 @@ export class ReaderView extends FileView {
 		// Forward: start reading at the new Page's top. Back: land at its bottom, like turning back
 		// in a paper book (and a key on a tall Page then scrolls up through it, Plain view's rule).
 		this.contentEl.scrollTop = step > 0 ? 0 : this.contentEl.scrollHeight;
-		// Stage 3: a book's place is kept from build step 4 (a block number alone means nothing there).
-		if (!this.book) this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+		// Stage 3 (spec §8): a book saves its own Bookmark (Chapter, Part, block, fraction, stamps).
+		if (this.book) this.saveBookPlace();
+		else this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
 	}
 
 	// Undo after Finish page (step 8): show the Page with this block on it again. Stage 3: in a book,
 	// "text" is the Chapter or Part it was in (Finish page may have opened the next one).
-	// (The plugin remembers it as your reading place.)
+	// (A note: the plugin remembers it as your reading place. A book saves its own Bookmark here.)
 	showPageWithBlock(block: number, text?: number): void {
 		const bookText = text === undefined ? undefined : this.book?.book.texts[text];
 		if (bookText && text !== undefined && text !== this.textIndex) {
 			this.textIndex = text;
 			this.useBlocks(bookText.blocks, block);
 			this.contentEl.scrollTop = 0;
-			return;
+		} else {
+			const index = pageWithBlock(this.pageStarts, block);
+			if (index === this.pageIndex) return;
+			this.pageIndex = index;
+			this.drawPage();
+			this.contentEl.scrollTop = 0;
 		}
-		const index = pageWithBlock(this.pageStarts, block);
-		if (index === this.pageIndex) return;
-		this.pageIndex = index;
-		this.drawPage();
-		this.contentEl.scrollTop = 0;
+		this.saveBookPlace();
 	}
 
 	// Finish page (step 8, spec §3.4): every blue Word left on this Page becomes Known
@@ -683,7 +723,7 @@ export class ReaderView extends FileView {
 		const end = this.pageStarts[this.pageIndex + 1] ?? this.blocks.length;
 		const blocks: ReadBlock[] = [];
 		for (let index = this.firstBlockOnPage(); index < end; index++) blocks.push(this.blockWords(index));
-		this.log(this.tracker?.pagePassed(Date.now(), this.firstBlockOnPage(), blocks) ?? []);
+		this.log(this.tracker?.pagePassed(Date.now(), this.firstBlockOnPage(), blocks, this.textKey()) ?? []);
 	}
 
 	// "No pages": the blocks you scrolled past count as read. A block counts when it has gone off
@@ -696,7 +736,7 @@ export class ReaderView extends FileView {
 		const passed = this.blockEls
 			.filter(({ el }) => atEnd || el.getBoundingClientRect().bottom <= top)
 			.map(({ index }) => this.blockWords(index));
-		if (passed.length > 0) this.log(this.tracker.scrolledPast(Date.now(), passed));
+		if (passed.length > 0) this.log(this.tracker.scrolledPast(Date.now(), passed, this.textKey()));
 	}
 
 	// A block and how many Words it has, repeats too.

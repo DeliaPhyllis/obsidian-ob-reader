@@ -139,6 +139,31 @@ test("a Page read twice in one session counts once; so does a block scrolled pas
 	assert.equal(snapshot?.words, 190);
 });
 
+test("stage 3: a sitting across two Chapters of a book is one row, with the book's path", () => {
+	const tracker = new ReadingTracker("Books/Wind.epub", KIND, true);
+	tracker.activity(at(0));
+	tracker.pagePassed(at(2), 0, page(0), "6:0"); // the last Page of Chapter 6 → Chapter 7
+	tracker.pagePassed(at(4), 0, page(0), "7:0"); // the first Page of Chapter 7
+	const rows = tracker.end(at(5));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0]?.file, "Books/Wind.epub");
+	assert.equal(rows[0]?.minutes, 5);
+	// The same block numbers in two Chapters count twice: 2 Pages, 360 Words.
+	assert.equal(rows[0]?.pages, 2);
+	assert.equal(rows[0]?.words, 360);
+});
+
+test("stage 3: in a book, the same Page of the same Chapter and Part read twice counts once", () => {
+	const tracker = new ReadingTracker("Books/Wind.epub", KIND, true);
+	tracker.pagePassed(at(1), 3, page(3), "2:1");
+	tracker.pagePassed(at(2), 3, page(3), "2:1"); // ← back, then → again
+	tracker.pagePassed(at(3), 3, page(3), "2:0"); // another Part: its own Page
+	tracker.scrolledPast(at(4), [{ index: 3, words: 60 }], "2:1"); // scrolled past again: no more
+	const snapshot = tracker.snapshot();
+	assert.equal(snapshot?.pages, 2);
+	assert.equal(snapshot?.words, 360);
+});
+
 test("a renamed Text: the row has its new path", () => {
 	const tracker = new ReadingTracker("Sample Texts/a.md", KIND, true);
 	tracker.activity(at(0));

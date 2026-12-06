@@ -609,11 +609,13 @@ export default class ObReaderPlugin extends Plugin {
 
 	// Show the Page with this block again in every Reader that has this Text open,
 	// and remember it as your reading place (also when the Reader was closed).
+	// Stage 3 (spec §12.4): in a book ("text" set) the Reader saves the book's Bookmark itself; a
+	// block number alone would mean nothing there.
 	private goBackToPage({ path, block, text }: FinishedPage): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
 			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) leaf.view.showPageWithBlock(block, text);
 		});
-		this.setReadingPlace(path, block);
+		if (text === undefined) this.setReadingPlace(path, block);
 	}
 
 	// --- The Word card (step 5) ---
