@@ -22,6 +22,7 @@ import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFi
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
+import { type SyncTarget, syncTarget } from "../books/sync-place";
 import { makeTxtBook, txtRule } from "../books/txt-book";
 import { type BookStamps, bookFraction, makeBookmark, placeAtFraction, placeToOpen, readerRule } from "../records/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
@@ -54,6 +55,8 @@ export class ReaderView extends FileView {
 	// Stage 3 (spec §7): ☰ and its panel, left of ✕, only in a book.
 	private contentsIcon: HTMLElement;
 	private contentsPanel: HeaderPanel;
+	// Stage 3 (spec §10): ⟳ "Sync reading progress", between ☰ and ✕, only in a book.
+	private syncIcon: HTMLElement;
 
 	// Stage 3 (spec §2, §3): a book (EPUB or .txt) is read whole when it opens, and shown one Text at
 	// a time (one Chapter, or one Part of a long one). null: a note, or the book isn't read (yet).
@@ -87,7 +90,9 @@ export class ReaderView extends FileView {
 		this.backButton = this.addAction(ICONS.backToNote, TEXTS.backToNote, () => {
 			void this.backToNote();
 		});
-		// addAction puts each new icon to the LEFT of the ones before, so this reads "☰ ✕" (spec §5).
+		// addAction puts each new icon to the LEFT of the ones before, so this reads "☰ ⟳ ✕" (spec §5, §10).
+		this.syncIcon = this.addAction(ICONS.sync, TEXTS.syncHelp, () => void this.plugin.syncReadingProgress(this));
+		this.syncIcon.hide();
 		this.contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel.toggle());
 		this.contentsIcon.hide();
 		this.contentsPanel = new HeaderPanel(this.containerEl, this.contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
@@ -166,6 +171,7 @@ export class ReaderView extends FileView {
 		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
 		this.contentsPanel.close();
 		this.contentsIcon.toggle(isReaderBook(file));
+		this.syncIcon.toggle(isReaderBook(file));
 		this.book = null;
 		this.textIndex = 0;
 		this.bookProblem = null;
@@ -300,6 +306,16 @@ export class ReaderView extends FileView {
 		const place = { text: this.textIndex, block: this.firstBlockOnPage() };
 		const bookmark = makeBookmark(book.book.texts, place, this.bookStamps(file), isEndOfAll(this.place()));
 		this.plugin.fileRecords.setReaderBookmark(file.path, bookmark);
+	}
+
+	// Stage 3 (spec §10): what "Sync reading progress" does for the Text on screen: the book file, the
+	// Chapter's name and its start for Plain view. null: a note, or the book isn't read (yet).
+	syncTarget(): { file: TFile; target: SyncTarget } | null {
+		const file = this.file;
+		const book = this.book;
+		if (!file || !book || !isReaderBook(file)) return null;
+		const target = syncTarget(book.book, book.starts, this.textIndex);
+		return target ? { file, target } : null;
 	}
 
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.

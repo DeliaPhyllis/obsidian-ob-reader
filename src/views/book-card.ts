@@ -12,12 +12,15 @@
 //   Prejudice
 //   3 days ago     ← Last read day, grey (nothing when never read)
 //
+// Stage 3 (spec §11.1): with "Show LWT progress" on, the same strip and day line show the Reader's
+// numbers (LWT progress · Learning time, Last studied day); a book with none says "No data".
+//
 // The card only draws; the Shelf page (shelf-view.ts) says what to do when you click it.
 
 import { setIcon, setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
 import type { ListBook } from "../records/shelf-list";
-import { cardProgress, dayAgo } from "../records/shelf-numbers";
+import { cardNumbers, dayAgo } from "../records/shelf-numbers";
 import { readingState } from "../records/shelf";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
@@ -55,8 +58,9 @@ function titleCardColours(path: string): [string, string] {
 	return TITLE_CARD_COLOURS[Math.abs(hash) % TITLE_CARD_COLOURS.length] ?? ["#3b4a5a", "#26313d"];
 }
 
-// Draw one card into "parent", and return it (the Shelf page adds the clicks).
-export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement {
+// Draw one card into "parent", and return it (the Shelf page adds the clicks). "lwt": "Show LWT
+// progress" is on.
+export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false): HTMLElement {
 	const card = parent.createDiv({ cls: "ob-reader-shelf-card" });
 	const cover = card.createDiv({ cls: "ob-reader-shelf-cover" });
 
@@ -79,14 +83,15 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 		cover.createDiv({ cls: "ob-reader-shelf-abandoned", text: TEXTS.readingStates.abandoned });
 	}
 
-	// The dark strip: "55% · 3 h 20 min" and the bar. No Bookmark and no Reading time: no strip.
-	const progress = cardProgress(book.record.plainView);
-	const minutes = book.reading?.minutes ?? null;
-	if (progress !== null || minutes !== null) {
+	// The dark strip: "55% · 3 h 20 min" and the bar. No Bookmark and no Reading time: no strip
+	// (with "Show LWT progress" on: "No data", so it doesn't look like a bug).
+	const { progress, minutes, day: lastDay } = cardNumbers(book.record, book.reading, lwt);
+	if (progress !== null || minutes !== null || lwt) {
 		const strip = cover.createDiv({ cls: "ob-reader-shelf-strip" });
 		const parts: string[] = [];
 		if (progress !== null) parts.push(`${progress.percent}%`);
 		if (minutes !== null) parts.push(TEXTS.readingTime(minutes));
+		if (parts.length === 0) parts.push(TEXTS.noData);
 		strip.createDiv({ cls: "ob-reader-shelf-strip-text", text: TEXTS.joined(parts) });
 		if (progress !== null) {
 			const bar = strip.createDiv({ cls: "ob-reader-shelf-bar" });
@@ -96,7 +101,6 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook): HTMLElement 
 	}
 
 	card.createDiv({ cls: "ob-reader-shelf-title", text: book.title });
-	const lastDay = book.reading?.lastDay ?? null;
 	const ago = lastDay === null ? null : dayAgo(lastDay, todayString());
 	if (ago !== null) card.createDiv({ cls: "ob-reader-shelf-day", text: TEXTS.lastRead(ago) });
 

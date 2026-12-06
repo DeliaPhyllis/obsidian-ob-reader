@@ -825,6 +825,14 @@
 	margin-left: -6px;
 }
 
+/* "Show LWT progress" while on (stage 3, spec §11.1): looks pressed, like a chosen filter. */
+.ob-reader-shelf-lwt.is-active {
+	border-color: var(--interactive-accent);
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+}
+
 /* Pushes Import to the right end of the row. */
 .ob-reader-shelf-top-space {
 	flex: 1 1 0;

@@ -8,6 +8,7 @@ import { type ContentsItem, readEpubForReader } from "./foliate";
 import { blocksFromPieces } from "./book-blocks";
 import { type BookLine, type ReaderBook, makeReaderBook } from "./book-chapters";
 import { type TxtBook, firstWords, txtBookSource } from "./txt-book";
+import { type PlainStart, chapterStarts } from "./sync-place";
 import { looksLikeFileName, ownTitle } from "../records/covers";
 import { TEXTS } from "../texts";
 
@@ -18,6 +19,8 @@ export interface ReaderBookShown {
 	opens: Map<ContentsItem, number>; // a ☰ line → the Text a click opens
 	lineItems: ContentsItem[]; // each Contents line's ☰ entry (marked while its Chapter is open)
 	partItems: Map<number, ContentsItem>; // a Part's Text → its "part 2" entry
+	// Stage 3 (spec §10): each Chapter's start for Plain view, where "Sync reading progress" puts it.
+	starts: (PlainStart | null)[];
 }
 
 const PART_NAMES = { part: TEXTS.chapterPart, bookPart: TEXTS.bookPart };
@@ -30,8 +33,11 @@ export async function readEpubBook(data: ArrayBuffer, fileName: string, fileTitl
 	const title = own === null || looksLikeFileName(own) ? fileTitle : own;
 	const lines: BookLine[] = epub.lines.map((line) => ({ name: line.item.label, section: line.section, fragment: line.fragment }));
 	const sections = epub.sections.map(blocksFromPieces);
-	const book = makeReaderBook({ title, sections, lines }, countWords, PART_NAMES);
-	return withContents(title, book, epub.contents, epub.lines.map((line) => line.item));
+	const source = { title, sections, lines };
+	const book = makeReaderBook(source, countWords, PART_NAMES);
+	// Sync (spec §10): a line's own href, as Plain view's ☰ jumps to it.
+	const starts = chapterStarts(source, book, epub.sizes, (line) => epub.lines[line]?.item.href ?? null);
+	return withContents(title, book, epub.contents, epub.lines.map((line) => line.item), starts);
 }
 
 // A .txt (its fake book, txt-book.ts) → the book for the Reader (spec §3.5).
@@ -39,13 +45,26 @@ export function txtReaderBook(txt: TxtBook, countWords: (text: string) => number
 	const { source, labels } = txtBookSource(txt, TEXTS.bookPart);
 	const book = makeReaderBook(source, countWords, PART_NAMES);
 	const items: ContentsItem[] = labels.map((label, index) => ({ label, href: `line-${index}`, children: [] }));
-	return withContents(txt.title, book, items, items);
+	// Sync (spec §10): a line's Plain view section ("part-3"), weighed by its size as Plain view does.
+	const sizes = txt.sections.map((section) => Math.max(0, section.size));
+	const sectionId = (line: number) => {
+		const section = source.lines[line]?.section;
+		return section === null || section === undefined ? null : (txt.sections[section]?.id ?? null);
+	};
+	const starts = chapterStarts(source, book, sizes, sectionId);
+	return withContents(txt.title, book, items, items, starts);
 }
 
 // The ☰ panel (spec §7): every Contents line as the book has it, sub-lines pushed in; a cut Chapter
 // gets its Parts as pushed-in lines under it ("part 1", "part 2"); a book with no Contents lists
 // its Parts ("Part 1: " + its first words, as a .txt does in Plain view).
-function withContents(title: string, book: ReaderBook, contents: ContentsItem[], lineItems: ContentsItem[]): ReaderBookShown {
+function withContents(
+	title: string,
+	book: ReaderBook,
+	contents: ContentsItem[],
+	lineItems: ContentsItem[],
+	starts: (PlainStart | null)[],
+): ReaderBookShown {
 	const opens = new Map<ContentsItem, number>();
 	const partItems = new Map<number, ContentsItem>();
 	if (!book.hasContents) {
@@ -55,7 +74,7 @@ function withContents(title: string, book: ReaderBook, contents: ContentsItem[],
 			if (book.texts.length > 1) partItems.set(index, item);
 			return item;
 		});
-		return { title, book, contents: parts, opens, lineItems: [], partItems };
+		return { title, book, contents: parts, opens, lineItems: [], partItems, starts };
 	}
 	lineItems.forEach((item, line) => {
 		const chapter = book.chapters[book.lineChapter[line] ?? 0];
@@ -72,5 +91,5 @@ function withContents(title: string, book: ReaderBook, contents: ContentsItem[],
 			partItems.set(text, item);
 		});
 	}
-	return { title, book, contents, opens, lineItems, partItems };
+	return { title, book, contents, opens, lineItems, partItems, starts };
 }

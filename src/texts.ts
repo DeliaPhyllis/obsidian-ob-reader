@@ -418,6 +418,17 @@ export const TEXTS = {
 	// A Part's line in the Reader's ☰, pushed in under its Chapter (spec §7): "part 2".
 	contentsPart: (number: number) => `part ${number}`,
 
+	// Stage 3, step 5: "Sync reading progress" (spec §10). The icon's tooltip, the command, the box,
+	// the message after it.
+	syncHelp: "Sync reading progress: Plain view opens at this chapter",
+	syncCommand: "Sync reading progress",
+	syncBoxTitle: "Sync reading progress",
+	syncTarget: (name: string, percent: number) => `Plain view will open at "${name}" (${percent}%).`,
+	syncReplaces: (percent: number) => `Its place now (${percent}%) will be replaced.`,
+	syncNoPlaceYet: "Plain view has no place yet.",
+	syncButton: "Sync",
+	syncDone: (name: string) => `Plain view now opens at ${name}.`,
+
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "Back to Plain view",
 	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",
@@ -519,6 +530,8 @@ export const TEXTS = {
 		SortKey,
 		string
 	>,
+	// Stage 3 (spec §11.1): with "Show LWT progress" on, two sorts follow the Reader's numbers.
+	sortKeysLwt: { progress: "Reader progress", lastRead: "Last studied" } as Partial<Record<SortKey, string>>,
 	sortBy: (sortName: string) => `Sort: ${sortName}`,
 	// ⇅'s hint: which way the books go now.
 	sortDirection: (key: SortKey, descending: boolean) => {
@@ -526,6 +539,11 @@ export const TEXTS = {
 		if (key === "progress") return descending ? "Most read first" : "Least read first";
 		return descending ? "Newest first" : "Oldest first";
 	},
+	// Stage 3 (spec §11.1): the button after Sort, and a card with nothing for the Reader.
+	showLwtProgress: "Show Reader progress", // the interface says "Reader", never "LWT" (spec §11.1)
+	showLwtProgressHint: (on: boolean) =>
+		on ? "Cards show the Reader's numbers. Click to show Plain view's." : "Cards show Plain view's numbers. Click to show the Reader's.",
+	noData: "No data",
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
 	shelfNoMatch: "No books match",
 	clearSearchAndFilters: "Clear search and filters",

@@ -15,6 +15,8 @@
 //   and Import books.
 // Which books show and in which order: shelf-list.ts (the rules, tested). Search, filters and
 // sorting stay while the tab is open; they aren't saved (spec §3).
+// Stage 3 (spec §11.1): "Show LWT progress", a button after Sort, switches every card (and the
+// Reading progress / Last read sorts) to the Reader's numbers. It IS saved, in data.json.
 //
 // Covers (step 3, spec §5.4): every card is drawn at once with its Title card; real covers fill in
 // one by one as plugin.covers makes or reads them (covers-file.ts). Covers already in memory show at
@@ -72,6 +74,8 @@ export class ShelfView extends ItemView {
 	private searchBox: HTMLInputElement | null = null;
 	private dropdowns = new Map<FilterId, HTMLSelectElement>();
 	private directionButton: HTMLElement | null = null;
+	private sortSelect: HTMLSelectElement | null = null;
+	private lwtButton: HTMLElement | null = null;
 	private body: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
@@ -166,7 +170,8 @@ export class ShelfView extends ItemView {
 
 		// Sort, and ⇅ beside it.
 		const sortSelect = top.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
-		for (const key of SORT_KEYS) sortSelect.createEl("option", { value: key, text: TEXTS.sortBy(TEXTS.sortKeys[key]) });
+		for (const key of SORT_KEYS) sortSelect.createEl("option", { value: key });
+		this.sortSelect = sortSelect;
 		sortSelect.value = this.sort.key;
 		sortSelect.addEventListener("change", () => {
 			// Another sort starts in its own natural direction (spec §6.3).
@@ -181,6 +186,17 @@ export class ShelfView extends ItemView {
 			this.draw();
 		});
 		this.drawDirection();
+
+		// "Show LWT progress" (stage 3): looks pressed while on; remembered in data.json.
+		this.lwtButton = top.createEl("button", { cls: "ob-reader-shelf-lwt", text: TEXTS.showLwtProgress });
+		this.lwtButton.addEventListener("click", () => {
+			const shelf = this.plugin.settings.shelf;
+			shelf.showLwtProgress = !shelf.showLwtProgress;
+			void this.plugin.saveSettings();
+			this.drawLwt();
+			this.draw();
+		});
+		this.drawLwt();
 
 		// Import, on the right: the Import box (spec §7).
 		top.createDiv({ cls: "ob-reader-shelf-top-space" });
@@ -233,6 +249,24 @@ export class ShelfView extends ItemView {
 		setTooltip(button, TEXTS.sortDirection(this.sort.key, this.sort.descending), { delay: TOOLTIP_DELAY_MS });
 	}
 
+	// The button's look and hint, and the Sort list's words, follow "Show LWT progress".
+	private drawLwt(): void {
+		const on = this.lwtOn();
+		if (this.lwtButton !== null) {
+			this.lwtButton.toggleClass("is-active", on);
+			this.lwtButton.setAttr("aria-pressed", String(on));
+			setTooltip(this.lwtButton, TEXTS.showLwtProgressHint(on), { delay: TOOLTIP_DELAY_MS });
+		}
+		for (const option of Array.from(this.sortSelect?.options ?? [])) {
+			const key = option.value as SortKey;
+			option.text = TEXTS.sortBy((on ? TEXTS.sortKeysLwt[key] : undefined) ?? TEXTS.sortKeys[key]);
+		}
+	}
+
+	private lwtOn(): boolean {
+		return this.plugin.settings.shelf.showLwtProgress;
+	}
+
 	// "Clear search and filters": the search box empty and every filter on All (the sort stays).
 	private clearSearchAndFilters(): void {
 		this.search = "";
@@ -262,7 +296,8 @@ export class ShelfView extends ItemView {
 			return;
 		}
 		this.drawChoices(all);
-		const books = shelfList(all, this.search, this.chosen, this.sort);
+		const lwt = this.lwtOn();
+		const books = shelfList(all, this.search, this.chosen, this.sort, lwt);
 		const count = isNarrowed(this.search, this.chosen) ? TEXTS.shelfCountOf(books.length, all.length) : TEXTS.shelfCount(all.length);
 		body.createDiv({ cls: "ob-reader-shelf-count", text: count });
 		if (books.length === 0) {
@@ -271,7 +306,7 @@ export class ShelfView extends ItemView {
 		}
 		const grid = body.createDiv({ cls: "ob-reader-shelf-grid" });
 		for (const book of books) {
-			const card = drawBookCard(grid, book);
+			const card = drawBookCard(grid, book, lwt);
 			this.cards.set(book.file.path, card);
 			card.addEventListener("click", (event) => void this.openBook(book.file, event));
 			// A middle click opens it in a new tab, as in Obsidian's file list.

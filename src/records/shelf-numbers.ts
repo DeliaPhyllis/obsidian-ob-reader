@@ -7,19 +7,26 @@
 //   never kept as running totals. The log is the one place the truth lives, so a row you deleted
 //   by hand is simply not counted any more.
 //   - Reading time = the Minutes of the book's "Plain view" rows (Reader rows are Learning time).
-//   - Last read day = the newest Date of the book's rows from either view.
+//   - Last read day = the newest Date of the book's "Plain view" rows (stage 3, spec §11.1: before,
+//     rows from either view).
 //   - Rows not in the file yet count too: rows waiting in data.json, and the sessions going on now.
+// - Stage 3, "Show LWT progress" (spec §11.1): the same strip with the Reader's numbers instead.
+//   LWT progress from the Reader's Bookmark (same rule: rounded down, 100% only at the very end),
+//   Learning time = the "Reader" rows' Minutes, Last studied day = the newest "Reader" row.
 
 import { type ReadRow, type Rename, VIEWS, readLogRows } from "./reading-log.ts";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session.ts";
-import type { PlainViewBookmark } from "./file-records";
+import type { FileRecord, PlainViewBookmark } from "./file-records";
+import { isReaderBookmark } from "./reader-bookmark.ts";
 import { barFraction, progressPercent } from "../books/plain-moving.ts";
 import type { DateOrder } from "../dates";
 
 // What the Reading log says about one book.
 export interface BookReading {
 	minutes: number | null; // Reading time (Plain view rows). null: no Plain view row at all
-	lastDay: string | null; // Last read day, "2026-12-04" (rows from either view). null: never read
+	lastDay: string | null; // Last read day, "2026-12-04" (Plain view rows). null: never read there
+	learningMinutes: number | null; // Learning time (Reader rows). null: no Reader row at all
+	lastStudied: string | null; // Last studied day (Reader rows). null: never read in the Reader
 }
 
 // --- Adding up the Reading log (spec §11.2) ---
@@ -50,9 +57,15 @@ export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<stri
 		const key = JSON.stringify([row.date, row.start, row.file, row.view]);
 		if (seen.has(key)) continue;
 		seen.add(key);
-		const book = books.get(row.file) ?? { minutes: null, lastDay: null };
-		if (row.view === VIEWS.plainView) book.minutes = (book.minutes ?? 0) + Math.max(0, row.minutes);
-		if (isDay(row.date) && (book.lastDay === null || row.date > book.lastDay)) book.lastDay = row.date;
+		const book = books.get(row.file) ?? { minutes: null, lastDay: null, learningMinutes: null, lastStudied: null };
+		const minutes = Math.max(0, row.minutes);
+		if (row.view === VIEWS.plainView) {
+			book.minutes = (book.minutes ?? 0) + minutes;
+			book.lastDay = newer(book.lastDay, row.date);
+		} else if (row.view === VIEWS.reader) {
+			book.learningMinutes = (book.learningMinutes ?? 0) + minutes;
+			book.lastStudied = newer(book.lastStudied, row.date);
+		}
 		books.set(row.file, book);
 	}
 	return books;
@@ -64,6 +77,28 @@ export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<stri
 // (no Bookmark, or a comic's Bookmark from before 2b, with no fraction yet).
 export function cardProgress(bookmark: PlainViewBookmark | undefined): { percent: number; bar: number } | null {
 	if (bookmark?.fraction === undefined) return null;
+	const atEnd = bookmark.atEnd === true;
+	return { percent: progressPercent(bookmark.fraction, atEnd), bar: barFraction(bookmark.fraction, atEnd) };
+}
+
+// --- One card's numbers, with "Show LWT progress" off or on (stage 3, spec §11.1) ---
+
+export interface CardNumbers {
+	progress: { percent: number; bar: number } | null; // Reading progress, or LWT progress
+	minutes: number | null; // Reading time, or Learning time
+	day: string | null; // Last read day, or Last studied day
+}
+
+// Off ("lwt" false): Plain view's numbers. On: the Reader's. null: nothing at all for that view.
+export function cardNumbers(record: Readonly<FileRecord>, reading: BookReading | null, lwt: boolean): CardNumbers {
+	if (!lwt) return { progress: cardProgress(record.plainView), minutes: reading?.minutes ?? null, day: reading?.lastDay ?? null };
+	return { progress: lwtProgress(record.reader), minutes: reading?.learningMinutes ?? null, day: reading?.lastStudied ?? null };
+}
+
+// LWT progress: from the Reader's Bookmark in a book (stage 3). A note's old Reader place (a
+// number) or no Bookmark: none.
+export function lwtProgress(bookmark: FileRecord["reader"]): { percent: number; bar: number } | null {
+	if (!isReaderBookmark(bookmark)) return null;
 	const atEnd = bookmark.atEnd === true;
 	return { percent: progressPercent(bookmark.fraction, atEnd), bar: barFraction(bookmark.fraction, atEnd) };
 }
@@ -90,6 +125,11 @@ export function dayAgo(day: string, today: string): DayAgo | null {
 }
 
 // --- Helpers ---
+
+// The newer of two days ("day" only if it is a real day).
+function newer(known: string | null, day: string): string | null {
+	return isDay(day) && (known === null || day > known) ? day : known;
+}
 
 function isDay(value: string): boolean {
 	return /^\d{4}-\d{2}-\d{2}$/.test(value);

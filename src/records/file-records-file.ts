@@ -50,6 +50,7 @@ import {
 	setDirection,
 	setLanguage,
 	setPlainViewPlace,
+	setPlainViewStart,
 	setReaderBookmark,
 	setReaderPlace,
 	tidyRecords,
@@ -211,6 +212,20 @@ export class FileRecordsFile {
 	// After a real move in Plain view (spec §11.3). A .txt gives its stamps too (spec §7.4).
 	setPlainViewPlace(path: string, place: { cfi?: string; fraction: number; atEnd: boolean; stamps?: TxtStamps }): void {
 		if (setPlainViewPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// Stage 3 (spec §10): Sync moves Plain view's Bookmark to the Reader's Chapter start. Saved at
+	// once: it's something you asked for (and Plain view may open it right away).
+	setPlainViewStart(path: string, start: { href: string | null; fraction: number; stamps?: TxtStamps }): void {
+		if (!setPlainViewStart(this.records, path, start)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// Plain view's Bookmark as it is (a comic's: its page number and picture name; stage 3: the
+	// Sync box's "its place now").
+	plainViewBookmark(path: string): PlainViewBookmark | undefined {
+		return this.records[path]?.plainView;
 	}
 
 	// A comic's Bookmark (spec §8.6): its page number and picture name, if it has one.

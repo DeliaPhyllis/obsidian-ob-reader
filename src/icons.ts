@@ -15,5 +15,6 @@ export const ICONS = {
 	sortAscending: "arrow-up-narrow-wide", // ⇅ on the Shelf: A → Z, least first, oldest first
 	newTab: "file-plus", // the card's menu: "Open in new tab" (Obsidian's own file menu uses it too)
 	removeFromShelf: "book-x", // the card's menu: "Remove from Shelf" (a book with an ✕)
+	sync: "refresh-cw", // ⟳ in the Reader's tab header, in a book: "Sync reading progress" (stage 3, spec §10)
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

@@ -72,6 +72,16 @@ function comicSettingsFrom(saved: unknown): ComicSettings {
 	};
 }
 
+// Stage 3 (spec §11.1): the Shelf's "Show LWT progress" button, remembered.
+export interface ShelfSettings {
+	showLwtProgress: boolean;
+}
+
+function shelfSettingsFrom(saved: unknown): ShelfSettings {
+	const data = (saved ?? {}) as Partial<ShelfSettings>;
+	return { showLwtProgress: data.showLwtProgress === true };
+}
+
 // Everything in data.json.
 export interface ObReaderSettings {
 	pageSize: PageSize;
@@ -100,6 +110,8 @@ export interface ObReaderSettings {
 	books: BookSettings;
 	// Stage 2a, step 10: Settings → Comics (Plain view).
 	comics: ComicSettings;
+	// Stage 3: the Shelf page's "Show LWT progress" (off at first).
+	shelf: ShelfSettings;
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
 	// With it here, the upgrade never runs again. You never set this yourself.
 	shelfUpgraded?: string;
@@ -123,6 +135,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const askAi = askAiSettingsFrom(data.askAi);
 	const books = bookSettingsFrom(data.books);
 	const comics = comicSettingsFrom(data.comics);
+	const shelf = shelfSettingsFrom(data.shelf);
 	const settings: ObReaderSettings = {
 		pageSize,
 		undoSeconds,
@@ -133,6 +146,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		askAi,
 		books,
 		comics,
+		shelf,
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
 	if (typeof data.shelfUpgraded === "string") settings.shelfUpgraded = data.shelfUpgraded;

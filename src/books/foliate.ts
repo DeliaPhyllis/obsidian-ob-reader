@@ -115,8 +115,9 @@ export interface ComicLook {
 }
 
 // A place to open a book at: its exact place (CFI), or how far into the whole book (0–1).
-// A comic: a page (comic), counted from 0.
-export type StartPlace = { cfi: string } | { fraction: number } | { page: number };
+// A comic: a page (comic), counted from 0. Stage 3 (spec §10): an address in the book ("href"), as
+// ☰ jumps to it: where "Sync reading progress" puts Plain view.
+export type StartPlace = { cfi: string } | { href: string } | { fraction: number } | { page: number };
 
 // What Plain view gives a book when it opens it.
 export interface BookOptions {
@@ -459,7 +460,13 @@ export class OpenBook {
 	private async tryPlace(place: StartPlace): Promise<boolean> {
 		// A page (comic) is foliate's section number.
 		const target =
-			"cfi" in place ? place.cfi : "page" in place ? place.page : { fraction: Math.min(1, Math.max(0, place.fraction)) };
+			"cfi" in place
+				? place.cfi
+				: "href" in place
+					? place.href
+					: "page" in place
+						? place.page
+						: { fraction: Math.min(1, Math.max(0, place.fraction)) };
 		const index = this.view.resolveNavigation(target)?.index;
 		const sections = this.view.book?.sections.length ?? 0;
 		if (typeof index !== "number" || index < 0 || index >= sections) return false;
@@ -917,6 +924,9 @@ export interface ReaderEpub {
 	contents: ContentsItem[]; // the ☰ tree
 	lines: ReaderContentsLine[]; // every line of it, every level, in Contents order
 	sections: BookPiece[][]; // each section's pieces (book-blocks.ts), in reading order
+	// Stage 3 (spec §10): each section's size as Plain view weighs it for its % (foliate's own rule,
+	// progress.js: 0 for a section not in the reading order).
+	sizes: number[];
 }
 
 // Read every section of an EPUB without showing it (spec §2: the whole book is read once when it
@@ -954,7 +964,10 @@ export async function readEpubForReader(data: ArrayBuffer, fileName: string): Pr
 		for (const [index, section] of opened.sections.entries()) {
 			sections.push(await withTimeLimit(sectionPieces(opened, section, fragments[index] ?? new Set())));
 		}
-		return { title: opened.metadata?.title, contents, lines, sections };
+		const sizes = opened.sections.map((section) =>
+			section.linear !== "no" && typeof section.size === "number" && section.size > 0 ? section.size : 0,
+		);
+		return { title: opened.metadata?.title, contents, lines, sections, sizes };
 	} finally {
 		try {
 			book?.destroy?.();

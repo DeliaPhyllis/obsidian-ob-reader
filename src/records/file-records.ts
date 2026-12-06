@@ -31,6 +31,10 @@ import { type ReaderBookmark, isReaderBookmark } from "./reader-bookmark.ts";
 // the Shelf reads every book's Reading progress with one rule.
 export interface PlainViewBookmark {
 	cfi?: string;
+	// Stage 3 (spec §10): "Sync reading progress" puts the start of the Reader's Chapter here, as the
+	// address ☰ jumps to ("ch05.xhtml#chap05", a .txt's "part-3"). Plain view's next real move
+	// replaces it with a CFI.
+	href?: string;
 	fraction?: number; // a comic too, since 2b: the bar's fraction, (last page on screen + 1) / pages
 	atEnd?: true; // on the very last page (missing otherwise)
 	pages?: number; // a comic's page count (2b)
@@ -112,6 +116,7 @@ function recordFrom(raw: unknown): FileRecord | null {
 		else {
 			const bookmark: PlainViewBookmark = { ...record.plainView };
 			if (bookmark.cfi !== undefined && typeof bookmark.cfi !== "string") delete bookmark.cfi;
+			if (bookmark.href !== undefined && typeof bookmark.href !== "string") delete bookmark.href;
 			if (bookmark.fraction !== undefined && !isFraction(bookmark.fraction)) delete bookmark.fraction;
 			if (bookmark.rule !== undefined && typeof bookmark.rule !== "string") delete bookmark.rule;
 			if (bookmark.size !== undefined && !isStampNumber(bookmark.size)) delete bookmark.size;
@@ -173,8 +178,29 @@ export function setPlainViewPlace(
 	const bookmark: PlainViewBookmark = { ...record.plainView, fraction: place.fraction };
 	if (place.cfi) bookmark.cfi = place.cfi;
 	else delete bookmark.cfi;
+	delete bookmark.href; // a Sync's place (stage 3) is gone after a real move
 	setAtEnd(bookmark, place.atEnd);
 	if (place.stamps) Object.assign(bookmark, place.stamps);
+	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
+	record.plainView = bookmark;
+	return true;
+}
+
+// Stage 3 (spec §10): "Sync reading progress" moves Plain view's Bookmark to the start of the
+// Reader's Chapter: its address ("href"; null: the book's very start) and its fraction. A .txt gives
+// its stamps as it is now. The exact place (CFI) and atEnd go. Returns true when something changed.
+export function setPlainViewStart(
+	records: FileRecords,
+	path: string,
+	start: { href: string | null; fraction: number; stamps?: TxtStamps },
+): boolean {
+	const record = liveRecord(records, path);
+	const bookmark: PlainViewBookmark = { ...record.plainView, fraction: start.fraction };
+	delete bookmark.cfi;
+	delete bookmark.atEnd;
+	if (start.href) bookmark.href = start.href;
+	else delete bookmark.href;
+	if (start.stamps) Object.assign(bookmark, start.stamps);
 	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
 	record.plainView = bookmark;
 	return true;
@@ -224,18 +250,19 @@ export function setDirection(records: FileRecords, path: string, direction: "ltr
 }
 
 // Where Plain view tries to open a book, in order (spec §11.3): the exact place (CFI), then the
-// fraction, then (not in the list) the start. A Bookmark at the very start gives an empty list.
+// fraction, then (not in the list) the start. Stage 3: a Sync's place (href) comes after the CFI. A Bookmark at the very start gives an empty list.
 // A .txt gives its stamps as the text is now: its CFI is used only when both stamps match the
 // Bookmark's (spec §7.4). Otherwise the CFI could point into another part without any error.
-export type PlaceToTry = { cfi: string } | { fraction: number };
+export type PlaceToTry = { cfi: string } | { href: string } | { fraction: number };
 
 export function placesToTry(bookmark: PlainViewBookmark | undefined, stamps?: TxtStamps): PlaceToTry[] {
 	const places: PlaceToTry[] = [];
 	if (!bookmark) return places;
-	const { cfi, fraction } = bookmark;
+	const { cfi, href, fraction } = bookmark;
 	const stampsMatch =
 		!stamps || (bookmark.rule === stamps.rule && bookmark.size === stamps.size && bookmark.changed === stamps.changed);
 	if (typeof cfi === "string" && cfi.startsWith("epubcfi(") && stampsMatch) places.push({ cfi });
+	if (typeof href === "string" && href !== "" && stampsMatch) places.push({ href });
 	if (isFraction(fraction) && fraction > 0) places.push({ fraction });
 	return places;
 }

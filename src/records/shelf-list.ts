@@ -7,11 +7,13 @@
 //   which choices it has; the Shelf page draws them all the same way. One more filter later (tags)
 //   is one more entry in FILTERS.
 // - Sorting (排序, §6.3): Title, Reading progress, Last read, Date added, both ways. A book with no
-//   value goes last whichever way; equal values are ordered by title.
+//   value goes last whichever way; equal values are ordered by title. Stage 3 (spec §11.1): with
+//   "Show LWT progress" on, Reading progress and Last read sort by the Reader's numbers (LWT
+//   progress, Last studied day), the ones the cards show.
 
 import type { FileRecord } from "./file-records";
 import type { BookReading } from "./shelf-numbers";
-import { cardProgress } from "./shelf-numbers.ts";
+import { cardNumbers } from "./shelf-numbers.ts";
 import { type ReadingState, readingState } from "./shelf.ts";
 import { simple } from "../languages.ts";
 
@@ -121,20 +123,20 @@ export function compareTitles(a: ListBook, b: ListBook): number {
 	return titles.compare(a.title, b.title) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-// The value a book is sorted by. null: it has none (it goes last).
-function sortValue(book: ListBook, key: Exclude<SortKey, "title">): number | string | null {
-	if (key === "progress") return cardProgress(book.record.plainView)?.percent ?? null;
-	if (key === "lastRead") return book.reading?.lastDay ?? null;
-	return book.record.shelf?.added ?? null;
+// The value a book is sorted by. null: it has none (it goes last). "lwt": "Show LWT progress" is on.
+function sortValue(book: ListBook, key: Exclude<SortKey, "title">, lwt: boolean): number | string | null {
+	if (key === "added") return book.record.shelf?.added ?? null;
+	const numbers = cardNumbers(book.record, book.reading, lwt);
+	return key === "progress" ? (numbers.progress?.percent ?? null) : numbers.day;
 }
 
 // The books in the chosen order (a new list).
-export function sortBooks<B extends ListBook>(books: B[], sort: Sort): B[] {
+export function sortBooks<B extends ListBook>(books: B[], sort: Sort, lwt = false): B[] {
 	const way = sort.descending ? -1 : 1;
 	return [...books].sort((a, b) => {
 		if (sort.key === "title") return way * compareTitles(a, b);
-		const valueA = sortValue(a, sort.key);
-		const valueB = sortValue(b, sort.key);
+		const valueA = sortValue(a, sort.key, lwt);
+		const valueB = sortValue(b, sort.key, lwt);
 		if (valueA !== valueB) {
 			if (valueA === null) return 1; // no value: last, both ways
 			if (valueB === null) return -1;
@@ -147,14 +149,14 @@ export function sortBooks<B extends ListBook>(books: B[], sort: Sort): B[] {
 // --- All together ---
 
 // The books to show: those matching the search and every filter, in the chosen order.
-export function shelfList<B extends ListBook>(books: B[], typed: string, chosen: FilterChoices, sort: Sort): B[] {
+export function shelfList<B extends ListBook>(books: B[], typed: string, chosen: FilterChoices, sort: Sort, lwt = false): B[] {
 	const words = searchWords(typed);
 	const shown = books.filter(
 		(book) =>
 			matchesSearch(words, [book.title, book.path]) &&
 			FILTERS.every((filter) => chosen[filter.id] === ALL || filter.valueOf(book) === chosen[filter.id]),
 	);
-	return sortBooks(shown, sort);
+	return sortBooks(shown, sort, lwt);
 }
 
 // true when the search or a filter hides books ("5 of 23 books").

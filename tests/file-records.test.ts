@@ -24,6 +24,7 @@ import {
 	setDirection,
 	setLanguage,
 	setPlainViewPlace,
+	setPlainViewStart,
 	setReaderPlace,
 	tidyRecords,
 } from "../src/records/file-records.ts";
@@ -377,4 +378,41 @@ test("2b: a note has a File record only while its file is there (🎓 on notes, 
 	assert.equal(hasRecord(records, "German note.md"), true);
 	assert.equal(hasRecord(records, "Gone.md"), false);
 	assert.equal(hasRecord(records, "Shopping list.md"), false);
+});
+
+// --- Stage 3 (spec §10): "Sync reading progress" moves Plain view's Bookmark ---
+
+test("Sync puts the Chapter's start (href + fraction) in Plain view's Bookmark; the CFI and atEnd go", () => {
+	const records: FileRecords = {};
+	setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/20!/4/2)", fraction: 0.97, atEnd: true });
+	assert.equal(setPlainViewStart(records, "a.epub", { href: "ch05.xhtml#chap05", fraction: 0.23 }), true);
+	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.23, href: "ch05.xhtml#chap05" });
+	assert.equal(setPlainViewStart(records, "a.epub", { href: "ch05.xhtml#chap05", fraction: 0.23 }), false);
+	// Plain view tries the href after a CFI and before the fraction.
+	assert.deepEqual(placesToTry(records["a.epub"]?.plainView), [{ href: "ch05.xhtml#chap05" }, { fraction: 0.23 }]);
+	// Plain view's next real move replaces it with a CFI.
+	setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/12!/4/2)", fraction: 0.25, atEnd: false });
+	assert.deepEqual(records["a.epub"]?.plainView, { fraction: 0.25, cfi: "epubcfi(/6/12!/4/2)" });
+});
+
+test("Sync to the book's start: no href, fraction 0, so Plain view opens at its first page", () => {
+	const records: FileRecords = {};
+	setPlainViewPlace(records, "a.epub", { cfi: "epubcfi(/6/20!/4/2)", fraction: 0.5, atEnd: false });
+	setPlainViewStart(records, "a.epub", { href: null, fraction: 0 });
+	assert.deepEqual(placesToTry(records["a.epub"]?.plainView), []);
+});
+
+test("Sync on a .txt saves its stamps; the href is used only while they still match", () => {
+	const records: FileRecords = {};
+	const stamps = { rule: "en-1", size: 1000, changed: 5 };
+	setPlainViewStart(records, "b.txt", { href: "part-3", fraction: 0.4, stamps });
+	assert.deepEqual(records["b.txt"]?.plainView, { fraction: 0.4, href: "part-3", rule: "en-1", size: 1000, changed: 5 });
+	assert.deepEqual(placesToTry(records["b.txt"]?.plainView, stamps), [{ href: "part-3" }, { fraction: 0.4 }]);
+	assert.deepEqual(placesToTry(records["b.txt"]?.plainView, { ...stamps, size: 1001 }), [{ fraction: 0.4 }]);
+});
+
+test("an href that isn't text is dropped when Files.json is read", () => {
+	const read = readFilesJson(JSON.stringify({ files: { "a.epub": { plainView: { href: 3, fraction: 0.2 } } } }));
+	assert.ok("records" in read);
+	assert.deepEqual(read.records["a.epub"]?.plainView, { fraction: 0.2 });
 });

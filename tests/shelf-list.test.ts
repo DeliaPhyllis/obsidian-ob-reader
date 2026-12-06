@@ -19,7 +19,7 @@ import {
 } from "../src/records/shelf-list.ts";
 
 function book(path: string, title: string, record: FileRecord = {}, lastDay: string | null = null): ListBook {
-	return { path, title, record: { shelf: {}, ...record }, reading: lastDay === null ? null : { minutes: 5, lastDay } };
+	return { path, title, record: { shelf: {}, ...record }, reading: lastDay === null ? null : { minutes: 5, lastDay, learningMinutes: null, lastStudied: null } };
 }
 
 const titles = (books: ListBook[]) => books.map((b) => b.title);
@@ -127,6 +127,28 @@ test("Last read: newest first (the Shelf's first sort); never read last both way
 	assert.deepEqual(FIRST_SORT, { key: "lastRead", descending: true });
 	assert.deepEqual(titles(sortBooks(books, FIRST_SORT)), ["Also new", "New", "Old", "Never"]);
 	assert.deepEqual(titles(sortBooks(books, { key: "lastRead", descending: false })), ["Old", "Also new", "New", "Never"]);
+});
+
+test("\"Show LWT progress\" on: Reading progress and Last read sort by the Reader's numbers", () => {
+	const reader = (fraction: number) => ({ chapter: 0, part: 0, block: 0, fraction, rule: "r1", size: 1, changed: 1 });
+	const studied = (path: string, title: string, record: FileRecord, lastStudied: string | null): ListBook => ({
+		path,
+		title,
+		record: { shelf: {}, ...record },
+		reading: { minutes: 5, lastDay: "2026-12-05", learningMinutes: lastStudied === null ? null : 10, lastStudied },
+	});
+	const books = [
+		studied("a.epub", "Far in Plain view", { plainView: { fraction: 0.9 }, reader: reader(0.1) }, "2026-11-01"),
+		studied("b.epub", "Far in the Reader", { plainView: { fraction: 0.2 }, reader: reader(0.8) }, "2026-12-04"),
+		studied("c.cbz", "Comic", { plainView: { fraction: 0.5 } }, null),
+	];
+	// Off: Plain view's numbers (all three read in Plain view on the same day: by title).
+	assert.deepEqual(titles(sortBooks(books, naturalSort("progress"))), ["Far in Plain view", "Comic", "Far in the Reader"]);
+	assert.deepEqual(titles(sortBooks(books, naturalSort("lastRead"))), ["Comic", "Far in Plain view", "Far in the Reader"]);
+	// On: the Reader's; the comic has none, so it goes last.
+	assert.deepEqual(titles(sortBooks(books, naturalSort("progress"), true)), ["Far in the Reader", "Far in Plain view", "Comic"]);
+	assert.deepEqual(titles(sortBooks(books, naturalSort("lastRead"), true)), ["Far in the Reader", "Far in Plain view", "Comic"]);
+	assert.deepEqual(titles(shelfList(books, "", allChoices(), naturalSort("lastRead"), true)), ["Far in the Reader", "Far in Plain view", "Comic"]);
 });
 
 test("Date added: newest first; imported together (the same time) by title; none last", () => {

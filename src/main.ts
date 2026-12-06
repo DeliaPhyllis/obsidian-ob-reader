@@ -36,6 +36,9 @@ import { CoversFile } from "./records/covers-file";
 import { type BookReading, addUpReading } from "./records/shelf-numbers";
 import { READER_LANGUAGE, isBookPath } from "./records/last-view";
 import { patchOpening } from "./views/last-view-patch";
+import { askSync } from "./modals/sync-modal";
+import { progressPercent } from "./books/plain-moving";
+import { txtRule } from "./books/txt-book";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
@@ -132,6 +135,18 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_SHELF, (leaf) => new ShelfView(leaf, this));
 		this.addRibbonIcon(ICONS.shelf, TEXTS.openShelf, () => void this.openShelf());
 		this.addCommand({ id: "open-shelf", name: TEXTS.openShelf, callback: () => void this.openShelf() });
+		// Stage 3 (spec §10): "Sync reading progress", like ⟳ in the Reader. Only while a Reader with a
+		// book is in front (on a note it isn't in the list, so it does nothing).
+		this.addCommand({
+			id: "sync-reading-progress",
+			name: TEXTS.syncCommand,
+			checkCallback: (checking) => {
+				const reader = this.app.workspace.getActiveViewOfType(ReaderView);
+				if (!reader?.syncTarget()) return false;
+				if (!checking) void this.syncReadingProgress(reader);
+				return true;
+			},
+		});
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
@@ -848,6 +863,34 @@ export default class ObReaderPlugin extends Plugin {
 		const viewState = { type: VIEW_TYPE_PLAIN, state: { file: file.path }, active: true };
 		if (leaf) await leaf.setViewState(withoutHistoryStep(viewState));
 		else await this.app.workspace.getLeaf("tab").setViewState(viewState);
+	}
+
+	// Stage 3 (spec §10): "Sync reading progress" in this Reader: the box asks first; Sync moves Plain
+	// view's Bookmark to the start of the Reader's Chapter (a .txt with its stamps as it is now), says
+	// so, and a Plain view tab of the same book opens there at once. You stay in the Reader. No
+	// Reading log rows.
+	async syncReadingProgress(reader: ReaderView): Promise<void> {
+		const sync = reader.syncTarget();
+		if (!sync) return;
+		const { file, target } = sync;
+		const now = this.fileRecords.plainViewBookmark(file.path);
+		const nowFraction = now?.fraction;
+		const yes = await askSync(this.app, {
+			name: target.name,
+			targetPercent: progressPercent(target.start.fraction, false),
+			nowPercent: nowFraction === undefined ? null : progressPercent(nowFraction, now?.atEnd === true),
+		});
+		if (!yes) return;
+		const stamps =
+			file.extension === "txt"
+				? { rule: txtRule(this.fileRecords.languageOf(file.path) ?? ""), size: file.stat.size, changed: file.stat.mtime }
+				: undefined;
+		this.fileRecords.setPlainViewStart(file.path, { ...target.start, ...(stamps ? { stamps } : {}) });
+		new Notice(TEXTS.syncDone(target.name));
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
+			if (leaf.view instanceof PlainView && leaf.view.file === file) leaf.view.openAtBookmark();
+		});
+		this.shelfChanged();
 	}
 
 	// 🎓 on a .txt (stage 2a, spec §10): in Plain view's tab header, or right-click → "Open in Ob Reader".

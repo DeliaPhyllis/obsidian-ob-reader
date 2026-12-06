@@ -415,6 +415,16 @@ export class PlainView extends FileView {
 		void this.showBook(file, opening, fraction === undefined ? undefined : [{ fraction }]);
 	}
 
+	// Stage 3 (spec §10): "Sync reading progress" moved this book's Bookmark: open the book again
+	// there, at once. Opening isn't a real move, so nothing is saved and no reading is counted.
+	openAtBookmark(): void {
+		const file = this.file;
+		if (!file || !this.book) return;
+		this.closeBook();
+		const opening = ++this.opening;
+		void this.showBook(file, opening);
+	}
+
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
 	async onUnloadFile(file: TFile): Promise<void> {
 		// Step 12: its reading session ends, and its row is written (also for 🎓: the Reader starts
