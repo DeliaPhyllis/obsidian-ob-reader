@@ -1,0 +1,63 @@
+// Automatic tests for last-view.ts: which view a book file opens in (stage 3, spec §9).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { extensionOf, isBookPath, setLastView, viewToOpen } from "../src/records/last-view.ts";
+import { type FileRecords, filesJsonText, readFilesJson } from "../src/records/file-records.ts";
+
+test("nothing saved = Plain view", () => {
+	assert.equal(viewToOpen(undefined, "Books/Story.txt"), "plain");
+	assert.equal(viewToOpen({ language: "en" }, "Books/Story.txt"), "plain");
+});
+
+test("an English .txt switched to the Reader opens in the Reader", () => {
+	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Books/Story.txt"), "reader");
+	assert.equal(viewToOpen({ language: " en ", lastView: "reader" }, "Books/Story.TXT"), "reader");
+});
+
+test("books the Reader can't show always open in Plain view", () => {
+	// a language that isn't English (changed later), or never asked
+	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Geschichte.txt"), "plain");
+	assert.equal(viewToOpen({ lastView: "reader" }, "Books/Story.txt"), "plain");
+	// a comic (until stage 4)
+	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Comics/Manga.cbz"), "plain");
+	// an EPUB, until stage 3 step 2 lets it into the Reader
+	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Books/Alice.epub"), "plain");
+});
+
+test("🎓 saves the Reader, ✕ takes the value away", () => {
+	const records: FileRecords = { "Books/Story.txt": { language: "en" } };
+	assert.equal(setLastView(records, "Books/Story.txt", "reader"), true);
+	assert.deepEqual(records["Books/Story.txt"], { language: "en", lastView: "reader" });
+	assert.equal(setLastView(records, "Books/Story.txt", "reader"), false); // nothing changed
+	assert.equal(setLastView(records, "Books/Story.txt", "plain"), true);
+	assert.deepEqual(records["Books/Story.txt"], { language: "en" });
+	assert.equal(setLastView(records, "Books/Story.txt", "plain"), false);
+	// Plain view on a file with no record makes none
+	assert.equal(setLastView(records, "Books/Other.txt", "plain"), false);
+	assert.equal(records["Books/Other.txt"], undefined);
+	// the Reader on a deleted file's old record: it's back
+	records["Books/Gone.txt"] = { deletedOn: "2026-12-01" };
+	assert.equal(setLastView(records, "Books/Gone.txt", "reader"), true);
+	assert.deepEqual(records["Books/Gone.txt"], { lastView: "reader" });
+});
+
+test("lastView is kept in Files.json; a value it can't use is left out", () => {
+	const text = filesJsonText({ "Books/Story.txt": { language: "en", lastView: "reader" } });
+	const read = readFilesJson(text);
+	assert.ok("records" in read);
+	assert.equal(read.records["Books/Story.txt"]?.lastView, "reader");
+	const odd = readFilesJson('{ "files": { "Books/Story.txt": { "lastView": "plain" } } }');
+	assert.ok("records" in odd);
+	assert.deepEqual(odd.records["Books/Story.txt"], {});
+});
+
+test("the file's ending, and which files are book files", () => {
+	assert.equal(extensionOf("Books/v1.2 notes/Story.txt"), "txt");
+	assert.equal(extensionOf("Books.old/README"), "");
+	assert.equal(extensionOf(".hidden"), "");
+	assert.equal(isBookPath("Books/Alice.epub"), true);
+	assert.equal(isBookPath("Comics/Manga.cbz"), true);
+	assert.equal(isBookPath("Notes/Town.md"), false);
+	assert.equal(isBookPath("Papers/Paper.pdf"), false);
+});

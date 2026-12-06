@@ -1,7 +1,7 @@
 // Ob Reader: the main file. Obsidian starts the plugin from here.
 
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
-import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf, getLanguage } from "obsidian";
+import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, type ViewState, WorkspaceLeaf, getLanguage } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./views/reader-view";
 import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./views/plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
@@ -34,15 +34,14 @@ import { type DecodeResult, decodeText } from "./books/text-decode";
 import { ShelfView, VIEW_TYPE_SHELF } from "./views/shelf-view";
 import { CoversFile } from "./records/covers-file";
 import { type BookReading, addUpReading } from "./records/shelf-numbers";
+import { READER_LANGUAGE, isBookPath } from "./records/last-view";
+import { patchOpening } from "./views/last-view-patch";
 import { ICONS } from "./icons";
 import { TEXTS } from "./texts";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
 const READING_TICK_MS = 15 * 1000;
-
-// Stage 2a (spec §10): the one language the Reader (LWT mode) supports for now.
-const READER_LANGUAGE = "en";
 
 // What Undo needs to put an action back (step 8, spec §7).
 interface UndoAction {
@@ -94,6 +93,12 @@ export default class ObReaderPlugin extends Plugin {
 		//    Stage 2a: read Files.json (the Bookmarks), before any Reader or book opens. v1's Reader
 		//    places move into it from data.json, once (spec §11.2).
 		this.fileRecords.load();
+		//    Stage 3 (spec §9): every book file opens in the view used last. The patch goes on now,
+		//    right after Files.json is read, so the tabs Obsidian brings back follow it too.
+		//    this.register takes it off again when Ob Reader stops (Hot-Reload: never wrapped twice).
+		this.register(
+			patchOpening({ reader: VIEW_TYPE_READER, plain: VIEW_TYPE_PLAIN }, (path) => this.fileRecords.viewToOpen(path)),
+		);
 		await this.fileRecords.moveReadingPlaces();
 		this.app.workspace.onLayoutReady(() => this.fileRecords.watch());
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
@@ -817,9 +822,22 @@ export default class ObReaderPlugin extends Plugin {
 		}
 	}
 
-	// Show a file in the Reader, in the given tab (leaf).
-	private async openInReader(file: TFile, leaf: WorkspaceLeaf): Promise<void> {
-		await leaf.setViewState({ type: VIEW_TYPE_READER, state: { file: file.path }, active: true });
+	// Show a file in the Reader, in the given tab (leaf). "swap": the tab already shows this book in
+	// Plain view, and only the view changes (no new step in the tab's history, spec §9).
+	private async openInReader(file: TFile, leaf: WorkspaceLeaf, swap: boolean): Promise<void> {
+		const viewState = { type: VIEW_TYPE_READER, state: { file: file.path }, active: true };
+		await leaf.setViewState(swap ? withoutHistoryStep(viewState) : viewState);
+	}
+
+	// Stage 3 (spec §9, §11.2): ✕ in the Reader on a book file, or the card menu's "Open in Plain view".
+	// Plain view becomes the view used last (saved first, so the patch agrees), then the book opens in
+	// Plain view, at its own Bookmark: in "leaf" (✕: the same tab, swapped without a history step), or
+	// in a new tab (null).
+	async openInPlainView(file: TFile, leaf: WorkspaceLeaf | null): Promise<void> {
+		this.fileRecords.setLastView(file.path, "plain");
+		const viewState = { type: VIEW_TYPE_PLAIN, state: { file: file.path }, active: true };
+		if (leaf) await leaf.setViewState(withoutHistoryStep(viewState));
+		else await this.app.workspace.getLeaf("tab").setViewState(viewState);
 	}
 
 	// 🎓 on a .txt (stage 2a, spec §10): in Plain view's tab header, or right-click → "Open in Ob Reader".
@@ -828,6 +846,7 @@ export default class ObReaderPlugin extends Plugin {
 	// - the language box first, if the file's language was never asked (closed without an answer:
 	//   nothing happens);
 	// - English → the Reader, at the Reader's own Bookmark (Plain view's Bookmark doesn't move);
+	//   stage 3 (spec §9): a book file saves the Reader as its view used last first;
 	// - any other language → the "not supported" box, and the file stays (or opens) in Plain view;
 	//   a note stays (or opens) as a note.
 	// "leaf": the tab to use (Plain view's or the note's own tab), or null for a new tab (right-click).
@@ -851,7 +870,10 @@ export default class ObReaderPlugin extends Plugin {
 		}
 		const tab = leaf ?? this.app.workspace.getLeaf("tab");
 		if (language === READER_LANGUAGE) {
-			await this.openInReader(file, tab);
+			const book = isBookPath(file.path);
+			if (book) this.fileRecords.setLastView(file.path, "reader");
+			// 🎓 in Plain view swaps the view in its own tab; a note keeps v1's history step (✕ = Back).
+			await this.openInReader(file, tab, book && tab.view instanceof PlainView && tab.view.file === file);
 			return;
 		}
 		if (!(tab.view instanceof PlainView && tab.view.file === file)) {
@@ -904,6 +926,14 @@ function isOwnPath(path: string): boolean {
 // Is "path" this file or folder, or inside it?
 function isInside(path: string, folder: string): boolean {
 	return path === folder || path.startsWith(folder + "/");
+}
+
+// Stage 3 (spec §9): 🎓 and ✕ swap a book's view inside its tab without a new step in the tab's
+// history, so ← Back goes to what you had before the book. "popstate" is a private Obsidian flag
+// (not in its documented API); Kanban and Excalidraw use it for their own switch. If Obsidian ever
+// stops reading it, the only change is one extra history step.
+function withoutHistoryStep(viewState: ViewState): ViewState {
+	return Object.assign({ popstate: true }, viewState);
 }
 
 // Is this file a note (a Markdown file)?

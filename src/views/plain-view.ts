@@ -55,8 +55,8 @@ export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 export const PLAIN_VIEW_EXTENSIONS = ["epub", "cbz", "txt"];
 
 // Book files (spec §1 "Words"): every one has a language, and right-click → "Change language…"
-// (spec §9.4).
-export const BOOK_FILE_EXTENSIONS = ["epub", "cbz", "txt"];
+// (spec §9.4). Stage 3: the list itself lives in records/last-view.ts (the view used last needs it).
+export { BOOK_FILE_EXTENSIONS } from "../records/last-view";
 
 // The keys that move through a book (spec §4.1, §8.2), with no Ctrl, Alt or Shift.
 // ← and → are sides ("left", "right"): which one is "next" depends on the direction (a comic can

@@ -536,7 +536,8 @@ export const TEXTS = {
 
 	// Stage 2b, step 6: the card's menu (spec §8) and removing a book (spec §9).
 	openInNewTab: "Open in new tab",
-	openInTheReader: "Open in the Reader", // only on a .txt card
+	openInTheReader: "Open in the Reader", // the card's menu (stage 3: EPUB and .txt, not comics)
+	openInPlainView: "Open in Plain view", // the card's menu, next to it (stage 3, spec §11.2: ✓ on the view used last)
 	readingStateLabel: "READING STATE", // the menu's grey label
 	removeFromShelf: "Remove from Shelf", // the menu's red line
 	removeBoxTitle: "Remove from the Shelf",

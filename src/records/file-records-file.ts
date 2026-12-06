@@ -54,6 +54,7 @@ import {
 	tidyRecords,
 } from "./file-records";
 import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
+import { type BookView, setLastView, viewToOpen } from "./last-view";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -237,6 +238,20 @@ export class FileRecordsFile {
 	// answer you gave, not a page you turned.
 	setLanguage(path: string, language: string): void {
 		if (!setLanguage(this.records, path, language)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// --- The view used last (stage 3, spec §9, last-view.ts) ---
+
+	// Which view this book file opens in: "reader" or "plain".
+	viewToOpen(path: string): BookView {
+		return viewToOpen(this.records[path], path);
+	}
+
+	// 🎓, ✕ or the card menu's "Open in …" line: saved at once, like the language (a choice you made).
+	setLastView(path: string, view: BookView): void {
+		if (!setLastView(this.records, path, view)) return;
 		this.saveSoon();
 		this.flush();
 	}

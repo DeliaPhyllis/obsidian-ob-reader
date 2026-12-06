@@ -12,6 +12,8 @@
 // Stage 2b adds a "shelf" group (the book is on the Shelf, shelf.ts) and three Bookmark values:
 // "atEnd" (on the very last page) and a comic's "fraction" and "pages" (spec §11.1, §15).
 //
+// Stage 3 adds "lastView": "reader" on a book file whose view used last is the Reader (last-view.ts).
+//
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
@@ -52,6 +54,7 @@ export interface FileRecord {
 	reader?: number; // the Reader's Bookmark: the first paragraph (block) on your page (Reader)
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
+	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
 	[other: string]: unknown;
 }
 
@@ -98,6 +101,7 @@ function recordFrom(raw: unknown): FileRecord | null {
 	if (record.reader !== undefined && !isPlace(record.reader)) delete record.reader;
 	if (record.deletedOn !== undefined && !isDay(record.deletedOn)) delete record.deletedOn;
 	if (record.direction !== undefined && record.direction !== "ltr" && record.direction !== "rtl") delete record.direction;
+	if (record.lastView !== undefined && record.lastView !== "reader") delete record.lastView;
 	if (record.plainView !== undefined) {
 		if (!isObject(record.plainView)) delete record.plainView;
 		else {

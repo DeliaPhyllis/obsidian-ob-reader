@@ -340,7 +340,8 @@ export class ShelfView extends ItemView {
 		return books;
 	}
 
-	// A click opens the book in Plain view in this tab; Ctrl+click (or a middle click) in a new one.
+	// A click opens the book in this tab; Ctrl+click (or a middle click) in a new one. Stage 3 (spec
+	// §11.2): in the view used last (the patch in last-view-patch.ts chooses it, as for every way of opening).
 	private async openBook(file: TFile, event: MouseEvent, newTab = false): Promise<void> {
 		const where = newTab ? "tab" : Keymap.isModEvent(event);
 		const leaf = where === false ? this.leaf : this.app.workspace.getLeaf(where);

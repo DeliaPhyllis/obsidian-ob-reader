@@ -17,7 +17,7 @@ import { type ClickedWord, sentenceAround } from "../words/sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
-import { BOOK_FILE_EXTENSIONS, VIEW_TYPE_PLAIN } from "./plain-view";
+import { BOOK_FILE_EXTENSIONS } from "./plain-view";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -515,12 +515,16 @@ export class ReaderView extends FileView {
 	}
 
 	// ✕: show the same file as a normal note again, in this same tab. A book file (a .txt) goes back
-	// to Plain view instead, which opens at its own Bookmark (spec §10). setViewState swaps the view
-	// inside this tab and hands it the file.
+	// to Plain view instead, which opens at its own Bookmark (spec §10); stage 3 (spec §9): Plain view
+	// becomes its view used last, and the swap adds no step to the tab's history (main.ts).
+	// setViewState swaps the view inside this tab and hands it the file.
 	private async backToNote(): Promise<void> {
 		if (!this.file) return;
-		const type = isBookFile(this.file) ? VIEW_TYPE_PLAIN : "markdown";
-		await this.leaf.setViewState({ type, state: { file: this.file.path }, active: true });
+		if (isBookFile(this.file)) {
+			await this.plugin.openInPlainView(this.file, this.leaf);
+			return;
+		}
+		await this.leaf.setViewState({ type: "markdown", state: { file: this.file.path }, active: true });
 	}
 }
 

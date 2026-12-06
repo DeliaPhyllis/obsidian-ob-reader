@@ -2,7 +2,8 @@
 //
 //   ┌────────────────────────────┐
 //   │ Open in new tab            │
-//   │ Open in the Reader 🎓      │  ← .txt books only
+//   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
+//   │ Open in the Reader 🎓      │    EPUB and .txt, not comics
 //   │ Change language…           │
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label
@@ -43,13 +44,28 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 			.setIcon(ICONS.newTab)
 			.onClick(() => void app.workspace.getLeaf("tab").openFile(file, { active: true })),
 	);
-	if (file.extension === "txt") {
-		// What 🎓 does (2a spec §10): the language first if never asked; English → the Reader in a new tab.
+	// Stage 3 (spec §11.2, the human's change in build step 1): both views, each opening the book in a
+	// new tab, with ✓ on the view used last (the one a click on the card opens). The one you pick
+	// becomes the view used last. Not on comics (the Reader can't show them yet).
+	// (Until stage 3 step 2 lets EPUB into the Reader, an EPUB's "Open in the Reader" opens Plain view.)
+	if (file.extension !== "cbz") {
+		const last = plugin.fileRecords.viewToOpen(file.path);
+		menu.addItem((item) =>
+			item
+				.setSection("open")
+				.setTitle(TEXTS.openInPlainView)
+				.setIcon(ICONS.plainView)
+				.setChecked(last === "plain")
+				.onClick(() => void plugin.openInPlainView(file, null)),
+		);
+		// What 🎓 does (2a spec §10): the language first if never asked; English → the Reader in a
+		// new tab; another language → the "not supported" box.
 		menu.addItem((item) =>
 			item
 				.setSection("open")
 				.setTitle(TEXTS.openInTheReader)
 				.setIcon(ICONS.reader)
+				.setChecked(last === "reader")
 				.onClick(() => void plugin.openTextInReader(file, null)),
 		);
 	}
