@@ -43,10 +43,18 @@ import { TEXTS } from "./texts";
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
 const READING_TICK_MS = 15 * 1000;
 
+// The Page Finish page was pressed on: its file, its first block, and in a book its Text (the
+// Chapter or Part; stage 3, spec §12.4).
+interface FinishedPage {
+	path: string;
+	block: number;
+	text?: number;
+}
+
 // What Undo needs to put an action back (step 8, spec §7).
 interface UndoAction {
 	picture: BeforePicture; // the before picture of the Words the action changed
-	page: { path: string; block: number } | null; // Finish page: the Page you were on (its first block)
+	page: FinishedPage | null; // Finish page: the Page you were on
 }
 
 // Our plugin is a class (类): a blueprint for an object.
@@ -528,7 +536,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Finish page (step 8, spec §3.4): the Reader says "mark these New Words Known".
 	// "page" is where you were, so Undo can bring you back to it.
 	// (The Reader turns the Page itself, after this.)
-	finishPage(words: string[], page: { path: string; block: number }): void {
+	finishPage(words: string[], page: FinishedPage): void {
 		if (words.length === 0) return;
 		const picture = this.vocabularyFile.takePicture(words);
 		for (const word of words) this.vocabularyFile.setStatus(word, "known");
@@ -596,14 +604,14 @@ export default class ObReaderPlugin extends Plugin {
 		if (!action) return; // can't be undone: a newer change touched its Words, or its time was up
 		this.vocabularyFile.putBack(action.picture);
 		this.statusesChanged();
-		if (action.page) this.goBackToPage(action.page.path, action.page.block);
+		if (action.page) this.goBackToPage(action.page);
 	}
 
 	// Show the Page with this block again in every Reader that has this Text open,
 	// and remember it as your reading place (also when the Reader was closed).
-	private goBackToPage(path: string, block: number): void {
+	private goBackToPage({ path, block, text }: FinishedPage): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
-			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) leaf.view.showPageWithBlock(block);
+			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) leaf.view.showPageWithBlock(block, text);
 		});
 		this.setReadingPlace(path, block);
 	}

@@ -33,6 +33,8 @@ export const TEXTS = {
 	pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
 	previousPage: "Previous page",
 	nextPage: "Next page",
+	// Stage 3 (spec §6.1): on the book's last Page, under the Text.
+	endOfBook: "End of the book.",
 	settingsReading: "Reading",
 	settingsPageSize: "Page size",
 	settingsPageSizeHelp: "How much of a Text you see at one time. A Page always ends where a paragraph ends.",
@@ -74,11 +76,15 @@ export const TEXTS = {
 	// Step 8: Finish page and the Undo message (spec §3.4, §7)
 	// The button. With no New Words left on a Page that isn't the last, it only turns the Page.
 	// (On the last Page with no New Words, the button isn't shown: it would do nothing.)
-	finishPage: (newCount: number, isLastPage: boolean) => {
-		if (isLastPage) return `✓ Finish: ${newCount} New → Known`;
-		return newCount === 0 ? "✓ Next page" : `✓ ${newCount} New → Known, next page`;
+	// Stage 3 (spec §6.2): "then" is where the button goes after marking: the next Page, the next
+	// Chapter (or Part) of a book, or nowhere ("end": a note's or the book's last Page).
+	finishPage: (newCount: number, then: "page" | "chapter" | "end") => {
+		if (then === "end") return `✓ Finish: ${newCount} New → Known`;
+		if (newCount === 0) return then === "chapter" ? "✓ Next chapter" : "✓ Next page";
+		return `✓ ${newCount} New → Known, next ${then}`;
 	},
-	finishPageHelp: "Mark every blue word on this page as Known",
+	// Stage 3 (spec §6.3): the tooltip names the key.
+	finishPageHelp: "Mark every blue word on this page as Known (Enter)",
 	undo: "Undo",
 	// Shown when you hold the mouse over a grey Undo button (the safe rule, spec §7).
 	undoBlocked: "Can't undo: a newer change touched the same words.",

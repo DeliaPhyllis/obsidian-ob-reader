@@ -40,7 +40,7 @@ test("a Page with no New Words gives an empty list", () => {
 });
 
 test("the button text: next page, or Finish on the last Page", () => {
-	assert.equal(TEXTS.finishPage(27, false), "✓ 27 New → Known, next page");
-	assert.equal(TEXTS.finishPage(27, true), "✓ Finish: 27 New → Known");
-	assert.equal(TEXTS.finishPage(0, false), "✓ Next page");
+	assert.equal(TEXTS.finishPage(27, "page"), "✓ 27 New → Known, next page");
+	assert.equal(TEXTS.finishPage(27, "end"), "✓ Finish: 27 New → Known");
+	assert.equal(TEXTS.finishPage(0, "page"), "✓ Next page");
 });

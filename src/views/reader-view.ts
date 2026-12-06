@@ -4,7 +4,7 @@
 // A "view" (视图) is the picture inside it: how that tab shows its content.
 // The Reader is our own kind of view.
 
-import { FileView, TFile, WorkspaceLeaf, debounce, setTooltip } from "obsidian";
+import { FileView, Scope, TFile, WorkspaceLeaf, debounce, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { pageWithBlock, splitIntoPages } from "../books/pages";
 import { WORDS_PER_PAGE } from "../settings";
@@ -17,7 +17,8 @@ import { type ClickedWord, sentenceAround } from "../words/sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
-import { BOOK_FILE_EXTENSIONS } from "./plain-view";
+import { BOOK_FILE_EXTENSIONS, isTypingIn } from "./plain-view";
+import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../books/reader-moving";
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
@@ -34,6 +35,10 @@ const SCROLL_CHECK_DELAY = 500;
 // Stage 3 (spec §2): "Opening the book…" shows only when reading a book takes longer than this, so a
 // small book shows no flash of text.
 const OPENING_MESSAGE_DELAY = 300;
+
+// Stage 3 (spec §6.3): a key on a tall Page scrolls this much of the screen, so the last lines you
+// saw are still at the top.
+const KEY_SCROLL_SHARE = 0.9;
 
 // A unique name for our kind of view. Obsidian uses it to find the Reader.
 export const VIEW_TYPE_READER = "ob-reader-view";
@@ -85,6 +90,19 @@ export class ReaderView extends FileView {
 		this.contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel.toggle());
 		this.contentsIcon.hide();
 		this.contentsPanel = new HeaderPanel(this.containerEl, this.contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
+		// Stage 3 (spec §6.3): the keys, in every Text (books and notes). A "scope" (按键范围) is
+		// Obsidian's list of keys for the tab in front, as in Plain view: while the Reader is in front,
+		// ← → Page Up Page Down Enter come here first. Every other key goes on to Obsidian.
+		this.scope = new Scope(this.app.scope);
+		for (const [key, readerKey] of Object.entries(READER_KEYS)) {
+			this.scope.register([], key, () => {
+				// Typing in a box (the Word card's meaning box, a search box…): the key is for the box.
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				this.noteActivity();
+				this.onKey(readerKey);
+				return false; // handled: the browser doesn't scroll or click by itself too
+			});
+		}
 	}
 
 	getViewType(): string {
@@ -315,27 +333,65 @@ export class ReaderView extends FileView {
 		return this.blockTokens.slice(this.firstBlockOnPage(), end);
 	}
 
-	private isLastPage(): boolean {
-		return this.pageIndex === this.pageStarts.length - 1;
+	// Where the Reader is: the Page, the Text, and how many of each (stage 3, reader-moving.ts).
+	private place(): ReaderPlace {
+		return {
+			pageIndex: this.pageIndex,
+			pageCount: this.pageStarts.length,
+			textIndex: this.textIndex,
+			textCount: this.book?.book.texts.length ?? 0,
+		};
 	}
 
-	// Turn to another Page (-1 = back, +1 = forward), and remember it as the Reader's Bookmark
-	// (stage 2a: in Files.json, saved a few seconds later).
-	private turnPage(step: number): void {
-		const next = this.pageIndex + step;
-		if (!this.file || next < 0 || next >= this.pageStarts.length) return;
+	// A key (stage 3, spec §6.3). ← → Page Up Page Down move like the buttons, but on a Page taller
+	// than the window they first scroll one screen. Enter presses Finish page, if it's shown.
+	private onKey(key: ReaderKey): void {
+		if (key === "finish") {
+			if (this.finishButtonEl?.parentElement?.isShown()) this.finishPage();
+			return;
+		}
+		const step = key === "back" ? -1 : 1;
+		const view = this.contentEl;
+		const scroll = { top: view.scrollTop, height: view.clientHeight, total: view.scrollHeight };
+		if (keyScrollsFirst(scroll, step) === "scroll") view.scrollBy({ top: step * view.clientHeight * KEY_SCROLL_SHARE });
+		else this.move(step);
+	}
+
+	// Move one Page back (-1) or forward (+1). In a book (stage 3, spec §6.1) this crosses into the
+	// Chapter or Part before or after: forward to its first Page, back to its last Page.
+	// In a note the Page is remembered as the Reader's Bookmark (stage 2a: in Files.json, saved a
+	// few seconds later).
+	private move(step: -1 | 1): void {
+		const move = whereTo(this.place(), step);
+		if (!this.file || !move) return;
 		// Step 14: → (or Finish page) moves you past this Page: it counts as read.
 		if (step > 0) this.logPageRead();
-		this.pageIndex = next;
-		this.drawPage();
-		this.contentEl.scrollTop = 0; // start reading the new Page at its top
+		if (move.kind === "page") {
+			this.pageIndex = move.page;
+			this.drawPage();
+		} else {
+			const blocks = this.book?.book.texts[move.text]?.blocks ?? [];
+			this.textIndex = move.text;
+			this.useBlocks(blocks, move.at === "first" ? 0 : Math.max(0, blocks.length - 1));
+		}
+		// Forward: start reading at the new Page's top. Back: land at its bottom, like turning back
+		// in a paper book (and a key on a tall Page then scrolls up through it, Plain view's rule).
+		this.contentEl.scrollTop = step > 0 ? 0 : this.contentEl.scrollHeight;
 		// Stage 3: a book's place is kept from build step 4 (a block number alone means nothing there).
 		if (!this.book) this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
 	}
 
-	// Undo after Finish page (step 8): show the Page with this block on it again.
+	// Undo after Finish page (step 8): show the Page with this block on it again. Stage 3: in a book,
+	// "text" is the Chapter or Part it was in (Finish page may have opened the next one).
 	// (The plugin remembers it as your reading place.)
-	showPageWithBlock(block: number): void {
+	showPageWithBlock(block: number, text?: number): void {
+		const bookText = text === undefined ? undefined : this.book?.book.texts[text];
+		if (bookText && text !== undefined && text !== this.textIndex) {
+			this.textIndex = text;
+			this.useBlocks(bookText.blocks, block);
+			this.contentEl.scrollTop = 0;
+			return;
+		}
 		const index = pageWithBlock(this.pageStarts, block);
 		if (index === this.pageIndex) return;
 		this.pageIndex = index;
@@ -350,8 +406,10 @@ export class ReaderView extends FileView {
 		const file = this.file;
 		if (!file) return;
 		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
-		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage() });
-		if (!this.isLastPage()) this.turnPage(1);
+		const text = this.book ? this.textIndex : undefined; // stage 3: Undo reopens this Chapter or Part
+		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage(), text });
+		// Stage 3 (spec §6.2): a Chapter's last Page turns to the next Chapter, like →.
+		if (!isEndOfAll(this.place())) this.move(1);
 		else this.logPageRead(); // the last Page: Finish page doesn't turn it, but you read it
 	}
 
@@ -400,6 +458,9 @@ export class ReaderView extends FileView {
 			this.blockEls.push({ index, el: blockEl });
 		}
 
+		// Stage 3 (spec §6.1): the book's last Page says so, small and grey, under the Text.
+		if (this.book && isEndOfAll(this.place())) page.createDiv({ text: TEXTS.endOfBook, cls: "ob-reader-end-of-book" });
+
 		this.drawFinishButton(page);
 		this.drawPageButtons(page);
 	}
@@ -415,14 +476,17 @@ export class ReaderView extends FileView {
 	}
 
 	// Write how many blue Words are left on this Page into the button:
-	// "✓ 27 New → Known, next page", or "✓ Finish: 27 New → Known" on the last Page.
-	// On the last Page with no blue Word left, the button hides: it would do nothing.
+	// "✓ 27 New → Known, next page", "…, next chapter" on a Chapter's last Page in a book (stage 3,
+	// spec §6.2), or "✓ Finish: 27 New → Known" on the last Page (of a note, or of the whole book).
+	// On that last Page with no blue Word left, the button hides: it would do nothing.
 	private updateFinishButton(): void {
 		const button = this.finishButtonEl;
 		if (!button) return;
 		const newCount = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word)).length;
-		button.setText(TEXTS.finishPage(newCount, this.isLastPage()));
-		button.parentElement?.toggle(!(this.isLastPage() && newCount === 0));
+		const atEnd = isEndOfAll(this.place());
+		const lastPageOfText = this.pageIndex === this.pageStarts.length - 1;
+		button.setText(TEXTS.finishPage(newCount, atEnd ? "end" : lastPageOfText ? "chapter" : "page"));
+		button.parentElement?.toggle(!(atEnd && newCount === 0));
 	}
 
 	// The Count bar (spec §4): a colored bar with one part per Status, and under it
@@ -476,17 +540,32 @@ export class ReaderView extends FileView {
 		if (pageCount < 2 && !this.book) return;
 
 		const row = page.createDiv({ cls: "ob-reader-page-row" });
-		const back = row.createEl("button", { text: "←", cls: "ob-reader-page-button" });
-		back.setAttr("aria-label", TEXTS.previousPage);
-		back.disabled = this.pageIndex === 0;
-		back.onClickEvent(() => this.turnPage(-1));
-
+		this.drawPageButton(row, -1);
 		row.createSpan({ text: TEXTS.pageOf(this.pageIndex + 1, pageCount), cls: "ob-reader-page-number" });
+		this.drawPageButton(row, 1);
+	}
 
-		const forward = row.createEl("button", { text: "→", cls: "ob-reader-page-button" });
-		forward.setAttr("aria-label", TEXTS.nextPage);
-		forward.disabled = this.pageIndex === pageCount - 1;
-		forward.onClickEvent(() => this.turnPage(1));
+	// One button of the Page row: ← (step -1) or → (step +1). Grey when there's nowhere to go.
+	// In a book, when it crosses into another Chapter or Part, it names it (stage 3, spec §6.1):
+	// "VI. MR. TOAD →", "← V. DULCE DOMUM". A long name is cut with "…" (styles.css), and the
+	// tooltip shows it whole. The buttons always turn at once (the keys scroll a tall Page first).
+	private drawPageButton(row: HTMLElement, step: -1 | 1): void {
+		const move = whereTo(this.place(), step);
+		const name = move?.kind === "text" ? this.book?.book.texts[move.text]?.name : undefined;
+		const arrow = step < 0 ? "←" : "→";
+		const button = row.createEl("button", { cls: "ob-reader-page-button" });
+		if (name) {
+			button.addClass("ob-reader-page-button-named");
+			if (step < 0) button.createSpan({ text: arrow, cls: "ob-reader-page-arrow" });
+			button.createSpan({ text: name, cls: "ob-reader-page-name" });
+			if (step > 0) button.createSpan({ text: arrow, cls: "ob-reader-page-arrow" });
+			setTooltip(button, name);
+		} else {
+			button.setText(arrow);
+			button.setAttr("aria-label", step < 0 ? TEXTS.previousPage : TEXTS.nextPage);
+		}
+		button.disabled = move === null;
+		button.onClickEvent(() => this.move(step));
 	}
 
 	// Put each Word of a block in its own small box: a <span> element with CSS classes (类).

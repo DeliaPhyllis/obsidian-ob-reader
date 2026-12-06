@@ -186,6 +186,32 @@
 	min-width: 3em;
 }
 
+/* Stage 3 (spec §6.1): a button that crosses into another Chapter names it ("VI. MR. TOAD →").
+   It takes at most 40% of the row; a longer name is cut with "…", the arrow always shows. */
+.ob-reader-page-button.ob-reader-page-button-named {
+	max-width: 40%;
+	gap: 0.4em;
+	font-size: 1em;
+}
+.ob-reader-page-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ob-reader-page-arrow {
+	flex-shrink: 0;
+	font-size: 1.2em;
+}
+
+/* Stage 3 (spec §6.1): "End of the book." under the book's last Page, small and grey. */
+.ob-reader-end-of-book {
+	margin-top: 2em;
+	text-align: center;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
 /* ---- Finish page and the Undo message (step 8, spec §3.4, §7) ---- */
 
 /* The Finish page button: at the bottom right, above →. */
@@ -574,9 +600,12 @@
 	gap: var(--size-4-4);
 	padding: var(--size-4-1) var(--size-4-3) calc(var(--size-4-1) + 26px);
 }
-.ob-reader-plain-line .ob-reader-page-button:disabled {
+/* A switched-off ← or →: clearly grey, with the "not allowed" mouse pointer (⌀). Stage 3: the
+   Reader's Page row looks the same as Plain view's (the human's choice). */
+.ob-reader-plain-line .ob-reader-page-button:disabled,
+.ob-reader-page-row .ob-reader-page-button:disabled {
 	opacity: 0.35;
-	cursor: default;
+	cursor: not-allowed;
 }
 .ob-reader-plain-progress {
 	flex: 1 1 auto;

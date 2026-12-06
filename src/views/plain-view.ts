@@ -758,7 +758,8 @@ function wheelPixels(event: WheelEvent): number {
 
 // Is this a box you type in (a text box, a text area, editable text)?
 // (Checked by its tag, because a book page's elements come from another document.)
-function isTypingIn(target: EventTarget | null): boolean {
+// Stage 3: the Reader's keys use it too (spec §6.3).
+export function isTypingIn(target: EventTarget | null): boolean {
 	const el = target as { closest?: (selector: string) => unknown } | null;
 	return typeof el?.closest === "function" && el.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']") !== null;
 }
