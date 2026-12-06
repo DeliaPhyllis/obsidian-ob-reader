@@ -6,7 +6,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 > open a Text → each Word is colored by its Status → click a Word to look it up → save it to your Vocabulary.
 
-Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From a `.txt` book, **🎓** opens it in the Reader.
+Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)).
 
 The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)).
 
@@ -71,7 +71,7 @@ To update by hand, download the new `manifest.json`, `main.js` and `styles.css` 
 
 Your words are saved by themselves; there's no Save button.
 
-**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time.
+**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
 
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it. Reading time is recorded only for books on the Shelf.
 
@@ -101,13 +101,23 @@ The Dictionary can't know which meaning fits your sentence. ✨ Ask AI asks an A
 4. Fill in the **Model name**, for example `deepseek-chat` (check the company's page for the current name).
 5. Click **Test**. "✓ It works: run → vt. 经营" means you're ready.
 
-Until all three are filled in, the ✨ button on the Word card is grey. Don't want it? Switch off **Show Ask AI** to hide it.
+Until all three are filled in, the ✨ button on the Word card is grey.
+
+Two more settings under ✨ Ask AI:
+
+- **✨ Ask AI button:**
+  - **Hide:** no ✨ button on any Word card.
+  - **Ask when I click** (the default): it asks only when you click ✨.
+  - **Ask by itself for New Words:** the same, and also, when you click a **New** (blue) Word, it asks by itself after half a second. If you click several Words quickly, only the last one is asked. The same Word in the same sentence is never asked twice, and an answer is never saved by itself: click it to save it. **This sends a request for almost every New Word you click.** DeepSeek costs very little; bigger models can cost 10–50× more.
+- **Send the book name to Ask AI** (off at first): each request also sends the name of what you're reading, so the AI knows the story. For an EPUB that's its own title; for other files and notes, the file name. Never the folder. The Test button never sends it.
+
+**Answers are kept until Obsidian closes:** go to another tab and back, and the Word card still shows the ✨ answer, without paying again. They're kept in memory only, never in a file. **↻** next to a kept answer asks once more (one more request); the new answer takes the old one's place.
 
 ---
 
 ## Network use
 
-**✨ Ask AI is Ob Reader's only use of the internet.** When you click ✨ Ask AI on the Word card (or the Test button in Settings), Ob Reader sends **only the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek). It runs only when you click; nothing goes online by itself, and nothing else is sent: no file names, no Vocabulary, no Reading log.
+**✨ Ask AI is Ob Reader's only use of the internet.** It sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
 
 Your API key is kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
 
@@ -125,7 +135,7 @@ The Dictionary (ECDICT) is built in and works offline.
 
 1. **Right-click** the file in the file list → **🎓 Open in Ob Reader**. This is the way in the first time.
 2. In a note you've read in the Reader before, click the **🎓** icon at the top right. In the Reader, **✕** goes back to the normal note (see [Notes and 🎓](#notes-and-)).
-3. **A `.txt` file** opens in Plain view when you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [🎓 on a `.txt` book](#-on-a-txt-book)).
+3. **An EPUB or a `.txt` book** opens in Plain view the first time you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [Books in the Reader](#books-in-the-reader)).
 
 ### Notes and 🎓
 
@@ -139,7 +149,9 @@ The Dictionary (ECDICT) is built in and works offline.
 
 ### The Reader belongs to one file
 
-If you leave a Text and later click it in the file list, it opens as a **normal note** (a `.txt`: in Plain view). Click 🎓 to read it again, or use Obsidian's **←** button to go back to the Reader.
+If you leave a **note** and later click it in the file list, it opens as a **normal note**. Click 🎓 to read it again, or use Obsidian's **←** button to go back to the Reader.
+
+**A book file is different:** it opens in the view you used last, the Reader or Plain view (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
 
 ### Colors and Statuses
 
@@ -170,6 +182,16 @@ Click a Word, and the **Word card** in the right sidebar shows it: its phonetics
 A long Text is shown one Page at a time (Settings → **Page size**). **←** and **→** turn the Page.
 
 **✓ 27 New → Known, next page** marks every blue Word left on the Page as Known, then turns the Page. A message with **Undo** appears (Settings → **Message time**).
+
+**The keys**, in every Text (notes and books), while the Reader is the tab in front and you're not typing in a box:
+
+| Key | What it does |
+|---|---|
+| **←** or **Page Up** | back |
+| **→** or **Page Down** | forward |
+| **Enter** | the Finish page button ("✓ … New → Known, next page") |
+
+On a Page taller than the window (Long pages, or No pages), the keys first scroll down one screen, and turn the Page only at the bottom (going back: at the top). The buttons on the screen always turn at once. Enter in the Word card's meaning box still just saves your meaning.
 
 ### The Count bar: two kinds of %
 
@@ -251,16 +273,101 @@ So: open the file in Windows **Notepad**, click **File → Save as**, choose **E
 
 Every book reopens where you left it, also after Obsidian restarts. Its **Bookmark** is saved after you move (not when you only resize the window), in `_Ob Reader/Files.json`. If a `.txt` changes while it's open (you edit it in another program), it reloads at about the same place.
 
-### 🎓 on a `.txt` book
+Plain view and the Reader each keep **their own Bookmark** for a book (see [Your place in a book](#your-place-in-a-book)).
 
-A `.txt` in Plain view has **🎓** at the top right (EPUB books and comics don't, for now).
+### 🎓 on a book
 
-- **An English book:** 🎓 opens it in the Reader, at the Reader's own page. **✕** in the Reader goes back to Plain view, at Plain view's own place. The two places never move each other.
+An EPUB or a `.txt` in Plain view has **🎓** at the top right (comics don't: they wait for a later version).
+
+- **An English book:** 🎓 opens it in the Reader, in the same tab (see [Books in the Reader](#books-in-the-reader)).
 - **Another language:** a message says the Reader supports only English for now, and you keep reading in Plain view.
 
 ### Popout windows
 
 You can drag a book's tab into its own window (a popout window), but **the page you're on loses Ob Reader's look there**: it shows in the book's own colors (often black on white, also in a dark theme), with the book's own font size and line spacing, and it doesn't follow a theme change. Turning to the next chapter, or closing and opening the book again in that window, brings the look back. A book opened in the main window isn't affected.
+
+---
+
+## Books in the Reader
+
+**🎓 on an English EPUB or `.txt` opens it in the Reader, one Chapter at a time**, with colors, the Word card and the Count bar, like a lesson in LingQ.
+
+```
+┌ V. DULCE DOMUM ──────────────────────────────── ☰  ⟳  ✕ ┐
+│ The Wind in the Willows        ← small and grey: the book's title
+│ V. DULCE DOMUM                 ← big: this Chapter's name
+│ ███████▓▓▓░░░░░░░░             ← the Count bar: this Chapter only
+│
+│   The sheep ran huddling together against …
+│
+│              [✓ 27 New → Known, next page]
+│ ←             Page 3 of 30            VI. MR. TOAD →
+└─────────────────────────────────────────────────────────┘
+```
+
+While a big book is read, the tab may say "Opening the book…" for a moment.
+
+### What one Chapter is
+
+- **Each line of the book's Contents starts a Chapter** (every level: in a book of books, each chapter line too). A Chapter's name is its Contents line, exactly as the book writes it.
+- **Tiny pieces join the next one:** a piece with fewer than 50 Words (a cover, a title page) joins the Chapter after it. Its name is then both lines, such as "CHAPTER I · The Wrong Door".
+- **A long Chapter is cut into Parts:** over 6,500 Words, it's cut into Parts of about the same size, ending at a paragraph's end: "THE LURE OF THE WYRM (part 1)", "(part 2)"…
+- **A book with no Contents** is cut into "Part 1, Part 2, …".
+- **A `.txt`:** its chapter headings (the same ones Plain view finds) start the Chapters. A `.txt` with no headings uses Plain view's own parts, "Part 1, Part 2, …", so Part 3 is the same text in both views.
+- Text before the first Contents line is a Chapter named after the book. Nothing is skipped.
+
+The Count bar counts the open Chapter (or Part) only: "can I read this chapter?"
+
+### What the Reader shows from a book
+
+The same as for a note: **plain paragraphs, headings and "•" list items**, with Obsidian's font. Line breaks inside a paragraph (poems, addresses) stay.
+
+- **Pictures are left out**, and so are **footnote marks** ("representation¹" reads "representation"). A footnote's own text stays where the book puts it.
+- **Italic and bold show as normal text.** Each table cell is its own line.
+- **The Chapter's heading is shown once:** it's the big title at the top, so the same words at the start of the text are hidden (and not counted).
+- **It never changes your book file.**
+
+### Moving through a book
+
+- **☰** (at the top right) lists the book's Contents, the same list as in Plain view. The Chapter you're reading is marked. Click a line to open that Chapter at its first Page. A Chapter cut into Parts shows "part 1, part 2" under it.
+- **On a Chapter's last Page, → names the next Chapter** ("VI. MR. TOAD →") and opens it. **On its first Page, ← names the one before** and opens it at its last Page.
+- **Finish page on a Chapter's last Page** says "✓ 27 New → Known, next chapter": it marks the Words, then opens the next Chapter. **Undo** brings you back to that Page.
+- **The keys** work as in every Text: ← / Page Up, → / Page Down, Enter (see [Pages and Finish page](#pages-and-finish-page)). They cross Chapters like the buttons.
+- **The book's last Page:** → is grey, and a small line says "End of the book." Finish page there only marks the Words. (Ob Reader never marks a book Finished by itself: that's on the [Shelf](#reading-states).)
+
+### Your place in a book
+
+- **Plain view and the Reader each keep their own place** in a book. 🎓 and ✕ never move each other's place.
+- **The Reader reopens a book at the same Page of the same Chapter**, also after Obsidian restarts. If the book file changed (a `.txt` you edited, for example), it opens at about the same distance into the book.
+- **A Sentence saved from a book** shows the book's file name without `.epub` (or `.txt`) under it, on the Word card and in Anki.
+- **Reading across several Chapters in one sitting** is one Reading log row, with the book's path in the File column.
+
+### A book reopens in the view you used last
+
+**An EPUB, a comic or a `.txt` opens in the view you used last**, from everywhere: the file list, a link, Ctrl-click, the Quick switcher, a Shelf card, and the tabs Obsidian brings back when it starts.
+
+- **Only three things change it:** **🎓** (→ the Reader), **✕** in the Reader (→ Plain view), and the **"Open in …"** lines in a Shelf card's menu.
+- **Nothing chosen yet = Plain view.** Comics, and books that aren't English, always open in Plain view.
+- **🎓 and ✕ don't add a step to the tab's history:** Obsidian's **←** after 🎓 goes back to what you had before the book.
+- `.md` notes and PDFs don't change: they open as before.
+
+### Sync reading progress
+
+**⟳** in the Reader's tab header (only in a book), or the command **"Sync reading progress"** (Ctrl+P; you can give it a hotkey), **moves Plain view's place to the start of the Chapter you're reading in the Reader**.
+
+It asks first:
+
+```
+┌ Sync reading progress ────────────────────────────┐
+│ Plain view will open at "V. DULCE DOMUM" (23%).    │
+│ Its place now (41%) will be replaced.              │
+│                               [Cancel]  [Sync]     │
+└────────────────────────────────────────────────────┘
+```
+
+- **Sync** (or Enter) replaces Plain view's place; **Cancel** (or Esc) changes nothing. A message says "Plain view now opens at V. DULCE DOMUM.", and you stay in the Reader. A Plain view tab of the same book that's open somewhere else moves at once.
+- It goes **one way only**: from the Reader to Plain view. There's no Undo. It writes no Reading log row.
+- From Part 2 or 3 of a cut Chapter, Plain view goes to the Chapter's start.
 
 ---
 
@@ -288,10 +395,10 @@ Pride and Prejudice   ← the title
 - **The cover:** an EPUB's own cover, or a comic's first page. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
 - **The title:** an EPUB's own title from inside the book, else the file name.
 - **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
-- **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it, in Plain view or the Reader. Never read: nothing.
+- **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it in Plain view. Never read: nothing.
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
 - **Hover** over a card to see its file name, the day you added it and its Reading state.
-- **Click** a card to open the book in Plain view in this tab (Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
+- **Click** a card to open the book in this tab, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
 
 The page stays up to date while it's open: a new Reading time, a renamed book, a book you added, all show by themselves.
 
@@ -305,6 +412,20 @@ The row at the top of the Shelf:
 - When nothing matches, **Clear search and filters** shows every book again.
 
 The Shelf opens sorted by Last read, newest first. Search, filters and sort aren't saved when you close the tab.
+
+### Show Reader progress
+
+**Show Reader progress** (the button after Sort) switches every card from Plain view's numbers to **the Reader's numbers**:
+
+| | Button off (the default) | Button on |
+|---|---|---|
+| **The %** | Reading progress: Plain view's place | Reader progress: the Reader's place in the book (100% only on its last Page) |
+| **The time** | Reading time: minutes in Plain view | Learning time: minutes in the Reader |
+| **The day** | Last read: the last day in Plain view | Last studied: the last day in the Reader |
+
+- A book with nothing for the Reader (never opened there, a comic, not English) says **"No data"**.
+- With the button on, **Sort** offers "Reader progress" and "Last studied" instead of "Reading progress" and "Last read".
+- The button stays as you left it, also after a restart. It only changes what the cards show; a click still opens the view you used last.
 
 ### Import: putting books on the Shelf
 
@@ -341,8 +462,8 @@ Right-click a card:
 
 | Line | What it does |
 |---|---|
-| **Open in new tab** | Opens the book in Plain view in a new tab. |
-| **Open in the Reader** | Only on a `.txt`: the same as 🎓 (see [🎓 on a `.txt` book](#-on-a-txt-book)). |
+| **Open in new tab** | Opens the book in a new tab, in the view you used last. |
+| **Open in Plain view** / **Open in the Reader** | On an EPUB or a `.txt` (not a comic). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
@@ -383,7 +504,7 @@ A book file you delete loses its card too. Put it back from the trash within 30 
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, a comic's direction if you chose one, and for a Shelf book its `shelf` group (Date added, Finished or Abandoned). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, and for a Shelf book its `shelf` group (Date added, Finished or Abandoned). |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
@@ -442,7 +563,7 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 | View | File | "Pages read" counts | "Words read" counts |
 |---|---|---|---|
-| Reader | `.md`, `.txt` | the Reader's Pages | the Reader's Words |
+| Reader | `.md`, `.txt`, `.epub` | the Reader's Pages | the Reader's Words |
 | Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
 | Plain view | `.cbz` | the comic's pages you turned forward from | empty |
 
@@ -456,7 +577,9 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.2.0:** Plain view records reading only for books on the [Shelf](#the-shelf). The books you'd already started joined the Shelf by themselves, so their time keeps counting. The 🎓 "hello" icon on the left edge is gone; 📚 (the Shelf) is there instead.
 
-The Shelf adds up each book's Reading time and Last read day from this file. Other reading statistics come in a later version.
+**Changed in version 1.3.0:** EPUB books can be read in the Reader, one Chapter at a time, with keys. Every book file reopens in the view you used last. The Settings switch **"Show Ask AI"** is replaced by the **"✨ Ask AI button"** drop-down; your old choice carries over by itself (on → Ask when I click, off → Hide). **A card's Last read day now counts Plain view only**; the Reader's day is "Last studied", shown with [Show Reader progress](#show-reader-progress).
+
+The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file. Other reading statistics come in a later version.
 
 ### If you deleted the `_Ob Reader` folder
 
