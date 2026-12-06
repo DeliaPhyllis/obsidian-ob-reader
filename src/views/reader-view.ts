@@ -673,7 +673,13 @@ export class ReaderView extends FileView {
 		target.addClass("ob-reader-selected");
 		this.selectedWordEl = target;
 
-		void this.plugin.showWordCard(this.getClickedWord());
+		void this.plugin.showWordCard(this.getClickedWord(), true); // a real click: may ask by itself
+	}
+
+	// The name this Reader shows for its file (stage 3): the book's title (the small grey line, the
+	// Shelf's title rule), or the file's or note's name. "Send the book name to Ask AI" sends this.
+	bookName(): string {
+		return this.book?.title ?? this.file?.basename ?? "";
 	}
 
 	// The Word you clicked last on this Page ("peter"), with the sentence and Text you clicked

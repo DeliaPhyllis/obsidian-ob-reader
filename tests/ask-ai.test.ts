@@ -12,12 +12,14 @@ import {
 	buildRequest,
 	chatAddress,
 	isSetUp,
+	needsAskAiUpgrade,
 	readReply,
 	wordAsWritten,
 } from "../src/tools/ask-ai.ts";
 
 const SETTINGS: AskAiSettings = {
-	show: true,
+	button: "click",
+	sendBookName: false,
 	apiAddress: "https://api.deepseek.com",
 	secretName: "deepseek",
 	model: "deepseek-chat",
@@ -36,26 +38,41 @@ function reply(content: string): string {
 
 // --- Settings ---
 
-test("settings: missing or broken values get the default, Show Ask AI on", () => {
-	assert.deepEqual(askAiSettingsFrom(undefined), { show: true, apiAddress: "", secretName: "", model: "" });
-	assert.deepEqual(askAiSettingsFrom({ show: "yes", apiAddress: 5, model: null }), {
-		show: true,
-		apiAddress: "",
-		secretName: "",
-		model: "",
-	});
-	assert.deepEqual(askAiSettingsFrom({ show: false, apiAddress: " https://api.deepseek.com ", secretName: "deepseek", model: "deepseek-chat" }), {
-		show: false,
-		apiAddress: "https://api.deepseek.com",
-		secretName: "deepseek",
-		model: "deepseek-chat",
-	});
+test("settings: missing or broken values get the default, Ask when I click, book name off", () => {
+	const empty = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "" };
+	assert.deepEqual(askAiSettingsFrom(undefined), empty);
+	assert.deepEqual(askAiSettingsFrom(null), empty);
+	assert.deepEqual(askAiSettingsFrom({ button: "always", sendBookName: "yes", apiAddress: 5, model: null }), empty);
+	assert.deepEqual(
+		askAiSettingsFrom({ button: "newWords", sendBookName: true, apiAddress: " https://api.deepseek.com ", secretName: "deepseek", model: "deepseek-chat" }),
+		{ button: "newWords", sendBookName: true, apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat" },
+	);
+});
+
+test("settings upgrade: v1's Show Ask AI becomes the ✨ Ask AI button, once", () => {
+	const v1 = { apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat" };
+	// "Show Ask AI" on → Ask when I click; off → Hide. The address, key name and model stay.
+	assert.deepEqual(askAiSettingsFrom({ show: true, ...v1 }), { button: "click", sendBookName: false, ...v1 });
+	assert.deepEqual(askAiSettingsFrom({ show: false, ...v1 }), { button: "hide", sendBookName: false, ...v1 });
+	// A broken old value → the default.
+	assert.equal(askAiSettingsFrom({ show: "no" }).button, "click");
+	// "show" is gone from the result, so after the next save the upgrade can't run again …
+	const upgraded = askAiSettingsFrom({ show: false, ...v1 });
+	assert.equal("show" in upgraded, false);
+	assert.deepEqual(askAiSettingsFrom(JSON.parse(JSON.stringify(upgraded))), upgraded);
+	// … and a saved "button" always wins over a leftover "show".
+	assert.equal(askAiSettingsFrom({ show: false, button: "newWords" }).button, "newWords");
+	// The plugin saves once at start only while "show" is still in data.json.
+	assert.equal(needsAskAiUpgrade({ show: true }), true);
+	assert.equal(needsAskAiUpgrade({ show: false, ...v1 }), true);
+	assert.equal(needsAskAiUpgrade(upgraded), false);
+	assert.equal(needsAskAiUpgrade(undefined), false);
 });
 
 test("settings: only the secret's name is kept, never a key", () => {
-	// Whatever else is in data.json, only these four fields come out.
+	// Whatever else is in data.json, only these five fields come out.
 	const settings = askAiSettingsFrom({ ...SETTINGS, key: "sk-should-not-be-here" });
-	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "model", "secretName", "show"]);
+	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "button", "model", "secretName", "sendBookName"]);
 });
 
 test("set up: all three settings and an existing secret are needed", () => {
@@ -95,6 +112,27 @@ test("prompt: the approved draft, with the Word, the sentence and the Meaning la
 	);
 	// The language isn't fixed in the code.
 	assert.match(buildPrompt("run", "They run.", "English"), /fits this sentence, in English\./);
+});
+
+test("prompt: the book name adds two lines after the sentence (stage 3 §13.1)", () => {
+	const lines = buildPrompt("toad", "Toad was rich.", "Simplified Chinese", "The Wind in the Willows").split("\n");
+	assert.deepEqual(lines.slice(2, 7), [
+		"Word: toad",
+		"Sentence: Toad was rich.",
+		"Book: The Wind in the Willows",
+		"The book name may be the real title; ignore it if it looks random or wrong.",
+		"",
+	]);
+	// No name (the switch is off, or the Test button), or an empty one → the v1 prompt, no book lines.
+	const v1 = buildPrompt("toad", "Toad was rich.", "Simplified Chinese");
+	assert.equal(buildPrompt("toad", "Toad was rich.", "Simplified Chinese", null), v1);
+	assert.equal(buildPrompt("toad", "Toad was rich.", "Simplified Chinese", "  "), v1);
+	assert.doesNotMatch(v1, /Book:/);
+	// The name goes into the request's body, and nothing more.
+	const body = JSON.parse(buildRequest(SETTINGS, "sk-test", buildPrompt("toad", "Toad was rich.", "English", "Short story")).body) as {
+		messages: { content: string }[];
+	};
+	assert.match(body.messages[0]?.content ?? "", /\nBook: Short story\n/);
 });
 
 test("the Word is sent as written in the sentence", () => {

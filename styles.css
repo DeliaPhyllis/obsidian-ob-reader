@@ -1222,3 +1222,20 @@
 	font-size: var(--font-ui-small);
 	margin-bottom: 0.2em;
 }
+
+/* Stage 3 (spec §13.4): ↻ Ask again, small and quiet, right after the ✨ answer. */
+.ob-reader-card button.ob-reader-ask-again {
+	height: auto;
+	padding: 2px var(--size-4-1);
+	font-size: var(--font-ui-small);
+	line-height: 1.4;
+	color: var(--text-muted);
+	background-color: transparent;
+	box-shadow: none;
+}
+.ob-reader-card button.ob-reader-ask-again:hover:not(:disabled) {
+	color: var(--text-normal);
+}
+.ob-reader-card button.ob-reader-ask-again:disabled {
+	opacity: 0.45;
+}

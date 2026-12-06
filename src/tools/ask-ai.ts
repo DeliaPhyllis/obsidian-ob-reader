@@ -19,31 +19,59 @@
 
 import { meaningText } from "../words/meanings.ts";
 
-// The Ask AI settings (spec §12), as kept in data.json. Only the secret's NAME is kept here
-// ("deepseek"); the key itself is in Obsidian's secret storage, outside the vault.
+// The "✨ Ask AI button" drop-down (stage 3, spec §13.2), saved as a short code:
+//   "hide"     → Hide: no ✨ button on any card
+//   "click"    → Ask when I click (the default, as in v1)
+//   "newWords" → Ask by itself for New Words (and ✨ still works on any Word)
+export type AskAiButton = "hide" | "click" | "newWords";
+export const ASK_AI_BUTTONS: readonly AskAiButton[] = ["hide", "click", "newWords"];
+
+// The Ask AI settings (spec §12; stage 3 §13), as kept in data.json. Only the secret's NAME is
+// kept here ("deepseek"); the key itself is in Obsidian's secret storage, outside the vault.
 export interface AskAiSettings {
-	show: boolean; // "Show Ask AI": off hides the ✨ button on every card
+	button: AskAiButton; // "✨ Ask AI button" (stage 3: replaces v1's "Show Ask AI" switch)
+	sendBookName: boolean; // "Send the book name to Ask AI" (stage 3, off at first)
 	apiAddress: string; // "https://api.deepseek.com"
 	secretName: string; // the name of the secret in Obsidian's secret storage, "deepseek"
 	model: string; // "deepseek-chat"
 }
 
-export const DEFAULT_ASK_AI: AskAiSettings = { show: true, apiAddress: "", secretName: "", model: "" };
+export const DEFAULT_ASK_AI: AskAiSettings = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "" };
 
 // The Word and sentence the Test button in Settings asks about (spec §12).
 export const TEST_WORD = "run";
 export const TEST_SENTENCE = "They run a small shop.";
 
 // Turn whatever is in data.json into good Ask AI settings. Missing or broken → the default.
+//
+// The settings upgrade (设置升级, stage 3 spec §13.2): before stage 3, data.json had
+// "show": true / false (the "Show Ask AI" switch). When there's no "button" yet, the old switch
+// decides it, once: true → "click" (Ask when I click), false → "hide". The result has no "show"
+// any more, so after the next save the old field is gone and this never happens again.
 export function askAiSettingsFrom(saved: unknown): AskAiSettings {
-	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<Record<keyof AskAiSettings, unknown>>;
+	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<
+		Record<keyof AskAiSettings | "show", unknown>
+	>;
 	const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 	return {
-		show: typeof data.show === "boolean" ? data.show : true,
+		button: buttonFrom(data.button, data.show),
+		sendBookName: data.sendBookName === true,
 		apiAddress: text(data.apiAddress),
 		secretName: text(data.secretName),
 		model: text(data.model),
 	};
+}
+
+// Does data.json still have v1's "show"? Then the plugin saves once at start, so the upgrade is
+// written down (and "show" leaves data.json) even if you never change a setting.
+export function needsAskAiUpgrade(saved: unknown): boolean {
+	return typeof saved === "object" && saved !== null && "show" in saved;
+}
+
+function buttonFrom(button: unknown, show: unknown): AskAiButton {
+	if (ASK_AI_BUTTONS.includes(button as AskAiButton)) return button as AskAiButton;
+	if (show === false) return "hide";
+	return "click"; // show: true, or nothing saved at all
 }
 
 // Is Ask AI set up? All three settings must be filled in, and the secret must exist in
@@ -71,12 +99,20 @@ export function chatAddress(apiAddress: string): string {
 // The built-in prompt (spec §6, the approved draft). {word}, {sentence} and the Meaning language
 // are put in. The Meaning language ("Simplified Chinese" in v1) comes from settings.ts, not from
 // here, so a later stage can make it a setting.
-export function buildPrompt(word: string, sentence: string, meaningLanguage: string): string {
+//
+// Stage 3 (spec §13.1): with "Send the book name to Ask AI" on, "bookName" is the name the Reader
+// shows (the book's title, or the file's or note's name) and two lines come after the sentence.
+// null → no book lines (the switch is off, and always for the Test button).
+export function buildPrompt(word: string, sentence: string, meaningLanguage: string, bookName: string | null = null): string {
+	const book = bookName?.trim() ?? "";
+	const bookLines =
+		book === "" ? [] : [`Book: ${book}`, "The book name may be the real title; ignore it if it looks random or wrong."];
 	return [
 		"You help a Chinese speaker read English.",
 		"",
 		`Word: ${word}`,
 		`Sentence: ${sentence}`,
+		...bookLines,
 		"",
 		`Give the one meaning of the word that fits this sentence, in ${meaningLanguage}.`,
 		"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
@@ -109,8 +145,9 @@ export interface AskRequest {
 }
 
 // Build the request. The key goes into the "Authorization" header, the way these companies ask:
-// "Bearer <key>". The body holds only the model name and the prompt (the Word and its sentence).
-// Nothing else is sent: no file names, no Vocabulary (spec §6).
+// "Bearer <key>". The body holds only the model name and the prompt (the Word and its sentence,
+// and the book's name only when you turned that on: stage 3 spec §13.1).
+// Nothing else is sent: no folder paths, no Vocabulary (spec §6).
 // (No "temperature" or "max_tokens": some companies' models refuse them, and the reply is short anyway.)
 export function buildRequest(settings: AskAiSettings, key: string, prompt: string): AskRequest {
 	return {

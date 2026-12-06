@@ -7,7 +7,7 @@ import type { NewShare } from "./views/count-bar";
 import type { ExamTag } from "./words/dictionary";
 import type { FormKind } from "./words/word-forms";
 import type { LogProblem } from "./records/reading-log";
-import type { AskProblem } from "./tools/ask-ai";
+import type { AskAiButton, AskProblem } from "./tools/ask-ai";
 import type { BookProblem } from "./books/foliate";
 import type { ShownPages } from "./books/comic-pages";
 import type { DayAgo } from "./records/shelf-numbers";
@@ -184,10 +184,13 @@ export const TEXTS = {
 	askAiNeedsSetUp: "Needs set-up: Settings → Ob Reader",
 	// The message when you click the grey ✨ button.
 	askAiSetUpHelp:
-		'✨ Ask AI needs set-up: in Settings → Ob Reader, fill in the API address, your API key and the model name. Don\'t want it? Turn off "Show Ask AI" there to hide the button.',
+		'✨ Ask AI needs set-up: in Settings → Ob Reader, fill in the API address, your API key and the model name. Don\'t want it? Choose "Hide" under "✨ Ask AI button" there.',
 	// The AI's answer, as one button: "✨ 经营", or "✨ 经营 ✓" once it's saved.
 	askAiAnswer: (meaning: string, picked: boolean) => (picked ? `✨ ${meaning} ✓` : `✨ ${meaning}`),
 	askAiAnswerHelp: "The AI's meaning for this sentence. Click to save it (click again to remove it)",
+	// Stage 3 (spec §13.4): ↻ next to a kept answer.
+	askAiAgain: "↻",
+	askAiAgainHelp: "Ask again: one more request to the AI company. The new answer takes this one's place.",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {
@@ -215,9 +218,7 @@ export const TEXTS = {
 	},
 	settingsAskAi: "✨ Ask AI",
 	settingsAskAiHelp:
-		"Ask AI sends the Word and its sentence to the AI company you set here, only when you click ✨ Ask AI. Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
-	settingsShowAskAi: "Show Ask AI",
-	settingsShowAskAiHelp: "Off hides the ✨ Ask AI button on every Word card.",
+		"Ask AI sends the Word and its sentence to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
 	settingsApiAddress: "API address",
 	settingsApiAddressHelp:
 		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",
@@ -233,6 +234,13 @@ export const TEXTS = {
 	askAiTestButton: "Test",
 	askAiTesting: "Asking…",
 	askAiTestAnswer: (word: string, meaning: string) => `✓ It works: ${word} → ${meaning}`,
+	// Stage 3 (spec §13.1, §13.2)
+	settingsAskAiButton: "✨ Ask AI button",
+	settingsAskAiButtonHelp:
+		"Asking by itself sends a request for almost every New Word you click. DeepSeek costs very little; bigger models can cost 10–50× more.",
+	askAiButtonNames: { hide: "Hide", click: "Ask when I click", newWords: "Ask by itself for New Words" } as Record<AskAiButton, string>,
+	settingsSendBookName: "Send the book name to Ask AI",
+	settingsSendBookNameHelp: "For an EPUB, its title; for other files and notes, the file name.",
 
 	// Step 17: Export for Anki (spec §10, §12)
 	settingsVocabulary: "Vocabulary",

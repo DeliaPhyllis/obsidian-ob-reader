@@ -24,7 +24,8 @@ import {
 import type { ClickedWord } from "../words/sentences";
 import { addState, renamedPath, sameSentence, textName } from "../words/sentence-list";
 import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "../words/word-forms";
-import { type AskAnswer, type AskProblem, answerMeaning } from "../tools/ask-ai";
+import { answerMeaning } from "../tools/ask-ai";
+import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
 import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
 import { ICONS } from "../icons";
@@ -32,12 +33,6 @@ import { TEXTS } from "../texts";
 
 // A unique name for our second kind of view.
 export const VIEW_TYPE_WORD_CARD = "ob-reader-word-card";
-
-// ✨ Ask AI on the card (step 16): asking now, its answer, or why it didn't work.
-type AskState = { kind: "asking" } | { kind: "answer"; answer: AskAnswer } | { kind: "problem"; problem: AskProblem };
-// The card remembers the answers for the last 50 Word + sentence pairs, so clicking a Word again
-// shows its answer without asking (and paying) again. They're forgotten when the card closes.
-const KEPT_ANSWERS = 50;
 
 // ItemView is a view that isn't tied to a file (the Reader is a FileView; the card isn't).
 export class WordCardView extends ItemView {
@@ -53,8 +48,14 @@ export class WordCardView extends ItemView {
 	private openLines = new Set<string>(); // the lines you opened with "+N" or "Show all"
 	private moreOpen = new Set<string>(); // the sets whose "More" (the special subjects) is open
 	private focusTypedBox = false; // after Enter: put the cursor back in the box, to type another
-	// ✨ Ask AI (step 16): what happened for each Word + sentence you asked about.
-	private asked = new Map<string, AskState>();
+	// ✨ Ask AI by itself (stage 3, spec §13.3): the 0.5 s wait after you click a New Word.
+	// (What happened for each Word + sentence is kept by the plugin since stage 3, not here,
+	// so it lasts until Obsidian closes: plugin.askAnswers.)
+	private askByItself = new Debounce(
+		ASK_BY_ITSELF_WAIT_MS,
+		(job, ms) => window.setTimeout(job, ms),
+		(timer) => window.clearTimeout(timer),
+	);
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -83,16 +84,51 @@ export class WordCardView extends ItemView {
 		this.registerDomEvent(this.containerEl, "wheel", () => this.plugin.noteReadingActivity(), { passive: true });
 	}
 
+	// The card closes (the tab in front isn't a Reader): a wait that hasn't ended yet asks nothing.
+	async onClose(): Promise<void> {
+		this.askByItself.cancel();
+	}
+
 	// The Reader calls this (through the plugin) when you click a Word.
 	// null = no Word yet. A different Word starts folded again; the same Word (clicked again,
 	// or shown again when its Reader comes to the front) keeps its lines as you left them.
-	showWord(clicked: ClickedWord | null): void {
+	// "byClick": a real click on the Word in the Text (only then may it ask by itself, §13.3).
+	showWord(clicked: ClickedWord | null, byClick = false): void {
 		if (clicked?.word !== this.clicked?.word) {
 			this.openLines.clear();
 			this.moreOpen.clear();
 		}
+		const key = clicked ? askKey(clicked.word, clicked.sentence) : null;
+		const sameAsBefore = key !== null && this.clicked !== null && askKey(this.clicked.word, this.clicked.sentence) === key;
 		this.clicked = clicked;
 		this.draw();
+
+		// Asking by itself (stage 3, spec §13.3). A click, or another Word on the card, throws away
+		// the wait for the one before (debounce, 防抖), so of several quick clicks only the last is asked.
+		if (byClick || !sameAsBefore) this.askByItself.cancel();
+		if (clicked !== null && byClick && this.mayAskByItself(clicked)) {
+			this.askByItself.run(() => {
+				// Still the same Word + sentence on the card after 0.5 s, and still New?
+				const now = this.clicked;
+				if (now && askKey(now.word, now.sentence) === key && this.mayAskByItself(now)) void this.plugin.askAboutWord(now);
+			});
+		}
+	}
+
+	private mayAskByItself(clicked: ClickedWord): boolean {
+		return shouldAskByItself({
+			button: this.plugin.settings.askAi.button,
+			ready: this.plugin.askAiReady(),
+			byClick: true,
+			isNew: this.plugin.statusOf(clicked.word) === "new",
+			asked: this.plugin.askAnswers.has(askKey(clicked.word, clicked.sentence)),
+		});
+	}
+
+	// The plugin calls this when an answer for this Word + sentence came in (or asking started).
+	// Only the card that shows it redraws, so a box you're typing in elsewhere isn't emptied.
+	askChanged(key: string): void {
+		if (this.clicked && askKey(this.clicked.word, this.clicked.sentence) === key) this.draw();
 	}
 
 	// The plugin calls this after a Word changed, so the card shows its Status and Meanings now.
@@ -206,13 +242,14 @@ export class WordCardView extends ItemView {
 	//   [✨ Asking…]                    while it waits for the reply
 	//   vt.   [✨ 经营]                  the answer: one button, like a Dictionary one
 	//   [✨ Ask AI]  Couldn't reach …   when it didn't work (click to try again)
+	//   vt.   [✨ 经营] ↻                stage 3 (spec §13.4): ↻ asks once more and replaces it
 	//
-	// Nothing is drawn when "Show Ask AI" is off. Returns the answer's Meaning ("vt. 经营") when its
-	// button is on the card, so the card doesn't list it again with your typed Meanings.
+	// Nothing is drawn with "✨ Ask AI button: Hide". Returns the answer's Meaning ("vt. 经营") when
+	// its button is on the card, so the card doesn't list it again with your typed Meanings.
 	private drawAskAi(card: HTMLElement, clicked: ClickedWord, saved: string[]): string | null {
-		if (!this.plugin.settings.askAi.show) return null;
+		if (this.plugin.settings.askAi.button === "hide") return null;
 		const box = card.createDiv({ cls: "ob-reader-card-ask" });
-		const state = this.asked.get(askKey(clicked));
+		const state = this.plugin.askAnswers.get(askKey(clicked.word, clicked.sentence));
 
 		// The answer: one ✨ button. Clicking it saves the Meaning like any other (a New Word becomes
 		// Learning 1, with this sentence); clicking it again (✓) removes it.
@@ -229,6 +266,12 @@ export class WordCardView extends ItemView {
 			if (picked) button.addClass("is-picked");
 			setTooltip(button, TEXTS.askAiAnswerHelp, { delay: 600 });
 			button.onClickEvent(() => this.plugin.pickMeaning(clicked, meaning));
+			// ↻ Ask again (stage 3, spec §13.4): one more request; the new answer takes this one's place.
+			// Grey and not clickable when Ask AI isn't set up any more.
+			const again = buttons.createEl("button", { text: TEXTS.askAiAgain, cls: "ob-reader-ask-again" });
+			setTooltip(again, TEXTS.askAiAgainHelp, { delay: 600 });
+			if (this.plugin.askAiReady()) again.onClickEvent(() => void this.plugin.askAboutWord(clicked));
+			else again.disabled = true;
 			return meaning;
 		}
 
@@ -248,31 +291,13 @@ export class WordCardView extends ItemView {
 			button.disabled = true;
 		} else {
 			setTooltip(button, TEXTS.askAiHelp, { delay: 600 });
-			// It runs only now, when you click (spec §6).
-			button.onClickEvent(() => void this.ask(clicked));
+			// It runs when you click (spec §6), and by itself for a New Word if you chose that (stage 3).
+			button.onClickEvent(() => void this.plugin.askAboutWord(clicked));
 		}
 		if (state?.kind === "problem") {
 			box.createDiv({ text: TEXTS.askAiProblem(state.problem), cls: "ob-reader-ask-problem" });
 		}
 		return null;
-	}
-
-	// Ask, show "Asking…", then the answer or the problem. You may click another Word while it
-	// waits: the answer is kept for its Word + sentence, and the card only redraws if it still
-	// shows that one.
-	private async ask(clicked: ClickedWord): Promise<void> {
-		const key = askKey(clicked);
-		this.asked.set(key, { kind: "asking" });
-		this.draw();
-		const result = await this.plugin.askAi(clicked.word, clicked.sentence);
-		this.asked.delete(key); // put back at the end, as the newest
-		this.asked.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
-		// Forget the oldest when more than 50 are kept.
-		for (const old of this.asked.keys()) {
-			if (this.asked.size <= KEPT_ANSWERS) break;
-			this.asked.delete(old);
-		}
-		if (this.clicked && askKey(this.clicked) === key) this.draw();
 	}
 
 	// --- A Word form (step 11, spec §5.2) ---
@@ -496,10 +521,4 @@ export class WordCardView extends ItemView {
 			input.focus();
 		}
 	}
-}
-
-// One Word in one sentence: the same Word in another sentence may need another meaning, so it's
-// asked about again ("run" in "They run a shop" and in "I run every day").
-function askKey(clicked: ClickedWord): string {
-	return `${clicked.word}\n${clicked.sentence}`;
 }

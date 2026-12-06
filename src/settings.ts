@@ -10,7 +10,7 @@ import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
 import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
-import { type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
+import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese in v1, so Ask AI asks
@@ -102,7 +102,8 @@ export interface ObReaderSettings {
 	// going on now (in case Obsidian crashes), and rows and renamed Texts that couldn't be written
 	// into Reading log.csv yet. Usually almost empty.
 	readingLog: ReadingLogData;
-	// Step 16 (spec §6, §12): ✨ Ask AI. The address, the model name, "Show Ask AI", and the NAME
+	// Step 16 (spec §6, §12): ✨ Ask AI. The address, the model name, the "✨ Ask AI button" and
+	// "Send the book name" (stage 3, §13), and the NAME
 	// of the secret that holds your key ("deepseek"). The key itself is never in data.json: it's in
 	// Obsidian's secret storage, on this computer only, outside the vault.
 	askAi: AskAiSettings;
@@ -352,16 +353,6 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName(TEXTS.settingsAskAi).setDesc(TEXTS.settingsAskAiHelp).setHeading();
 
 		new Setting(containerEl)
-			.setName(TEXTS.settingsShowAskAi)
-			.setDesc(TEXTS.settingsShowAskAiHelp)
-			.addToggle((toggle) =>
-				toggle.setValue(askAi.show).onChange(async (value) => {
-					askAi.show = value;
-					await changed();
-				}),
-			);
-
-		new Setting(containerEl)
 			.setName(TEXTS.settingsApiAddress)
 			.setDesc(TEXTS.settingsApiAddressHelp)
 			.addText((text) =>
@@ -420,5 +411,28 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				}
 			}),
 		);
+		// Stage 3 (spec §13.2): the "✨ Ask AI button" drop-down, after Test. It replaced v1's
+		// "Show Ask AI" switch. Its description is the cost warning.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsAskAiButton)
+			.setDesc(TEXTS.settingsAskAiButtonHelp)
+			.addDropdown((dropdown) => {
+				for (const choice of ASK_AI_BUTTONS) dropdown.addOption(choice, TEXTS.askAiButtonNames[choice]);
+				dropdown.setValue(askAi.button).onChange(async (value) => {
+					askAi.button = ASK_AI_BUTTONS.find((choice) => choice === value) ?? "click";
+					await changed();
+				});
+			});
+
+		// Stage 3 (spec §13.1): "Send the book name to Ask AI", off at first (a privacy question).
+		new Setting(containerEl)
+			.setName(TEXTS.settingsSendBookName)
+			.setDesc(TEXTS.settingsSendBookNameHelp)
+			.addToggle((toggle) =>
+				toggle.setValue(askAi.sendBookName).onChange(async (value) => {
+					askAi.sendBookName = value;
+					await changed();
+				}),
+			);
 	}
 }

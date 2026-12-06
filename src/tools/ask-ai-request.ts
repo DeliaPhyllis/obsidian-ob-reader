@@ -7,8 +7,9 @@
 //   - waits at most 30 seconds.
 // The key is handed straight to the request. It's never kept, logged (写进日志) or shown.
 //
-// This is Ob Reader's only use of the internet (spec §15), and it runs only when you click
-// ✨ Ask AI or the Test button in Settings.
+// This is Ob Reader's only use of the internet (spec §15). It runs when you click ✨ Ask AI, ↻ or
+// the Test button in Settings, and (stage 3, spec §13.3) by itself when you click a New Word, if
+// you chose "Ask by itself for New Words".
 
 import { type App, type RequestUrlResponse, requestUrl } from "obsidian";
 import {
@@ -32,12 +33,20 @@ export function askAiReady(app: App, settings: AskAiSettings): boolean {
 
 // Ask about one Word in one sentence. Never throws: every failure comes back as a problem,
 // so the card can show a short message, and the Dictionary buttons keep working.
-export async function askAi(app: App, settings: AskAiSettings, word: string, sentence: string): Promise<AskResult> {
+// "bookName": the book's name for the prompt (stage 3 spec §13.1), or null = none (the switch is
+// off, or the Test button).
+export async function askAi(
+	app: App,
+	settings: AskAiSettings,
+	word: string,
+	sentence: string,
+	bookName: string | null = null,
+): Promise<AskResult> {
 	if (!askAiReady(app, settings)) return { ok: false, problem: { kind: "not-set-up" } };
 	const key = app.secretStorage.getSecret(settings.secretName);
 	if (key === null || key.trim() === "") return { ok: false, problem: { kind: "not-set-up" } };
 
-	const prompt = buildPrompt(wordAsWritten(word, sentence), sentence, MEANING_LANGUAGE);
+	const prompt = buildPrompt(wordAsWritten(word, sentence), sentence, MEANING_LANGUAGE, bookName);
 	const request = buildRequest(settings, key.trim(), prompt);
 
 	let response: RequestUrlResponse | "too-slow";

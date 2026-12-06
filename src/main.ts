@@ -18,7 +18,9 @@ import { statusSavesSentence } from "./words/sentence-list";
 import { ReadingLogFile } from "./records/reading-log-file";
 import type { LogRow, SessionSnapshot } from "./records/reading-session";
 import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
-import type { AskResult } from "./tools/ask-ai";
+import { type AskResult, needsAskAiUpgrade } from "./tools/ask-ai";
+import { KeptAnswers, askKey } from "./tools/ask-ai-memory";
+import { textName } from "./words/sentence-list";
 import { askAi, askAiReady } from "./tools/ask-ai-request";
 import { AnkiExportFile } from "./tools/anki-export-file";
 import { FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
@@ -99,7 +101,11 @@ export default class ObReaderPlugin extends Plugin {
 	// onload runs once, when Obsidian turns the plugin on.
 	async onload() {
 		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
-		this.settings = settingsFrom(await this.loadData());
+		const saved = (await this.loadData()) as { askAi?: unknown } | null;
+		this.settings = settingsFrom(saved);
+		//    Stage 3 (spec §13.2): v1's "Show Ask AI" became the "✨ Ask AI button". Save once now,
+		//    so the old "show" leaves data.json at the first start.
+		if (needsAskAiUpgrade(saved?.askAi)) await this.saveSettings();
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
 		//    Stage 2a: read Files.json (the Bookmarks), before any Reader or book opens. v1's Reader
 		//    places move into it from data.json, once (spec §11.2).
@@ -414,8 +420,41 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Ask for the one meaning of this Word that fits this sentence. Never throws.
-	askAi(word: string, sentence: string): Promise<AskResult> {
-		return askAi(this.app, this.settings.askAi, word, sentence);
+	// The Test button in Settings comes here directly: it never sends a book name (spec §13.1).
+	askAi(word: string, sentence: string, bookName: string | null = null): Promise<AskResult> {
+		return askAi(this.app, this.settings.askAi, word, sentence, bookName);
+	}
+
+	// Stage 3 (spec §13.4): what happened for each Word + sentence asked about, kept until Obsidian
+	// closes (in memory only), so the card shows it again after a tab switch without paying again.
+	readonly askAnswers = new KeptAnswers();
+
+	// Ask about the Word on the card (✨, ↻, or asking by itself), keep the answer, and tell the
+	// cards. With "Send the book name to Ask AI" on, the book's name goes with it.
+	async askAboutWord(clicked: ClickedWord): Promise<void> {
+		const key = askKey(clicked.word, clicked.sentence);
+		this.askAnswers.set(key, { kind: "asking" });
+		this.askChanged(key);
+		const bookName = this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
+		const result = await this.askAi(clicked.word, clicked.sentence, bookName);
+		this.askAnswers.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
+		this.askChanged(key);
+	}
+
+	// The name sent with "Send the book name to Ask AI" (spec §13.1): the name the Reader shows,
+	// the book's title (the Shelf's rule) or the file's or note's name. Never the folder path.
+	private bookNameOf(path: string): string {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_READER)) {
+			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) return leaf.view.bookName();
+		}
+		return textName(path); // no Reader open on it (rare): the file name without its ending
+	}
+
+	// Redraw the card only if it shows this Word + sentence (a redraw would empty a box you type in).
+	private askChanged(key: string): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
+			if (leaf.view instanceof WordCardView) leaf.view.askChanged(key);
+		});
 	}
 
 	// You clicked the grey ✨ button: say how to set it up, and that it can be hidden.
@@ -649,9 +688,11 @@ export default class ObReaderPlugin extends Plugin {
 	// The Reader says "this Word was clicked": show it on the card.
 	// (null = no Word yet: the card shows "Click any word in the Text to look it up.")
 	// "clicked" also says which sentence and Text you clicked it in (step 10).
-	async showWordCard(clicked: ClickedWord | null): Promise<void> {
+	// "byClick": you clicked the Word in the Text (true), or the card came back with the Word you
+	// clicked last when its Reader came to the front (false). Only a click may ask by itself (§13.3).
+	async showWordCard(clicked: ClickedWord | null, byClick = false): Promise<void> {
 		const card = await this.openWordCard();
-		card?.showWord(clicked);
+		card?.showWord(clicked, byClick);
 	}
 
 	// You clicked into another tab. A Reader? Bring the card back, with the Word you
