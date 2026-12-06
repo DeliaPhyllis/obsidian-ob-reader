@@ -149,26 +149,11 @@ export const TEXTS = {
 		comparative: "comparative",
 		superlative: "superlative",
 	} satisfies Record<FormKind, string>,
-	// The same kinds in the Meaning language (Chinese in v1), shown after the English ones,
-	// so you learn the English names too (your choice in step 11, spec §5.2).
-	formKindsMeaningLanguage: {
-		"past-tense": "过去式",
-		"past-participle": "过去分词",
-		"ing-form": "现在分词",
-		"s-form": "第三人称单数",
-		plural: "复数",
-		comparative: "比较级",
-		superlative: "最高级",
-	} satisfies Record<FormKind, string>,
-	// The "→" line: "saw → see (past tense · 过去式)",
-	// "left → leave (past tense, past participle · 过去式, 过去分词)". Without kinds: "are → be".
-	// (Later, when the Meaning language is a setting and it's English, leave out " · 过去式".)
-	formLine: (word: string, base: string, kinds: FormKind[]): string => {
-		if (kinds.length === 0) return `${word} → ${base}`;
-		const english = kinds.map((kind) => TEXTS.formKinds[kind]).join(", ");
-		const meaningLanguage = kinds.map((kind) => TEXTS.formKindsMeaningLanguage[kind]).join(", ");
-		return `${word} → ${base} (${english} · ${meaningLanguage})`;
-	},
+	// (The same kinds in the Meaning language, 过去式…, are in its record: language-records.ts.)
+	// The "→" line: "saw → see (past tense · 过去式)". "kinds" is already made by formKindsText
+	// (words/word-forms.ts, stage 3.5 spec §8). Without kinds: "are → be".
+	formLine: (word: string, base: string, kinds: string): string =>
+		kinds === "" ? `${word} → ${base}` : `${word} → ${base} (${kinds})`,
 	// The grey line when the Base form is saved: "see: Learning 2 · vt. 看见; vi. 看".
 	baseSaved: (base: string, statusName: string, meanings: string[]) =>
 		meanings.length === 0 ? `${base}: ${statusName}` : `${base}: ${statusName} · ${meanings.join("; ")}`,

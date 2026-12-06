@@ -1,0 +1,48 @@
+// The "golden" test (金标准测试) for the Ask AI prompt (stage 3.5, spec §7).
+//
+// These two prompts were copied from Ob Reader 1.3.0's output BEFORE the Chinese Meaning language
+// record was made. The prompt is what the AI company reads, so moving its lines into the record
+// must not change a single letter. If this test fails, the prompt changed.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildPrompt } from "../src/tools/ask-ai.ts";
+import { CHINESE_MEANINGS } from "../src/language-records.ts";
+
+const WITHOUT_BOOK = [
+	"You help a Chinese speaker read English.",
+	"",
+	"Word: Toad",
+	"Sentence: Toad was rich.",
+	"",
+	"Give the one meaning of the word that fits this sentence, in Simplified Chinese.",
+	"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
+	"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
+	"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+	"",
+	'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+].join("\n");
+
+const WITH_BOOK = [
+	"You help a Chinese speaker read English.",
+	"",
+	"Word: Toad",
+	"Sentence: Toad was rich.",
+	"Book: The Wind in the Willows",
+	"The book name may be the real title; ignore it if it looks random or wrong.",
+	"",
+	"Give the one meaning of the word that fits this sentence, in Simplified Chinese.",
+	"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
+	"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
+	"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+	"",
+	'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+].join("\n");
+
+test("golden: the Ask AI prompt for one Word, without the book name", () => {
+	assert.equal(buildPrompt("Toad", "Toad was rich.", CHINESE_MEANINGS), WITHOUT_BOOK);
+});
+
+test("golden: the Ask AI prompt for one Word, with the book name", () => {
+	assert.equal(buildPrompt("Toad", "Toad was rich.", CHINESE_MEANINGS, "The Wind in the Willows"), WITH_BOOK);
+});

@@ -16,6 +16,10 @@ import {
 	readReply,
 	wordAsWritten,
 } from "../src/tools/ask-ai.ts";
+import { CHINESE_MEANINGS } from "../src/language-records.ts";
+
+// A made-up Meaning language record, to show the language is not fixed in the code.
+const ENGLISH_MEANINGS = { ...CHINESE_MEANINGS, askAiName: "English" };
 
 const SETTINGS: AskAiSettings = {
 	button: "click",
@@ -93,7 +97,7 @@ test("address: chat/completions is added once", () => {
 });
 
 test("prompt: the approved draft, with the Word, the sentence and the Meaning language", () => {
-	const prompt = buildPrompt("run", "They run a small shop.", "Simplified Chinese");
+	const prompt = buildPrompt("run", "They run a small shop.", CHINESE_MEANINGS);
 	assert.equal(
 		prompt,
 		[
@@ -111,11 +115,11 @@ test("prompt: the approved draft, with the Word, the sentence and the Meaning la
 		].join("\n"),
 	);
 	// The language isn't fixed in the code.
-	assert.match(buildPrompt("run", "They run.", "English"), /fits this sentence, in English\./);
+	assert.match(buildPrompt("run", "They run.", ENGLISH_MEANINGS), /fits this sentence, in English\./);
 });
 
 test("prompt: the book name adds two lines after the sentence (stage 3 §13.1)", () => {
-	const lines = buildPrompt("toad", "Toad was rich.", "Simplified Chinese", "The Wind in the Willows").split("\n");
+	const lines = buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, "The Wind in the Willows").split("\n");
 	assert.deepEqual(lines.slice(2, 7), [
 		"Word: toad",
 		"Sentence: Toad was rich.",
@@ -124,12 +128,12 @@ test("prompt: the book name adds two lines after the sentence (stage 3 §13.1)",
 		"",
 	]);
 	// No name (the switch is off, or the Test button), or an empty one → the v1 prompt, no book lines.
-	const v1 = buildPrompt("toad", "Toad was rich.", "Simplified Chinese");
-	assert.equal(buildPrompt("toad", "Toad was rich.", "Simplified Chinese", null), v1);
-	assert.equal(buildPrompt("toad", "Toad was rich.", "Simplified Chinese", "  "), v1);
+	const v1 = buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS);
+	assert.equal(buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, null), v1);
+	assert.equal(buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, "  "), v1);
 	assert.doesNotMatch(v1, /Book:/);
 	// The name goes into the request's body, and nothing more.
-	const body = JSON.parse(buildRequest(SETTINGS, "sk-test", buildPrompt("toad", "Toad was rich.", "English", "Short story")).body) as {
+	const body = JSON.parse(buildRequest(SETTINGS, "sk-test", buildPrompt("toad", "Toad was rich.", ENGLISH_MEANINGS, "Short story")).body) as {
 		messages: { content: string }[];
 	};
 	assert.match(body.messages[0]?.content ?? "", /\nBook: Short story\n/);

@@ -7,7 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { Dictionary } from "../src/words/dictionary.ts";
-import { findWordForm, meaningSections, readExchange, readNote } from "../src/words/word-forms.ts";
+import { type FormKind, findWordForm, formKindsText, meaningSections, readExchange, readNote } from "../src/words/word-forms.ts";
+import { CHINESE_MEANINGS } from "../src/language-records.ts";
 import { TEXTS } from "../src/texts.ts";
 
 // word, translation (meaning lines parted by \n), exchange
@@ -180,12 +181,32 @@ test("the real Dictionary: the step 11 test list", { skip: !existsSync(REAL_FILE
 	assert.equal(base("see"), undefined);
 });
 
-test("the → line names the kinds in English, then in the Meaning language (Chinese)", () => {
-	assert.equal(TEXTS.formLine("saw", "see", ["past-tense"]), "saw → see (past tense · 过去式)");
+// The → line with today's names: the English interface and Chinese Meanings.
+function line(word: string, base: string, kinds: FormKind[]): string {
+	return TEXTS.formLine(word, base, formKindsText(kinds, TEXTS.formKinds, CHINESE_MEANINGS.formKindNames));
+}
+
+test("the → line names the kinds in English, then in the Meaning language (Chinese), as before 3.5", () => {
+	assert.equal(line("saw", "see", ["past-tense"]), "saw → see (past tense · 过去式)");
+	assert.equal(line("left", "leave", ["past-tense", "past-participle"]), "left → leave (past tense, past participle · 过去式, 过去分词)");
+	assert.equal(line("runs", "run", ["s-form", "plural"]), "runs → run (-s form, plural · 第三人称单数, 复数)");
+	assert.equal(line("are", "be", []), "are → be");
+});
+
+test("the → line names a kind only once when both names are the same (stage 3.5 spec §8)", () => {
+	const chinese = CHINESE_MEANINGS.formKindNames;
+	// 简体中文 interface (its names are the same as the Meaning language's), Chinese Meanings.
+	assert.equal(formKindsText(["past-tense"], chinese, chinese), "过去式");
+	assert.equal(formKindsText(["past-tense", "past-participle"], chinese, chinese), "过去式, 过去分词");
+	// English interface, English Meanings (stage 11).
+	assert.equal(formKindsText(["past-tense"], TEXTS.formKinds, TEXTS.formKinds), "past tense");
+	// English interface, Chinese Meanings: both.
+	assert.equal(formKindsText(["past-tense"], TEXTS.formKinds, chinese), "past tense · 过去式");
+	// The whole lists are compared: one kind the same is not enough.
+	const halfSame = { ...chinese, "past-tense": "past tense" };
 	assert.equal(
-		TEXTS.formLine("left", "leave", ["past-tense", "past-participle"]),
-		"left → leave (past tense, past participle · 过去式, 过去分词)",
+		formKindsText(["past-tense", "past-participle"], TEXTS.formKinds, halfSame),
+		"past tense, past participle · past tense, 过去分词",
 	);
-	assert.equal(TEXTS.formLine("runs", "run", ["s-form", "plural"]), "runs → run (-s form, plural · 第三人称单数, 复数)");
-	assert.equal(TEXTS.formLine("are", "be", []), "are → be");
+	assert.equal(formKindsText([], TEXTS.formKinds, chinese), "");
 });

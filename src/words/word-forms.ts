@@ -28,6 +28,22 @@ export const FORM_KINDS = [
 ] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 
+// The kinds in the "→" line's brackets (stage 3.5, spec §8): first the names in the interface
+// language, then, after " · ", the names in the Meaning language, but only when they differ.
+//   English interface, Chinese Meanings  → "past tense · 过去式"   (as before 3.5)
+//   简体中文 interface, Chinese Meanings  → "过去式"               (the same twice: once is enough)
+//   English interface, English Meanings  → "past tense"
+// The whole lists are compared: "past tense, past participle · 过去式, 过去分词". No kinds → "".
+export function formKindsText(
+	kinds: readonly FormKind[],
+	interfaceNames: Record<FormKind, string>,
+	meaningNames: Record<FormKind, string>,
+): string {
+	const first = kinds.map((kind) => interfaceNames[kind]).join(", ");
+	const second = kinds.map((kind) => meaningNames[kind]).join(", ");
+	return second === first ? first : `${first} · ${second}`;
+}
+
 // What the "→" line says: "saw → see (past tense)".
 export interface WordForm {
 	base: string; // "see", a Word key (small letters), always in the Dictionary

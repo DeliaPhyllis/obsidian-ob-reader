@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ENGLISH, READER_LANGUAGE_RECORD } from "../src/language-records.ts";
+import { CHINESE_MEANINGS, ENGLISH, READER_LANGUAGE_RECORD } from "../src/language-records.ts";
 import { READER_LANGUAGE } from "../src/records/last-view.ts";
 import { VOCABULARY_BACKUP, backupName } from "../src/records/backups.ts";
 import { ANKI_DECK } from "../src/tools/anki-export.ts";
@@ -17,9 +17,25 @@ test("the English record", () => {
 		ankiDeck: "Ob Reader English",
 		dictionaryPair: "en-zh",
 		dictionaryFile: "dictionary.tsv",
-		meaningLanguage: "zh",
+		meaningLanguage: CHINESE_MEANINGS,
 	});
 	assert.equal(READER_LANGUAGE_RECORD, ENGLISH);
+});
+
+test("the Chinese Meaning language record (spec §7)", () => {
+	assert.equal(CHINESE_MEANINGS.code, "zh");
+	assert.equal(CHINESE_MEANINGS.askAiName, "Simplified Chinese");
+	// The Word-form names that were formKindsMeaningLanguage in texts.ts before 3.5.
+	assert.deepEqual(CHINESE_MEANINGS.formKindNames, {
+		"past-tense": "过去式",
+		"past-participle": "过去分词",
+		"ing-form": "现在分词",
+		"s-form": "第三人称单数",
+		plural: "复数",
+		comparative: "比较级",
+		superlative: "最高级",
+	});
+	// (Its Ask AI lines are checked letter for letter in tests/ask-ai-prompt.test.ts.)
 });
 
 test("each place gets today's value", () => {

@@ -7,7 +7,48 @@
 // (words/word-forms.ts): their shape is decided when a second language comes. And V1_KIND in
 // records/reading-log.ts, which describes old v1 rows and must never change.
 //
+// The Meaning language record (释义语言档案, stage 3.5, spec §7) lives here too: what belongs to the
+// language Meanings are written in (Chinese today). A Language record links to its Meaning
+// language's record. Left out on purpose (spec §7): splitting Dictionary meanings at ，；and the
+// "run的过去式" notes (words/meanings.ts): they follow what the Dictionary writes, so they belong
+// to the Dictionary pair.
+//
 // No Obsidian here, so the tests can check it (tests/language-records.test.ts).
+
+import type { FormKind } from "./words/word-forms.ts";
+
+export interface MeaningLanguageRecord {
+	code: string; // "zh"
+	askAiName: string; // "Simplified Chinese": the name Ask AI is told ("…, in Simplified Chinese.")
+	// The Word-form kinds in this language: the second name on the Word card's "→" line (spec §8).
+	formKindNames: Record<FormKind, string>;
+	// Its lines in the Ask AI prompt (tools/ask-ai.ts puts them in their places).
+	askAi: {
+		reader: string; // "a Chinese speaker": "You help {reader} read English."
+		meaningSize: string; // "1 to 4 Chinese words": "usually {meaningSize}."
+		nameLine: string; // how to give a name (人名, 地名, 机构名), with examples
+	};
+}
+
+export const CHINESE_MEANINGS: MeaningLanguageRecord = {
+	code: "zh",
+	askAiName: "Simplified Chinese",
+	formKindNames: {
+		"past-tense": "过去式",
+		"past-participle": "过去分词",
+		"ing-form": "现在分词",
+		"s-form": "第三人称单数",
+		plural: "复数",
+		comparative: "比较级",
+		superlative: "最高级",
+	},
+	askAi: {
+		reader: "a Chinese speaker",
+		meaningSize: "1 to 4 Chinese words",
+		nameLine:
+			"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+	},
+};
 
 export interface LanguageRecord {
 	code: string; // "en": the language's code, as in File records and the Reading log
@@ -16,7 +57,7 @@ export interface LanguageRecord {
 	ankiDeck: string; // "Ob Reader English": the Anki deck its export goes to
 	dictionaryPair: string; // "en-zh": the language you learn + the Meaning language
 	dictionaryFile: string; // "dictionary.tsv": the Dictionary file, next to main.js
-	meaningLanguage: string; // "zh": the language its Meanings are written in (stage 3.5 step 2 links its record)
+	meaningLanguage: MeaningLanguageRecord; // the language its Meanings are written in (Chinese)
 }
 
 export const ENGLISH: LanguageRecord = {
@@ -26,7 +67,7 @@ export const ENGLISH: LanguageRecord = {
 	ankiDeck: "Ob Reader English",
 	dictionaryPair: "en-zh",
 	dictionaryFile: "dictionary.tsv", // stage 3.5 step 6 renames it "dictionary-en-zh.tsv"
-	meaningLanguage: "zh",
+	meaningLanguage: CHINESE_MEANINGS,
 };
 
 // The language the Reader reads: only English for now (2a spec §10).

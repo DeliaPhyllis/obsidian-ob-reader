@@ -18,6 +18,7 @@
 // So another company works by changing the three settings: address, key and model name (spec §6).
 
 import { meaningText } from "../words/meanings.ts";
+import type { MeaningLanguageRecord } from "../language-records.ts";
 
 // The "✨ Ask AI button" drop-down (stage 3, spec §13.2), saved as a short code:
 //   "hide"     → Hide: no ✨ button on any card
@@ -96,28 +97,34 @@ export function chatAddress(apiAddress: string): string {
 	return /\/chat\/completions$/i.test(address) ? address : `${address}/chat/completions`;
 }
 
-// The built-in prompt (spec §6, the approved draft). {word}, {sentence} and the Meaning language
-// are put in. The Meaning language ("Simplified Chinese" in v1) comes from settings.ts, not from
-// here, so a later stage can make it a setting.
+// The built-in prompt (spec §6, the approved draft). {word}, {sentence} and the Meaning language's
+// lines are put in. The Meaning language comes from its record (language-records.ts, stage 3.5
+// spec §7: today Chinese, "Simplified Chinese"), so a later stage can make it a setting. A test
+// checks the prompt letter for letter (tests/ask-ai-prompt.test.ts).
 //
 // Stage 3 (spec §13.1): with "Send the book name to Ask AI" on, "bookName" is the name the Reader
 // shows (the book's title, or the file's or note's name) and two lines come after the sentence.
 // null → no book lines (the switch is off, and always for the Test button).
-export function buildPrompt(word: string, sentence: string, meaningLanguage: string, bookName: string | null = null): string {
+export function buildPrompt(
+	word: string,
+	sentence: string,
+	meaning: MeaningLanguageRecord,
+	bookName: string | null = null,
+): string {
 	const book = bookName?.trim() ?? "";
 	const bookLines =
 		book === "" ? [] : [`Book: ${book}`, "The book name may be the real title; ignore it if it looks random or wrong."];
 	return [
-		"You help a Chinese speaker read English.",
+		`You help ${meaning.askAi.reader} read English.`,
 		"",
 		`Word: ${word}`,
 		`Sentence: ${sentence}`,
 		...bookLines,
 		"",
-		`Give the one meaning of the word that fits this sentence, in ${meaningLanguage}.`,
-		"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
+		`Give the one meaning of the word that fits this sentence, in ${meaning.askAiName}.`,
+		`- Keep it short, like a dictionary entry: usually ${meaning.askAi.meaningSize}.`,
 		"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
-		"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+		meaning.askAi.nameLine,
 		"",
 		'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
 	].join("\n");

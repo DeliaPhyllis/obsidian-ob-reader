@@ -8,15 +8,17 @@
 import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { TEXTS } from "./texts";
+import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
 import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 
-// The Meaning language (释义语言): the language Meanings are in. Chinese in v1, so Ask AI asks
-// for "Simplified Chinese". It's kept here, not in the prompt, because a later stage makes it a
-// setting (spec §6, §12, §16 stage 10).
-export const MEANING_LANGUAGE = "Simplified Chinese";
+// The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
+// for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
+// language you read links to (language-records.ts, stage 3.5 spec §7); kept here because a later
+// stage makes it a setting.
+export const MEANING_LANGUAGE: MeaningLanguageRecord = READER_LANGUAGE_RECORD.meaningLanguage;
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";

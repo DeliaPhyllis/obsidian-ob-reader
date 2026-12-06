@@ -23,7 +23,8 @@ import {
 } from "../words/meanings";
 import type { ClickedWord } from "../words/sentences";
 import { addState, renamedPath, sameSentence, textName } from "../words/sentence-list";
-import { type MeaningSection, type WordForm, findWordForm, meaningSections } from "../words/word-forms";
+import { type MeaningSection, type WordForm, findWordForm, formKindsText, meaningSections } from "../words/word-forms";
+import { MEANING_LANGUAGE } from "../settings";
 import { answerMeaning } from "../tools/ask-ai";
 import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
 import { phoneticShown } from "../words/dictionary";
@@ -305,7 +306,8 @@ export class WordCardView extends ItemView {
 	//   saw → see (past tense · 过去式)
 	//   see: Learning 2 · vt. 看见        (grey, only when you saved "see")
 	private drawFormLines(card: HTMLElement, word: string, form: WordForm): void {
-		card.createDiv({ text: TEXTS.formLine(word, form.base, form.kinds), cls: "ob-reader-card-form" });
+		const kinds = formKindsText(form.kinds, TEXTS.formKinds, MEANING_LANGUAGE.formKindNames);
+		card.createDiv({ text: TEXTS.formLine(word, form.base, kinds), cls: "ob-reader-card-form" });
 
 		const status = this.plugin.statusOf(form.base);
 		if (status === "new") return;
