@@ -74,6 +74,70 @@ test("the 简体中文 samples: Status names, Settings headings, Word-form kinds
 	assert.equal(ZH.settingsInterfaceLanguage, EN.settingsInterfaceLanguage);
 });
 
+// Every text by name, with each small function as its code ("pageOf" → "(page, pageCount) => …"), so
+// a function the 简体中文 set never translated looks exactly like the English one.
+function texts(set: object, prefix = ""): Map<string, string> {
+	const found = new Map<string, string>();
+	for (const [name, value] of Object.entries(set) as [string, unknown][]) {
+		if (typeof value === "object" && value !== null) {
+			for (const [inner, text] of texts(value, `${prefix}${name}.`)) found.set(inner, text);
+		} else found.set(`${prefix}${name}`, String(value));
+	}
+	return found;
+}
+
+// The texts allowed to be the same in both sets (spec §17): names, symbols, examples and formats
+// with no words in them.
+const SAME_IN_BOTH = [
+	"readerTabNoFile", // "Ob Reader"
+	"settingsInterfaceLanguage", // in both languages on purpose (spec §2.1)
+	"examLabels.zk",
+	"examLabels.gk",
+	"examLabels.cet4",
+	"examLabels.cet6",
+	"examLabels.ky",
+	"examLabels.ielts",
+	"examLabels.toefl",
+	"examLabels.gre",
+	"countNumber",
+	"picked",
+	"moreButtons",
+	"foldLine",
+	"removeMark",
+	"formLine",
+	"askAiAnswer",
+	"askAiAgain",
+	"settingsApiAddressExample",
+	"settingsModelExample",
+	"progressLine",
+	"fontSmaller",
+	"fontBigger",
+	"spacingLess",
+	"spacingMore",
+	"percent",
+	"lineSpacing",
+	"bookType",
+	"joined",
+].sort();
+
+test("no 简体中文 text is still the English one, except the allowed list (spec §17)", () => {
+	const english = texts(EN);
+	const same = [...texts(ZH)].filter(([name, text]) => english.get(name) === text).map(([name]) => name);
+	assert.deepEqual(same.sort(), SAME_IN_BOTH);
+});
+
+test("a few 简体中文 texts with numbers and names filled in", () => {
+	assert.equal(ZH.pageOf(3, 12), "第 3 页，共 12 页");
+	assert.equal(ZH.finishPage(4, "page"), "✓ 4 个新词 → 已掌握，下一页");
+	assert.equal(ZH.finishPage(0, "chapter"), "✓ 下一章");
+	assert.equal(ZH.notABookFile(["EPUB", "CBZ", ".txt"], "a.pdf"), "只能添加 EPUB、CBZ 和 .txt 文件：a.pdf");
+	assert.equal(ZH.importNoFiles(["EPUB", ".txt"]), "这个仓库里还没有 EPUB 或 .txt 文件。");
+	assert.equal(ZH.readingTime(200), "3 小时 20 分钟");
+	assert.equal(ZH.formLine("saw", "see", "过去式"), "saw → see (过去式)");
+	// "LWT" never shows on screen (spec §3.2).
+	assert.ok(![...texts(ZH).values()].some((text) => text.includes("LWT")));
+});
+
 // Load order (spec §17): a TEXTS read outside any function, or in a class field's first value, runs
 // when the file loads, before onload chooses the set, so it would stay English.
 function earlyReads(file: string): number[] {

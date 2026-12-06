@@ -115,7 +115,8 @@ export const EN = {
 	seconds: (count: number) => `${count} seconds`,
 
 	// Step 9: the Dictionary (spec §5.1, §12, §13)
-	notInDictionary: "Not in the Dictionary",
+	// Stage 3.5 step 4: with the ✨ button shown, the line points to it.
+	notInDictionary: (askAiShown: boolean): string => (askAiShown ? "Not in the Dictionary. Try ✨ Ask AI." : "Not in the Dictionary"),
 	// The grey exam labels, by ECDICT's short names. "satisfies" checks that every tag has a label.
 	examLabels: {
 		zk: "中考",
@@ -544,14 +545,14 @@ export const EN = {
 	sortKeysLwt: { progress: "Reader progress", lastRead: "Last studied" } as Partial<Record<SortKey, string>>,
 	sortBy: (sortName: string) => `Sort: ${sortName}`,
 	// ⇅'s hint: which way the books go now.
-	sortDirection: (key: SortKey, descending: boolean) => {
+	sortDirection: (key: SortKey, descending: boolean): string => {
 		if (key === "title") return descending ? "Z → A" : "A → Z";
 		if (key === "progress") return descending ? "Most read first" : "Least read first";
 		return descending ? "Newest first" : "Oldest first";
 	},
 	// Stage 3 (spec §11.1): the button after Sort, and a card with nothing for the Reader.
 	showLwtProgress: "Show Reader progress", // the interface says "Reader", never "LWT" (spec §11.1)
-	showLwtProgressHint: (on: boolean) =>
+	showLwtProgressHint: (on: boolean): string =>
 		on ? "Cards show the Reader's numbers. Click to show Plain view's." : "Cards show Plain view's numbers. Click to show the Reader's.",
 	noData: "No data",
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,

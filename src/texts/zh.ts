@@ -1,8 +1,9 @@
 // The 简体中文 text set (简体中文文本集, stage 3.5 spec §2.4, §3). It's declared ": Texts", so
 // TypeScript refuses to build if a text is missing or extra, or a small function has other inputs.
-// Stage 3.5 step 3: still a copy of the English texts, except a few samples (the Status names, the
-// Settings headings, the "→" line's kinds, the days, the Part names, the Interface language
-// setting). Step 4 translates the rest with the words in spec §3.2.
+// Translated in stage 3.5 step 4 with the words in spec §3.2 (Reader = 学习视图, Known = 已掌握 …),
+// reviewed by the human. Full-width punctuation （，。：“”） inside Chinese sentences, half-width
+// around numbers and file names, a space between Chinese and English or numbers. Keys keep their
+// English names (Enter). tests/texts.test.ts lists the few texts allowed to stay as in English.
 import type { Texts } from "./en.ts";
 import type { Status } from "../words/statuses";
 import type { ReadProblem } from "../words/vocabulary";
@@ -28,7 +29,7 @@ function inWords(names: readonly string[], last: "and" | "or"): string {
 }
 
 export const ZH: Texts = {
-	loadedLog: "Ob Reader loaded",
+	loadedLog: "Ob Reader 已加载",
 
 	// Stage 3.5 (spec §2.1): Settings → General → Interface language. The setting's own name is in
 	// both languages in every set, so someone who picked the wrong one can still find it. The two
@@ -40,30 +41,30 @@ export const ZH: Texts = {
 	interfaceRestartOther: "也可以在 设置 → 第三方插件 里把 Ob Reader 关掉再打开。",
 
 	// Step 2: opening a Text
-	openInReader: "Open in Ob Reader",
-	backToNote: "Back to the note",
+	openInReader: "在学习视图中打开",
+	backToNote: "回到笔记",
 	readerTabNoFile: "Ob Reader",
-	emptyText: "This Text has nothing to read.",
+	emptyText: "这个文本里没有可读的内容。",
 	// Since stage 2a: for every file type Ob Reader opens (.txt, .epub …).
 	fileTypeTaken: (extensions: readonly string[]) =>
-		`Ob Reader can't open ${extensions.map((extension) => "." + extension).join(" and ")} files, because another plugin already opens them.`,
+		`Ob Reader 无法打开 ${extensions.map((extension) => "." + extension).join(" 和 ")} 文件，因为另一个插件已经在打开它们。`,
 
 	// Step 4: Pages and Settings
-	pageOf: (page: number, pageCount: number) => `Page ${page} of ${pageCount}`,
-	previousPage: "Previous page",
-	nextPage: "Next page",
+	pageOf: (page: number, pageCount: number) => `第 ${page} 页，共 ${pageCount} 页`,
+	previousPage: "上一页",
+	nextPage: "下一页",
 	// Stage 3 (spec §6.1): on the book's last Page, under the Text.
-	endOfBook: "End of the book.",
+	endOfBook: "全书完。",
 	settingsReading: "阅读",
-	settingsPageSize: "Page size",
-	settingsPageSizeHelp: "How much of a Text you see at one time. A Page always ends where a paragraph ends.",
-	pageSizeShort: "Short (about 180 words)",
-	pageSizeLong: "Long (about 320 words)",
-	pageSizeNone: "No pages",
+	settingsPageSize: "每页长度",
+	settingsPageSizeHelp: "一页显示多少文本。每页总在一个段落的结尾处结束。",
+	pageSizeShort: "短（约 180 词）",
+	pageSizeLong: "长（约 320 词）",
+	pageSizeNone: "不分页",
 
 	// Step 5: the Word card (spec §5)
-	wordCardTab: "Word card",
-	wordCardEmpty: "Click any word in the Text to look it up.",
+	wordCardTab: "词卡",
+	wordCardEmpty: "点击文本中的任意一个词来查询。",
 	// The six Status buttons. "satisfies" makes TypeScript check that every Status has a name.
 	statusNames: {
 		new: "新词",
@@ -75,21 +76,19 @@ export const ZH: Texts = {
 	} satisfies Record<Status, string>,
 
 	// Step 7: the Count bar (spec §4)
-	countPart: (statusName: string, share: string) => `${statusName}: ${share}`, // "New: 93%"
-	countNumber: (count: number) => `(${count})`, // in the legend: "Learning 1 (3)"
+	countPart: (statusName: string, share: string) => `${statusName}：${share}`, // "新词：93%"
+	countNumber: (count: number) => `(${count})`, // in the legend: "学习中 1 (3)"
 	countSummary: (words: number, different: number, knownPercent: number) =>
-		`Words ${words} · Different ${different} · Known ${knownPercent}%`, // name first, like the legend
-	// "Reading: 1 New word in every 5 (21%)"
+		`词数 ${words} · 不同的词 ${different} · 已掌握 ${knownPercent}%`, // name first, like the legend
+	// "阅读：每 5 个词有 1 个新词（21%）"
 	newShare: (share: NewShare) => {
 		const percent = share.lessThanOnePercent ? "<1%" : `${share.percent}%`;
-		if (share.percent === 0 && !share.lessThanOnePercent) return "Reading: no New words (0%)";
+		if (share.percent === 0 && !share.lessThanOnePercent) return "阅读：没有新词（0%）";
 		if (share.oneInEvery === null) {
-			// "1 New word in every 1" would be silly.
-			return share.percent === 100
-				? "Reading: every word is New (100%)"
-				: `Reading: almost every word is New (${percent})`;
+			// "每 1 个词有 1 个新词" would be silly.
+			return share.percent === 100 ? "阅读：每个词都是新词（100%）" : `阅读：几乎每个词都是新词（${percent}）`;
 		}
-		return `Reading: 1 New word in every ${share.oneInEvery} (${percent})`;
+		return `阅读：每 ${share.oneInEvery} 个词有 1 个新词（${percent}）`;
 	},
 
 	// Step 8: Finish page and the Undo message (spec §3.4, §7)
@@ -98,25 +97,27 @@ export const ZH: Texts = {
 	// Stage 3 (spec §6.2): "then" is where the button goes after marking: the next Page, the next
 	// Chapter (or Part) of a book, or nowhere ("end": a note's or the book's last Page).
 	finishPage: (newCount: number, then: "page" | "chapter" | "end") => {
-		if (then === "end") return `✓ Finish: ${newCount} New → Known`;
-		if (newCount === 0) return then === "chapter" ? "✓ Next chapter" : "✓ Next page";
-		return `✓ ${newCount} New → Known, next ${then}`;
+		if (then === "end") return `✓ 完成：${newCount} 个新词 → 已掌握`;
+		if (newCount === 0) return then === "chapter" ? "✓ 下一章" : "✓ 下一页";
+		return `✓ ${newCount} 个新词 → 已掌握，${then === "chapter" ? "下一章" : "下一页"}`;
 	},
 	// Stage 3 (spec §6.3): the tooltip names the key.
-	finishPageHelp: "Mark every blue word on this page as Known (Enter)",
-	undo: "Undo",
+	finishPageHelp: "把本页所有显示为蓝色的词标为“已掌握”（Enter）",
+	undo: "撤销",
 	// Shown when you hold the mouse over a grey Undo button (the safe rule, spec §7).
-	undoBlocked: "Can't undo: a newer change touched the same words.",
-	finishedMessage: (count: number) => (count === 1 ? "1 word marked Known." : `${count} words marked Known.`),
-	removedMessage: (word: string) => `"${word}" is New again: removed from your Vocabulary.`,
+	undoBlocked: "无法撤销：后续的一次操作更改了相同的词。",
+	finishedMessage: (count: number) => `${count} 个词已标为“已掌握”。`,
+	removedMessage: (word: string) => `重新将“${word}”设置为“新词”：已从生词本中删除。`,
 	// Renamed in step 13: this time is for every short message now, not only the ones with Undo.
-	settingsMessageTime: "Message time",
+	settingsMessageTime: "消息显示时长",
 	settingsMessageTimeHelp:
-		"How long Ob Reader's messages stay. Messages with Undo can be undone for this long. Warnings stay until the problem is solved.",
-	seconds: (count: number) => `${count} seconds`,
+		"Ob Reader 的消息停留多久。带“撤销”按钮的消息在显示时可以点击按钮撤销操作。警告会一直显示，直到问题解决。",
+	seconds: (count: number) => `${count} 秒`,
 
 	// Step 9: the Dictionary (spec §5.1, §12, §13)
-	notInDictionary: "Not in the Dictionary",
+	// With the ✨ button shown, the line points to it.
+	notInDictionary: (askAiShown: boolean): string =>
+		askAiShown ? "本地词典中没有这个词，请使用“✨ 问 AI”按钮。" : "本地词典中没有这个词。",
 	// The grey exam labels, by ECDICT's short names. "satisfies" checks that every tag has a label.
 	examLabels: {
 		zk: "中考",
@@ -128,30 +129,32 @@ export const ZH: Texts = {
 		toefl: "TOEFL",
 		gre: "GRE",
 	} satisfies Record<ExamTag, string>,
-	settingsExamLabels: "Exam labels",
-	settingsExamLabelsHelp: "Show grey labels such as CET4 or IELTS on the Word card, for Words on those exams' lists.",
+	settingsExamLabels: "考试标签",
+	settingsExamLabelsHelp: "在词卡上，为这些考试词表里的词显示灰色标签，比如 CET4 或 IELTS。",
 	dictionaryMissing:
-		"Ob Reader couldn't read its Dictionary (dictionary.tsv in the plugin folder). You can still click and save Words, but the Word card shows no meanings.",
+		"Ob Reader 无法读取本地词典（插件文件夹里的 dictionary.tsv）。你仍然可以点击和保存词汇，但词卡不会显示释义。",
 	dictionaryReadyLog: (words: number, milliseconds: number) =>
-		`Ob Reader: the Dictionary is ready (${words.toLocaleString("zh")} words, ${milliseconds} ms)`,
+		`Ob Reader：词典已就绪（${words.toLocaleString("zh")} 个词，${milliseconds} ms）`,
 
 	// Step 10: meaning buttons and saving Meanings (spec §5.1, §5.3)
 	picked: "✓", // after a picked button's word: "经营 ✓"
-	pickHelp: "Save this meaning (click again to remove it)",
+	pickHelp: "保存这个释义（再点一次取消保存）",
 	moreButtons: (count: number) => `+${count}`, // the rest of a folded line
-	moreButtonsHelp: (count: number) => (count === 1 ? "Show 1 more meaning" : `Show ${count} more meanings`),
+	moreButtonsHelp: (count: number) => `显示更多 ${count} 个释义`,
 	foldLine: "−",
-	foldLineHelp: "Fold this line again",
-	showAll: "Show all",
-	showLess: "Show less",
-	more: "More ▸", // special subjects ([医], [计], [网络] …), folded
-	moreOpen: "More ▾",
-	typedMeaningBox: "Type your own meaning, then press Enter",
+	foldLineHelp: "收起这一行",
+	showAll: "显示全部",
+	showLess: "收起",
+	more: "更多 ▸", // special subjects ([医], [计], [网络] …), folded
+	moreOpen: "更多 ▾",
+	typedMeaningBox: "输入释义，按 Enter 保存",
 	removeMark: "×",
-	removeMeaning: "Delete this meaning",
+	removeMeaning: "删除这个释义",
 
 	// Step 11: the Word card for Word forms (spec §5.2)
-	// The kinds of Word form, in plain English. "satisfies" checks that every kind has a name.
+	// The kinds of Word form. "satisfies" checks that every kind has a name. The same names as the
+	// Chinese Meaning language record's (language-records.ts), so the "→" line names each kind once:
+	// "saw → see (过去式)" (spec §8).
 	formKinds: {
 		"past-tense": "过去式",
 		"past-participle": "过去分词",
@@ -161,358 +164,356 @@ export const ZH: Texts = {
 		comparative: "比较级",
 		superlative: "最高级",
 	} satisfies Record<FormKind, string>,
-	// The same names as the Chinese Meaning language record's (language-records.ts), so the "→" line
-	// names each kind once: "saw → see (过去式)" (spec §8).
-	// The "→" line: "saw → see (past tense · 过去式)". "kinds" is already made by formKindsText
-	// (words/word-forms.ts, stage 3.5 spec §8). Without kinds: "are → be".
+	// The "→" line: "saw → see (过去式)", half-width brackets as in spec §8's table. "kinds" is
+	// already made by formKindsText (words/word-forms.ts). Without kinds: "are → be".
 	formLine: (word: string, base: string, kinds: string): string =>
 		kinds === "" ? `${word} → ${base}` : `${word} → ${base} (${kinds})`,
-	// The grey line when the Base form is saved: "see: Learning 2 · vt. 看见; vi. 看".
+	// The grey line when the Base form is saved: "see：学习中 2 · vt. 看见；vi. 看".
 	baseSaved: (base: string, statusName: string, meanings: string[]) =>
-		meanings.length === 0 ? `${base}: ${statusName}` : `${base}: ${statusName} · ${meanings.join("; ")}`,
-	baseSavedHelp: "Only information: what you saved for the Base form. The buttons save the word you clicked.",
-	ownMeanings: (word: string) => `${word}'s own meanings`,
+		meanings.length === 0 ? `${base}：${statusName}` : `${base}：${statusName} · ${meanings.join("；")}`,
+	baseSavedHelp: "仅供参考：你为原形保存的内容。按钮保存的是你点击的那个词。",
+	ownMeanings: (word: string) => `${word} 本身的释义`,
 
 	// Step 12: Sentences in the Word card (spec §5.4)
-	sentencesHeading: "Sentences",
-	addSentence: "+ Add this sentence",
-	addSentenceHelp: (sentence: string) => `Save the sentence you're reading: "${sentence}"`,
-	sentencesFull: "5 sentences saved. Delete one to add this one.",
-	removeSentence: "Delete this sentence",
-	sentenceFrom: (path: string) => `From ${path}`, // the whole path, when you hold the mouse over the Text's name
-	sentenceDeletedMessage: (word: string) => `Sentence deleted from "${word}".`,
+	sentencesHeading: "例句",
+	addSentence: "+ 添加这个例句",
+	addSentenceHelp: (sentence: string) => `保存你正在读的句子：“${sentence}”`,
+	sentencesFull: "已保存 5 个例句。请删除一个例句以添加本句。",
+	removeSentence: "删除这个例句",
+	sentenceFrom: (path: string) => `来自 ${path}`, // the whole path, when you hold the mouse over the Text's name
+	sentenceDeletedMessage: (word: string) => `已为“${word}”删除一个例句。`,
 
 	// Step 16: ✨ Ask AI (spec §6, §12)
-	askAi: "✨ Ask AI",
-	askAiHelp: "Ask the AI for the one meaning that fits this sentence",
-	askAiAsking: "✨ Asking…",
-	askAiNeedsSetUp: "Needs set-up: Settings → Ob Reader",
+	askAi: "✨ 问 AI",
+	askAiHelp: "让 AI 给出一个最符合这个句子的释义",
+	askAiAsking: "✨ 正在询问…",
+	askAiNeedsSetUp: "需要设置：设置 → Ob Reader",
 	// The message when you click the grey ✨ button.
 	askAiSetUpHelp:
-		'✨ Ask AI needs set-up: in Settings → Ob Reader, fill in the API address, your API key and the model name. Don\'t want it? Choose "Hide" under "✨ Ask AI button" there.',
+		"“✨ 问 AI”需要设置：请在 设置 → Ob Reader 里填写 API 地址、你的 API 密钥和模型名称。不想用本功能？在设置的“✨ 问 AI 按钮”中选择“隐藏”。",
 	// The AI's answer, as one button: "✨ 经营", or "✨ 经营 ✓" once it's saved.
 	askAiAnswer: (meaning: string, picked: boolean) => (picked ? `✨ ${meaning} ✓` : `✨ ${meaning}`),
-	askAiAnswerHelp: "The AI's meaning for this sentence. Click to save it (click again to remove it)",
+	askAiAnswerHelp: "AI 根据这个句子给出的释义。点击保存（再点一次取消保存）",
 	// Stage 3 (spec §13.4): ↻ next to a kept answer.
 	askAiAgain: "↻",
-	askAiAgainHelp: "Ask again: one more request to the AI company. The new answer takes this one's place.",
+	askAiAgainHelp: "再问一次：向 AI 服务商发一次新的请求。新的回答会替换这一个。",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {
 			case "not-set-up":
-				return "Ask AI isn't set up: fill in the API address, the API key and the model name in Settings → Ob Reader.";
+				return "“问 AI”还没有设置完成：请在 设置 → Ob Reader 里填写 API 地址、API 密钥和模型名称。";
 			case "no-connection":
-				return `Couldn't reach ${problem.host}. Check your internet connection and the API address.`;
+				return `无法连接 ${problem.host}。请检查网络连接和 API 地址。`;
 			case "too-slow":
-				return "The AI company didn't answer within 30 seconds. Try again later.";
+				return "AI 服务商没有在 30 秒内回复。请稍后再试。";
 			case "wrong-key":
-				return `The AI company didn't accept your API key (${problem.status}). Check the key in Settings → Ob Reader.`;
+				return `AI 服务商拒绝了你的 API 密钥（${problem.status}）。请在 设置 → Ob Reader 里检查密钥。`;
 			case "no-balance":
-				return "Your account at the AI company has no money left (402). Top it up on the company's website.";
+				return "与 API 关联的账户余额不足（402）。请到该服务商的网站充值。";
 			case "not-found":
-				return `The API address or the model name looks wrong (404${problem.detail === "" ? "" : `: ${problem.detail}`}).`;
+				return `API 地址或模型名称有误（404${problem.detail === "" ? "" : `：${problem.detail}`}）。`;
 			case "refused":
-				return `The AI company refused the request (${problem.status}${problem.detail === "" ? "" : `: ${problem.detail}`}). Check the model name.`;
+				return `AI 服务商拒绝了这次请求（${problem.status}${problem.detail === "" ? "" : `：${problem.detail}`}）。请检查模型名称。`;
 			case "too-many":
-				return "Too many requests just now (429). Wait a moment, then try again.";
+				return "短期内请求过于频繁（429）。请稍后重试。";
 			case "server":
-				return `The AI company's server has a problem (${problem.status}). Try again later.`;
+				return `AI 服务商的服务器出了问题（${problem.status}）。请稍后再试。`;
 			case "strange-reply":
-				return "The AI's reply couldn't be read. Try again, or check the model name.";
+				return "无法阅读 AI 的回复。请重试，或检查模型名称。";
 		}
 	},
 	settingsAskAi: "✨ 问 AI",
 	settingsAskAiHelp:
-		"Ask AI sends the Word and its sentence to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
-	settingsApiAddress: "API address",
-	settingsApiAddressHelp:
-		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",
+		"“问 AI”会把词和它所在的句子发给你在这里设置的 AI 服务商（如果你在下面打开了，还会发送书名）。其他内容都不会联网。三个框都填好之前，✨ 按钮是灰色的。",
+	settingsApiAddress: "API 地址",
+	settingsApiAddressHelp: "AI 服务商的 API 地址。大多数服务商接受同一种请求，所以你可以在这里换服务商。",
 	settingsApiAddressExample: "https://api.deepseek.com",
-	settingsApiKey: "API key",
+	settingsApiKey: "API 密钥",
 	settingsApiKeyHelp:
-		"Click the box, type a name you choose (such as deepseek), then paste your API key. The key stays on this computer, outside your vault.",
-	settingsModel: "Model name",
-	settingsModelHelp: "Check the company's page for the current name.",
+		"点击输入框，输入一个你自己取的名字（比如 deepseek），然后粘贴你的 API 密钥。密钥保存在这台电脑上，不在你的仓库里。",
+	settingsModel: "模型名称",
+	settingsModelHelp: "请查看该服务商的网页以获取当前模型的名称。",
 	settingsModelExample: "deepseek-chat",
-	settingsAskAiTest: "Test",
-	settingsAskAiTestHelp: 'Asks about "run" in "They run a small shop." and shows the answer, so you know your key works.',
-	askAiTestButton: "Test",
-	askAiTesting: "Asking…",
-	askAiTestAnswer: (word: string, meaning: string) => `✓ It works: ${word} → ${meaning}`,
+	settingsAskAiTest: "测试",
+	settingsAskAiTestHelp: "询问 “They run a small shop.” 中的 “run”，并显示回答，以测试模型是否可用。",
+	askAiTestButton: "测试",
+	askAiTesting: "正在询问…",
+	askAiTestAnswer: (word: string, meaning: string) => `✓ 可以用：${word} → ${meaning}`,
 	// Stage 3 (spec §13.1, §13.2)
-	settingsAskAiButton: "✨ Ask AI button",
+	settingsAskAiButton: "✨ 问 AI 按钮",
 	settingsAskAiButtonHelp:
-		"Asking by itself sends a request for almost every New Word you click. DeepSeek costs very little; bigger models can cost 10–50× more.",
-	askAiButtonNames: { hide: "Hide", click: "Ask when I click", newWords: "Ask by itself for New Words" } as Record<AskAiButton, string>,
-	settingsSendBookName: "Send the book name to Ask AI",
-	settingsSendBookNameHelp: "For an EPUB, its title; for other files and notes, the file name.",
+		"“新词自动询问”会在你点击每个新词时发送一次请求。DeepSeek 很便宜；更大的模型可能贵 10–50 倍。",
+	askAiButtonNames: {
+		hide: "隐藏",
+		click: "点击时询问",
+		newWords: "新词自动询问",
+	} as Record<AskAiButton, string>,
+	settingsSendBookName: "问 AI 时发送书名",
+	settingsSendBookNameHelp: "对于 EPUB 格式的文件发送其书名；其他文件格式和笔记则发送文件名。",
 
 	// Step 17: Export for Anki (spec §10, §12)
 	settingsVocabulary: "生词本",
-	settingsAnkiExport: "Export for Anki",
+	settingsAnkiExport: "导出到 Anki",
 	settingsAnkiExportHelp:
-		'Writes "Anki export.csv" into your Downloads folder (into _Ob Reader if there\'s no Downloads folder), with your Learning 1, 2 and 3 words, for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
-	ankiExportButton: "Export for Anki",
+		"把 “Anki export.csv” 写入你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），其中包括处于“学习中 1、2、3”状态的词，本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",
+	ankiExportButton: "导出到 Anki",
 	ankiExported: (count: number, folder: string) =>
 		count === 0
-			? `No Learning words to export yet: Anki export.csv in ${folder} has no cards.`
-			: `Exported ${count === 1 ? "1 word" : `${count} words`} to Anki export.csv in ${folder}.`,
-	ankiShowFile: "Show file",
-	ankiShowFileFailed: (fullPath: string) => `Ob Reader couldn't open the folder. The file is here: ${fullPath}`,
-	ankiExportCloseExcel: "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.",
-	ankiExportFailed: "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.",
+			? `没有状态为“学习中”的词可以导出：${folder} 文件夹里的 Anki export.csv 文件中没有卡片。`
+			: `已导出 ${count} 个词到 ${folder} 文件夹里的 Anki export.csv 文件。`,
+	ankiShowFile: "显示文件",
+	ankiShowFileFailed: (fullPath: string) => `Ob Reader 无法打开文件夹。文件地址：${fullPath}`,
+	ankiExportCloseExcel: "请在 Excel 中关闭 Anki export.csv 以导出你的词汇。Ob Reader 将自行重试。",
+	ankiExportFailed: "Ob Reader 无法写入 Anki export.csv。点击“导出到 Anki”重试。",
 
 	// Step 6: the Vocabulary file (spec §9). "file" is its name, from the Language record
 	// ("English Vocabulary.csv", stage 3.5).
 	vocabularyProblem: (file: string, problem: ReadProblem) => {
 		const what =
 			problem.kind === "not-utf8"
-				? `${file} isn't saved as UTF-8, so its Chinese can't be read. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				? `${file} 不是以 UTF-8 保存的，所以里面的中文无法读取。在 Excel 中使用 文件 → 另存为 → “CSV UTF-8(逗号分隔)”。`
 				: problem.kind === "open-quote"
-					? `${file} has a quote mark (") that's never closed.`
+					? `${file} 里有一个没有闭合的引号（"）。`
 					: problem.kind === "missing-column"
-						? `${file} has no "${problem.column}" column.`
+						? `${file} 没有 “${problem.column}” 列。`
 						: problem.kind === "unknown-status"
-							? `Row ${problem.row} of ${file} has a Status Ob Reader doesn't know: "${problem.status}".`
+							? `${file} 的第 ${problem.row} 行有一个 Ob Reader 不认识的状态：“${problem.status}”。`
 							: problem.kind === "no-word"
-								? `Row ${problem.row} of ${file} has no Word.`
-								: `"${problem.word}" is in ${file} twice (the second time in row ${problem.row}).`;
+								? `${file} 的第 ${problem.row} 行没有词。`
+								: `“${problem.word}” 在 ${file} 里出现了两次（第二次在第 ${problem.row} 行）。`;
 		// Rule 6 (step 13): nothing is lost while the file is broken.
-		return `${what} Ob Reader stopped saving, and keeps your clicks until you fix the file or put a backup back.`;
+		return `${what}Ob Reader 已停止保存，并会保留你的点击，直到你修好文件或使用备份。`;
 	},
 	vocabularyUnreadable: (file: string) =>
-		`Ob Reader couldn't read ${file}. It stopped saving, and keeps your clicks until the file can be read.`,
-	vocabularyNotSaved: (file: string) =>
-		`Ob Reader couldn't save ${file}. Your words are kept, and the next click tries again.`,
+		`Ob Reader 无法读取 ${file}。它已停止保存，并会保留你的点击，直到文件可以读取。`,
+	vocabularyNotSaved: (file: string) => `Ob Reader 无法保存 ${file}。你的词汇已暂存，插件将在下次点击时重试保存。`,
 	closeExcelToRead: (file: string) =>
-		`Close ${file} in Excel: Ob Reader can't read your words while Excel has the file open. Your clicks are kept.`,
+		`请在 Excel 中关闭 ${file}：Excel 打开着这个文件时，Ob Reader 无法读取你的词。你的点击会保留。`,
 
 	// Step 13: keep your words safe (spec §9.4, §9.5)
-	closeExcel: (file: string) => `Close ${file} in Excel to save your words`,
-	savedAfterExcel: (file: string) => `Excel let go of ${file}: your words are saved.`,
-	vocabularyFixed: (file: string) => `${file} can be read again: Ob Reader saves your words again.`,
+	closeExcel: (file: string) => `请在 Excel 中关闭 ${file} 以保存你的词汇`,
+	savedAfterExcel: (file: string) => `${file} 已从 Excel 中关闭：你的词汇已保存。`,
+	vocabularyFixed: (file: string) => `${file} 又可以读取了：Ob Reader 已重新开始保存你的词汇。`,
 	readAgain: (file: string, count: number) =>
-		`${file} changed outside Obsidian, so Ob Reader read it again (${count === 1 ? "1 word" : `${count} words`} changed).`,
+		`${file} 在 Obsidian 之外被改过，Ob Reader 已将其重新读取（${count} 个词有变化）。`,
 	handEditWon: (file: string, words: string[]) => {
 		const shown = words
 			.slice(0, 5)
-			.map((word) => `"${word}"`)
-			.join(", ");
-		const more = words.length > 5 ? ` and ${words.length - 5} more` : "";
-		const them = words.length === 1 ? "it" : "them";
-		return `You also changed ${shown}${more} by hand in ${file}. The hand edit wins, so your click on ${them} wasn't saved.`;
+			.map((word) => `“${word}”`)
+			.join("、");
+		const more = words.length > 5 ? ` 和另外 ${words.length - 5} 个词` : "";
+		const them = words.length === 1 ? "它" : "它们";
+		return `你也在 ${file} 里手动修改了 ${shown}${more}。以手动修改为准，你对${them}的点击没有保存。`;
 	},
-	waitingClicksBack: (count: number) =>
-		`Ob Reader saved ${count === 1 ? "1 word" : `${count} words`} you clicked while the file couldn't be saved.`,
+	waitingClicksBack: (count: number) => `Ob Reader 已保存文件无法保存时你点击的 ${count} 个词汇。`,
 	// The safety stop (spec §9.4)
-	dropTitle: "A lot of words are missing",
+	dropTitle: "大量词汇缺失",
 	dropText: (file: string, fileWords: number, goodWords: number) =>
-		`${file} now has ${fileWords} words, but it had ${goodWords} when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.`,
-	dropKeepMine: (words: number) => `Keep Ob Reader's ${words} words`,
-	dropUseFile: (words: number) => `Use the file as it is (${words} words)`,
-	dropLater: "Stop saving for now",
+		`${file} 现在有 ${fileWords} 个词，但 Ob Reader 上次保存时它有 ${goodWords} 个。文件可能被截短或出错，也可能是你手动删除了很多行。在你做出选择之前，Ob Reader 已停止保存。`,
+	dropKeepMine: (words: number) => `保留 Ob Reader 的 ${words} 个词`,
+	dropUseFile: (words: number) => `按现在的文件继续（${words} 个词）`,
+	dropLater: "暂停保存",
 	stoppedSaving: (file: string) =>
-		`Ob Reader stopped saving ${file}, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over ${file}, then start Obsidian again.`,
+		`Ob Reader 已停止保存 ${file}，因为里面少了很多词。你的点击会保留。使用备份：关闭 Obsidian，从 _Ob Reader/Backups 复制一个文件覆盖 ${file}，然后重新打开 Obsidian。`,
 
 	// Step 14: the Reading log (spec §11)
-	readingLogCloseExcel: "Close Reading log.csv in Excel to save your reading time",
-	readingLogSavedAfterExcel: "Excel let go of Reading log.csv: your reading time is saved.",
-	readingLogFixed: "Reading log.csv can be read again: Ob Reader writes your reading time to it again.",
-	readingLogNotSaved: "Ob Reader couldn't save Reading log.csv. Your reading time is kept, and it tries again later.",
+	readingLogCloseExcel: "请在 Excel 中关闭 Reading log.csv 以保存你的阅读时长",
+	readingLogSavedAfterExcel: "Reading log.csv 已从 Excel 中关闭：你的阅读时长已保存。",
+	readingLogFixed: "Reading log.csv 又可以读取了：Ob Reader 已重新开始记录阅读时长。",
+	readingLogNotSaved: "Ob Reader 无法保存 Reading log.csv。你的阅读时长会保留，插件将稍后重试保存。",
 	readingLogProblem: (problem: LogProblem) => {
 		const file = "Reading log.csv";
 		const what =
 			problem.kind === "not-utf8"
-				? `${file} isn't saved as UTF-8. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				? `${file} 不是以 UTF-8 保存的。在 Excel 中使用 文件 → 另存为 → “CSV UTF-8(逗号分隔)”。`
 				: problem.kind === "open-quote"
-					? `${file} has a quote mark (") that's never closed.`
-					: `${file} has no "${problem.column}" column.`;
-		return `${what} Ob Reader stopped writing to it, and keeps your reading time until you fix the file or put a backup back.`;
+					? `${file} 里有一个没有闭合的引号（"）。`
+					: `${file} 没有 “${problem.column}” 列。`;
+		return `${what}Ob Reader 已停止写入，并会保留你的阅读时长，直到你修好文件或使用备份。`;
 	},
 
 	// Stage 2a, step 1: Plain view (spec §2)
-	plainTabNoFile: "Plain view",
+	plainTabNoFile: "阅读视图",
 	bookOpenFailed: (problem: BookProblem) => {
 		const reason =
 			problem.kind === "empty"
-				? "the file is empty."
+				? "文件是空的。"
 				: problem.kind === "broken"
-					? `the file is broken, or it isn't really a .${problem.extension} file.`
+					? `文件已损坏，或者它其实不是 .${problem.extension} 文件。`
 					: problem.kind === "time-limit"
-						? `a part of it still hadn't loaded after ${problem.seconds} seconds.`
+						? `书的一部分在 ${problem.seconds} 秒后仍未加载完成。`
 						: problem.kind === "no-pictures"
-							? "the comic has no pictures in it."
+							? "这本漫画里没有图片。"
 							: problem.message;
-		return `Ob Reader couldn't open this book: ${reason}`;
+		return `Ob Reader 无法打开这本书：${reason}`;
 	},
 
 	// Stage 2a, step 2: moving through a book (spec §4, §13). ← and → use previousPage / nextPage.
 	// The Progress line: "Chapter III. A Caucus-Race · 31%", or "31%" before the first chapter.
 	progressLine: (chapter: string | null, percent: number) => (chapter ? `${chapter} · ${percent}%` : `${percent}%`),
-	progressBarHelp: "Click or drag to go to another place in the book",
+	progressBarHelp: "点击或拖动以跳转到书中的其他位置",
 	bookMoveFailed: (problem: BookProblem) =>
 		problem.kind === "time-limit"
-			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
-			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
+			? `Ob Reader 无法跳转到所指定的位置：书的一部分在 ${problem.seconds} 秒后仍未加载完成。`
+			: `Ob Reader 无法跳转到所指定的位置：${problem.kind === "other" ? problem.message : problem.kind}`,
 	settingsBooks: "书籍",
-	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files). The same as the Aa panel in a book's tab.",
-	settingsMove: "Move",
-	settingsMoveHelp:
-		"Turn pages, or scroll down through each part of the book. At the end of a part, one more roll of the wheel goes on to the next part.",
-	moveTurnPages: "Turn pages",
-	moveScroll: "Scroll",
+	settingsBooksHelp: "每本书在阅读视图中的样子（EPUB 和 .txt 文件）。和书的标签页里的 Aa 面板功能相同。",
+	settingsMove: "翻页方式",
+	settingsMoveHelp: "翻页，或在书的每个部分中向下滚动。滚到一个部分的结尾后，再滚一下鼠标滚轮就进入下一部分。",
+	moveTurnPages: "翻页",
+	moveScroll: "滚动",
 
 	// Stage 2a, step 3: Files.json, the File records and Bookmarks (spec §11.5).
 	filesRestored: (backupDay: string, brokenName: string) =>
-		`Files.json was broken. Ob Reader kept it as "${brokenName}" and loaded the backup from ${backupDay}. Bookmarks saved after that day are lost.`,
+		`Files.json 已损坏。Ob Reader 已将其重命名为“${brokenName}”，并加载了 ${backupDay} 的备份。该日期之后保存的书签已丢失。`,
 	filesRestoredNoBackup: (brokenName: string) =>
-		`Files.json was broken. Ob Reader kept it as "${brokenName}" and started with no File records, because there was no backup.`,
+		`Files.json 已损坏。Ob Reader 已将其重命名为“${brokenName}”，由于备份缺失，已从空文件记录重新开始。`,
 	filesRepaired: (brokenName: string) =>
-		`Files.json was broken. Ob Reader kept it as "${brokenName}" and wrote its File records into Files.json again.`,
+		`Files.json 已损坏。Ob Reader 已将其重命名为“${brokenName}”，并将文件记录重新写入了 Files.json。`,
 	filesNotSaved:
-		"Ob Reader couldn't save Files.json (your Bookmarks). They're kept, and it tries again in a moment. The console (Ctrl+Shift+I) says why.",
+		"Ob Reader 无法保存 Files.json（你的书签）。书签已暂时保留，插件将在稍后重试。请打开控制台（Ctrl+Shift+I）以查询具体原因。",
 	filesUnreadable:
-		"Ob Reader couldn't read Files.json (your Bookmarks), so books and Texts open at their start. It doesn't write the file until it can read it.",
-	filesSavedAgain: "Files.json is saved again.",
+		"Ob Reader 无法读取 Files.json（你的书签），现有书籍和文本都将从第一页打开。在能读取之前，插件不会写入暂存的记录。",
+	filesSavedAgain: "Files.json 已重新保存。",
 
 	// Stage 2a, step 4: each book's language (spec §9). The language names themselves come from
 	// the browser (languages.ts), not from this list.
-	languageBoxTitle: "What language is this book?",
-	languageLabel: "Language:",
-	languageHelp: "Type a name in your Obsidian language, its own name, or its 2-letter code (e.g. 德语, Deutsch, de).",
-	languageOpenBook: "Open book",
-	languageCancel: "Cancel",
-	languageSave: "Save",
-	languageNotFound: (typed: string) => `⚠ "${typed}" isn't a language Ob Reader knows.`,
-	languageFixIt: "Fix it",
-	languageUseAnyway: (typed: string) => `Use "${typed}" anyway`,
-	chooseLanguageLine: "Choose this book's language to open it.",
-	chooseLanguageButton: "Choose language",
-	changeLanguage: "Change language…",
+	languageBoxTitle: "这本书是什么语言？",
+	languageLabel: "语言：",
+	languageHelp: "输入它在 Obsidian 显示语言中的名称、源语言中的名称，或两字母代码（例如 德语、Deutsch、de）。",
+	languageOpenBook: "打开书籍",
+	languageCancel: "取消",
+	languageSave: "保存",
+	languageNotFound: (typed: string) => `⚠ Ob Reader 无法识别语言“${typed}”。`,
+	languageFixIt: "修改",
+	languageUseAnyway: (typed: string) => `仍然使用“${typed}”`,
+	chooseLanguageLine: "请选定语言以打开书籍。",
+	chooseLanguageButton: "选择语言",
+	changeLanguage: "更改语言…",
 
 	// Stage 2a, step 5: the ☰ and Aa panels (spec §5, §6, §13). The icons' tooltips first.
-	contentsPanel: "Contents",
-	lookPanel: "Font size, line spacing and pages",
-	noContents: "This book has no contents list.",
-	lookMove: "Move:",
-	lookFontSize: "Font size:",
-	lookLineSpacing: "Line spacing:",
-	lookPages: "Pages:",
+	contentsPanel: "目录",
+	lookPanel: "字号、行距和页面布局",
+	noContents: "这本书没有目录。",
+	lookMove: "翻页方式：",
+	lookFontSize: "字号：",
+	lookLineSpacing: "行距：",
+	lookPages: "页面布局：",
 	fontSmaller: "A−",
-	fontSmallerHelp: "Smaller text",
+	fontSmallerHelp: "缩小",
 	fontBigger: "A+",
-	fontBiggerHelp: "Bigger text",
+	fontBiggerHelp: "增大",
 	spacingLess: "−",
-	spacingLessHelp: "Less room between lines",
+	spacingLessHelp: "缩小",
 	spacingMore: "+",
-	spacingMoreHelp: "More room between lines",
-	pagesOne: "One page",
-	pagesTwo: "Two pages",
+	spacingMoreHelp: "增大",
+	pagesOne: "单页",
+	pagesTwo: "双页",
 	percent: (value: number) => `${value}%`,
 	lineSpacing: (value: number) => value.toFixed(1),
-	settingsFontSize: "Font size",
-	settingsFontSizeHelp: "A percentage of the book's own size.",
-	settingsLineSpacing: "Line spacing",
-	settingsLineSpacingHelp: "The room between lines: 1.0 is tight, 2.4 is very open.",
-	settingsPages: "Pages",
-	settingsPagesHelp: "Two pages side by side when the tab is wider than tall. Only when turning pages.",
+	settingsFontSize: "字号",
+	settingsFontSizeHelp: "书本身字号的百分比。",
+	settingsLineSpacing: "行距",
+	settingsLineSpacingHelp: "行与行之间的距离：1.0 间隔最紧密，2.4 间隔最宽松。",
+	settingsPages: "页面布局",
+	settingsPagesHelp: "标签页宽大于高时，两页并排显示。该选项只在翻页时有效。",
 
 	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
-	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",
-	// A part of a .txt with no headings, in ☰ and on the Progress line: "Part 1: Alice was beginning…".
+	txtNotUtf8: "该文件不是以 UTF-8 格式保存的。请使用记事本打开 → 另存为 → 编码：UTF-8。",
+	// A part of a .txt with no headings, in ☰ and on the Progress line: "第 1 部分：Alice was beginning…".
 	txtPart: (number: number, firstWords: string) => `第 ${number} 部分：${firstWords}`,
 
 	// Stage 3, step 2: a book in the Reader (spec §2, §3, §7).
-	openingBook: "Opening the book…",
-	// A Part of a long Chapter (spec §3.3): "THE LURE OF THE WYRM (part 2)".
+	openingBook: "正在打开书…",
+	// A Part of a long Chapter (spec §3.3): "THE LURE OF THE WYRM（第 2 部分）".
 	chapterPart: (chapterName: string, number: number) => `${chapterName}（第 ${number} 部分）`,
-	// A Part of a book with no Contents (spec §3.4, §3.5): "Part 2".
+	// A Part of a book with no Contents (spec §3.4, §3.5): "第 2 部分".
 	bookPart: (number: number) => `第 ${number} 部分`,
-	// A Part's line in the Reader's ☰, pushed in under its Chapter (spec §7): "part 2".
+	// A Part's line in the Reader's ☰, pushed in under its Chapter (spec §7): "第 2 部分".
 	contentsPart: (number: number) => `第 ${number} 部分`,
 
 	// Stage 3, step 5: "Sync reading progress" (spec §10). The icon's tooltip, the command, the box,
 	// the message after it.
-	syncHelp: "Sync reading progress: Plain view opens at this chapter",
-	syncCommand: "Sync reading progress",
-	syncBoxTitle: "Sync reading progress",
-	syncTarget: (name: string, percent: number) => `Plain view will open at "${name}" (${percent}%).`,
-	syncReplaces: (percent: number) => `Its place now (${percent}%) will be replaced.`,
-	syncNoPlaceYet: "Plain view has no place yet.",
-	syncButton: "Sync",
-	syncDone: (name: string) => `Plain view now opens at ${name}.`,
+	syncHelp: "同步阅读进度：阅读视图将从这一章打开",
+	syncCommand: "同步阅读进度",
+	syncBoxTitle: "同步阅读进度",
+	syncTarget: (name: string, percent: number) => `阅读视图将从“${name}”（${percent}%）打开。`,
+	syncReplaces: (percent: number) => `它现在的位置（${percent}%）会被替换。`,
+	syncNoPlaceYet: "阅读视图还没有书签。",
+	syncButton: "同步",
+	syncDone: (name: string) => `已同步 · 阅读视图现在会从“${name}”打开。`,
 
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
-	backToPlainView: "Back to Plain view",
-	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",
+	backToPlainView: "回到阅读视图",
+	readerOnlyEnglish: "学习视图目前只支持英语。你可以继续在阅读视图中读这本书。",
 	readerLanguageTip: (language: string) =>
-		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
-	ok: "OK",
+		`提示：如果此书语言（${language}）设置有误，请右键点击此书籍文件，选择“更改语言…”。`,
+	ok: "确定",
 	// Stage 2b (spec §14): the same boxes for a note.
-	noteLanguageBoxTitle: "What language is this note?",
-	languageOpenInReader: "Open in the Reader",
-	noteReaderOnlyEnglish: "The Reader supports only English for now. Your note stays as it is.",
+	noteLanguageBoxTitle: "这篇笔记是什么语言？",
+	languageOpenInReader: "在学习视图中打开",
+	noteReaderOnlyEnglish: "学习视图目前只支持英语。你的笔记将保持现有视图。",
 	noteReaderLanguageTip: (language: string) =>
-		`Tip: if this note's language (${language}) is wrong, right-click the note in the file list and choose "Change language…".`,
+		`提示：如果此笔记语言（${language}）设置有误，请右键点击此笔记文件，选择“更改语言…”。`,
 
 	// Stage 2a, step 9: comics in Plain view (spec §8.2, §8.4). ← and → use previousPage / nextPage.
-	// The Progress line: "Page 7 of 30", or "Pages 6–7 of 30" when two show. The numbers start at 1.
+	// The Progress line: "第 7 页，共 30 页", or "第 6–7 页，共 30 页" when two show. The numbers start at 1.
 	comicProgress: (shown: ShownPages, total: number) =>
 		shown.first === shown.last
-			? `Page ${shown.first + 1} of ${total}`
-			: `Pages ${shown.first + 1}–${shown.last + 1} of ${total}`,
-	comicBarHelp: "Click or drag to go to another page",
+			? `第 ${shown.first + 1} 页，共 ${total} 页`
+			: `第 ${shown.first + 1}–${shown.last + 1} 页，共 ${total} 页`,
+	comicBarHelp: "点击或拖动以跳转到另一页",
 
 	// Stage 2a, step 10: a comic's Aa panel, Settings → Comics and "go to page" (spec §8.3, §8.5, §13).
 	// Pages uses lookPages, pagesOne and pagesTwo, like books.
-	comicLookPanel: "Pages, fit and direction",
-	lookFit: "Fit:",
-	fitPage: "Whole page",
-	fitWidth: "Page width",
-	lookThisComic: "This comic",
-	lookDirection: "Direction:",
-	directionLtr: "Left to right",
-	directionRtl: "Right to left",
+	comicLookPanel: "页面布局、适应方式和翻页方向",
+	lookFit: "适应方式：",
+	fitPage: "整页",
+	fitWidth: "页宽",
+	lookThisComic: "这本漫画",
+	lookDirection: "翻页方向：",
+	directionLtr: "从左到右",
+	directionRtl: "从右到左",
 	settingsComics: "漫画",
 	settingsComicsHelp:
-		"How every comic (.cbz file) shows in Plain view. The same as the Aa panel in a comic's tab. Each comic's direction is in its own Aa panel.",
-	settingsComicPagesHelp: "Two pages side by side when the tab is wider than tall. The cover always shows alone.",
-	settingsFit: "Fit",
+		"每本漫画（.cbz 文件）在阅读视图中的样子。和漫画标签页里的 Aa 面板功能相同。每本漫画的翻页方向在其 Aa 面板里更改。",
+	settingsComicPagesHelp: "标签页宽大于高时，两页并排显示。封面总是单独显示。",
+	settingsFit: "适应方式",
 	settingsFitHelp:
-		"Whole page shows each page whole. Page width fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.",
-	// "Page [ 7 ] of 30": the words around the box, and the hover hint on "Page 7 of 30".
-	goToPageHelp: "Click to go to a page",
-	pageBoxBefore: "Page",
-	pageBoxAfter: (total: number) => `of ${total}`,
-	pageBoxHelp: "Type a page number, then press Enter",
+		"“整页”完整显示每一页。“页宽”将每一页放大至与标签页等宽：滚轮先在页面里向下移动，到底部后再滚一下就翻到下一页。",
+	// "第 [ 7 ] 页，共 30 页": the words around the box, and the hover hint on "第 7 页，共 30 页".
+	goToPageHelp: "点击跳转到某一页",
+	pageBoxBefore: "第",
+	pageBoxAfter: (total: number) => `页，共 ${total} 页`,
+	pageBoxHelp: "输入页码，按 Enter 跳转",
 
 	// Stage 2b, step 1: the upgrade, once (spec §13).
-	shelfUpgraded: (count: number) =>
-		count === 1 ? "1 book you'd started is now on the Shelf." : `${count} books you'd started are now on the Shelf.`,
+	shelfUpgraded: (count: number) => `${count} 本你开始读的书现在已加入书架。`,
 
 	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
-	shelfTab: "Shelf",
-	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
-	shelfEmpty: "Your Shelf is empty",
-	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
-	importBooks: "Import books",
-	shelfCount: (count: number) => (count === 1 ? "1 book" : `${count} books`),
+	shelfTab: "书架",
+	openShelf: "打开书架", // the ribbon icon's hint and the command
+	shelfEmpty: "你的书架是空的",
+	shelfEmptyTip: (types: readonly string[]) =>
+		`提示：“导入”可以从你的仓库或电脑添加 ${inWords(types, "and")} 格式的书。`,
+	importBooks: "导入书籍",
+	shelfCount: (count: number) => `${count} 本书`,
 	// The type label in a cover's top-left corner.
 	bookType: (extension: string) => (extension === "txt" ? "TXT" : extension.toUpperCase()),
-	// Reading time (spec §4.1): "< 1 min", "45 min", "3 h", "3 h 20 min".
+	// Reading time (spec §4.1): "< 1 分钟", "45 分钟", "3 小时", "3 小时 20 分钟".
 	readingTime: (minutes: number) => {
 		const whole = Math.floor(minutes);
-		if (whole < 1) return "< 1 min";
+		if (whole < 1) return "< 1 分钟";
 		const hours = Math.floor(whole / 60);
 		const rest = whole % 60;
-		if (hours === 0) return `${rest} min`;
-		return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+		if (hours === 0) return `${rest} 分钟`;
+		return rest === 0 ? `${hours} 小时` : `${hours} 小时 ${rest} 分钟`;
 	},
-	// The Last read day (spec §4.1): "Today", "Yesterday", "3 days ago", "12月4日", "2025年12月4日".
+	// The Last read day (spec §4.1): "今天", "昨天", "3 天前", "12月4日", "2025年12月4日".
 	lastRead: (ago: DayAgo) => {
-		if (ago.kind === "today") return "Today";
-		if (ago.kind === "yesterday") return "Yesterday";
-		if (ago.kind === "days") return `${ago.days} days ago`;
+		if (ago.kind === "today") return "今天";
+		if (ago.kind === "yesterday") return "昨天";
+		if (ago.kind === "days") return `${ago.days} 天前`;
 		const day = `${MONTHS[ago.month] ?? ""}${ago.day}日`;
 		return ago.year === null ? day : `${ago.year}年${day}`;
 	},
@@ -522,82 +523,88 @@ export const ZH: Texts = {
 		return `${year ?? ""}年${MONTHS[(month ?? 1) - 1] ?? ""}${date ?? ""}日`;
 	},
 	readingStates: {
-		"not-started": "Not started",
-		reading: "Reading",
-		finished: "Finished",
-		abandoned: "Abandoned",
+		"not-started": "未开始",
+		reading: "在读",
+		finished: "读完",
+		abandoned: "弃读",
 	} satisfies Record<ReadingState, string>,
-	// Hover on a card: "Pride and Prejudice.epub · Added 4 Dec 2026 · Reading".
+	// Hover on a card: "Pride and Prejudice.epub · 添加于 2026年12月4日 · 在读".
 	cardHover: (fileName: string, added: string | null, state: string) =>
-		[fileName, added === null ? null : `Added ${added}`, state].filter((part) => part !== null).join(" · "),
+		[fileName, added === null ? null : `添加于 ${added}`, state].filter((part) => part !== null).join(" · "),
 	joined: (parts: string[]) => parts.join(" · "),
 
 	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
-	shelfSearch: "Search title or folder…",
-	importButton: "Import",
-	filterNames: { type: "File type", language: "Language", state: "Reading state" } satisfies Record<FilterId, string>,
-	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
-	languageNotSet: "Not set",
-	sortKeys: { title: "Title", progress: "Reading progress", lastRead: "Last read", added: "Date added" } satisfies Record<
-		SortKey,
-		string
-	>,
+	shelfSearch: "搜索书名或文件夹…",
+	importButton: "导入",
+	filterNames: {
+		type: "文件类型",
+		language: "语言",
+		state: "阅读状态",
+	} satisfies Record<FilterId, string>,
+	filterAll: (filterName: string) => `${filterName}：全部`, // a drop-down's first choice
+	languageNotSet: "未设置",
+	sortKeys: {
+		title: "书名",
+		progress: "阅读进度",
+		lastRead: "最近阅读",
+		added: "添加日期",
+	} satisfies Record<SortKey, string>,
 	// Stage 3 (spec §11.1): with "Show LWT progress" on, two sorts follow the Reader's numbers.
-	sortKeysLwt: { progress: "Reader progress", lastRead: "Last studied" } as Partial<Record<SortKey, string>>,
-	sortBy: (sortName: string) => `Sort: ${sortName}`,
+	sortKeysLwt: { progress: "学习进度", lastRead: "最近学习" } as Partial<Record<SortKey, string>>,
+	sortBy: (sortName: string) => `排序：${sortName}`,
 	// ⇅'s hint: which way the books go now.
-	sortDirection: (key: SortKey, descending: boolean) => {
+	sortDirection: (key: SortKey, descending: boolean): string => {
 		if (key === "title") return descending ? "Z → A" : "A → Z";
-		if (key === "progress") return descending ? "Most read first" : "Least read first";
-		return descending ? "Newest first" : "Oldest first";
+		if (key === "progress") return descending ? "阅读进度降序" : "阅读进度升序";
+		return descending ? "最新的在前" : "最早的在前";
 	},
 	// Stage 3 (spec §11.1): the button after Sort, and a card with nothing for the Reader.
-	showLwtProgress: "Show Reader progress", // the interface says "Reader", never "LWT" (spec §11.1)
-	showLwtProgressHint: (on: boolean) =>
-		on ? "Cards show the Reader's numbers. Click to show Plain view's." : "Cards show Plain view's numbers. Click to show the Reader's.",
-	noData: "No data",
-	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
-	shelfNoMatch: "No books match",
-	clearSearchAndFilters: "Clear search and filters",
+	showLwtProgress: "显示学习进度", // the interface says 学习视图 / 学习进度, never "LWT" (spec §3.2)
+	showLwtProgressHint: (on: boolean): string =>
+		on ? "书籍卡片显示学习视图的数据。点击改为阅读视图。" : "书籍卡片显示阅读视图的数据。点击显示学习视图。",
+	noData: "没有数据",
+	shelfCountOf: (shown: number, all: number) => `${shown} / ${all} 本书`,
+	shelfNoMatch: "没有符合条件的书籍",
+	clearSearchAndFilters: "清除搜索和筛选",
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
-	importSearch: "Search file name or folder…",
-	importNoFiles: (types: readonly string[]) => `There are no ${inWords(types, "or")} files in this vault yet.`,
-	importNoMatch: "No book files match",
-	onTheShelf: "On the Shelf",
-	tickAllShown: "Tick all shown",
-	fromYourComputer: "From your computer…",
-	importCount: (count: number) => (count === 1 ? "Import 1 book" : `Import ${count} books`),
-	booksAdded: (count: number) => (count === 1 ? "1 book added to the Shelf" : `${count} books added to the Shelf`),
-	booksCopied: (count: number) => (count === 1 ? "1 book copied to the Shelf" : `${count} books copied to the Shelf`),
-	alreadyOnShelf: (fileName: string) => `Already on the Shelf: ${fileName}`,
-	notABookFile: (types: readonly string[], fileName: string) => `Only ${inWords(types, "and")} files can be added: ${fileName}`,
-	copyingBigFile: (fileName: string) => `Copying a big file, this may take a moment: ${fileName}`,
-	couldntCopy: (fileName: string, reason: string) => `Ob Reader couldn't copy ${fileName}: ${reason}`,
+	importSearch: "搜索文件名或文件夹…",
+	importNoFiles: (types: readonly string[]) => `这个仓库里还没有 ${inWords(types, "or")} 文件。`,
+	importNoMatch: "没有符合的书籍文件",
+	onTheShelf: "已在书架上",
+	tickAllShown: "勾选全部",
+	fromYourComputer: "从电脑导入…",
+	importCount: (count: number) => `导入 ${count} 本书`,
+	booksAdded: (count: number) => `已把 ${count} 本书添加到书架`,
+	booksCopied: (count: number) => `已把 ${count} 本书复制到书架`,
+	alreadyOnShelf: (fileName: string) => `已在书架上：${fileName}`,
+	notABookFile: (types: readonly string[], fileName: string) => `只能添加 ${inWords(types, "and")} 文件：${fileName}`,
+	copyingBigFile: (fileName: string) => `正在复制一个大文件，可能需要一点时间：${fileName}`,
+	couldntCopy: (fileName: string, reason: string) => `Ob Reader 无法复制 ${fileName}：${reason}`,
 	copiedLog: (fileName: string, bytes: number, seconds: number) =>
-		`Ob Reader: copied ${fileName} (${Math.round(bytes / 1024 / 1024)} MB) in ${seconds.toFixed(1)} s`,
+		`Ob Reader：已复制 ${fileName}（${Math.round(bytes / 1024 / 1024)} MB），用时 ${seconds.toFixed(1)} 秒`,
 	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
-	addToShelfLine: "Add to the Shelf",
+	addToShelfLine: "添加到书架",
 
 	// Stage 2b, step 6: the card's menu (spec §8) and removing a book (spec §9).
-	openInNewTab: "Open in new tab",
-	openInTheReader: "Open in the Reader", // the card's menu (stage 3: EPUB and .txt, not comics)
-	openInPlainView: "Open in Plain view", // the card's menu, next to it (stage 3, spec §11.2: ✓ on the view used last)
-	readingStateLabel: "READING STATE", // the menu's grey label
-	removeFromShelf: "Remove from Shelf", // the menu's red line
-	removeBoxTitle: "Remove from the Shelf",
-	removeQuestion: (title: string) => `Remove "${title}" from the Shelf?`,
-	removeKept: "Your Bookmarks and Reading time are kept.",
-	// Only for a Finished or Abandoned book: "Its Finished mark (20 Dec 2026) will be removed too."
-	removeStateMark: (state: string, day: string) => `Its ${state} mark (${day}) will be removed too.`,
+	openInNewTab: "在新标签页中打开",
+	openInTheReader: "在学习视图中打开", // the card's menu (stage 3: EPUB and .txt, not comics)
+	openInPlainView: "在阅读视图中打开", // the card's menu, next to it (stage 3, spec §11.2: ✓ on the view used last)
+	readingStateLabel: "阅读状态", // the menu's grey label
+	removeFromShelf: "从书架移除", // the menu's red line
+	removeBoxTitle: "从书架移除",
+	removeQuestion: (title: string) => `要把“${title}”从书架移除吗？`,
+	removeKept: "你的书签和阅读时长会保留。",
+	// Only for a Finished or Abandoned book: "它的“读完”标记（2026年12月20日）也会被移除。"
+	removeStateMark: (state: string, day: string) => `该书的“${state}”标记（${day}）也会被移除。`,
 	// Only for a book copied into _Ob Reader/Books/.
-	removeTrash: (fileName: string) => `Also move ${fileName} to the trash`,
-	removeButton: "Remove",
-	removed: (title: string) => `${title} removed from the Shelf`,
-	couldntTrash: (fileName: string, reason: string) => `Ob Reader couldn't move ${fileName} to the trash: ${reason}`,
+	removeTrash: (fileName: string) => `同时把 ${fileName} 移到回收站`,
+	removeButton: "移除",
+	removed: (title: string) => `已把“${title}”从书架移除`,
+	couldntTrash: (fileName: string, reason: string) => `Ob Reader 无法把 ${fileName} 移到回收站：${reason}`,
 
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
-	markAsFinished: "✓ Mark as finished",
-	// After the Progress line's words: "Chapter XII · 100% · ✓ Finished 4 Dec 2026". "day": fullDay.
-	finishedOn: (day: string) => `✓ Finished ${day}`,
+	markAsFinished: "✓ 标为读完",
+	// After the Progress line's words: "Chapter XII · 100% · ✓ 2026年12月4日读完". "day": fullDay.
+	finishedOn: (day: string) => `✓ ${day}读完`,
 };

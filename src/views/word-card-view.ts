@@ -213,7 +213,7 @@ export class WordCardView extends ItemView {
 			}
 		} else {
 			// "cryptocurrency", a typo, a rare name. You can still type a Meaning.
-			card.createEl("p", { text: TEXTS.notInDictionary, cls: "ob-reader-card-not-found" });
+			card.createEl("p", { text: TEXTS.notInDictionary(this.plugin.settings.askAi.button !== "hide"), cls: "ob-reader-card-not-found" });
 		}
 
 		// 7. Your typed Meanings: every saved Meaning that isn't one of the buttons above.
