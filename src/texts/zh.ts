@@ -186,7 +186,7 @@ export const ZH: Texts = {
 	// Step 16: ✨ Ask AI (spec §6, §12)
 	askAi: "✨ 问 AI",
 	askAiHelp: "让 AI 给出一个最符合这个句子的释义",
-	askAiAsking: "✨ 正在询问…",
+	askAiAsking: "✨ 正在查询…",
 	askAiNeedsSetUp: "需要设置：设置 → Ob Reader",
 	// The message when you click the grey ✨ button.
 	askAiSetUpHelp:
@@ -235,18 +235,18 @@ export const ZH: Texts = {
 	settingsModelHelp: "请查看该服务商的网页以获取当前模型的名称。",
 	settingsModelExample: "deepseek-chat",
 	settingsAskAiTest: "测试",
-	settingsAskAiTestHelp: "询问 “They run a small shop.” 中的 “run”，并显示回答，以测试模型是否可用。",
+	settingsAskAiTestHelp: "查询 “They run a small shop.” 中的 “run”，并显示回答，以测试模型是否可用。",
 	askAiTestButton: "测试",
-	askAiTesting: "正在询问…",
+	askAiTesting: "正在查询…",
 	askAiTestAnswer: (word: string, meaning: string) => `✓ 可以用：${word} → ${meaning}`,
 	// Stage 3 (spec §13.1, §13.2)
 	settingsAskAiButton: "✨ 问 AI 按钮",
 	settingsAskAiButtonHelp:
-		"“新词自动询问”会在你点击每个新词时发送一次请求。DeepSeek 很便宜；更大的模型可能贵 10–50 倍。",
+		"“新词自动查询”会在你点击每个新词时发送一次请求。DeepSeek 很便宜；更大的模型可能贵 10–50 倍。",
 	askAiButtonNames: {
 		hide: "隐藏",
-		click: "点击时询问",
-		newWords: "新词自动询问",
+		click: "点击时查询",
+		newWords: "新词自动查询",
 	} as Record<AskAiButton, string>,
 	settingsSendBookName: "问 AI 时发送书名",
 	settingsSendBookNameHelp: "对于 EPUB 格式的文件发送其书名；其他文件格式和笔记则发送文件名。",

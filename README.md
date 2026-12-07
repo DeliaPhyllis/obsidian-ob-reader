@@ -1,5 +1,7 @@
 # Ob Reader
 
+<p align="center"><b>English</b> · <a href="README.zh.md">简体中文</a></p>
+
 Ob Reader is a reader for learning English inside Obsidian. You open an English Text, and every Word is colored by how well you know it. Click a Word to see its Chinese meanings, then save it to your Vocabulary with one click.
 
 Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known reading tools for language learners:
@@ -17,7 +19,8 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.
 - **It needs Obsidian 1.14.4 or newer.**
 - **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
-- **It works offline**, except the optional ✨ Ask AI button (see [Network use](#network-use)).
+- **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
+- **It works offline**, except the optional ✨ Ask AI button and the Dictionary's Download button (see [Network use](#network-use)).
 
 ---
 
@@ -39,25 +42,33 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 **What BRAT is:** [BRAT](https://community.obsidian.md/plugins/obsidian42-brat) is a community plugin that installs plugins straight from GitHub, plugins that aren't in Obsidian's list. It also checks for new versions and updates them for you.
 
-1. **Install BRAT:** in Obsidian, **Settings → Community plugins → Browse**, search for **BRAT**, click **Install**, then **Enable**. (If it asks, click **Turn on community plugins** first.)
+1. **Install BRAT:** in Obsidian, go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it first. Then click **Browse** next to "Community plugins", search for **BRAT**, click **Install**, then **Enable**.
 2. **Add Ob Reader:** Settings → **BRAT** → **Add beta plugin**. Paste `https://github.com/DeliaPhyllis/obsidian-ob-reader`, choose **Latest version**, keep **Enable after installing the plugin** ticked, and click **Add plugin**.
-3. **Once, by hand: add the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet.
-   1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download **`dictionary.tsv`** (about 25 MB) and **`ECDICT-LICENSE.txt`**.
-   2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins` → `ob-reader`. (`.obsidian` is hidden: in Explorer, click **View → Show → Hidden items**.)
-   3. Put both files there, next to `main.js`.
-   4. In Obsidian, **Settings → Community plugins**, switch Ob Reader off and on again (or restart Obsidian), so it loads the Dictionary.
+3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary** and click **Download**. After a few seconds the line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. (If the download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
 
-**Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your `dictionary.tsv` stays where it is. If a new version ever needs a new Dictionary, its release notes will say so.
+**Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionary stays where it is. If a new version ever needs a new Dictionary, its release notes will say so; then click **Download again** in Settings → Ob Reader → Dictionary.
 
 ### Install by hand
 
-1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download these five files: **`manifest.json`**, **`main.js`**, **`styles.css`**, **`dictionary.tsv`** and **`ECDICT-LICENSE.txt`**.
+1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download these three files: **`manifest.json`**, **`main.js`** and **`styles.css`**.
 2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins`. (`.obsidian` is hidden: in Explorer, click **View → Show → Hidden items**.)
-3. Make a folder called **`ob-reader`** there, and put the five files into it.
-4. Start (or restart) Obsidian. Go to **Settings → Community plugins**. If it asks, click **Turn on community plugins**.
-5. Find **Ob Reader** in the list of installed plugins and switch it on.
+3. Make a folder called **`ob-reader`** there, and put the three files into it.
+4. Start (or restart) Obsidian. Go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it.
+5. Find **Ob Reader** under **Installed plugins** and switch it on.
+6. **Download the Dictionary:** Settings → Ob Reader → **Dictionary** → **Download** (or by hand, see below).
 
 To update by hand, download the new `manifest.json`, `main.js` and `styles.css` and replace the old ones.
+
+### The Dictionary by hand
+
+The Download button does exactly this for you. If the download fails (for example, Obsidian can't reach GitHub), do it yourself:
+
+1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download **`dictionary-en-zh.tsv`** (about 25 MB) and **`ECDICT-LICENSE.txt`**.
+2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins` → `ob-reader`, and make a folder called **`dictionaries`** there (if it isn't there yet).
+3. Put both files into `dictionaries`.
+4. In Obsidian, **Settings → Community plugins**, switch Ob Reader off and on again (or restart Obsidian), so it loads the Dictionary.
+
+**Older versions** kept the Dictionary as `dictionary.tsv` next to `main.js`. Version 1.4.0 moves it into `dictionaries/` and renames it `dictionary-en-zh.tsv` by itself, once, the first time it starts: you don't need to do anything.
 
 ---
 
@@ -83,6 +94,7 @@ Settings → **Ob Reader**:
 
 | Setting | What it does |
 |---|---|
+| **Interface language · 界面语言** | Under **General**, at the top: the language of Ob Reader's buttons, menus and messages (see [Interface language](#interface-language)). |
 | **Page size** | Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). |
 | **Message time** | How long Ob Reader's messages stay (5 seconds by default). Messages with **Undo** can be undone for this long. |
 | **Exam labels** | Show grey labels such as CET4 or IELTS on the Word card. |
@@ -90,14 +102,53 @@ Settings → **Ob Reader**:
 | **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
 | **✨ Ask AI** | Optional: see below. |
 | **Export for Anki** | Writes your Learning Words into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
+| **Dictionary** | At the end: whether the Dictionary is there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
+
+### Interface language
+
+**Settings → Ob Reader → General → Interface language · 界面语言** has three choices:
+
+- **Follow Obsidian** (the default): 简体中文 if Obsidian itself is in Chinese, else English.
+- **English**
+- **简体中文**
+
+**A change shows after a restart:** the line "Restart Obsidian to see the new language." appears under it. (Switching Ob Reader off and on in Settings → Community plugins works too.) The setting's own name is always in both languages, so you can find it again whichever you chose.
+
+What follows the interface language: everything Ob Reader **shows**: Settings, buttons, menus, boxes, messages, command names, the Status names, the kinds on the Word card's "→" line, days such as "4 Dec" (12月4日), and language names in the language box.
+
+What **never** changes with it:
+
+- **Your files:** their names (`English Vocabulary.csv`, `Files.json`…) and what's inside them (the column names, "Reader" / "Plain view" in the Reading log). So Excel formulas and Anki keep working.
+- **Your Meanings and the Dictionary:** they are Chinese, whatever the interface language.
+- **What ✨ Ask AI is asked:** always the same, in English, asking for a Chinese meaning.
+- **The books themselves**, their Contents and Chapter names, and Obsidian's own menus and buttons (they follow Obsidian).
+
+### The Dictionary
+
+The **Dictionary** gives each Word its phonetics, Chinese meanings and exam labels. It's made from ECDICT (see [Licenses](#licenses)), and it lives on your computer: looking up a Word never goes online.
+
+**Settings → Ob Reader → Dictionary** shows one line: **English → Chinese (ECDICT)**, and what Ob Reader has:
+
+| The line says | What it means |
+|---|---|
+| **✓ 402,880 words** | The Dictionary is there and loaded. The button says **Download again**. |
+| **✗ Not downloaded** | There's no Dictionary yet. Words can still be clicked and saved, but the Word card shows no meanings. The button says **Download**. |
+| **Downloading (about 25 MB)…** | It's downloading; the button is grey. |
+| **✓ Ready: 402,880 words** | Downloaded and loaded: the next Word you click shows its meanings, no restart needed. |
+| **✗ Download failed: …** | The reason follows, for example "can't reach GitHub. Check your internet connection." **Your old Dictionary stays as it was.** |
+
+The button downloads `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` from **this plugin's own GitHub release, of the same version as your Ob Reader**, so the Dictionary always fits the code. Both go into the `dictionaries` folder in the plugin's folder. The new file is written under another name first and swapped in only when it's whole, so a broken download never leaves half a file.
 
 ### Setting up ✨ Ask AI (optional)
 
-The Dictionary can't know which meaning fits your sentence. ✨ Ask AI asks an AI company, and gives back one short Meaning for this sentence. It needs your own account with an AI company, such as DeepSeek, and each question costs a very small amount of money there.
+The Dictionary can't know which meaning fits your sentence. ✨ Ask AI asks an AI company, and gives back one short Meaning for this sentence. It needs your own account with an AI company, such as DeepSeek, and each question costs a very small to small amount of money there (depending on the AI company you choose).
 
 1. Make an **API key** (密钥) on the AI company's website (for DeepSeek: its "API keys" page on platform.deepseek.com).
 2. In Settings → Ob Reader, fill in the **API address**, for example `https://api.deepseek.com`.
-3. Click the **API key** box. Obsidian opens its own window: type a name you choose (such as `deepseek`), then paste your API key into **"Secret"**.
+3. Click **Link…** next to **API key**. Obsidian opens its own **Select secret** window:
+   1. Click **Add secret…**.
+   2. In **ID**, type a name you choose (such as `deepseek`; lowercase letters, numbers and dashes only). In **Secret**, paste your API key. Click **Save**.
+   3. Back in **Select secret**, click your secret so its circle is filled, then click **Save**.
 4. Fill in the **Model name**, for example `deepseek-chat` (check the company's page for the current name).
 5. Click **Test**. "✓ It works: run → vt. 经营" means you're ready.
 
@@ -117,11 +168,15 @@ Two more settings under ✨ Ask AI:
 
 ## Network use
 
-**✨ Ask AI is Ob Reader's only use of the internet.** It sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
+**Ob Reader uses the internet in two ways only, and both only when you ask:** ✨ Ask AI, and the Dictionary's Download button.
+
+**The Download button** (Settings → Ob Reader → Dictionary) downloads `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB) from this plugin's own release on GitHub, only when you click it. Nothing is sent but the request for the two files.
+
+**✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
 
 Your API key is kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
 
-The Dictionary (ECDICT) is built in and works offline.
+Once downloaded, the Dictionary (ECDICT) works offline.
 
 **Plain view never goes online.** A book's pages may show only pictures, fonts and styles from inside the book itself. A web link in a book (`http:`, `https:` or `mailto:`) opens in your web browser only when you click it; other kinds of links in a book do nothing.
 
@@ -175,7 +230,7 @@ Click a Word, and the **Word card** in the right sidebar shows it: its phonetics
 - **Click a meaning button on a blue Word**, and the Word is saved as Learning 1 with that Meaning, and with the sentence you clicked in.
 - Click a Status button to change the Status. **New** takes the Word out of your Vocabulary (you can Undo it).
 - A Word keeps up to 5 Sentences. **+ Add this sentence** adds the one you're reading.
-- For a Word form such as "saw", the card also shows its Base form: "saw → see (past tense · 过去式)", with see's meanings.
+- For a Word form such as "saw", the card also shows its Base form: "saw → see (past tense · 过去式)", with see's meanings. The kind is named in the interface language and then in Chinese, the meanings' language; when both are the same, it's named once: with the 简体中文 interface, "saw → see (过去式)".
 
 ### Pages and Finish page
 
@@ -284,7 +339,7 @@ An EPUB or a `.txt` in Plain view has **🎓** at the top right (comics don't: t
 
 ### Popout windows
 
-You can drag a book's tab into its own window (a popout window), but **the page you're on loses Ob Reader's look there**: it shows in the book's own colors (often black on white, also in a dark theme), with the book's own font size and line spacing, and it doesn't follow a theme change. Turning to the next chapter, or closing and opening the book again in that window, brings the look back. A book opened in the main window isn't affected.
+You can move a book's tab into its own window (right-click the tab → **Move to new window**, or drag the tab out), but **the page you're on loses Ob Reader's look there**: it shows in the book's own colors (often black on white, also in a dark theme), with the book's own font size and line spacing, and it doesn't follow a theme change. Turning to the next chapter, or closing and opening the book again in that window, brings the look back. A book opened in the main window isn't affected.
 
 ---
 
@@ -330,6 +385,11 @@ The same as for a note: **plain paragraphs, headings and "•" list items**, wit
 ### Moving through a book
 
 - **☰** (at the top right) lists the book's Contents, the same list as in Plain view. The Chapter you're reading is marked. Click a line to open that Chapter at its first Page. A Chapter cut into Parts shows "part 1, part 2" under it.
+- **✓ in ☰ marks the Chapters you've finished:** a Chapter gets a small ✓ on the right of its line when **every Word in it is in your Vocabulary** (0 New Words, the blue ones; any Status counts) **and** your place in the Reader is past it. The last Chapter gets ✓ when it has 0 New Words and you've reached the book's last Page. Hover over ✓: "Read, with 0 New Words".
+  - A Chapter cut into Parts gets ✓ when all its Parts have 0 New Words; each "part n" line under it follows the same rule.
+  - A Contents line that's only a heading (with Chapters under it) gets ✓ when every Chapter under it has one.
+  - **Going back** to an earlier Chapter moves your place back, so the ✓ of the later Chapters hide until you move forward again.
+  - Nothing is saved for ✓: it's worked out each time ☰ opens. Plain view's ☰ has no ✓.
 - **On a Chapter's last Page, → names the next Chapter** ("VI. MR. TOAD →") and opens it. **On its first Page, ← names the one before** and opens it at its last Page.
 - **Finish page on a Chapter's last Page** says "✓ 27 New → Known, next chapter": it marks the Words, then opens the next Chapter. **Undo** brings you back to that Page.
 - **The keys** work as in every Text: ← / Page Up, → / Page Down, Enter (see [Pages and Finish page](#pages-and-finish-page)). They cross Chapters like the buttons.
@@ -412,6 +472,10 @@ The row at the top of the Shelf:
 - When nothing matches, **Clear search and filters** shows every book again.
 
 The Shelf opens sorted by Last read, newest first. Search, filters and sort aren't saved when you close the tab.
+
+### Card size: S · M · L
+
+**S · M · L** in the Shelf's top row makes every Book card Small (about 110 px wide), Medium (about 150 px, the default) or Large (about 200 px). The cards change at once; the chosen size is highlighted and **stays**, also after a restart. The cards still fill the row, so their real width stretches a little with the tab. The cover, the title, the dark strip and the green flag all grow or shrink with the card.
 
 ### Show Reader progress
 
@@ -510,7 +574,7 @@ A book file you delete loses its card too. Put it back from the trash within 30 
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
-Ob Reader writes nothing else. Your settings are in the plugin's own `data.json`.
+Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json`, and the Dictionary in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -578,6 +642,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.2.0:** Plain view records reading only for books on the [Shelf](#the-shelf). The books you'd already started joined the Shelf by themselves, so their time keeps counting. The 🎓 "hello" icon on the left edge is gone; 📚 (the Shelf) is there instead.
 
 **Changed in version 1.3.0:** EPUB books can be read in the Reader, one Chapter at a time, with keys. Every book file reopens in the view you used last. The Settings switch **"Show Ask AI"** is replaced by the **"✨ Ask AI button"** drop-down; your old choice carries over by itself (on → Ask when I click, off → Hide). **A card's Last read day now counts Plain view only**; the Reader's day is "Last studied", shown with [Show Reader progress](#show-reader-progress).
+
+**Changed in version 1.4.0:** Ob Reader can show its buttons, menus and messages in 简体中文 ([Interface language](#interface-language); Follow Obsidian at first, so a Chinese Obsidian gets 简体中文 after the update). **The Dictionary has a Download button** (Settings → Ob Reader → [Dictionary](#the-dictionary)), and the file is now `dictionaries/dictionary-en-zh.tsv` in the plugin folder: an old `dictionary.tsv` and `ECDICT-LICENSE.txt` next to `main.js` move there by themselves, once. New: [card size S · M · L](#card-size-s--m--l) on the Shelf, and ✓ in the Reader's ☰ for [Chapters you've finished](#moving-through-a-book-1). Your files (Vocabulary, Reading log, `Files.json`) don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file. Other reading statistics come in a later version.
 
@@ -671,19 +737,23 @@ Ob Reader is written in TypeScript (`src/`). The build turns it into `main.js`.
 - `npm run build`: the **release build** (发布构建): checks the types, then writes a smaller, final `main.js`. Stop `npm run dev` first (Ctrl+C in its terminal), because both write `main.js`. Start it again afterwards if you go on working on the code.
 - `npm test`: runs the automatic tests. `npm run lint`: checks the code style.
 
-**The files Obsidian needs to run Ob Reader** are the five in [Installation](#installation): `manifest.json`, `main.js`, `styles.css`, `dictionary.tsv` and `ECDICT-LICENSE.txt`. Everything else here is only for building.
+**The files Obsidian needs to run Ob Reader** are `manifest.json`, `main.js` and `styles.css`, plus the Dictionary in its folder: `dictionaries/dictionary-en-zh.tsv` and `dictionaries/ECDICT-LICENSE.txt` (see [Installation](#installation)). Everything else here is only for building.
+
+**The texts on screen** are in `src/texts/en.ts` (English) and `src/texts/zh.ts` (简体中文). TypeScript refuses to build if the two sets don't have the same texts, and `npm test` checks that no 简体中文 text is still the English one, except a short list such as "EPUB".
 
 **foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 5 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/books/foliate.ts` (and `src/books/cbz-loader.ts`, for zip.js) talks to it.
 
-### Making `dictionary.tsv` again
+### Making `dictionary-en-zh.tsv` again
 
-`dictionary.tsv` (about 25 MB) is made from ECDICT's `ecdict.csv`, which you can download from [ECDICT on GitHub](https://github.com/skywind3000/ECDICT). Git doesn't keep it, because this command makes it again. In the plugin folder, run:
+`dictionary-en-zh.tsv` (about 25 MB) is made from ECDICT's `ecdict.csv`, which you can download from [ECDICT on GitHub](https://github.com/skywind3000/ECDICT). Git doesn't keep it, because this command makes it again. In the plugin folder, run:
 
 ```
 npm run dictionary -- "<path to ecdict.csv>"
 ```
 
-It keeps single words with Chinese meanings (about 400,000 words) and writes `dictionary.tsv` next to `main.js`. If `dictionary.tsv` is missing, Ob Reader says so; Words can still be clicked and saved.
+It keeps single words with Chinese meanings (about 400,000 words) and writes `dictionaries/dictionary-en-zh.tsv`. (The name says the Dictionary pair: English words, Chinese meanings.) If it's missing, Ob Reader says so; Words can still be clicked and saved.
+
+**Every release attaches `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt`** (flat, not in a folder), because the Download button fetches them from the release of its own version.
 
 ---
 
@@ -691,7 +761,7 @@ It keeps single words with Chinese meanings (about 400,000 words) and writes `di
 
 **Ob Reader** is under the MIT License: see [`LICENSE`](LICENSE).
 
-**The Dictionary** is made from [ECDICT](https://github.com/skywind3000/ECDICT), under the MIT License. Its notice is also in [`ECDICT-LICENSE.txt`](ECDICT-LICENSE.txt), next to `dictionary.tsv`:
+**The Dictionary** is made from [ECDICT](https://github.com/skywind3000/ECDICT), under the MIT License. Its notice is also in [`dictionaries/ECDICT-LICENSE.txt`](dictionaries/ECDICT-LICENSE.txt), next to `dictionary-en-zh.tsv`:
 
 ```
 MIT License
