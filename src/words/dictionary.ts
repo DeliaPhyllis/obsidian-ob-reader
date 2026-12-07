@@ -1,6 +1,6 @@
 // The Dictionary (词典): ECDICT's words, trimmed by scripts/make-dictionary.ts (spec §13).
 //
-// The file dictionary.tsv has one line per Word, the columns split by a tab:
+// The file dictionary-en-zh.tsv (dictionary.tsv before 1.4.0) has one line per Word, the columns split by a tab:
 //   run	rʌn	n. 跑, 赛跑…\nvi. 跑, 奔跑…	zk gk	p:ran/i:running/…	208	202
 //
 // How a lookup is fast: a map (映射). It works like the index of a paper dictionary.

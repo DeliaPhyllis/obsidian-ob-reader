@@ -5,7 +5,7 @@
 // saveData() writes that file and loadData() reads it. It's plain text (JSON),
 // so you can open it in a text editor and look.
 
-import { App, PluginSettingTab, SecretComponent, Setting, getLanguage } from "obsidian";
+import { App, type ButtonComponent, PluginSettingTab, SecretComponent, Setting, getLanguage } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
 import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
@@ -14,6 +14,7 @@ import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type CardSize, cardSizeFrom } from "./records/shelf-list";
+import { buttonText, stateLine } from "./words/dictionary-download";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
 // for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
@@ -263,11 +264,36 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					button.setDisabled(false);
 				}),
 			);
+
+		this.displayDictionary(containerEl);
 	}
 
 	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
 	hide(): void {
+		this.plugin.dictionaryStateChanged = null;
 		this.plugin.refreshWordCards();
+	}
+
+	// Stage 3.5 (spec §9.1): Dictionary, one line per Dictionary pair (today one), with what Ob Reader
+	// has and the Download button. The line and button follow the plugin's Dictionary state, also when
+	// a download ends after you closed and opened Settings again.
+	private displayDictionary(containerEl: HTMLElement): void {
+		new Setting(containerEl).setName(TEXTS.settingsDictionary).setDesc(TEXTS.settingsDictionaryHelp).setHeading();
+		const line = new Setting(containerEl).setName(TEXTS.dictionaryPairName);
+		let downloadButton: ButtonComponent | null = null;
+		line.addButton((button) => {
+			downloadButton = button;
+			button.onClick(() => void this.plugin.downloadDictionary());
+		});
+		const draw = () => {
+			const state = this.plugin.dictionaryState;
+			line.setDesc(stateLine(state, TEXTS));
+			line.descEl.toggleClass("ob-reader-setting-failed", state.kind === "failed");
+			downloadButton?.setButtonText(buttonText(this.plugin.hasDictionary(), TEXTS));
+			downloadButton?.setDisabled(state.kind === "downloading");
+		};
+		this.plugin.dictionaryStateChanged = draw;
+		draw();
 	}
 
 	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). The same four as the Aa

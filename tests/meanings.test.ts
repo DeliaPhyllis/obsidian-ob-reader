@@ -1,5 +1,5 @@
 // Automatic tests for meanings.ts: cutting ECDICT's meaning lines into buttons, and folding
-// (spec §5.1, §5.3). The lines here are copied from the real dictionary.tsv. Run with: npm test
+// (spec §5.1, §5.3). The lines here are copied from the real Dictionary file. Run with: npm test
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

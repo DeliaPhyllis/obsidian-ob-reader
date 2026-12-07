@@ -131,8 +131,8 @@ export const ZH: Texts = {
 	} satisfies Record<ExamTag, string>,
 	settingsExamLabels: "考试标签",
 	settingsExamLabelsHelp: "在词卡上，为这些考试词表里的词显示灰色标签，比如 CET4 或 IELTS。",
-	dictionaryMissing:
-		"Ob Reader 无法读取本地词典（插件文件夹里的 dictionary.tsv）。你仍然可以点击和保存词汇，但词卡不会显示释义。",
+	dictionaryMissing: (file: string) =>
+		`Ob Reader 无法读取本地词典（插件文件夹里的 ${file}）。你仍然可以点击和保存词汇，但词卡不会显示释义。请在“设置 → Ob Reader → 词典”中下载。`,
 	dictionaryReadyLog: (words: number, milliseconds: number) =>
 		`Ob Reader：词典已就绪（${words.toLocaleString("zh")} 个词，${milliseconds} ms）`,
 
@@ -253,6 +253,23 @@ export const ZH: Texts = {
 
 	// Step 17: Export for Anki (spec §10, §12)
 	settingsVocabulary: "生词本",
+
+	// Stage 3.5 (spec §9): Settings → Dictionary, and its Download button
+	settingsDictionary: "词典",
+	settingsDictionaryHelp: "仅在点击按钮时，从 GitHub 上 Ob Reader 的发布页下载。",
+	dictionaryPairName: "英语 → 中文（ECDICT）",
+	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("zh")} 个词`,
+	dictionaryNotDownloaded: "✗ 未下载",
+	dictionaryDownloading: "正在下载（约 25 MB）…",
+	dictionaryDownloaded: (words: number) => `✓ 已就绪：${words.toLocaleString("zh")} 个词`,
+	dictionaryFailed: (reason: string) => `✗ 下载失败：${reason}`,
+	downloadNotFound: "GitHub 上没有该文件（404）。",
+	downloadStatus: (status: number) => `GitHub 返回状态码 ${status}。`,
+	downloadNoConnection: "无法连接 GitHub，请检查网络连接。",
+	downloadNoWords: "文件中没有词条。",
+	downloadNotSaved: "无法将文件保存到插件文件夹。",
+	dictionaryDownload: "下载",
+	dictionaryDownloadAgain: "重新下载",
 	settingsAnkiExport: "导出到 Anki",
 	settingsAnkiExportHelp:
 		"把 “Anki export.csv” 写入你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），其中包括处于“学习中 1、2、3”状态的词，本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",

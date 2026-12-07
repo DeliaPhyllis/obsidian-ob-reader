@@ -1,33 +1,112 @@
-// The Dictionary file: dictionary.tsv, next to main.js in the plugin folder (spec §13).
+// The Dictionary file: dictionary-en-zh.tsv, next to main.js in the plugin folder (spec §13;
+// stage 3.5 spec §9.4: before 1.4.0 it was dictionary.tsv).
 //
-// It ships with the plugin (随插件附带), like main.js and styles.css. It isn't in your
-// vault's notes, and Obsidian never shows it. scripts/make-dictionary.ts makes it.
+// It isn't in your vault's notes, and Obsidian never shows it. scripts/make-dictionary.ts makes it;
+// the Download button in Settings fetches it from Ob Reader's GitHub release (stage 3.5, spec §9).
 // Next to it, ECDICT-LICENSE.txt keeps ECDICT's MIT notice (许可声明).
 
-import { FileSystemAdapter, Notice, type Plugin } from "obsidian";
+import { FileSystemAdapter, Notice, type Plugin, requestUrl } from "obsidian";
 // Node's own tools for files and paths. Ob Reader is desktop only, so they are always there.
 import { promises as fs } from "fs";
 import * as path from "path";
 import { Dictionary } from "./dictionary";
 import { TEXTS } from "../texts";
 import { READER_LANGUAGE_RECORD } from "../language-records";
+import {
+	DOWNLOAD_ENDING,
+	type DownloadFailure,
+	LICENSE_FILE,
+	OLD_DICTIONARY_FILE,
+	downloadUrl,
+	failureOf,
+	shouldRenameOld,
+} from "./dictionary-download";
 
 export const DICTIONARY_FILE = READER_LANGUAGE_RECORD.dictionaryFile;
+
+// The plugin folder's real place on your computer: the vault folder + ".obsidian/plugins/ob-reader".
+// null = not a vault on a disk (never on desktop).
+function pluginFolder(plugin: Plugin): string | null {
+	const adapter = plugin.app.vault.adapter;
+	if (!(adapter instanceof FileSystemAdapter) || !plugin.manifest.dir) return null;
+	return path.join(adapter.getBasePath(), plugin.manifest.dir);
+}
+
+async function exists(file: string): Promise<boolean> {
+	try {
+		await fs.access(file);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 // Read the Dictionary from the plugin folder. If it's missing or can't be read,
 // say so in a message, and give back an empty Dictionary: the Reader still works,
 // and every card says "Not in the Dictionary".
 export async function loadDictionary(plugin: Plugin): Promise<Dictionary> {
-	const adapter = plugin.app.vault.adapter;
-	if (!(adapter instanceof FileSystemAdapter) || !plugin.manifest.dir) return new Dictionary();
-	// The real place on your computer: the vault folder + ".obsidian/plugins/ob-reader/dictionary.tsv".
-	const fullPath = path.join(adapter.getBasePath(), plugin.manifest.dir, DICTIONARY_FILE);
+	const folder = pluginFolder(plugin);
+	if (!folder) return new Dictionary();
+	const fullPath = path.join(folder, DICTIONARY_FILE);
 	try {
+		// Stage 3.5 (spec §9.4): the old name dictionary.tsv becomes the new one, once, by itself.
+		const oldPath = path.join(folder, OLD_DICTIONARY_FILE);
+		if (shouldRenameOld(await exists(fullPath), await exists(oldPath))) await fs.rename(oldPath, fullPath);
 		// readFile waits for the disk without stopping Obsidian; building the map takes a moment after.
 		return new Dictionary(await fs.readFile(fullPath, "utf8"));
 	} catch (error) {
 		console.error(error);
-		new Notice(TEXTS.dictionaryMissing, 0); // 0 = the message stays until you click it
+		new Notice(TEXTS.dictionaryMissing(DICTIONARY_FILE), 0); // 0 = the message stays until you click it
 		return new Dictionary();
 	}
+}
+
+// What the Download button gets back: the new Dictionary, or why it failed.
+export type DownloadResult = { dictionary: Dictionary } | { failure: DownloadFailure };
+
+// The Download button (stage 3.5, spec §9.2, §9.3): fetch the Dictionary and its license from the
+// release of your version, check it has words, then write it safely: first as
+// "dictionary-en-zh.tsv.download", then swapped in for the old file. A failed download leaves the
+// old file as it was, and no half file. The Dictionary comes back ready to use (no restart).
+export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult> {
+	const folder = pluginFolder(plugin);
+	if (!folder) return { failure: { kind: "not-saved" } };
+	const version = plugin.manifest.version;
+
+	// 1. Download both, held in memory (about 25 MB). requestUrl follows GitHub's jump (跳转) to its
+	//    file server; throw: false gives back the status (404…) instead of stopping.
+	let dictionary: Dictionary;
+	let license: ArrayBuffer;
+	let dictionaryBytes: ArrayBuffer;
+	try {
+		const licenseAnswer = await requestUrl({ url: downloadUrl(version, LICENSE_FILE), throw: false });
+		const licenseFailure = failureOf(licenseAnswer.status, 1);
+		if (licenseFailure) return { failure: licenseFailure };
+		const answer = await requestUrl({ url: downloadUrl(version, DICTIONARY_FILE), throw: false });
+		// 2. The check (spec §9.5): GitHub said 200, and the file can be read and has words.
+		const statusFailure = failureOf(answer.status, 1);
+		if (statusFailure) return { failure: statusFailure };
+		dictionary = new Dictionary(answer.text);
+		const wordsFailure = failureOf(answer.status, dictionary.size);
+		if (wordsFailure) return { failure: wordsFailure };
+		license = licenseAnswer.arrayBuffer;
+		dictionaryBytes = answer.arrayBuffer;
+	} catch (error) {
+		console.error(error); // the real reason (such as net::ERR_INTERNET_DISCONNECTED) for the console
+		return { failure: { kind: "connection" } };
+	}
+
+	// 3. Write it safely: the whole file under the .download name, then swap it in.
+	const target = path.join(folder, DICTIONARY_FILE);
+	const temporary = target + DOWNLOAD_ENDING;
+	try {
+		await fs.writeFile(temporary, new Uint8Array(dictionaryBytes));
+		await fs.rename(temporary, target); // replaces the old file in one move
+		await fs.writeFile(path.join(folder, LICENSE_FILE), new Uint8Array(license));
+	} catch (error) {
+		console.error(error);
+		await fs.rm(temporary, { force: true }).catch(() => undefined);
+		return { failure: { kind: "not-saved" } };
+	}
+	return { dictionary };
 }

@@ -16,7 +16,7 @@ test("the English record", () => {
 		vocabularyBackup: "English Vocabulary",
 		ankiDeck: "Ob Reader English",
 		dictionaryPair: "en-zh",
-		dictionaryFile: "dictionary.tsv",
+		dictionaryFile: "dictionary-en-zh.tsv",
 		meaningLanguage: CHINESE_MEANINGS,
 	});
 	assert.equal(READER_LANGUAGE_RECORD, ENGLISH);

@@ -12,7 +12,8 @@ import type { BeforePicture, SavedSentence } from "./words/vocabulary";
 import { UndoList } from "./words/undo";
 import { normalize, type HasWord } from "./words/tokenizer";
 import { Dictionary, type DictionaryEntry } from "./words/dictionary";
-import { loadDictionary } from "./words/dictionary-file";
+import { downloadDictionary, loadDictionary } from "./words/dictionary-file";
+import { type DictionaryState, stateOf } from "./words/dictionary-download";
 import type { ClickedWord } from "./words/sentences";
 import { statusSavesSentence } from "./words/sentence-list";
 import { ReadingLogFile } from "./records/reading-log-file";
@@ -89,11 +90,15 @@ export default class ObReaderPlugin extends Plugin {
 	// before data.json is read.)
 	languages: Languages = new Languages("en", browserName, []);
 
-	// The Dictionary (step 9): empty until dictionary.tsv is read.
+	// The Dictionary (step 9): empty until dictionary-en-zh.tsv is read.
 	private dictionary = new Dictionary();
 	// A promise (承诺) that's kept when the Dictionary is ready. Readers wait for it
 	// before they cut a Text into Words, because some Word rules ask the Dictionary.
 	dictionaryReady: Promise<void> = Promise.resolve();
+	// Stage 3.5 (spec §9.1): what Settings → Dictionary shows, and who to tell when it changes (the
+	// Settings tab, while it's open; one at a time).
+	dictionaryState: DictionaryState = { kind: "missing" };
+	dictionaryStateChanged: (() => void) | null = null;
 
 	// Undo (step 8): every action you can still undo, and its message on screen
 	// (the message, and its Undo button, so the button can turn grey).
@@ -389,12 +394,40 @@ export default class ObReaderPlugin extends Plugin {
 
 	// --- The Dictionary (step 9) ---
 
-	// Read dictionary.tsv, and write in the console how long it took (for step 9's check).
+	// Read dictionary-en-zh.tsv, and write in the console how long it took (for step 9's check).
 	private async loadDictionary(): Promise<void> {
 		const started = Date.now();
 		this.dictionary = await loadDictionary(this);
+		this.setDictionaryState(stateOf(this.dictionary.size));
 		// eslint-disable-next-line no-console -- we want to see this line (step 9 check)
 		console.log(TEXTS.dictionaryReadyLog(this.dictionary.size, Date.now() - started));
+	}
+
+	// Stage 3.5 (spec §9.1): the Download button in Settings → Dictionary. One download at a time.
+	// When it worked, the new Dictionary is used at once (no restart) and an open Word card redraws;
+	// when it failed, the old Dictionary stays as it was.
+	async downloadDictionary(): Promise<void> {
+		if (this.dictionaryState.kind === "downloading") return;
+		await this.dictionaryReady; // never swap while the first reading is still going on
+		this.setDictionaryState({ kind: "downloading" });
+		const result = await downloadDictionary(this);
+		if ("failure" in result) {
+			this.setDictionaryState({ kind: "failed", failure: result.failure });
+			return;
+		}
+		this.dictionary = result.dictionary;
+		this.setDictionaryState({ kind: "downloaded", words: this.dictionary.size });
+		this.refreshWordCards();
+	}
+
+	// Is there a Dictionary with words (read at start, or downloaded)? Settings names its button by it.
+	hasDictionary(): boolean {
+		return this.dictionary.size > 0;
+	}
+
+	private setDictionaryState(state: DictionaryState): void {
+		this.dictionaryState = state;
+		this.dictionaryStateChanged?.();
 	}
 
 	// "Is this Word in the Dictionary?" The Readers give this to the tokenizer (spec §8).

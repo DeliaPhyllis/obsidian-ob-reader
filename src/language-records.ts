@@ -50,13 +50,20 @@ export const CHINESE_MEANINGS: MeaningLanguageRecord = {
 	},
 };
 
+// The Dictionary's file name, from its Dictionary pair (stage 3.5, spec §9.4): the language you learn
+// + the Meaning language, so English with English Meanings can later be "dictionary-en-en.tsv".
+// Before 1.4.0 it was "dictionary.tsv" (OLD_DICTIONARY_FILE in words/dictionary-download.ts).
+export function dictionaryFileName(dictionaryPair: string): string {
+	return `dictionary-${dictionaryPair}.tsv`;
+}
+
 export interface LanguageRecord {
 	code: string; // "en": the language's code, as in File records and the Reading log
 	vocabularyFile: string; // "English Vocabulary.csv": its Vocabulary, in the _Ob Reader folder
 	vocabularyBackup: string; // "English Vocabulary": the start of its backups' names
 	ankiDeck: string; // "Ob Reader English": the Anki deck its export goes to
 	dictionaryPair: string; // "en-zh": the language you learn + the Meaning language
-	dictionaryFile: string; // "dictionary.tsv": the Dictionary file, next to main.js
+	dictionaryFile: string; // "dictionary-en-zh.tsv": the Dictionary file, next to main.js (spec §9.4)
 	meaningLanguage: MeaningLanguageRecord; // the language its Meanings are written in (Chinese)
 }
 
@@ -66,7 +73,7 @@ export const ENGLISH: LanguageRecord = {
 	vocabularyBackup: "English Vocabulary",
 	ankiDeck: "Ob Reader English",
 	dictionaryPair: "en-zh",
-	dictionaryFile: "dictionary.tsv", // stage 3.5 step 6 renames it "dictionary-en-zh.tsv"
+	dictionaryFile: dictionaryFileName("en-zh"),
 	meaningLanguage: CHINESE_MEANINGS,
 };
 

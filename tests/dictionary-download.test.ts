@@ -1,0 +1,89 @@
+// Automatic tests for dictionary-download.ts: the Dictionary Download button's rules
+// (stage 3.5, spec §9). Run with: npm test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+	OLD_DICTIONARY_FILE,
+	buttonText,
+	downloadUrl,
+	failureOf,
+	shouldRenameOld,
+	stateLine,
+	stateOf,
+} from "../src/words/dictionary-download.ts";
+import { ENGLISH, dictionaryFileName } from "../src/language-records.ts";
+import { EN } from "../src/texts/en.ts";
+import { ZH } from "../src/texts/zh.ts";
+
+test("the file name comes from the Dictionary pair (spec §9.4)", () => {
+	assert.equal(dictionaryFileName("en-zh"), "dictionary-en-zh.tsv");
+	assert.equal(dictionaryFileName("en-en"), "dictionary-en-en.tsv");
+	assert.equal(ENGLISH.dictionaryFile, "dictionary-en-zh.tsv");
+	assert.equal(OLD_DICTIONARY_FILE, "dictionary.tsv");
+});
+
+test("the old name is renamed only when the new one is missing", () => {
+	assert.equal(shouldRenameOld(false, true), true); // NowWeOn after the update
+	assert.equal(shouldRenameOld(true, true), false); // both: keep the new one, leave the old alone
+	assert.equal(shouldRenameOld(true, false), false); // already renamed
+	assert.equal(shouldRenameOld(false, false), false); // none: the "missing" message
+});
+
+test("the address is the release of your own version (spec §9.2)", () => {
+	assert.equal(
+		downloadUrl("1.4.0", "dictionary-en-zh.tsv"),
+		"https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/download/1.4.0/dictionary-en-zh.tsv",
+	);
+	assert.equal(
+		downloadUrl("1.4.0", "ECDICT-LICENSE.txt"),
+		"https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/download/1.4.0/ECDICT-LICENSE.txt",
+	);
+});
+
+test("a download's check: status 200 and some words", () => {
+	assert.equal(failureOf(200, 400000), null);
+	assert.deepEqual(failureOf(404, 0), { kind: "status", status: 404 });
+	assert.deepEqual(failureOf(500, 0), { kind: "status", status: 500 });
+	assert.deepEqual(failureOf(200, 0), { kind: "no-words" });
+});
+
+test("the state line in English (spec §9.1)", () => {
+	assert.deepEqual(stateOf(0), { kind: "missing" });
+	assert.equal(stateLine(stateOf(400000), EN), "✓ 400,000 words");
+	assert.equal(stateLine(stateOf(0), EN), "✗ Not downloaded");
+	assert.equal(stateLine({ kind: "downloading" }, EN), "Downloading (about 25 MB)…");
+	assert.equal(stateLine({ kind: "downloaded", words: 400000 }, EN), "✓ Ready: 400,000 words");
+	const failed = (failure: Parameters<typeof stateLine>[0]) => stateLine(failure, EN);
+	assert.equal(
+		failed({ kind: "failed", failure: { kind: "status", status: 404 } }),
+		"✗ Download failed: GitHub has no such file (404).",
+	);
+	assert.equal(failed({ kind: "failed", failure: { kind: "status", status: 503 } }), "✗ Download failed: GitHub answered 503.");
+	assert.equal(
+		failed({ kind: "failed", failure: { kind: "connection" } }),
+		"✗ Download failed: can't reach GitHub. Check your internet connection.",
+	);
+	assert.equal(failed({ kind: "failed", failure: { kind: "no-words" } }), "✗ Download failed: the file has no words in it.");
+});
+
+test("the state line in 简体中文", () => {
+	assert.equal(stateLine(stateOf(400000), ZH), "✓ 400,000 个词");
+	assert.equal(stateLine(stateOf(0), ZH), "✗ 未下载");
+	assert.equal(stateLine({ kind: "downloaded", words: 400000 }, ZH), "✓ 已就绪：400,000 个词");
+	assert.equal(stateLine({ kind: "failed", failure: { kind: "connection" } }, ZH), "✗ 下载失败：无法连接 GitHub，请检查网络连接。");
+});
+
+test("the button says Download again while there's a Dictionary", () => {
+	assert.equal(buttonText(true, EN), "Download again");
+	assert.equal(buttonText(false, EN), "Download");
+	assert.equal(buttonText(true, ZH), "重新下载");
+});
+
+test("the missing message names the file and the Download button", () => {
+	assert.equal(
+		EN.dictionaryMissing("dictionary-en-zh.tsv"),
+		"Ob Reader couldn't read its Dictionary (dictionary-en-zh.tsv in the plugin folder). You can still click and save Words, but the Word card shows no meanings. Download it in Settings → Ob Reader → Dictionary.",
+	);
+	assert.ok(ZH.dictionaryMissing("dictionary-en-zh.tsv").endsWith("请在“设置 → Ob Reader → 词典”中下载。"));
+});

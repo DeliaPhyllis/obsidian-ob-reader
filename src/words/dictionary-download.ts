@@ -1,0 +1,107 @@
+// The Dictionary Download button's rules (stage 3.5, spec §9): where the file comes from, the
+// once-rename of the old name, why a download failed, and the line Settings shows.
+//
+// No Obsidian here, so the tests can check it (tests/dictionary-download.test.ts).
+// dictionary-file.ts does the real downloading and writing.
+
+// The Dictionary's name before 1.4.0. At start it's renamed once to the new name (spec §9.4).
+export const OLD_DICTIONARY_FILE = "dictionary.tsv";
+// ECDICT's MIT notice (许可声明): downloaded with the Dictionary, from the same release.
+export const LICENSE_FILE = "ECDICT-LICENSE.txt";
+// A download is first written under this ending, then swapped in when it's whole (spec §9.3).
+export const DOWNLOAD_ENDING = ".download";
+
+// Ob Reader's releases on GitHub (spec §9.2). Each release has the files of its own version.
+const RELEASES = "https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/download";
+
+// The address of a file in the release of your version ("matching version", spec §9.2), such as
+// .../releases/download/1.4.0/dictionary-en-zh.tsv
+export function downloadUrl(version: string, file: string): string {
+	return `${RELEASES}/${version}/${file}`;
+}
+
+// The once-rename (spec §9.4): only when the new name is missing and the old one is there.
+// (Both there: the new one is used, and the old one is left alone.)
+export function shouldRenameOld(hasNewName: boolean, hasOldName: boolean): boolean {
+	return !hasNewName && hasOldName;
+}
+
+// Why a download failed: GitHub answered with another status than 200 (404 = no such file), no
+// answer at all (no internet), a file with no words in it, or the file couldn't be saved.
+export type DownloadFailure =
+	| { kind: "status"; status: number }
+	| { kind: "connection" }
+	| { kind: "no-words" }
+	| { kind: "not-saved" };
+
+// A downloaded file's check (spec §9.5: "it can be read and has words", no checksum).
+// null = it's fine.
+export function failureOf(status: number, words: number): DownloadFailure | null {
+	if (status !== 200) return { kind: "status", status };
+	if (words === 0) return { kind: "no-words" };
+	return null;
+}
+
+// What Settings → Dictionary shows (spec §9.1).
+export type DictionaryState =
+	| { kind: "ready"; words: number } // read at start: "✓ 400,000 words"
+	| { kind: "missing" } // "✗ Not downloaded"
+	| { kind: "downloading" } // "Downloading (about 25 MB)…", the button greyed out
+	| { kind: "downloaded"; words: number } // "✓ Ready: 400,000 words"
+	| { kind: "failed"; failure: DownloadFailure }; // "✗ Download failed: …"
+
+// The state when Ob Reader has read (or couldn't read) its Dictionary.
+export function stateOf(words: number): DictionaryState {
+	return words > 0 ? { kind: "ready", words } : { kind: "missing" };
+}
+
+// The texts the line is made from (TEXTS gives them, in the interface language).
+export interface DictionaryLineTexts {
+	dictionaryWords: (words: number) => string;
+	dictionaryNotDownloaded: string;
+	dictionaryDownloading: string;
+	dictionaryDownloaded: (words: number) => string;
+	dictionaryFailed: (reason: string) => string;
+	downloadNotFound: string;
+	downloadStatus: (status: number) => string;
+	downloadNoConnection: string;
+	downloadNoWords: string;
+	downloadNotSaved: string;
+	dictionaryDownload: string;
+	dictionaryDownloadAgain: string;
+}
+
+// The line next to the button.
+export function stateLine(state: DictionaryState, texts: DictionaryLineTexts): string {
+	switch (state.kind) {
+		case "ready":
+			return texts.dictionaryWords(state.words);
+		case "missing":
+			return texts.dictionaryNotDownloaded;
+		case "downloading":
+			return texts.dictionaryDownloading;
+		case "downloaded":
+			return texts.dictionaryDownloaded(state.words);
+		case "failed":
+			return texts.dictionaryFailed(failureText(state.failure, texts));
+	}
+}
+
+function failureText(failure: DownloadFailure, texts: DictionaryLineTexts): string {
+	switch (failure.kind) {
+		case "status":
+			return failure.status === 404 ? texts.downloadNotFound : texts.downloadStatus(failure.status);
+		case "connection":
+			return texts.downloadNoConnection;
+		case "no-words":
+			return texts.downloadNoWords;
+		case "not-saved":
+			return texts.downloadNotSaved;
+	}
+}
+
+// The button: "Download again" while there's a Dictionary, else "Download".
+// (After a failed download your old Dictionary still works, so "again" stays right.)
+export function buttonText(hasDictionary: boolean, texts: DictionaryLineTexts): string {
+	return hasDictionary ? texts.dictionaryDownloadAgain : texts.dictionaryDownload;
+}
