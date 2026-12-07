@@ -94,7 +94,7 @@ test("a hyphen word is one Word only if the Dictionary has it (§8.5)", () => {
 
 // The real dictionary-en-zh.tsv, if it has been made ("npm run dictionary"). Git doesn't keep it,
 // so this test is skipped where the file isn't there.
-const REAL_FILE = new URL("../dictionary-en-zh.tsv", import.meta.url);
+const REAL_FILE = new URL("../dictionaries/dictionary-en-zh.tsv", import.meta.url);
 test("the real Dictionary: the step 9 check words", { skip: !existsSync(REAL_FILE) }, () => {
 	const real = new Dictionary(readFileSync(REAL_FILE, "utf8"));
 	assert.ok(real.size > 390000);

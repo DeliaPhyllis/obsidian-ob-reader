@@ -4,10 +4,13 @@
 // No Obsidian here, so the tests can check it (tests/dictionary-download.test.ts).
 // dictionary-file.ts does the real downloading and writing.
 
-// The Dictionary's name before 1.4.0. At start it's renamed once to the new name (spec §9.4).
+// The Dictionary's name before 1.4.0. At start it's moved once to the new name (spec §9.4).
 export const OLD_DICTIONARY_FILE = "dictionary.tsv";
 // ECDICT's MIT notice (许可声明): downloaded with the Dictionary, from the same release.
 export const LICENSE_FILE = "ECDICT-LICENSE.txt";
+// The folder in the plugin folder that holds the Dictionaries and their license (stage 3.5 step 7:
+// one folder, ready for a Dictionary per Dictionary pair). Before 1.4.0 they were next to main.js.
+export const DICTIONARY_FOLDER = "dictionaries";
 // A download is first written under this ending, then swapped in when it's whole (spec §9.3).
 export const DOWNLOAD_ENDING = ".download";
 
@@ -20,10 +23,27 @@ export function downloadUrl(version: string, file: string): string {
 	return `${RELEASES}/${version}/${file}`;
 }
 
-// The once-rename (spec §9.4): only when the new name is missing and the old one is there.
+// A file's place in the plugin folder, "dictionaries/dictionary-en-zh.tsv" (always with "/": it's
+// only joined into a real path by dictionary-file.ts).
+export function inDictionaryFolder(file: string): string {
+	return `${DICTIONARY_FOLDER}/${file}`;
+}
+
+// The once-move (spec §9.4; the folder since step 7): the old places next to main.js and the new
+// place each file moves to, in this order. The new name first (the TestVault had it there before
+// step 7), then the name before 1.4.0 (NowWeOn), then the license.
+export function oldPlaces(dictionaryFile: string): { from: string; to: string }[] {
+	return [
+		{ from: dictionaryFile, to: inDictionaryFolder(dictionaryFile) },
+		{ from: OLD_DICTIONARY_FILE, to: inDictionaryFolder(dictionaryFile) },
+		{ from: LICENSE_FILE, to: inDictionaryFolder(LICENSE_FILE) },
+	];
+}
+
+// A file moves only when its new place is empty and the old place has it.
 // (Both there: the new one is used, and the old one is left alone.)
-export function shouldRenameOld(hasNewName: boolean, hasOldName: boolean): boolean {
-	return !hasNewName && hasOldName;
+export function shouldMove(hasNewPlace: boolean, hasOldPlace: boolean): boolean {
+	return !hasNewPlace && hasOldPlace;
 }
 
 // Why a download failed: GitHub answered with another status than 200 (404 = no such file), no

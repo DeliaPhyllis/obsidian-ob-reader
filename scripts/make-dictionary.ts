@@ -5,14 +5,16 @@
 //   npm run dictionary -- "<path to ecdict.csv>"
 //
 // It reads ecdict.csv (66 MB), keeps what the rules in ecdict-trim.ts say, and writes
-// dictionary-en-zh.tsv next to main.js (about 26 MB; before 1.4.0 it was dictionary.tsv; the name
-// comes from the English language record). Obsidian never runs this file: it isn't part of main.js.
+// dictionaries/dictionary-en-zh.tsv in the plugin folder (about 26 MB; before 1.4.0 it was
+// dictionary.tsv next to main.js; the name comes from the English language record). Obsidian never runs this file: it isn't part of main.js.
 // The Dictionary is left out of Git (.gitignore), because this script can always make it again.
 
-import { readFileSync, writeFileSync } from "fs";
+import { mkdirSync, readFileSync, writeFileSync } from "fs";
+import { dirname } from "path";
 import { fileURLToPath } from "url";
 import { trimEcdict } from "./ecdict-trim.ts";
 import { READER_LANGUAGE_RECORD } from "../src/language-records.ts";
+import { inDictionaryFolder } from "../src/words/dictionary-download.ts";
 
 const source = process.argv[2];
 if (!source) {
@@ -20,8 +22,9 @@ if (!source) {
 	process.exit(1);
 }
 
-// dictionary-en-zh.tsv goes into the plugin folder, one folder up from this script.
-const target = fileURLToPath(new URL(`../${READER_LANGUAGE_RECORD.dictionaryFile}`, import.meta.url));
+// dictionaries/dictionary-en-zh.tsv in the plugin folder, one folder up from this script.
+const target = fileURLToPath(new URL(`../${inDictionaryFolder(READER_LANGUAGE_RECORD.dictionaryFile)}`, import.meta.url));
+mkdirSync(dirname(target), { recursive: true });
 
 const started = Date.now();
 const { text, report } = trimEcdict(readFileSync(source, "utf8"));

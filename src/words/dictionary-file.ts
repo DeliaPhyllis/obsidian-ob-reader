@@ -1,9 +1,9 @@
-// The Dictionary file: dictionary-en-zh.tsv, next to main.js in the plugin folder (spec §13;
-// stage 3.5 spec §9.4: before 1.4.0 it was dictionary.tsv).
+// The Dictionary file: dictionaries/dictionary-en-zh.tsv in the plugin folder (spec §13; stage 3.5
+// spec §9.4: before 1.4.0 it was dictionary.tsv, next to main.js).
 //
 // It isn't in your vault's notes, and Obsidian never shows it. scripts/make-dictionary.ts makes it;
 // the Download button in Settings fetches it from Ob Reader's GitHub release (stage 3.5, spec §9).
-// Next to it, ECDICT-LICENSE.txt keeps ECDICT's MIT notice (许可声明).
+// Next to it, dictionaries/ECDICT-LICENSE.txt keeps ECDICT's MIT notice (许可声明).
 
 import { FileSystemAdapter, Notice, type Plugin, requestUrl } from "obsidian";
 // Node's own tools for files and paths. Ob Reader is desktop only, so they are always there.
@@ -16,13 +16,16 @@ import {
 	DOWNLOAD_ENDING,
 	type DownloadFailure,
 	LICENSE_FILE,
-	OLD_DICTIONARY_FILE,
 	downloadUrl,
 	failureOf,
-	shouldRenameOld,
+	inDictionaryFolder,
+	oldPlaces,
+	shouldMove,
 } from "./dictionary-download";
 
 export const DICTIONARY_FILE = READER_LANGUAGE_RECORD.dictionaryFile;
+// Its place in the plugin folder: "dictionaries/dictionary-en-zh.tsv".
+const DICTIONARY_PLACE = inDictionaryFolder(DICTIONARY_FILE);
 
 // The plugin folder's real place on your computer: the vault folder + ".obsidian/plugins/ob-reader".
 // null = not a vault on a disk (never on desktop).
@@ -47,16 +50,21 @@ async function exists(file: string): Promise<boolean> {
 export async function loadDictionary(plugin: Plugin): Promise<Dictionary> {
 	const folder = pluginFolder(plugin);
 	if (!folder) return new Dictionary();
-	const fullPath = path.join(folder, DICTIONARY_FILE);
+	const fullPath = path.join(folder, DICTIONARY_PLACE);
 	try {
-		// Stage 3.5 (spec §9.4): the old name dictionary.tsv becomes the new one, once, by itself.
-		const oldPath = path.join(folder, OLD_DICTIONARY_FILE);
-		if (shouldRenameOld(await exists(fullPath), await exists(oldPath))) await fs.rename(oldPath, fullPath);
+		// Stage 3.5 (spec §9.4, the folder since step 7): the Dictionary next to main.js (old name or
+		// new) and its license move into dictionaries/, once, by themselves.
+		await fs.mkdir(path.dirname(fullPath), { recursive: true });
+		for (const { from, to } of oldPlaces(DICTIONARY_FILE)) {
+			const oldPath = path.join(folder, from);
+			const newPath = path.join(folder, to);
+			if (shouldMove(await exists(newPath), await exists(oldPath))) await fs.rename(oldPath, newPath);
+		}
 		// readFile waits for the disk without stopping Obsidian; building the map takes a moment after.
 		return new Dictionary(await fs.readFile(fullPath, "utf8"));
 	} catch (error) {
 		console.error(error);
-		new Notice(TEXTS.dictionaryMissing(DICTIONARY_FILE), 0); // 0 = the message stays until you click it
+		new Notice(TEXTS.dictionaryMissing(DICTIONARY_PLACE), 0); // 0 = the message stays until you click it
 		return new Dictionary();
 	}
 }
@@ -66,7 +74,7 @@ export type DownloadResult = { dictionary: Dictionary } | { failure: DownloadFai
 
 // The Download button (stage 3.5, spec §9.2, §9.3): fetch the Dictionary and its license from the
 // release of your version, check it has words, then write it safely: first as
-// "dictionary-en-zh.tsv.download", then swapped in for the old file. A failed download leaves the
+// "dictionaries/dictionary-en-zh.tsv.download", then swapped in for the old file. A failed download leaves the
 // old file as it was, and no half file. The Dictionary comes back ready to use (no restart).
 export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult> {
 	const folder = pluginFolder(plugin);
@@ -97,12 +105,13 @@ export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult
 	}
 
 	// 3. Write it safely: the whole file under the .download name, then swap it in.
-	const target = path.join(folder, DICTIONARY_FILE);
+	const target = path.join(folder, DICTIONARY_PLACE);
 	const temporary = target + DOWNLOAD_ENDING;
 	try {
+		await fs.mkdir(path.dirname(target), { recursive: true });
 		await fs.writeFile(temporary, new Uint8Array(dictionaryBytes));
 		await fs.rename(temporary, target); // replaces the old file in one move
-		await fs.writeFile(path.join(folder, LICENSE_FILE), new Uint8Array(license));
+		await fs.writeFile(path.join(folder, inDictionaryFolder(LICENSE_FILE)), new Uint8Array(license));
 	} catch (error) {
 		console.error(error);
 		await fs.rm(temporary, { force: true }).catch(() => undefined);

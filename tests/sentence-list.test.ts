@@ -16,6 +16,7 @@ import {
 	withoutSentence,
 } from "../src/words/sentence-list.ts";
 import { Vocabulary } from "../src/words/vocabulary.ts";
+import { BOOK_ENDINGS } from "../src/records/book-types.ts";
 
 const one = (sentence: string, text = "Sample Texts/a.md"): SavedSentence => ({ sentence, text });
 const five = ["One.", "Two.", "Three.", "Four.", "Five."].map((sentence) => one(sentence));
@@ -126,6 +127,11 @@ test("stage 3: textName() drops .epub and .cbz too, and only the last ending", (
 	assert.equal(textName("Comics/Manga.CBZ"), "Manga");
 	assert.equal(textName("v1.2 notes.md"), "v1.2 notes");
 	assert.equal(textName("Books/Old.pdf"), "Old.pdf");
+});
+
+test("stage 3.5: textName() takes off every book file type's ending, from the one list", () => {
+	for (const ending of BOOK_ENDINGS) assert.equal(textName(`Books/Emma.${ending}`), "Emma");
+	assert.equal(textName("Notes/Emma.md"), "Emma");
 });
 
 // --- The same rules, in the Vocabulary (and its CSV) ---

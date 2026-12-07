@@ -153,7 +153,7 @@ test("layout C: the Base form's buttons, then the Word's own meanings", () => {
 
 // The real Dictionary isn't in Git (it's 24.6 MB; "npm run dictionary" makes it),
 // so this test is skipped where the file isn't there.
-const REAL_FILE = new URL("../dictionary-en-zh.tsv", import.meta.url);
+const REAL_FILE = new URL("../dictionaries/dictionary-en-zh.tsv", import.meta.url);
 test("the real Dictionary: the step 11 test list", { skip: !existsSync(REAL_FILE) }, () => {
 	const real = new Dictionary(readFileSync(REAL_FILE, "utf8"));
 	const realLookUp = (word: string) => real.lookup(word);

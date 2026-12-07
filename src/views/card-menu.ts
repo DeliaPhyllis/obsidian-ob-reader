@@ -27,6 +27,7 @@ import type { ShelfBook } from "./book-card";
 import { readingState, shelfTime, stateFromBookmarks } from "../records/shelf";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "../modals/remove-modal";
+import { READER_ENDINGS } from "../records/book-types";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -46,9 +47,9 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 	);
 	// Stage 3 (spec §11.2, the human's change in build step 1): both views, each opening the book in a
 	// new tab, with ✓ on the view used last (the one a click on the card opens). The one you pick
-	// becomes the view used last. Not on comics (the Reader can't show them yet).
-	// (Until stage 3 step 2 lets EPUB into the Reader, an EPUB's "Open in the Reader" opens Plain view.)
-	if (file.extension !== "cbz") {
+	// becomes the view used last. Only for the kinds the Reader can show (stage 3.5: from the one list
+	// of book file types, so not on comics until they get "inReader").
+	if (READER_ENDINGS.includes(file.extension)) {
 		const last = plugin.fileRecords.viewToOpen(file.path);
 		menu.addItem((item) =>
 			item

@@ -8,7 +8,9 @@ import {
 	buttonText,
 	downloadUrl,
 	failureOf,
-	shouldRenameOld,
+	inDictionaryFolder,
+	oldPlaces,
+	shouldMove,
 	stateLine,
 	stateOf,
 } from "../src/words/dictionary-download.ts";
@@ -23,11 +25,20 @@ test("the file name comes from the Dictionary pair (spec §9.4)", () => {
 	assert.equal(OLD_DICTIONARY_FILE, "dictionary.tsv");
 });
 
-test("the old name is renamed only when the new one is missing", () => {
-	assert.equal(shouldRenameOld(false, true), true); // NowWeOn after the update
-	assert.equal(shouldRenameOld(true, true), false); // both: keep the new one, leave the old alone
-	assert.equal(shouldRenameOld(true, false), false); // already renamed
-	assert.equal(shouldRenameOld(false, false), false); // none: the "missing" message
+test("a file moves only when its new place is empty", () => {
+	assert.equal(shouldMove(false, true), true); // NowWeOn after the update
+	assert.equal(shouldMove(true, true), false); // both: keep the new one, leave the old alone
+	assert.equal(shouldMove(true, false), false); // already moved
+	assert.equal(shouldMove(false, false), false); // none: the "missing" message
+});
+
+test("step 7: the Dictionary and its license move into dictionaries/, the new name first", () => {
+	assert.equal(inDictionaryFolder("dictionary-en-zh.tsv"), "dictionaries/dictionary-en-zh.tsv");
+	assert.deepEqual(oldPlaces("dictionary-en-zh.tsv"), [
+		{ from: "dictionary-en-zh.tsv", to: "dictionaries/dictionary-en-zh.tsv" },
+		{ from: "dictionary.tsv", to: "dictionaries/dictionary-en-zh.tsv" },
+		{ from: "ECDICT-LICENSE.txt", to: "dictionaries/ECDICT-LICENSE.txt" },
+	]);
 });
 
 test("the address is the release of your own version (spec §9.2)", () => {

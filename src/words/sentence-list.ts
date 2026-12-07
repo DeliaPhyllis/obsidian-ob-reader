@@ -9,6 +9,8 @@
 // Every function here gives back a NEW list and never changes the one it's given.
 // Like the tokenizer, this file knows nothing about Obsidian (tests/sentence-list.test.ts).
 
+import { BOOK_ENDINGS } from "../records/book-types.ts";
+
 // A Word keeps up to 5 Sentences (spec §5.4).
 export const MAX_SENTENCES = 5;
 
@@ -101,9 +103,12 @@ export function statusSavesSentence(before: string, after: string, sentenceCount
 // The name of a Text as the card shows it under a Sentence: the file name without its folder
 // and its ending: ".md", ".txt", and since stage 3 (spec §12.2) ".epub" and ".cbz" too, so one rule
 // works for every file. "Sample Texts/Short story.md" → "Short story".
+// Stage 3.5: the endings come from the one list of book file types (book-types.ts), plus ".md".
+const TEXT_ENDING = new RegExp(`\\.(${["md", ...BOOK_ENDINGS].join("|")})$`, "i");
+
 export function textName(path: string): string {
 	const file = path.split("/").pop() ?? path;
-	return file.replace(/\.(md|txt|epub|cbz)$/i, "") || path;
+	return file.replace(TEXT_ENDING, "") || path;
 }
 
 function copyList(saved: SavedSentence[]): SavedSentence[] {
