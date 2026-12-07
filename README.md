@@ -14,6 +14,20 @@ The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, ea
 
 > **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
 
+<p align="center"><img src="docs/images/reader-en.png" alt="The Reader: an English book page with colored Words, and the Word card for one Word on the right" width="100%"></p>
+<p align="center"><b>The Reader (🎓):</b> every Word is colored by its Status. Click a Word to see its Chinese meanings on the Word card. Top right (red box): ☰ the book's Chapters, ⟳ Sync reading progress, ✕ back to Plain view.</p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/plain-view-en.png" alt="Plain view: a book's pages with its contents open"></td>
+<td width="50%"><img src="docs/images/shelf-en.png" alt="The Shelf: book covers with progress"></td>
+</tr>
+<tr>
+<td><b>Plain view:</b> a calm page for any book, in any language. Top right (red box): ☰ contents, Aa how the book looks, 🎓 open it in the Reader.</td>
+<td><b>The Shelf:</b> your books as covers, with how far you are, how long you've read and when you last read. 📚 on the left (red box) opens it.</td>
+</tr>
+</table>
+
 Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses none of their code.
 
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.

@@ -16,6 +16,20 @@ Ob Reader 也可以打开**书籍**：EPUB 电子书、漫画（`.cbz` 文件）
 
 > **学习视图（🎓）目前只支持英语。任何语言的书都可以在阅读视图中阅读。**
 
+<p align="center"><img src="docs/images/reader-zh.png" alt="学习视图：英语书页中的词按状态显示颜色，右侧是一个词的词卡" width="100%"></p>
+<p align="center"><b>学习视图（🎓）：</b>每个词按其状态显示颜色。点击词即可在词卡中查看中文释义。右上角（红框）：☰ 书的章节，⟳ 同步阅读进度，✕ 返回阅读视图。</p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/plain-view-zh.png" alt="阅读视图：书页，外观面板已打开"></td>
+<td width="50%"><img src="docs/images/shelf-zh.png" alt="书架：带阅读进度的书籍封面"></td>
+</tr>
+<tr>
+<td><b>阅读视图：</b>专门用于阅读的简洁页面，支持任何语言。右上角（红框）：☰ 目录，Aa 书的外观，🎓 在学习视图中打开。</td>
+<td><b>书架：</b>以封面显示你的书，包括阅读进度、阅读时长和最近阅读日期。左侧的 📚（红框）打开书架。</td>
+</tr>
+</table>
+
 Ob Reader 是一个个人项目，与 LingQ 和 LWT 没有关联，也没有使用它们的任何代码。
 
 - **目前仅支持桌面端。** 支持 Windows、Mac 和 Linux 上的 Obsidian，不支持手机和平板。
