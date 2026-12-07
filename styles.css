@@ -709,6 +709,21 @@
 .ob-reader-contents-item.is-heading:hover {
 	background-color: transparent;
 }
+/* Stage 3.5 (spec §11): the Reader's ☰ keeps room on the right of every line for ✓, so a ✓ never
+   moves the text. The ✓ is small and grey-green, at the line's right end. */
+.ob-reader-contents-list.has-done .ob-reader-contents-item {
+	position: relative;
+	padding-right: calc(var(--size-4-2) + 1.4em);
+}
+.ob-reader-contents-done {
+	position: absolute;
+	right: var(--size-4-2);
+	top: var(--size-4-1);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-normal);
+	color: var(--color-green);
+	opacity: 0.75;
+}
 /* The chapter you're in. */
 .ob-reader-contents-item.is-current {
 	background-color: var(--background-modifier-active-hover);
@@ -843,6 +858,29 @@
 	color: var(--text-accent);
 }
 
+/* Card size S · M · L (stage 3.5, spec §10): three small buttons joined in one group; the chosen
+   one looks pressed, like "Show Reader progress". */
+.ob-reader-shelf-sizes {
+	display: flex;
+}
+.ob-reader-shelf-size {
+	min-width: 30px;
+	padding: 0 8px;
+	border-radius: 0;
+}
+.ob-reader-shelf-size:first-child {
+	border-radius: var(--button-radius) 0 0 var(--button-radius);
+}
+.ob-reader-shelf-size:last-child {
+	border-radius: 0 var(--button-radius) var(--button-radius) 0;
+}
+.ob-reader-shelf-size.is-active {
+	position: relative; /* its coloured edge shows over its neighbours' */
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+}
+
 /* Pushes Import to the right end of the row. */
 .ob-reader-shelf-top-space {
 	flex: 1 1 0;
@@ -871,10 +909,11 @@
 	margin: 2px 0 8px;
 }
 
-/* The grid: cards about 150 px wide, as many in a row as the tab is wide. */
+/* The grid: cards about 150 px wide (stage 3.5: 110 / 150 / 200 px, the card size S · M · L), as
+   many in a row as the tab is wide. */
 .ob-reader-shelf-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(var(--ob-reader-card-width, 150px), 1fr));
 	gap: 18px 14px;
 }
 
@@ -1008,6 +1047,39 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+/* Stage 3.5 (spec §10): what scales with the card size. Medium is the look above. The cover, the
+   Finished ribbon and the bar scale by themselves (they're sized in % of the card). */
+.ob-reader-shelf-size-s .ob-reader-shelf-grid {
+	gap: 14px 10px;
+}
+.ob-reader-shelf-size-s .ob-reader-shelf-title-card-text {
+	font-size: 14px;
+}
+.ob-reader-shelf-size-s .ob-reader-shelf-strip {
+	padding: 12px 4px 4px;
+}
+.ob-reader-shelf-size-s .ob-reader-shelf-strip-text {
+	font-size: 10px;
+}
+.ob-reader-shelf-size-s .ob-reader-shelf-title {
+	font-size: var(--font-ui-smaller);
+}
+.ob-reader-shelf-size-l .ob-reader-shelf-title-card-text {
+	font-size: 22px;
+}
+.ob-reader-shelf-size-l .ob-reader-shelf-strip {
+	padding: 20px 8px 8px;
+}
+.ob-reader-shelf-size-l .ob-reader-shelf-strip-text {
+	font-size: 12px;
+}
+.ob-reader-shelf-size-l .ob-reader-shelf-bar {
+	height: 5px;
+}
+.ob-reader-shelf-size-l .ob-reader-shelf-title {
+	font-size: var(--font-ui-medium);
 }
 
 /* The empty Shelf: in the middle of the tab (a little above it, which looks centred to the eye) */

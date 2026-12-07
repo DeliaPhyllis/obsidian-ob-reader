@@ -165,3 +165,14 @@ export function shelfList<B extends ListBook>(books: B[], typed: string, chosen:
 export function isNarrowed(typed: string, chosen: FilterChoices): boolean {
 	return searchWords(typed).length > 0 || FILTERS.some((filter) => chosen[filter.id] !== ALL);
 }
+
+// Stage 3.5 (spec §10, §14): the card size, S · M · L on the Shelf's top row, saved in data.json
+// as "shelf.cardSize". Each size's card width in px (the grid stretches it a little to fill the row).
+export type CardSize = "s" | "m" | "l";
+export const CARD_SIZES: readonly CardSize[] = ["s", "m", "l"];
+export const CARD_WIDTHS: Readonly<Record<CardSize, number>> = { s: 110, m: 150, l: 200 };
+
+// A saved card size; missing or unknown → Medium (today's size).
+export function cardSizeFrom(saved: unknown): CardSize {
+	return CARD_SIZES.find((size) => size === saved) ?? "m";
+}

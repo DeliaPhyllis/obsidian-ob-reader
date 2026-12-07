@@ -99,6 +99,8 @@ export function drawContents(panelEl: HTMLElement, contents: BookContents | null
 		return;
 	}
 	const listEl = panelEl.createDiv({ cls: "ob-reader-contents-list" });
+	// The Reader's ☰ keeps room for ✓ on every line, so a ✓ never moves the text (spec §11).
+	listEl.toggleClass("has-done", contents.done !== undefined);
 	const drawItems = (items: ContentsItem[], depth: number) => {
 		for (const item of items) {
 			const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item", text: item.label });
@@ -109,6 +111,8 @@ export function drawContents(panelEl: HTMLElement, contents: BookContents | null
 				rowEl.addEventListener("click", () => pick(item));
 			}
 			if (item === contents.current || contents.marked?.includes(item)) rowEl.addClass("is-current");
+			// Stage 3.5 (spec §11): ✓ at the right end of a read line (only in the Reader's ☰).
+			if (contents.done?.has(item)) rowEl.createSpan({ cls: "ob-reader-contents-done", text: "✓", attr: { "aria-label": TEXTS.contentsDone } });
 			drawItems(item.children, depth + 1);
 		}
 	};

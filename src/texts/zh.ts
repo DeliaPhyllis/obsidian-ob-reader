@@ -395,6 +395,8 @@ export const ZH: Texts = {
 	contentsPanel: "目录",
 	lookPanel: "字号、行距和页面布局",
 	noContents: "这本书没有目录。",
+	// Stage 3.5 (spec §11): the hover text of ✓ on a Chapter in the Reader's ☰.
+	contentsDone: "已读完，“新词”为 0",
 	lookMove: "翻页方式：",
 	lookFontSize: "字号：",
 	lookLineSpacing: "行距：",
@@ -562,6 +564,9 @@ export const ZH: Texts = {
 	showLwtProgress: "显示学习进度", // the interface says 学习视图 / 学习进度, never "LWT" (spec §3.2)
 	showLwtProgressHint: (on: boolean): string =>
 		on ? "书籍卡片显示学习视图的数据。点击改为阅读视图。" : "书籍卡片显示阅读视图的数据。点击显示学习视图。",
+	// Stage 3.5 (spec §10): the card size buttons on the Shelf's top row, and their hover texts.
+	cardSizes: { s: "S", m: "M", l: "L" },
+	cardSizeHints: { s: "书籍卡片尺寸：小", m: "书籍卡片尺寸：中", l: "书籍卡片尺寸：大" },
 	noData: "没有数据",
 	shelfCountOf: (shown: number, all: number) => `${shown} / ${all} 本书`,
 	shelfNoMatch: "没有符合条件的书籍",

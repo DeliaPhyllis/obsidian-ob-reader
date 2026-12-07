@@ -100,6 +100,8 @@ export interface BookContents {
 	current: ContentsItem | null;
 	// Stage 3 (the Reader's ☰, spec §7): more lines marked as "you're here" (a joined Chapter's lines).
 	marked?: ContentsItem[];
+	// Stage 3.5 (the Reader's ☰, spec §11): the lines that get ✓ (read, with 0 New Words).
+	done?: ReadonlySet<ContentsItem>;
 }
 
 // Pages (spec §6): 1 = One page, 2 = Two pages side by side (only when the tab is wider than tall).

@@ -393,6 +393,8 @@ export const EN = {
 	contentsPanel: "Contents",
 	lookPanel: "Font size, line spacing and pages",
 	noContents: "This book has no contents list.",
+	// Stage 3.5 (spec §11): the hover text of ✓ on a Chapter in the Reader's ☰.
+	contentsDone: "Read, with 0 New Words",
 	lookMove: "Move:",
 	lookFontSize: "Font size:",
 	lookLineSpacing: "Line spacing:",
@@ -554,6 +556,9 @@ export const EN = {
 	showLwtProgress: "Show Reader progress", // the interface says "Reader", never "LWT" (spec §11.1)
 	showLwtProgressHint: (on: boolean): string =>
 		on ? "Cards show the Reader's numbers. Click to show Plain view's." : "Cards show Plain view's numbers. Click to show the Reader's.",
+	// Stage 3.5 (spec §10): the card size buttons on the Shelf's top row, and their hover texts.
+	cardSizes: { s: "S", m: "M", l: "L" },
+	cardSizeHints: { s: "Card size: Small", m: "Card size: Medium", l: "Card size: Large" },
 	noData: "No data",
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
 	shelfNoMatch: "No books match",

@@ -26,6 +26,7 @@ import { type SyncTarget, syncTarget } from "../books/sync-place";
 import { makeTxtBook, txtRule } from "../books/txt-book";
 import { type BookStamps, bookFraction, makeBookmark, placeAtFraction, placeToOpen, readerRule } from "../records/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
+import { doneItems, doneTexts, hasNewWord, textWordLists } from "../books/chapters-done";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -62,6 +63,8 @@ export class ReaderView extends FileView {
 	// a time (one Chapter, or one Part of a long one). null: a note, or the book isn't read (yet).
 	private book: ReaderBookShown | null = null;
 	private textIndex = 0; // the book's Text on screen (0 = the first)
+	// Stage 3.5 (spec §11): each Text's different Words, kept when the book opens, for ✓ in ☰.
+	private bookWords: string[][] = [];
 	private bookProblem: string | null = null; // "Ob Reader couldn't open this book: …"
 
 	// What the Reader knows about the open Text (filled by loadText):
@@ -173,6 +176,7 @@ export class ReaderView extends FileView {
 		this.contentsIcon.toggle(isReaderBook(file));
 		this.syncIcon.toggle(isReaderBook(file));
 		this.book = null;
+		this.bookWords = [];
 		this.textIndex = 0;
 		this.bookProblem = null;
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
@@ -244,12 +248,19 @@ export class ReaderView extends FileView {
 			this.contentEl.createDiv({ cls: "ob-reader-page" }).createEl("p", { text: TEXTS.openingBook, cls: "ob-reader-empty" });
 		}, OPENING_MESSAGE_DELAY);
 		let book: ReaderBookShown | null = null;
+		const blockWords = new Map<string, string[]>();
 		let problem: string | null = null;
 		let notText = false;
 		try {
 			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
 			await this.plugin.dictionaryReady;
-			const countWords = (text: string) => tokenize(text, this.plugin.hasWord).filter((token) => token.word !== null).length;
+			// Each block's Words are kept while they're counted, for ✓ in ☰ (stage 3.5, spec §11: cutting
+			// the whole book into Words again each time ☰ opens is too slow on a long book).
+			const countWords = (text: string) => {
+				const words = tokenize(text, this.plugin.hasWord).flatMap((token) => token.word ?? []);
+				blockWords.set(text, words);
+				return words.length;
+			};
 			if (file.extension === "txt") {
 				const read = await this.plugin.readTxt(file);
 				notText = "problem" in read;
@@ -270,6 +281,7 @@ export class ReaderView extends FileView {
 		// While it was read, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 		this.book = book;
+		this.bookWords = book ? textWordLists(book.book.texts, (text) => blockWords.get(text) ?? []) : [];
 		this.bookProblem = problem;
 		this.notText = notText;
 		this.contentsPanel.close();
@@ -348,7 +360,11 @@ export class ReaderView extends FileView {
 		const marked: ContentsItem[] = (chapter?.lines ?? []).flatMap((line) => book.lineItems[line] ?? []);
 		const part = book.partItems.get(this.textIndex);
 		if (part) marked.push(part);
-		drawContents(panelEl, { items: book.contents, current: null, marked }, (item) => {
+		// Stage 3.5 (spec §11): ✓ on the lines read with 0 New Words, before the Bookmark (the Text on
+		// screen: its Bookmark is saved after every move), or every one on the book's last Page.
+		const hasNew = this.bookWords.map((words) => hasNewWord(words, (word) => this.plugin.statusOf(word)));
+		const done = doneItems(book, doneTexts(hasNew, this.textIndex, isEndOfAll(this.place())));
+		drawContents(panelEl, { items: book.contents, current: null, marked, done }, (item) => {
 			this.contentsPanel.close();
 			const index = book.opens.get(item);
 			if (index !== undefined) this.openText(index);

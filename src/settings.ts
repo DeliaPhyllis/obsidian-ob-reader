@@ -13,6 +13,7 @@ import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
+import { type CardSize, cardSizeFrom } from "./records/shelf-list";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
 // for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
@@ -75,13 +76,15 @@ function comicSettingsFrom(saved: unknown): ComicSettings {
 }
 
 // Stage 3 (spec §11.1): the Shelf's "Show LWT progress" button, remembered.
+// Stage 3.5 (spec §10, §14): the card size S · M · L, Medium at first.
 export interface ShelfSettings {
 	showLwtProgress: boolean;
+	cardSize: CardSize;
 }
 
 function shelfSettingsFrom(saved: unknown): ShelfSettings {
 	const data = (saved ?? {}) as Partial<ShelfSettings>;
-	return { showLwtProgress: data.showLwtProgress === true };
+	return { showLwtProgress: data.showLwtProgress === true, cardSize: cardSizeFrom(data.cardSize) };
 }
 
 // Everything in data.json.

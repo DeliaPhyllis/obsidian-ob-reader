@@ -17,6 +17,7 @@
 // sorting stay while the tab is open; they aren't saved (spec §3).
 // Stage 3 (spec §11.1): "Show LWT progress", a button after Sort, switches every card (and the
 // Reading progress / Last read sorts) to the Reader's numbers. It IS saved, in data.json.
+// Stage 3.5 (spec §10): S · M · L after it, the card size (110 / 150 / 200 px), saved in data.json too.
 //
 // Covers (step 3, spec §5.4): every card is drawn at once with its Title card; real covers fill in
 // one by one as plugin.covers makes or reads them (covers-file.ts). Covers already in memory show at
@@ -36,6 +37,9 @@ import { type ShelfBook, drawBookCard, showCover } from "./book-card";
 import { showCardMenu } from "./card-menu";
 import {
 	ALL,
+	CARD_SIZES,
+	CARD_WIDTHS,
+	type CardSize,
 	FILTERS,
 	FIRST_SORT,
 	type FilterChoices,
@@ -77,6 +81,7 @@ export class ShelfView extends ItemView {
 	private directionButton: HTMLElement | null = null;
 	private sortSelect: HTMLSelectElement | null = null;
 	private lwtButton: HTMLElement | null = null;
+	private sizeButtons = new Map<CardSize, HTMLElement>();
 	private body: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
@@ -199,6 +204,22 @@ export class ShelfView extends ItemView {
 		});
 		this.drawLwt();
 
+		// Card size S · M · L (stage 3.5, spec §10): three small buttons in one group, the chosen one
+		// looks pressed. A click changes the size at once (only the CSS: the cards aren't drawn again).
+		const sizes = top.createDiv({ cls: "ob-reader-shelf-sizes" });
+		for (const size of CARD_SIZES) {
+			const button = sizes.createEl("button", { cls: "ob-reader-shelf-size", text: TEXTS.cardSizes[size] });
+			setTooltip(button, TEXTS.cardSizeHints[size], { delay: TOOLTIP_DELAY_MS });
+			button.addEventListener("click", () => {
+				if (this.plugin.settings.shelf.cardSize === size) return;
+				this.plugin.settings.shelf.cardSize = size;
+				void this.plugin.saveSettings();
+				this.drawSize();
+			});
+			this.sizeButtons.set(size, button);
+		}
+		this.drawSize();
+
 		// Import, on the right: the Import box (spec §7).
 		top.createDiv({ cls: "ob-reader-shelf-top-space" });
 		const importButton = top.createEl("button", { cls: "mod-cta", text: TEXTS.importButton });
@@ -262,6 +283,18 @@ export class ShelfView extends ItemView {
 			const key = option.value as SortKey;
 			option.text = TEXTS.sortBy((on ? TEXTS.sortKeysLwt[key] : undefined) ?? TEXTS.sortKeys[key]);
 		}
+	}
+
+	// The chosen size: its button pressed, and the cards' width and look (styles.css: the width as a
+	// CSS variable, and a class for what scales with it).
+	private drawSize(): void {
+		const chosen = this.plugin.settings.shelf.cardSize;
+		for (const [size, button] of this.sizeButtons) {
+			button.toggleClass("is-active", size === chosen);
+			button.setAttr("aria-pressed", String(size === chosen));
+			this.contentEl.toggleClass(`ob-reader-shelf-size-${size}`, size === chosen);
+		}
+		this.contentEl.setCssProps({ "--ob-reader-card-width": `${CARD_WIDTHS[chosen]}px` });
 	}
 
 	private lwtOn(): boolean {

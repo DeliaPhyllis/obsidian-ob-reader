@@ -9,7 +9,9 @@ import {
 	FIRST_SORT,
 	type ListBook,
 	NOT_SET,
+	CARD_WIDTHS,
 	allChoices,
+	cardSizeFrom,
 	isNarrowed,
 	matchesSearch,
 	naturalSort,
@@ -166,4 +168,16 @@ test("sorting doesn't change the list it's given", () => {
 	const books = [book("b.epub", "B"), book("a.epub", "A")];
 	sortBooks(books, naturalSort("title"));
 	assert.deepEqual(titles(books), ["B", "A"]);
+});
+
+// --- Card size (stage 3.5, spec §10, §14) ---
+
+test("card size: S, M, L are kept; missing or unknown is Medium", () => {
+	assert.equal(cardSizeFrom("s"), "s");
+	assert.equal(cardSizeFrom("m"), "m");
+	assert.equal(cardSizeFrom("l"), "l");
+	assert.equal(cardSizeFrom(undefined), "m");
+	assert.equal(cardSizeFrom("xl"), "m");
+	assert.equal(cardSizeFrom(150), "m");
+	assert.deepEqual(CARD_WIDTHS, { s: 110, m: 150, l: 200 });
 });

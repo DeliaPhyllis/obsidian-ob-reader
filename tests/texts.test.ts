@@ -118,6 +118,9 @@ const SAME_IN_BOTH = [
 	"lineSpacing",
 	"bookType",
 	"joined",
+	"cardSizes.s", // S · M · L on the Shelf (spec §10)
+	"cardSizes.m",
+	"cardSizes.l",
 ].sort();
 
 test("no 简体中文 text is still the English one, except the allowed list (spec §17)", () => {
