@@ -8,7 +8,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 > open a Text → each Word is colored by its Status → click a Word to look it up → save it to your Vocabulary.
 
-Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)).
+Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
 The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)).
 
@@ -16,6 +16,9 @@ The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, ea
 
 <p align="center"><img src="docs/images/reader-en.png" alt="The Reader: an English book page with colored Words, and the Word card for one Word on the right" width="100%"></p>
 <p align="center"><b>The Reader (🎓):</b> every Word is colored by its Status. Click a Word to see its Chinese meanings on the Word card. Top right (red box): ☰ the book's Chapters, ⟳ Sync reading progress, ✕ back to Plain view.</p>
+
+<p align="center"><img src="docs/images/comic-reader-en.jpg" alt="A comic in the Reader: the page picture on the left, its speech bubbles as colored Words on the right, and the Word card" width="100%"></p>
+<p align="center"><b>A comic in the Reader (🎓):</b> the page picture beside its Bubbles, read by AI and colored Word by Word. Click a Word to look it up, as in any Text (see <a href="#comics-in-the-reader">Comics in the Reader</a>).</p>
 
 <table>
 <tr>
@@ -34,13 +37,13 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 - **It needs Obsidian 1.14.4 or newer.**
 - **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
-- **It works offline**, except the optional ✨ Ask AI button and the Dictionary's Download button (see [Network use](#network-use)).
+- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader (with Gemini; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
 ---
 
 ## ⚠️ Important: the `_Ob Reader` folder is where your words live
 
-> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups, Reading log and the books you copied in are inside.**
+> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups, Reading log, the books you copied in and your comics' saved text are inside.**
 
 - You **may** open the folder in Windows Explorer and open its files in Excel, to look at your words (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)).
 - **Don't delete, move or rename** the folder or the files in it. Ob Reader always looks for them in exactly this place.
@@ -96,7 +99,7 @@ The Download button does exactly this for you. If the download fails (for exampl
 
 Your words are saved by themselves; there's no Save button.
 
-**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
+**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
 
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it. Reading time is recorded only for books on the Shelf.
 
@@ -115,6 +118,7 @@ Settings → **Ob Reader**:
 | **Books** | How every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages. The same as a book's [Aa panel](#the-aa-panel-how-books-look). |
 | **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
 | **✨ Ask AI** | Optional: see below. |
+| **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini or Ollama (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). |
 | **Export for Anki** | Writes your Learning Words into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
 | **Dictionary** | At the end: whether the Dictionary is there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
 
@@ -178,17 +182,65 @@ Two more settings under ✨ Ask AI:
 
 **Answers are kept until Obsidian closes:** go to another tab and back, and the Word card still shows the ✨ answer, without paying again. They're kept in memory only, never in a file. **↻** next to a kept answer asks once more (one more request); the new answer takes the old one's place.
 
+### Setting up Comics in the Reader (optional)
+
+A comic's text is part of its pictures, so Ob Reader can't read it by itself. **Comics in the Reader** sends a page's picture to an AI model, which gives back the text of its speech bubbles, thought bubbles and captions (each one is a **Bubble**). Sound effects ("BLAM!") are left out. Each page is read **once**, then saved (see [When pages are read](#when-pages-are-read)).
+
+Settings → Ob Reader → **Comics in the Reader** has an **Engine**, two ways to read pages:
+
+| Engine | Where the page goes | Cost | Speed |
+|---|---|---|---|
+| **Gemini (Google)** (the default) | to Google | about a fifth of a US cent a page; a 25-page comic about $0.05 | about 2 seconds a page |
+| **Ollama (this computer)** | nowhere: a small AI model on your own computer reads it | nothing | about 13 seconds a page, with a good graphics card |
+
+Picking an Engine fills in its **API address** and **Model name** for you. The help text under the heading changes with the Engine.
+
+#### Gemini
+
+1. **Make a Gemini API key**, in [Google AI Studio](https://aistudio.google.com/) or in [Google Cloud](https://console.cloud.google.com/). In Google Cloud: **APIs & Services → Credentials → Create credentials → API key**, and limit it to the **Gemini API** (Generative Language API). Google ties a Gemini key to a **service account**: pick one when it asks (a project's existing one is fine).
+2. Settings → Ob Reader → Comics in the Reader: **Engine: Gemini (Google)**. The address (`https://generativelanguage.googleapis.com/v1beta/openai/`) and the model (`gemini-3.5-flash-lite`) are filled in.
+3. Click **Link…** next to **API key**, and save the key in Obsidian's secret storage as for [✨ Ask AI](#setting-up--ask-ai-optional): **Add secret…**, a name such as `gemini` in **ID**, the key in **Secret**, **Save**; then pick it and **Save**.
+4. Click **Test**. Ob Reader reads a small picture with two speech bubbles. "✓ It works: read 2 Bubbles: …" means you're ready.
+
+**Google's paid tier** (a billing account on the project): on the paid tier, Google doesn't use your pages to improve its products. A whole comic costs only a few cents there.
+
+#### Ollama (on your own computer)
+
+**Nothing leaves your computer, and nothing is paid.** It's slower, and it needs a graphics card with about **6 GB** of memory and about **3.3 GB** of disk for the model.
+
+1. **Install Ollama** from [ollama.com](https://ollama.com). It starts with Windows; a llama icon shows by the clock.
+2. **Download the model:** in a terminal (PowerShell), run:
+   ```
+   ollama pull qwen3-vl:4b-instruct
+   ```
+   (`qwen3.5:4b` works too. **Never use `qwen3-vl:4b`** without "-instruct": it thinks for minutes on every page.)
+3. **Raise Ollama's context length to at least 8k:** open Ollama's settings (the llama icon → Settings) and set **Context length** to 8k or more. The default 4k is too small for a comic page.
+4. Settings → Ob Reader → Comics in the Reader: **Engine: Ollama (this computer)**. The address (`http://localhost:11434/v1/`, "this computer") and the model (`qwen3-vl:4b-instruct`) are filled in. **API key stays empty.**
+5. Click **Test**: "✓ It works: read 2 Bubbles: …".
+
+A page takes about **13 seconds** (the first one longer, while the model loads), and the graphics card is busy meanwhile. If Test says something is wrong, it also says what to do:
+
+| Test says | What to do |
+|---|---|
+| **Ollama isn't running** | Start Ollama from the Start menu, then Test again. |
+| **Ollama's context length is too small** | Step 3: Context length 8k or more. |
+| **Ollama doesn't have the model "…"** | Download it: `ollama pull` and the model's name. |
+
+**Keys never go into a terminal.** Neither engine needs one there. If a guide ever asks you to type a key into PowerShell, use `Read-Host -AsSecureString` (the key shows as `****`), never plain `Read-Host`, which shows it on screen.
+
 ---
 
 ## Network use
 
-**Ob Reader uses the internet in two ways only, and both only when you ask:** ✨ Ask AI, and the Dictionary's Download button.
+**Ob Reader uses the internet in three ways only, and only when you ask:** ✨ Ask AI, Comics in the Reader, and the Dictionary's Download button.
 
 **The Download button** (Settings → Ob Reader → Dictionary) downloads `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB) from this plugin's own release on GitHub, only when you click it. Nothing is sent but the request for the two files.
 
 **✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
 
-Your API key is kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
+**Comics in the Reader** sends **the page's picture**, and nothing else, to the AI service in Settings → Ob Reader → Comics in the Reader (Google, for Gemini). It sends a page only when you open a comic page in the Reader that hasn't been read yet, for the next page (read while you read), when you click **Read this page again**, when you run **"Read all pages of this comic"**, and when you click **Test** (a small picture Ob Reader draws). A page read once is saved and never sent again. Each page costs a little at Google (about a fifth of a US cent). On Google's paid tier, your pages are not used to improve Google's products. **With the Ollama engine nothing leaves your computer:** the picture goes to `localhost`, "this computer".
+
+Your API keys are kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
 
 Once downloaded, the Dictionary (ECDICT) works offline.
 
@@ -204,7 +256,7 @@ Once downloaded, the Dictionary (ECDICT) works offline.
 
 1. **Right-click** the file in the file list → **🎓 Open in Ob Reader**. This is the way in the first time.
 2. In a note you've read in the Reader before, click the **🎓** icon at the top right. In the Reader, **✕** goes back to the normal note (see [Notes and 🎓](#notes-and-)).
-3. **An EPUB or a `.txt` book** opens in Plain view the first time you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [Books in the Reader](#books-in-the-reader)).
+3. **An EPUB, a comic or a `.txt` book** opens in Plain view the first time you click it. Click **🎓** at the top right to read it in the Reader; **✕** goes back to Plain view (see [Books in the Reader](#books-in-the-reader) and [Comics in the Reader](#comics-in-the-reader)).
 
 ### Notes and 🎓
 
@@ -346,9 +398,9 @@ Plain view and the Reader each keep **their own Bookmark** for a book (see [Your
 
 ### 🎓 on a book
 
-An EPUB or a `.txt` in Plain view has **🎓** at the top right (comics don't: they wait for a later version).
+Every book in Plain view (an EPUB, a comic or a `.txt`) has **🎓** at the top right.
 
-- **An English book:** 🎓 opens it in the Reader, in the same tab (see [Books in the Reader](#books-in-the-reader)).
+- **An English book:** 🎓 opens it in the Reader, in the same tab (see [Books in the Reader](#books-in-the-reader); for a comic, [Comics in the Reader](#comics-in-the-reader)).
 - **Another language:** a message says the Reader supports only English for now, and you keep reading in Plain view.
 
 ### Popout windows
@@ -421,13 +473,13 @@ The same as for a note: **plain paragraphs, headings and "•" list items**, wit
 **An EPUB, a comic or a `.txt` opens in the view you used last**, from everywhere: the file list, a link, Ctrl-click, the Quick switcher, a Shelf card, and the tabs Obsidian brings back when it starts.
 
 - **Only three things change it:** **🎓** (→ the Reader), **✕** in the Reader (→ Plain view), and the **"Open in …"** lines in a Shelf card's menu.
-- **Nothing chosen yet = Plain view.** Comics, and books that aren't English, always open in Plain view.
+- **Nothing chosen yet = Plain view.** Books that aren't English always open in Plain view.
 - **🎓 and ✕ don't add a step to the tab's history:** Obsidian's **←** after 🎓 goes back to what you had before the book.
 - `.md` notes and PDFs don't change: they open as before.
 
 ### Sync reading progress
 
-**⟳** in the Reader's tab header (only in a book), or the command **"Sync reading progress"** (Ctrl+P; you can give it a hotkey), **moves Plain view's place to the start of the Chapter you're reading in the Reader**.
+**⟳** in the Reader's tab header (only in a book or a comic), or the command **"Sync reading progress"** (Ctrl+P; you can give it a hotkey), **moves Plain view's place to the start of the Chapter you're reading in the Reader**.
 
 It asks first:
 
@@ -442,6 +494,73 @@ It asks first:
 - **Sync** (or Enter) replaces Plain view's place; **Cancel** (or Esc) changes nothing. A message says "Plain view now opens at V. DULCE DOMUM.", and you stay in the Reader. A Plain view tab of the same book that's open somewhere else moves at once.
 - It goes **one way only**: from the Reader to Plain view. There's no Undo. It writes no Reading log row.
 - From Part 2 or 3 of a cut Chapter, Plain view goes to the Chapter's start.
+- **In a comic,** Sync moves Plain view to the page you're on in the Reader: "Plain view will open at Page 7 (29%)." With Two pages, Plain view opens the pair that has that page.
+
+---
+
+## Comics in the Reader
+
+**🎓 on an English comic (`.cbz`) opens it in the Reader, one page at a time:** the page's picture on the left, and its **Bubbles** (the text of its speech bubbles, thought bubbles and captions) on the right, as colored Words. Click a Word: the Word card, saving a Word, ✨ Ask AI and the Count bar all work as in any Text.
+
+```
+┌ Batman 01 ─────────────────────────────────── ☰  ⟳  ✕ ┐
+│ ┌──────────────┐ ┃ Batman 01                           │
+│ │              │ ┃ Page 7                              │
+│ │  the page's  │ ┃ ███████▓▓▓░░░░░░░                   │
+│ │   picture    │ ┃                                     │
+│ │              │ ┃ WHERE DID HE GO?                    │
+│ │              │ ┃ I DON'T KNOW. CHECK THE ROOF.       │
+│ └──────────────┘ ┃      [✓ 4 New → Known, next page]   │
+│                  ┃ ← Page 6     Page 7 of 24    Page 8 →│
+└───────────────────────────────────────────────────────┘
+```
+
+The comic first needs **Comics in the Reader set up** in Settings (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Without it, the Reader shows the picture and the line "Tip: set up Comics in the Reader in Settings to read this page's text."
+
+- **The drag line** (┃) between the picture and the text: drag it to make the picture wider or narrower. It stays where you left it, for every comic.
+- **Click the picture** to zoom in: it fills the tab's width, and you scroll down it. Click again to go back.
+- **With the mouse on a Bubble**, an outline shows where it is on the picture. The outline is approximate: sometimes a little loose, or a little above the text.
+- **One comic page is one Text:** the Count bar counts this page's Bubbles. A page has no Pages inside it.
+- **Only English comics.** A comic in another language stays in Plain view, as other books do.
+
+### When pages are read
+
+- **A page is read when you open it** in the Reader: "Reading the text…" shows for a moment (about 2 seconds with Gemini, about 13 with Ollama). **The next page is read while you read this one**, so turning the page is usually at once.
+- **Read once, then saved** in `_Ob Reader/Comic text/` (see [The files Ob Reader writes](#the-files-ob-reader-writes)). Opening the page again, also offline, costs nothing.
+- **"No text on this page."** shows on a page with no Bubbles (a picture-only page).
+- **If reading fails** (no internet, Ollama not running…), a message says why, with **Try again**.
+- **To read every page ahead** (for example before going offline), open the comic in the Reader, press **Ctrl+P** and run **"Read all pages of this comic"** (you can give it a hotkey). A message counts "Reading pages: 7 of 24", with **Stop**. At the end: "Read 20 pages (4 were already read)."
+  - Pages already read are skipped, and your fixed Bubbles are never replaced.
+  - **Stop** finishes the page being read, saves it and stops. Run the command again to carry on where it stopped.
+  - If a page fails, it stops with the reason; the pages read before it stay saved.
+  - **The cost:** with Gemini, about $0.05 for a 25-page comic. With Ollama, nothing, but a 25-page comic takes 5–6 minutes, and the graphics card is busy meanwhile.
+
+### Moving through a comic
+
+- **← "Page 6"** and **"Page 8" →** under the Bubbles turn the page, and so do the keys: ← / Page Up, → / Page Down (see [Pages and Finish page](#pages-and-finish-page)).
+- **Finish page** ("✓ 4 New → Known, next page", or **Enter**) marks the page's blue Words Known and opens the next page. **Undo** brings you back.
+- **The last page:** → is grey, and a small line says "End of the comic."
+- **☰** lists every page ("Page 1 … Page 24"); the one on screen is marked. Click a line to open that page. **✓ marks the pages you've finished:** a page you've moved past, with 0 New Words (on the last page: every page with 0 New Words). A page not read yet never has ✓.
+
+### Your place in a comic
+
+- **The Reader reopens a comic at the page you left**, also after Obsidian restarts. Plain view keeps its own place, as for books (see [Your place in a book](#your-place-in-a-book)). **⟳ Sync** moves Plain view to the Reader's page (see [Sync reading progress](#sync-reading-progress)).
+- **An English comic reopens in the view you used last**: the Reader after 🎓, Plain view after ✕ (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
+- **A Sentence saved from a comic** shows the comic's file name without `.cbz` under it.
+- **The Shelf:** a comic's card menu has "Open in Plain view" and "Open in the Reader", and **Show Reader progress** shows the comic's Reader progress, Learning time and Last studied day (see [The Shelf](#the-shelf)).
+
+### Fixing a Bubble
+
+The AI sometimes misreads a word, or keeps a sound effect. For learning, the text should be right, so you can fix it:
+
+- **With the mouse on a Bubble, ✎** (Fix this Bubble) shows next to it. Click it: the Bubble becomes a text box.
+  - **Enter** saves, **Esc** cancels. (Shift+Enter starts a new line.)
+  - **Empty the box and press Enter** to delete the Bubble.
+  - **↑ ↓** (Move up, Move down) next to the box move the Bubble before or after the one next to it, when the order is wrong.
+- **"+ Add a Bubble"** under the Bubbles adds a missing one, at the end (it has no outline).
+- The colors and the Count bar change at once, and the fix is saved in the comic's Comic text file.
+- **"Read this page again"** under the Bubbles reads the page once more (one more request with Gemini). If you've fixed Bubbles on this page, a box warns first: "Your 2 fixed Bubbles on this page will be replaced." **Read again** or **Cancel**. If reading fails, the old text stays.
+- A Word you saved before fixing its Bubble keeps its Sentence as it was.
 
 ---
 
@@ -501,7 +620,7 @@ The Shelf opens sorted by Last read, newest first. Search, filters and sort aren
 | **The time** | Reading time: minutes in Plain view | Learning time: minutes in the Reader |
 | **The day** | Last read: the last day in Plain view | Last studied: the last day in the Reader |
 
-- A book with nothing for the Reader (never opened there, a comic, not English) says **"No data"**.
+- A book with nothing for the Reader (never opened there, not English) says **"No data"**.
 - With the button on, **Sort** offers "Reader progress" and "Last studied" instead of "Reading progress" and "Last read".
 - The button stays as you left it, also after a restart. It only changes what the cards show; a click still opens the view you used last.
 
@@ -541,7 +660,7 @@ Right-click a card:
 | Line | What it does |
 |---|---|
 | **Open in new tab** | Opens the book in a new tab, in the view you used last. |
-| **Open in Plain view** / **Open in the Reader** | On an EPUB or a `.txt` (not a comic). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
+| **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt`. **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
@@ -583,6 +702,7 @@ A book file you delete loses its card too. Put it back from the trash within 30 
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading session (see below). |
 | `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, and for a Shelf book its `shelf` group (Date added, Finished or Abandoned). |
+| `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
@@ -614,6 +734,19 @@ When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Rea
 
 If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed. The same for a file you delete: put it back from the trash within 30 days, and its Bookmark is back too.
 
+**A comic's saved text follows it too** (inside Obsidian): its Comic text file keeps its pages, so nothing is read again. The file **keeps its old name**; only the comic's path inside it changes.
+
+### Deleting a comic's saved text
+
+Each comic's Bubbles are in one file in `_Ob Reader/Comic text/`. **To delete them, delete that file** (in Windows Explorer: right-click `_Ob Reader` in Obsidian's file list → **Show in system explorer**, then open `Comic text`). The next time you open the comic in the Reader, its pages are read again (with Gemini, that costs again). Your fixes are lost with the file.
+
+- **Which file is it?** Usually the comic's name: `Batman 01.cbz` → `Batman 01.json`.
+- **After you renamed or moved a comic**, its file still has the comic's **old** name. Open the file in a text editor to check: its `comic` line names the comic's path now.
+- **Two comics with the same name** in different folders: the second one's file ends in " (2)", such as `Batman 01 (2).json`.
+- **To read just one page again**, you don't need to delete anything: use **Read this page again** (see [Fixing a Bubble](#fixing-a-bubble)).
+- Removing a comic from the Shelf, or deleting the comic, **keeps** its Comic text file. Delete it yourself if you don't need it.
+- **If a Comic text file can't be read** (for example after a hand edit with a mistake), Ob Reader renames it "… (unreadable).json", says so, and starts a new file: pages are read again.
+
 ### If `Files.json` is broken
 
 If `Files.json` can't be read (for example after a hand edit with a mistake), Ob Reader keeps it as `Files (broken 2026-11-30).json` and loads the newest backup. A message says which day's backup it loaded; Bookmarks saved after that day are lost. (If Obsidian is open, Ob Reader writes the File records it still has in memory into `Files.json` again instead, and nothing is lost.)
@@ -642,6 +775,7 @@ What "Pages read" and "Words read" count depends on the View and the file:
 | View | File | "Pages read" counts | "Words read" counts |
 |---|---|---|---|
 | Reader | `.md`, `.txt`, `.epub` | the Reader's Pages | the Reader's Words |
+| Reader | `.cbz` | the comic's pages you moved past | the Words of their Bubbles |
 | Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
 | Plain view | `.cbz` | the comic's pages you turned forward from | empty |
 
@@ -658,6 +792,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.3.0:** EPUB books can be read in the Reader, one Chapter at a time, with keys. Every book file reopens in the view you used last. The Settings switch **"Show Ask AI"** is replaced by the **"✨ Ask AI button"** drop-down; your old choice carries over by itself (on → Ask when I click, off → Hide). **A card's Last read day now counts Plain view only**; the Reader's day is "Last studied", shown with [Show Reader progress](#show-reader-progress).
 
 **Changed in version 1.4.0:** Ob Reader can show its buttons, menus and messages in 简体中文 ([Interface language](#interface-language); Follow Obsidian at first, so a Chinese Obsidian gets 简体中文 after the update). **The Dictionary has a Download button** (Settings → Ob Reader → [Dictionary](#the-dictionary)), and the file is now `dictionaries/dictionary-en-zh.tsv` in the plugin folder: an old `dictionary.tsv` and `ECDICT-LICENSE.txt` next to `main.js` move there by themselves, once. New: [card size S · M · L](#card-size-s--m--l) on the Shelf, and ✓ in the Reader's ☰ for [Chapters you've finished](#moving-through-a-book-1). Your files (Vocabulary, Reading log, `Files.json`) don't change.
+
+**Changed in version 1.5.0:** **English comics can be read in the Reader** ([Comics in the Reader](#comics-in-the-reader)): 🎓 on a comic, the page picture beside its Bubbles, read by Gemini or by Ollama on your own computer (Settings → Ob Reader → [Comics in the Reader](#setting-up-comics-in-the-reader-optional), off until you set it up). The Bubbles are saved in the new folder `_Ob Reader/Comic text/`. A comic's card menu on the Shelf now has "Open in the Reader", and ⟳ Sync works in comics. Your other files don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file. Other reading statistics come in a later version.
 
