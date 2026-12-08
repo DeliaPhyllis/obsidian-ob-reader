@@ -134,3 +134,55 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isSize(value: unknown): value is number {
 	return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
+
+// --- Stage 4, step 6: fixing a Bubble by hand (spec §10.1) ---
+// Each gives a new page (the old one isn't changed). A fixed, moved or added Bubble gets
+// "edited: true"; its box stays. A page with no Bubbles left is "empty" (never read again).
+
+// The Bubble "index" with the text you typed. Empty (or only spaces) deletes it; the same text
+// changes nothing (so it isn't marked "edited").
+export function withBubbleText(page: SavedPage, index: number, typed: string): SavedPage {
+	const bubbles = [...(page.bubbles ?? [])];
+	const old = bubbles[index];
+	if (!old) return page;
+	const text = typed.trim();
+	if (text === old.text) return page;
+	if (text === "") bubbles.splice(index, 1);
+	else bubbles[index] = { ...old, text, edited: true };
+	return withBubbles(page, bubbles);
+}
+
+// A Bubble you add goes last, with no box (so no outline). Empty: nothing is added.
+export function withBubbleAdded(page: SavedPage, typed: string): SavedPage {
+	const text = typed.trim();
+	if (text === "") return page;
+	return withBubbles(page, [...(page.bubbles ?? []), { text, edited: true }]);
+}
+
+// Move the Bubble "index" one place up (-1) or down (+1) in the reading order. At the top or the
+// bottom: nothing changes. Only the Bubble you moved is marked "edited".
+export function withBubbleMoved(page: SavedPage, index: number, step: -1 | 1): SavedPage {
+	const bubbles = [...(page.bubbles ?? [])];
+	const moved = bubbles[index];
+	const other = bubbles[index + step];
+	if (!moved || !other) return page;
+	bubbles[index + step] = { ...moved, edited: true };
+	bubbles[index] = other;
+	return withBubbles(page, bubbles);
+}
+
+// How many Bubbles on the page you fixed, moved or added: the Read again box warns about them (§10.2).
+export function fixedBubbleCount(page: SavedPage): number {
+	return (page.bubbles ?? []).filter((bubble) => bubble.edited === true).length;
+}
+
+function withBubbles(page: SavedPage, bubbles: SavedBubble[]): SavedPage {
+	const next: SavedPage = { readBy: page.readBy, at: page.at };
+	if (page.width !== undefined && page.height !== undefined) {
+		next.width = page.width;
+		next.height = page.height;
+	}
+	if (bubbles.length === 0) next.empty = true;
+	else next.bubbles = bubbles;
+	return next;
+}

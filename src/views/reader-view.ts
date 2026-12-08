@@ -4,7 +4,7 @@
 // A "view" (视图) is the picture inside it: how that tab shows its content.
 // The Reader is our own kind of view.
 
-import { FileView, Scope, TFile, WorkspaceLeaf, debounce, setTooltip } from "obsidian";
+import { FileView, Notice, Scope, TFile, WorkspaceLeaf, debounce, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { pageWithBlock, splitIntoPages } from "../books/pages";
 import { WORDS_PER_PAGE } from "../settings";
@@ -41,9 +41,21 @@ import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 import { type CbzComic, openCbz } from "../books/cbz-loader";
 import { ComicSide } from "./comic-side";
-import { type SavedBubble, type SavedPage, bubbleBlocks, pageOf } from "../comics/comic-text";
+import {
+	type SavedBubble,
+	type SavedPage,
+	bubbleBlocks,
+	fixedBubbleCount,
+	pageOf,
+	withBubbleAdded,
+	withBubbleMoved,
+	withBubbleText,
+	withPage,
+} from "../comics/comic-text";
 import { type PageReading, readOpenPage } from "../comics/comic-reading";
 import { comicReaderReady } from "../comics/page-request";
+import { askReadAgain } from "../modals/read-again-modal";
+import { type BubbleEditor, drawBubbleEditor } from "./bubble-editor";
 
 // Stage 4 (spec §8): a comic (CBZ) in the Reader. One comic page is one Text; the Reader's
 // textIndex is the page (0 = the first). Its zip stays open while it's in the Reader.
@@ -58,6 +70,11 @@ interface OpenComic {
 	reading: Map<number, Promise<PageReading>>; // pages being read now (the one on screen, the next one)
 	bubbles: SavedBubble[]; // the page on screen's Bubbles, one per text block (for the outline)
 	state: ComicState; // what the text side shows when there are no Bubbles
+	// Stage 4, step 6 (spec §10): the Bubble being fixed (its number, or "new" for + Add a Bubble),
+	// its text box, and the page being read again (its number), if any.
+	editing: number | "new" | null;
+	editor: BubbleEditor | null;
+	rereading: number | null;
 }
 
 // spec §2, §5.3, §8.2: "Reading the text…", the "Tip: set up…" line, a failure with Try again, or
@@ -380,7 +397,17 @@ export class ReaderView extends FileView {
 		const side = new ComicSide(this.contentEl, this.plugin.settings.comics.pictureWidth, (share) => void this.saveComicShare(share));
 		// The text side scrolls on its own (not the whole tab): scrolling it shows you're reading.
 		side.textPane.addEventListener("scroll", () => this.noteActivity(), { passive: true });
-		this.comic = { file, cbz, side, reading: new Map(), bubbles: [], state: { kind: "reading" } };
+		this.comic = {
+			file,
+			cbz,
+			side,
+			reading: new Map(),
+			bubbles: [],
+			state: { kind: "reading" },
+			editing: null,
+			editor: null,
+			rereading: null,
+		};
 		const startAt = again ? pageBefore : comicPageToOpen(this.plugin.fileRecords.readerBookmark(file.path), cbz.pages);
 		await this.openComicPage(Math.max(0, Math.min(startAt, cbz.pages.length - 1)));
 	}
@@ -408,6 +435,7 @@ export class ReaderView extends FileView {
 		const comic = this.comic;
 		if (!comic) return;
 		this.textIndex = index;
+		this.stopBubbleEdit(comic); // a fix not saved with Enter is dropped, as with Esc
 		this.plugin.fileRecords.setReaderBookmark(comic.file.path, makeComicBookmark(comic.cbz.pages, index));
 		void comic.side.showPicture(comic.cbz.loadPage(index));
 		comic.side.textPane.scrollTop = 0;
@@ -594,13 +622,18 @@ export class ReaderView extends FileView {
 
 	// The open Text's blocks: cut them into Words and Pages, and draw the Page with block "placeBlock".
 	private useBlocks(blocks: TextBlock[], placeBlock: number): void {
+		this.setBlocks(blocks);
+		this.cutIntoPages(placeBlock);
+		this.drawPage();
+	}
+
+	// The open Text's blocks, cut into Words (not drawn yet). Stage 4, step 6: a fixed Bubble uses it too.
+	private setBlocks(blocks: TextBlock[]): void {
 		this.blocks = blocks;
 		this.blockTokens = this.blocks.map((block) => tokenize(block.text, this.plugin.hasWord));
 		// The Count bar counts the whole Text, every Page, so collect its Words once here.
 		this.textWords = differentWords(this.blockTokens);
 		this.textWordCount = wordCount(this.blockTokens);
-		this.cutIntoPages(placeBlock);
-		this.drawPage();
 	}
 
 	// Cut the blocks into Pages with the Page size from Settings, and pick the Page
@@ -755,6 +788,7 @@ export class ReaderView extends FileView {
 
 		if (comic && this.blocks.length === 0) {
 			this.drawComicMessage(page, comic);
+			if (comic.state.kind === "ready") this.drawBubbleTools(page, comic);
 			this.drawEndOfComic(page);
 			this.drawPageButtons(page);
 			return;
@@ -774,6 +808,11 @@ export class ReaderView extends FileView {
 		for (let index = first; index < end; index++) {
 			const block = this.blocks[index];
 			if (!block) continue;
+			// Stage 4, step 6 (spec §10.1): the Bubble being fixed is a text box.
+			if (comic?.editing === index) {
+				this.drawBubbleEditor(page, comic, index);
+				continue;
+			}
 			let blockEl: HTMLElement;
 			if (block.kind === "heading") {
 				blockEl = page.createDiv({ cls: `ob-reader-heading ob-reader-h${block.level}` });
@@ -790,8 +829,16 @@ export class ReaderView extends FileView {
 				blockEl.addClass("ob-reader-bubble");
 				blockEl.addEventListener("mouseenter", () => comic.side.showOutline(box));
 				blockEl.addEventListener("mouseleave", () => comic.side.hideOutline());
+				// ✎ (spec §10.1), shown with the mouse on the Bubble; not while the page is read again.
+				if (comic.rereading !== this.textIndex) {
+					const pen = blockEl.createSpan({ cls: "ob-reader-bubble-edit" });
+					setIcon(pen, ICONS.editBubble);
+					setTooltip(pen, TEXTS.comicEditHelp);
+					pen.onClickEvent(() => this.startBubbleEdit(comic, index));
+				}
 			}
 		}
+		if (comic) this.drawBubbleTools(page, comic);
 
 		// Stage 3 (spec §6.1): the book's last Page says so, small and grey, under the Text.
 		if (this.book && isEndOfAll(this.place())) page.createDiv({ text: TEXTS.endOfBook, cls: "ob-reader-end-of-book" });
@@ -800,6 +847,145 @@ export class ReaderView extends FileView {
 		// Stage 4 (spec §9): Finish page in a comic too (Enter).
 		this.drawFinishButton(page);
 		this.drawPageButtons(page);
+	}
+
+	// --- Stage 4, step 6: fixing a Bubble (spec §10) ---
+
+	// The text box in place of the Bubble "which" (or a new one at the end), with ↑ ↓.
+	private drawBubbleEditor(page: HTMLElement, comic: OpenComic, which: number | "new"): void {
+		const count = comic.bubbles.length;
+		comic.editor = drawBubbleEditor(page, which === "new" ? "" : (comic.bubbles[which]?.text ?? ""), {
+			save: (text) => this.saveBubbleEdit(comic, text),
+			cancel: () => this.cancelBubbleEdit(comic),
+			move: which === "new" ? null : (text, step) => this.moveBubble(comic, which, text, step),
+			canMove: { up: which !== "new" && which > 0, down: which !== "new" && which < count - 1 },
+		});
+		// The outline on the picture shows which Bubble you're fixing.
+		const box = which === "new" ? undefined : comic.bubbles[which]?.box;
+		comic.editor.el.addEventListener("mouseenter", () => comic.side.showOutline(box));
+		comic.editor.el.addEventListener("mouseleave", () => comic.side.hideOutline());
+	}
+
+	// Under the Bubbles: "+ Add a Bubble" (or its text box) and "Read this page again" (spec §8.1, §10).
+	private drawBubbleTools(page: HTMLElement, comic: OpenComic): void {
+		if (comic.rereading === this.textIndex) {
+			page.createEl("p", { text: TEXTS.comicReading, cls: "ob-reader-empty" });
+			return;
+		}
+		if (comic.editing === "new") this.drawBubbleEditor(page, comic, "new");
+		const row = page.createDiv({ cls: "ob-reader-bubble-tools" });
+		if (comic.editing !== "new") {
+			row.createEl("button", { text: TEXTS.comicAddBubble }).onClickEvent(() => this.startBubbleEdit(comic, "new"));
+		}
+		row.createEl("button", { text: TEXTS.comicReadAgain }).onClickEvent(() => void this.readComicPageAgain(comic));
+	}
+
+	// ✎ (or + Add a Bubble): that Bubble becomes a text box. One edit at a time: a Bubble being
+	// fixed is saved first.
+	private startBubbleEdit(comic: OpenComic, which: number | "new"): void {
+		if (comic.editing === which) return;
+		const was = comic.editing;
+		if (was !== null && comic.editor) {
+			const before = comic.bubbles.length;
+			if (!this.changeComicPage(comic, this.editChange(was, comic.editor.text()))) return;
+			// The first one was deleted: the Bubbles after it moved up one place.
+			if (typeof which === "number" && typeof was === "number" && was < which && comic.bubbles.length < before) which -= 1;
+		}
+		comic.editing = which;
+		this.redrawComicPage();
+	}
+
+	// Enter: the Bubble's new text (empty deletes it), or the new Bubble. Saved in the file at once.
+	private saveBubbleEdit(comic: OpenComic, text: string): void {
+		const which = comic.editing;
+		if (which === null) return;
+		this.stopBubbleEdit(comic);
+		this.changeComicPage(comic, this.editChange(which, text));
+		this.redrawComicPage();
+	}
+
+	private editChange(which: number | "new", text: string): (page: SavedPage) => SavedPage {
+		return (page) => (which === "new" ? withBubbleAdded(page, text) : withBubbleText(page, which, text));
+	}
+
+	// Esc: nothing changes.
+	private cancelBubbleEdit(comic: OpenComic): void {
+		this.stopBubbleEdit(comic);
+		this.redrawComicPage();
+	}
+
+	private stopBubbleEdit(comic: OpenComic): void {
+		comic.editing = null;
+		comic.editor = null;
+	}
+
+	// ↑ ↓: the Bubble (with the text typed so far, unless the box is empty) one place up or down.
+	// The box stays open on it.
+	private moveBubble(comic: OpenComic, which: number, text: string, step: -1 | 1): void {
+		const moved = this.changeComicPage(comic, (page) =>
+			withBubbleMoved(text.trim() === "" ? page : withBubbleText(page, which, text), which, step),
+		);
+		if (moved) comic.editing = which + step;
+		this.redrawComicPage();
+	}
+
+	// Change the page on screen in its Comic text file and write it (spec §7: after each fix), then
+	// use its new Bubbles (the caller draws the page). false: the file couldn't be written; nothing changed.
+	private changeComicPage(comic: OpenComic, change: (page: SavedPage) => SavedPage): boolean {
+		const name = comic.cbz.pages[this.textIndex];
+		if (name === undefined) return false;
+		// Read again just before writing: a page read in the background may be in it now.
+		const latest = this.plugin.comicTexts.load(comic.file.path, comic.file.basename);
+		const page = pageOf(latest, name);
+		if (!page) return false;
+		const changed = change(page);
+		if (changed === page) return true; // the same text: nothing to write
+		try {
+			this.plugin.comicTexts.save(comic.file.basename, withPage(latest, name, changed));
+		} catch (error) {
+			console.error("Ob Reader couldn't save the Comic text file", error);
+			new Notice(TEXTS.comicFixNotSaved);
+			return false;
+		}
+		comic.bubbles = changed.bubbles ?? [];
+		this.setBlocks(bubbleBlocks(changed));
+		return true;
+	}
+
+	// Draw the comic page again where it is (the colors and the Count bar change at once, spec §10.1),
+	// keeping the text side's scroll place.
+	private redrawComicPage(): void {
+		const scroller = this.scroller();
+		const top = scroller.scrollTop;
+		this.drawPage();
+		scroller.scrollTop = top;
+	}
+
+	// "Read this page again" (spec §10.2): with fixed Bubbles, the box asks first. The new Bubbles
+	// replace all the old ones; a failure keeps the old text (a message says why).
+	private async readComicPageAgain(comic: OpenComic): Promise<void> {
+		const index = this.textIndex;
+		if (comic.rereading !== null || comic.reading.has(index)) return;
+		const saved = this.savedComicPage(comic, index);
+		const fixed = saved ? fixedBubbleCount(saved) : 0;
+		if (fixed > 0 && !(await askReadAgain(this.app, fixed))) return;
+		if (this.comic !== comic || this.textIndex !== index) return;
+		this.stopBubbleEdit(comic);
+		comic.rereading = index;
+		this.redrawComicPage();
+		const reading = await readOpenPage(this.plugin, comic.file, comic.cbz, index, true);
+		comic.rereading = null;
+		if (reading.kind === "failed") new Notice(TEXTS.comicReadAgainFailed(TEXTS.comicProblem(reading.problem)));
+		else if (reading.kind === "not-saved") new Notice(TEXTS.comicPageNotSaved);
+		// Meanwhile you may have turned to another page, or closed the comic: then it's only saved.
+		if (this.comic !== comic || this.textIndex !== index) return;
+		if (reading.kind === "read" || reading.kind === "already") {
+			comic.state = { kind: "ready" };
+			comic.bubbles = reading.page.bubbles ?? [];
+			this.useBlocks(bubbleBlocks(reading.page), 0);
+		} else {
+			this.redrawComicPage();
+		}
 	}
 
 	// Stage 4 (spec §9): a comic's last page says so, small and grey, as a book's does.

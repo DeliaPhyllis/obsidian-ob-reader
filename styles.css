@@ -1395,3 +1395,48 @@
 .ob-reader-bubble:hover {
 	background-color: var(--background-modifier-hover);
 }
+
+/* Stage 4, step 6 (spec §10): fixing a Bubble. ✎ at the Bubble's end, shown with the mouse on it. */
+.ob-reader-bubble-edit {
+	display: inline-flex;
+	vertical-align: middle;
+	margin-left: 0.4em;
+	padding: 2px;
+	border-radius: var(--radius-s);
+	color: var(--text-muted);
+	cursor: pointer;
+	visibility: hidden;
+}
+.ob-reader-bubble:hover .ob-reader-bubble-edit {
+	visibility: visible;
+}
+.ob-reader-bubble-edit:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-bubble-edit svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+/* The text box in place of the Bubble, with ↑ ↓ under it. */
+.ob-reader-bubble-editor {
+	margin: 0.5em 0 1em;
+}
+.ob-reader-bubble-box {
+	width: 100%;
+	resize: vertical;
+	font-size: inherit;
+	line-height: var(--line-height-normal);
+}
+.ob-reader-bubble-moves {
+	display: flex;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-1);
+}
+/* "+ Add a Bubble" and "Read this page again", under the Bubbles. */
+.ob-reader-bubble-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-top: 1.5em;
+}

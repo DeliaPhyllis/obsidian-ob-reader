@@ -7,11 +7,15 @@ import {
 	bubbleBlocks,
 	comicTextJson,
 	comicTextName,
+	fixedBubbleCount,
 	minuteStamp,
 	newComicText,
 	pageOf,
 	readComicText,
 	savedPage,
+	withBubbleAdded,
+	withBubbleMoved,
+	withBubbleText,
 	withPage,
 } from "../src/comics/comic-text.ts";
 
@@ -95,4 +99,57 @@ test("a page's Bubbles become the Reader's paragraphs, in reading order (step 3)
 	]);
 	// an empty page: no blocks ("No text on this page.")
 	assert.deepEqual(bubbleBlocks(savedPage("m", "2026-12-08T10:00", null, [])), []);
+});
+
+// --- Stage 4, step 6: fixing a Bubble (spec §10) ---
+
+const BOX: [number, number, number, number] = [0.1, 0.2, 0.3, 0.4];
+const PAGE = {
+	readBy: "gemini-3.5-flash-lite",
+	at: "2026-12-10T20:14",
+	width: 1988,
+	height: 3056,
+	bubbles: [{ text: "I'M GONNA FIND HIM.", box: BOX }, { text: "NOT ALONE!" }],
+};
+
+test("a fixed Bubble: the new text, edited, its box kept; the old page unchanged", () => {
+	const fixed = withBubbleText(PAGE, 0, "  I'M GONNA FIND HIM, MJ.  ");
+	assert.deepEqual(fixed.bubbles, [{ text: "I'M GONNA FIND HIM, MJ.", box: BOX, edited: true }, { text: "NOT ALONE!" }]);
+	assert.equal(fixed.readBy, PAGE.readBy);
+	assert.equal(fixed.width, 1988);
+	assert.equal(PAGE.bubbles[0]?.text, "I'M GONNA FIND HIM.");
+});
+
+test("the same text changes nothing (not marked edited); a Bubble that isn't there neither", () => {
+	assert.equal(withBubbleText(PAGE, 1, "NOT ALONE! "), PAGE);
+	assert.equal(withBubbleText(PAGE, 5, "HI"), PAGE);
+});
+
+test("an empty box deletes the Bubble; the last one gone → the page is empty", () => {
+	const one = withBubbleText(PAGE, 0, "   ");
+	assert.deepEqual(one.bubbles, [{ text: "NOT ALONE!" }]);
+	const none = withBubbleText(one, 0, "");
+	assert.equal(none.bubbles, undefined);
+	assert.equal(none.empty, true);
+	assert.equal(none.at, PAGE.at);
+});
+
+test("an added Bubble goes last, edited, with no box; empty adds nothing; an empty page gets Bubbles", () => {
+	assert.deepEqual(withBubbleAdded(PAGE, " HELP! ").bubbles?.[2], { text: "HELP!", edited: true });
+	assert.equal(withBubbleAdded(PAGE, "  "), PAGE);
+	const empty = { readBy: "m", at: "t", empty: true as const };
+	assert.deepEqual(withBubbleAdded(empty, "HI."), { readBy: "m", at: "t", bubbles: [{ text: "HI.", edited: true }] });
+});
+
+test("↑ ↓ move a Bubble one place; only the moved one is edited; at the ends nothing changes", () => {
+	assert.deepEqual(withBubbleMoved(PAGE, 1, -1).bubbles, [{ text: "NOT ALONE!", edited: true }, { text: "I'M GONNA FIND HIM.", box: BOX }]);
+	assert.deepEqual(withBubbleMoved(PAGE, 0, 1).bubbles, [{ text: "NOT ALONE!" }, { text: "I'M GONNA FIND HIM.", box: BOX, edited: true }]);
+	assert.equal(withBubbleMoved(PAGE, 0, -1), PAGE);
+	assert.equal(withBubbleMoved(PAGE, 1, 1), PAGE);
+});
+
+test("the fixed Bubbles are counted for the Read again box", () => {
+	assert.equal(fixedBubbleCount(PAGE), 0);
+	assert.equal(fixedBubbleCount(withBubbleAdded(withBubbleText(PAGE, 0, "HI."), "BYE.")), 2);
+	assert.equal(fixedBubbleCount({ readBy: "m", at: "t", empty: true }), 0);
 });

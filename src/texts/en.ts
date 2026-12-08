@@ -643,7 +643,7 @@ export const EN = {
 					"You need Ollama (ollama.com), the model (in a terminal: ollama pull qwen3-vl:4b-instruct, about 3.3 GB) and a graphics card with about 6 GB of memory. qwen3.5:4b works too; never use qwen3-vl:4b (it thinks for minutes on every page).",
 					"In Ollama's settings, set Context length to 8k or more: the default 4k is too small for a page.",
 				]),
-		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there.",
+		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader.",
 	],
 	settingsComicEngine: "Engine",
 	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model.",
@@ -699,6 +699,19 @@ export const EN = {
 		"The page was read, but Ob Reader couldn't write its file in _Ob Reader/Comic text/. Is the file open in another program?",
 	comicTextUnreadable: (name: string, aside: string) =>
 		`Ob Reader couldn't read _Ob Reader/Comic text/${name}. It was renamed “${aside}”, and a new file was started: pages are read again.`,
+	// Stage 4, step 6: fixing a Bubble (spec §10).
+	comicEditHelp: "Fix this Bubble",
+	comicEditPlaceholder: "Enter saves, Esc cancels. Empty deletes the Bubble.",
+	comicMoveUp: "Move up",
+	comicMoveDown: "Move down",
+	comicAddBubble: "+ Add a Bubble",
+	comicReadAgain: "Read this page again",
+	comicReadAgainButton: "Read again",
+	comicReadAgainWarning: (count: number) =>
+		count === 1 ? "Your 1 fixed Bubble on this page will be replaced." : `Your ${count} fixed Bubbles on this page will be replaced.`,
+	comicReadAgainFailed: (problem: string) => `Couldn't read the page again. The old text is kept. ${problem}`,
+	comicFixNotSaved:
+		"Ob Reader couldn't write the fix into _Ob Reader/Comic text/. Is the file open in another program? Nothing was changed.",
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

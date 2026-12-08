@@ -16,5 +16,8 @@ export const ICONS = {
 	newTab: "file-plus", // the card's menu: "Open in new tab" (Obsidian's own file menu uses it too)
 	removeFromShelf: "book-x", // the card's menu: "Remove from Shelf" (a book with an ✕)
 	sync: "refresh-cw", // ⟳ in the Reader's tab header, in a book: "Sync reading progress" (stage 3, spec §10)
+	editBubble: "pen-line", // ✎ on a comic's Bubble in the Reader (stage 4, spec §10.1); not Obsidian's "pencil"
+	moveUp: "arrow-up", // ↑ while fixing a Bubble: one place up in the reading order
+	moveDown: "arrow-down", // ↓ while fixing a Bubble: one place down
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

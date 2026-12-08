@@ -649,7 +649,7 @@ export const ZH: Texts = {
 					"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
 					"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
 				]),
-		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可。",
+		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。",
 	],
 	settingsComicEngine: "识别引擎",
 	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型。",
@@ -703,4 +703,15 @@ export const ZH: Texts = {
 	comicPageNotSaved: "页面已识别，但 Ob Reader 无法写入 _Ob Reader/Comic text/ 中的文件。该文件是否在其他程序中打开？",
 	comicTextUnreadable: (name: string, aside: string) =>
 		`Ob Reader 无法读取 _Ob Reader/Comic text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,
+	// Stage 4, step 6: fixing a Bubble (spec §10).
+	comicEditHelp: "修改这个气泡",
+	comicEditPlaceholder: "Enter 保存，Esc 取消。清空即删除这个气泡。",
+	comicMoveUp: "上移",
+	comicMoveDown: "下移",
+	comicAddBubble: "+ 添加气泡",
+	comicReadAgain: "重新识别这一页",
+	comicReadAgainButton: "重新识别",
+	comicReadAgainWarning: (count: number) => `这一页上你修改过的 ${count} 个气泡将被替换。`,
+	comicReadAgainFailed: (problem: string) => `无法重新识别这一页，原来的文字已保留。${problem}`,
+	comicFixNotSaved: "Ob Reader 无法把修改写入 _Ob Reader/Comic text/。该文件是否在其他程序中打开？没有做任何更改。",
 };

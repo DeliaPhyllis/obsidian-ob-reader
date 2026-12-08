@@ -44,11 +44,19 @@ export async function readComicPages(
 
 // Read one page (from 0) of a comic that's already open (the Reader keeps its CBZ open). A page in
 // the Comic text file comes back as "already", with nothing sent. Never throws.
-export async function readOpenPage(plugin: ObReaderPlugin, comic: TFile, cbz: CbzComic, index: number): Promise<PageReading> {
+// Stage 4, step 6 (spec §10.2): "again" = Read this page again: it's sent even when it's in the
+// file, and its new Bubbles replace all the old ones. A failure keeps the old text.
+export async function readOpenPage(
+	plugin: ObReaderPlugin,
+	comic: TFile,
+	cbz: CbzComic,
+	index: number,
+	again = false,
+): Promise<PageReading> {
 	const name = cbz.pages[index];
 	if (name === undefined) return { number: index + 1, kind: "failed", problem: { kind: "strange-reply" } };
 	try {
-		return await readOnePage(plugin, comic, name, index + 1, () => cbz.loadPage(index));
+		return await readOnePage(plugin, comic, name, index + 1, () => cbz.loadPage(index), again);
 	} catch (error) {
 		console.error("Ob Reader couldn't read the comic page", error);
 		return { number: index + 1, kind: "failed", problem: { kind: "strange-reply" } };
@@ -61,8 +69,9 @@ async function readOnePage(
 	name: string,
 	number: number,
 	picture: () => Promise<Blob>,
+	again = false,
 ): Promise<PageReading> {
-	const saved = pageOf(plugin.comicTexts.load(comic.path, comic.basename), name);
+	const saved = again ? null : pageOf(plugin.comicTexts.load(comic.path, comic.basename), name);
 	if (saved) return { number, kind: "already", page: saved };
 
 	const settings = plugin.settings.comics.reader;
