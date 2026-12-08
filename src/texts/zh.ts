@@ -12,6 +12,7 @@ import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
+import type { EngineId } from "../comics/engines";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../records/shelf-numbers";
@@ -629,4 +630,59 @@ export const ZH: Texts = {
 	markAsFinished: "✓ 标为读完",
 	// After the Progress line's words: "Chapter XII · 100% · ✓ 2026年12月4日读完". "day": fullDay.
 	finishedOn: (day: string) => `✓ ${day}读完`,
+
+	// Stage 4, step 2: Comics in the Reader (spec §4, §5). Settings, the Test button and the test command.
+	settingsComicReader: "学习视图中的漫画",
+	settingsComicReaderHelp: [
+		"Ob Reader 用 AI 服务识别漫画页上的文字（对话气泡、思考气泡和旁白框），让你在学习视图中阅读。",
+		"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
+		"Google 要求 Gemini API 密钥绑定一个服务账号：在 Google Cloud 中依次点击 凭据 → 创建凭据 → API 密钥 → Gemini API。",
+		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可。",
+	],
+	settingsComicEngine: "识别引擎",
+	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型。",
+	comicEngineNames: { gemini: "Gemini（Google）", ollama: "Ollama（本机）" } as Record<EngineId, string>,
+	settingsComicAddressHelp: "该服务的 OpenAI 兼容地址。",
+	settingsComicModelHelp: "识别页面所用的模型。",
+	settingsComicKeyHelp:
+		"Gemini 需要密钥，Ollama 不需要。点击输入框，输入一个你自己取的名字（比如 gemini），然后粘贴你的 API 密钥。密钥保存在这台电脑上，不在你的仓库里。",
+	settingsComicTestHelp: "识别一张带两个对话气泡的小图片，让你在阅读前确认可以使用。",
+	comicReading: "正在识别文字…",
+	comicTestWorks: (texts: string[]) =>
+		`✓ 可以用：识别出 ${texts.length} 个气泡${texts.length === 0 ? "" : `：${texts.map((text) => `“${text}”`).join(" · ")}`}`,
+	comicProblem: (problem: AskProblem): string => {
+		switch (problem.kind) {
+			case "not-set-up":
+				return "“学习视图中的漫画”还没有设置完成：请在 设置 → Ob Reader → 学习视图中的漫画 里选择识别引擎，使用 Gemini 时还要选择 API 密钥。";
+			case "no-connection":
+				return `无法连接 ${problem.host}。请检查网络连接，以及 设置 → 学习视图中的漫画 里的地址。`;
+			case "too-slow":
+				return "AI 服务没有在 60 秒内回复。请稍后再试。";
+			case "wrong-key":
+				return `AI 服务拒绝了你的 API 密钥（${problem.status}）。请在 设置 → 学习视图中的漫画 里检查密钥。`;
+			case "no-balance":
+				return "与 API 关联的账户余额不足（402）。";
+			case "not-found":
+				return `地址或模型名称有误（404${problem.detail === "" ? "" : `：${problem.detail}`}）。`;
+			case "refused":
+				return `AI 服务拒绝了这次请求（${problem.status}${problem.detail === "" ? "" : `：${problem.detail}`}）。请检查模型名称。`;
+			case "too-many":
+				return "短期内请求过于频繁（429）。请稍后重试。";
+			case "server":
+				return `AI 服务的服务器出了问题（${problem.status}）。请稍后再试。`;
+			case "strange-reply":
+				return "无法读取 AI 的回复。请重试，或检查模型名称。";
+		}
+	},
+	// The test command (build step 2 only; step 3's Reader replaces it).
+	comicReadPageCommand: "识别这一页漫画的文字（测试）",
+	comicPageAlready: (page: number, bubbles: number) => `已识别过：第 ${page} 页，${bubbles} 个气泡。没有发送任何内容。`,
+	comicPageRead: (page: number, bubbles: number) =>
+		bubbles === 0
+			? `已识别第 ${page} 页：这一页没有文字。已保存到 _Ob Reader/Comic text/。`
+			: `已识别第 ${page} 页：${bubbles} 个气泡。已保存到 _Ob Reader/Comic text/。`,
+	comicPageFailed: (page: string, reason: string) => `无法识别 ${page}：${reason}`,
+	comicPageNotSaved: "页面已识别，但 Ob Reader 无法写入 _Ob Reader/Comic text/ 中的文件。该文件是否在其他程序中打开？",
+	comicTextUnreadable: (name: string, aside: string) =>
+		`Ob Reader 无法读取 _Ob Reader/Comic text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,
 };

@@ -1,0 +1,158 @@
+// Reading a page (识别一页, stage 4 spec §5.2, §5.3, §6): the request and the answer check.
+// No Obsidian here, so it can be tested (tests/page-reading.test.ts). page-request.ts sends it.
+//
+// The page goes to the engine as a picture inside a JSON request. A picture is bytes, and JSON is
+// text, so the bytes are written as letters first: base64 (a way to write any bytes with 64 safe
+// characters, A–Z a–z 0–9 + /). "data:image/jpeg;base64,/9j/4AAQ…" is a whole picture in one text.
+//
+// The answer must have a fixed shape, so the request carries a JSON schema (JSON 结构定义): "give
+// an object with a list called bubbles; each one has a text and a box_2d of numbers".
+
+import { type AskProblem, type AskRequest, chatAddress, replyProblem } from "../tools/ask-ai.ts";
+import { type BoxOrder, type ComicReaderSettings, ENGINES } from "./engines.ts";
+
+// Step 1's prompt-2 (stage-4/ocr-test/prompt-2.txt in the planning folder), letter for letter.
+export const PAGE_PROMPT = [
+	"This is one page of an English comic. Copy the text of every speech bubble, thought bubble and caption box on it.",
+	"",
+	"Rules:",
+	"- Give them in reading order: panel by panel, left to right and top to bottom, and inside a panel in the order a reader reads them.",
+	'- Copy each one exactly as written: keep capital letters, spelling, slang, "--" and "...". Never correct, change, complete or translate a word.',
+	"- Join the lines of one bubble with single spaces.",
+	'- When a line ends with a hyphen, join it to the next line with no space. Drop the hyphen if it only cuts a word ("UNBELIEV-" + "ABLE" = "UNBELIEVABLE"); keep it if the word really has one ("ARCH-" + "ENEMY" = "ARCH-ENEMY", "SPIDER-MAN").',
+	'- Words inside a speech bubble are speech, even short noises like "BANG!" or "HA HA": keep them.',
+	'- Leave out sound effects drawn in the picture outside bubbles (like "KRAKOOM!"), signs, newspapers and other text drawn in the picture, titles, date headings, credits and page numbers.',
+	"- For each bubble give its box_2d: [ymin, xmin, ymax, xmax] on a 0-1000 scale of the page.",
+	"- If the page has no bubbles or captions, give an empty list.",
+].join("\n");
+
+// The answer's shape (spec §5.2).
+const BUBBLES_SCHEMA = {
+	type: "json_schema",
+	json_schema: {
+		name: "bubbles",
+		schema: {
+			type: "object",
+			properties: {
+				bubbles: {
+					type: "array",
+					items: {
+						type: "object",
+						properties: { text: { type: "string" }, box_2d: { type: "array", items: { type: "integer" } } },
+						required: ["text"],
+					},
+				},
+			},
+			required: ["bubbles"],
+		},
+	},
+};
+
+// One Bubble as Ob Reader keeps it. box: x, y, width, height, each 0–1 from the page's top-left
+// corner (spec §7). No box: the engine gave none, or a broken one.
+export interface Bubble {
+	text: string;
+	box?: [number, number, number, number];
+}
+
+export type PageReply = { ok: true; bubbles: Bubble[] } | { ok: false; problem: AskProblem };
+
+// The request for one page. "picture": the page as a data: address. "key": null = no key line
+// (an engine that needs none, with the Key left empty).
+export function buildPageRequest(settings: ComicReaderSettings, key: string | null, picture: string): AskRequest {
+	return {
+		url: chatAddress(settings.apiAddress),
+		method: "POST",
+		contentType: "application/json",
+		headers: key === null ? {} : { Authorization: `Bearer ${key}` },
+		body: JSON.stringify({
+			model: settings.model,
+			...ENGINES[settings.engine].extra,
+			messages: [
+				{
+					role: "user",
+					content: [
+						{ type: "text", text: PAGE_PROMPT },
+						{ type: "image_url", image_url: { url: picture } },
+					],
+				},
+			],
+			response_format: BUBBLES_SCHEMA,
+			stream: false,
+		}),
+	};
+}
+
+// Read the reply (spec §5.3). Not the JSON shape → a strange reply (a failure, nothing saved).
+// An empty text is dropped; a box that isn't 4 numbers inside 0–1000 is dropped (its Bubble stays).
+export function readPageReply(status: number, body: string, boxOrder: BoxOrder): PageReply {
+	if (status < 200 || status >= 300) return { ok: false, problem: replyProblem(status, body) };
+	const content = field(field(firstOf(field(parseJson(body), "choices")), "message"), "content");
+	if (typeof content !== "string") return { ok: false, problem: { kind: "strange-reply" } };
+	const list = field(parseJson(jsonPart(content)), "bubbles");
+	if (!Array.isArray(list)) return { ok: false, problem: { kind: "strange-reply" } };
+
+	const bubbles: Bubble[] = [];
+	for (const item of list as unknown[]) {
+		const raw = field(item, "text");
+		const text = typeof raw === "string" ? cleanBubbleText(raw) : "";
+		if (text === "") continue;
+		const box = boxFrom(field(item, "box_2d"), boxOrder);
+		bubbles.push(box ? { text, box } : { text });
+	}
+	return { ok: true, bubbles };
+}
+
+// A Bubble's text, the same way for every engine (spec §5.3):
+// - line breaks and runs of spaces become one space (Qwen3.5 keeps a bubble's line breaks);
+// - the hyphen fix (step 1): "ARCH- ENEMY" → "ARCH-ENEMY" (a line-end hyphen the engine didn't join);
+// - a stutter's doubled hyphen becomes one: "W--WELL" → "W-WELL", "B--BUT" → "B-BUT". Only when
+//   the letters before "--" start the word after it, so a real dash stays: "WELL--I THINK",
+//   "NO -- WAIT". (Claude's detail: research 10's rule said "between two letters", which would
+//   also change "WELL--I".)
+export function cleanBubbleText(text: string): string {
+	return text
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/(\p{L})- (?=\p{L})/gu, "$1-")
+		.replace(/(?<!\p{L})(\p{L}{1,3})--(?=(\p{L}+))/gu, (whole: string, before: string, after: string) =>
+			after.toLowerCase().startsWith(before.toLowerCase()) ? `${before}-` : whole,
+		);
+}
+
+// A box from the engine → [x, y, width, height] on 0–1, or null when it isn't usable.
+export function boxFrom(value: unknown, order: BoxOrder): [number, number, number, number] | null {
+	if (!Array.isArray(value) || value.length !== 4) return null;
+	const numbers = value as unknown[];
+	if (!numbers.every((one) => typeof one === "number" && Number.isFinite(one) && one >= 0 && one <= 1000)) return null;
+	const [a, b, c, d] = numbers as [number, number, number, number];
+	const [yMin, xMin, yMax, xMax] = order === "y-x" ? [a, b, c, d] : [b, a, d, c];
+	if (xMax <= xMin || yMax <= yMin) return null;
+	const share = (n: number) => Math.round(n * 10) / 10000; // 0–1000 → 0–1, 4 decimals
+	return [share(xMin), share(yMin), share(xMax - xMin), share(yMax - yMin)];
+}
+
+// --- Helpers ---
+
+// The JSON inside the model's text: models sometimes wrap it in ```json … ```.
+function jsonPart(content: string): string {
+	const start = content.indexOf("{");
+	const end = content.lastIndexOf("}");
+	return start >= 0 && end > start ? content.slice(start, end + 1) : content;
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return null;
+	}
+}
+
+function field(value: unknown, name: string): unknown {
+	return typeof value === "object" && value !== null ? (value as Record<string, unknown>)[name] : undefined;
+}
+
+function firstOf(value: unknown): unknown {
+	return Array.isArray(value) ? (value as unknown[])[0] : undefined;
+}

@@ -1,0 +1,162 @@
+// Automatic tests for comics/page-reading.ts and comics/engines.ts (stage 4 spec §4, §5.2, §5.3,
+// §13): the request for one page, the answer check, the engines and their settings.
+// No test goes on the internet: every reply here is made up. Run them with: npm test
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PAGE_PROMPT, boxFrom, buildPageRequest, cleanBubbleText, readPageReply } from "../src/comics/page-reading.ts";
+import {
+	type ComicReaderSettings,
+	comicReaderFrom,
+	defaultComicReader,
+	isComicReaderSetUp,
+	withEngine,
+} from "../src/comics/engines.ts";
+
+const PICTURE = "data:image/jpeg;base64,AAAA";
+
+// A reply the way the OpenAI-style address answers: the model's text is a JSON string.
+function reply(content: unknown): string {
+	return JSON.stringify({ choices: [{ message: { role: "assistant", content: typeof content === "string" ? content : JSON.stringify(content) } }] });
+}
+
+test("Gemini's request: the address, the key, low thinking, the prompt, the picture and the schema", () => {
+	const settings: ComicReaderSettings = { ...defaultComicReader("gemini"), secretName: "gemini" };
+	const request = buildPageRequest(settings, "made-up-key", PICTURE);
+	assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+	assert.deepEqual(request.headers, { Authorization: "Bearer made-up-key" });
+	const body = JSON.parse(request.body) as Record<string, unknown>;
+	assert.equal(body.model, "gemini-3.5-flash-lite");
+	assert.equal(body.reasoning_effort, "low");
+	assert.equal(body.think, undefined);
+	assert.deepEqual(body.messages, [
+		{ role: "user", content: [{ type: "text", text: PAGE_PROMPT }, { type: "image_url", image_url: { url: PICTURE } }] },
+	]);
+	const format = body.response_format as { type: string; json_schema: { name: string } };
+	assert.equal(format.type, "json_schema");
+	assert.equal(format.json_schema.name, "bubbles");
+});
+
+test("Ollama's request: no key line, think off, temperature 0, no reasoning_effort", () => {
+	const request = buildPageRequest(defaultComicReader("ollama"), null, PICTURE);
+	assert.equal(request.url, "http://localhost:11434/v1/chat/completions");
+	assert.deepEqual(request.headers, {});
+	const body = JSON.parse(request.body) as Record<string, unknown>;
+	assert.equal(body.model, "qwen3-vl:4b-instruct");
+	assert.equal(body.think, false);
+	assert.equal(body.temperature, 0);
+	assert.equal(body.reasoning_effort, undefined);
+});
+
+test("the prompt is step 1's prompt-2", () => {
+	assert.ok(PAGE_PROMPT.startsWith("This is one page of an English comic."));
+	assert.ok(PAGE_PROMPT.includes("[ymin, xmin, ymax, xmax] on a 0-1000 scale"));
+	assert.ok(PAGE_PROMPT.endsWith("give an empty list."));
+});
+
+test("a good answer: Bubbles in order, boxes changed to x, y, width, height on 0–1", () => {
+	const answer = readPageReply(
+		200,
+		reply({ bubbles: [{ text: "I'M GONNA FIND HIM, MJ.", box_2d: [120, 50, 420, 160] }, { text: "NOT ALONE!" }] }),
+		"y-x",
+	);
+	assert.deepEqual(answer, {
+		ok: true,
+		bubbles: [{ text: "I'M GONNA FIND HIM, MJ.", box: [0.05, 0.12, 0.11, 0.3] }, { text: "NOT ALONE!" }],
+	});
+});
+
+test("an answer wrapped in ```json … ``` is read too; an empty list is a page with no Bubbles", () => {
+	assert.deepEqual(readPageReply(200, reply('```json\n{"bubbles": []}\n```'), "y-x"), { ok: true, bubbles: [] });
+});
+
+test("bad answers are failures: not JSON, no bubbles list, no content", () => {
+	const strange = { ok: false, problem: { kind: "strange-reply" } };
+	assert.deepEqual(readPageReply(200, "not json", "y-x"), strange);
+	assert.deepEqual(readPageReply(200, reply("Sorry, I can't read this."), "y-x"), strange);
+	assert.deepEqual(readPageReply(200, reply({ text: "HI" }), "y-x"), strange);
+	assert.deepEqual(readPageReply(200, JSON.stringify({ choices: [] }), "y-x"), strange);
+});
+
+test("an empty text is dropped; a bad box is dropped but its Bubble stays", () => {
+	const answer = readPageReply(
+		200,
+		reply({
+			bubbles: [
+				{ text: "  ", box_2d: [1, 2, 3, 4] },
+				{ text: "ONE", box_2d: [1, 2, 3] },
+				{ text: "TWO", box_2d: [100, 100, 50, 200] },
+				{ text: "THREE", box_2d: [0, 0, 1200, 10] },
+				{ text: "FOUR", box_2d: ["1", 2, 3, 4] },
+			],
+		}),
+		"y-x",
+	);
+	assert.deepEqual(answer, { ok: true, bubbles: [{ text: "ONE" }, { text: "TWO" }, { text: "THREE" }, { text: "FOUR" }] });
+});
+
+test("Ollama's boxes [xmin, ymin, xmax, ymax] are swapped: the same bubble gives the same box", () => {
+	assert.deepEqual(boxFrom([120, 50, 420, 160], "y-x"), boxFrom([50, 120, 160, 420], "x-y"));
+	assert.deepEqual(boxFrom([50, 120, 160, 420], "x-y"), [0.05, 0.12, 0.11, 0.3]);
+});
+
+test("error replies use Ask AI's problem kinds", () => {
+	assert.deepEqual(readPageReply(401, "", "y-x"), { ok: false, problem: { kind: "wrong-key", status: 401 } });
+	assert.deepEqual(readPageReply(400, JSON.stringify([{ error: { message: "x" } }]), "y-x"), {
+		ok: false,
+		problem: { kind: "refused", status: 400, detail: "" },
+	});
+	assert.deepEqual(readPageReply(503, "", "y-x"), { ok: false, problem: { kind: "server", status: 503 } });
+});
+
+test("a Bubble's text: line breaks become spaces", () => {
+	assert.equal(cleanBubbleText("WHERE ARE YOU\nGOING,  PAL? "), "WHERE ARE YOU GOING, PAL?");
+});
+
+test("the hyphen fix: a line-end hyphen left with a space is joined; real hyphens and dashes stay", () => {
+	assert.equal(cleanBubbleText("MY ARCH- ENEMY"), "MY ARCH-ENEMY");
+	assert.equal(cleanBubbleText("SPIDER-MAN"), "SPIDER-MAN");
+	assert.equal(cleanBubbleText("NO -- WAIT"), "NO -- WAIT");
+	assert.equal(cleanBubbleText("WAIT- -AND"), "WAIT- -AND");
+});
+
+test("a stutter's doubled hyphen becomes one; a dash between two words stays", () => {
+	assert.equal(cleanBubbleText("W--WELL, I"), "W-WELL, I");
+	assert.equal(cleanBubbleText("b--but"), "b-but");
+	assert.equal(cleanBubbleText("WELL--I THINK"), "WELL--I THINK");
+	assert.equal(cleanBubbleText("SO--WHAT NOW?"), "SO--WHAT NOW?");
+	assert.equal(cleanBubbleText("AND THEN--"), "AND THEN--");
+});
+
+test("settings from data.json: nothing saved → Gemini filled in, no key", () => {
+	assert.deepEqual(comicReaderFrom(undefined), {
+		engine: "gemini",
+		apiAddress: "https://generativelanguage.googleapis.com/v1beta/openai/",
+		model: "gemini-3.5-flash-lite",
+		secretName: "",
+	});
+	assert.deepEqual(comicReaderFrom({ engine: "nonsense" }), defaultComicReader("gemini"));
+	assert.deepEqual(comicReaderFrom({ engine: "ollama", model: " qwen3.5:4b ", secretName: "" }), {
+		engine: "ollama",
+		apiAddress: "http://localhost:11434/v1/",
+		model: "qwen3.5:4b",
+		secretName: "",
+	});
+	assert.equal(comicReaderFrom({ apiAddress: "" }).apiAddress, ""); // you emptied the box
+});
+
+test("picking another engine fills in its address and model, and keeps the key", () => {
+	const gemini = { ...defaultComicReader("gemini"), model: "my-model", secretName: "gemini" };
+	const ollama = withEngine(gemini, "ollama");
+	assert.deepEqual(ollama, { engine: "ollama", apiAddress: "http://localhost:11434/v1/", model: "qwen3-vl:4b-instruct", secretName: "gemini" });
+	assert.equal(withEngine(ollama, "gemini").model, "gemini-3.5-flash-lite");
+});
+
+test("set up: Gemini needs a key that exists; Ollama needs none", () => {
+	const gemini = defaultComicReader("gemini");
+	assert.equal(isComicReaderSetUp(gemini, ["gemini"]), false);
+	assert.equal(isComicReaderSetUp({ ...gemini, secretName: "gemini" }, ["deepseek"]), false);
+	assert.equal(isComicReaderSetUp({ ...gemini, secretName: "gemini" }, ["gemini"]), true);
+	assert.equal(isComicReaderSetUp(defaultComicReader("ollama"), []), true);
+	assert.equal(isComicReaderSetUp({ ...defaultComicReader("ollama"), model: "" }, []), false);
+});

@@ -487,6 +487,10 @@
 .ob-reader-ask-test-result.is-ok {
 	color: var(--text-success);
 }
+/* Stage 4 (spec §4): the help text under "Comics in the Reader", a few short paragraphs. */
+.ob-reader-setting-paragraph + .ob-reader-setting-paragraph {
+	margin-top: var(--size-4-1);
+}
 
 /* The six Status buttons: two rows of three, right under the phonetics.
    A thin line under them parts them from the labels and meanings. */

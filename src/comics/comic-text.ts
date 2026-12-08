@@ -1,0 +1,128 @@
+// The Comic text file (漫画文字文件, stage 4 spec §7): one JSON file per comic in
+// _Ob Reader/Comic text/, with every read page's Bubbles. This file holds its rules, with no
+// Obsidian, so they can be tested (tests/comic-text.test.ts). comic-text-file.ts reads and writes it.
+//
+//   { "version": 1, "comic": "Comics/Spider-Man 001.cbz",
+//     "pages": {
+//       "page07.jpg": { "readBy": "gemini-3.5-flash-lite", "at": "2026-12-10T20:14", "width": 1988, "height": 3056,
+//         "bubbles": [ { "text": "I'M GONNA FIND HIM, MJ.", "box": [0.12, 0.05, 0.30, 0.11] } ] },
+//       "page08.jpg": { "readBy": "gemini-3.5-flash-lite", "at": "2026-12-10T20:15", "empty": true } } }
+//
+// Pages are kept by their picture's name inside the CBZ, so a page added to or removed from the
+// comic doesn't move text to the wrong page.
+
+import type { Bubble } from "./page-reading.ts";
+
+export interface SavedBubble extends Bubble {
+	edited?: true; // you fixed or added it (spec §10, step 6)
+}
+
+export interface SavedPage {
+	readBy: string; // the model that read it
+	at: string; // when, "2026-12-10T20:14" (your computer's time)
+	width?: number; // the picture's size in pixels, as it is in the CBZ
+	height?: number;
+	bubbles?: SavedBubble[]; // in reading order
+	empty?: true; // no Bubbles on this page: never read (or paid for) again
+}
+
+export interface ComicText {
+	version: 1;
+	comic: string; // the comic's path in the vault
+	pages: Record<string, SavedPage>;
+}
+
+export function newComicText(comicPath: string): ComicText {
+	return { version: 1, comic: comicPath, pages: {} };
+}
+
+// The file's name for a comic: its name without ".cbz", "Spider-Man 001.json".
+// (Two comics with the same name get " (2)" in build step 7.)
+export function comicTextName(comicBaseName: string): string {
+	return `${comicBaseName}.json`;
+}
+
+// A page just read → what's saved. No Bubbles → "empty".
+export function savedPage(readBy: string, at: string, size: { width: number; height: number } | null, bubbles: Bubble[]): SavedPage {
+	const page: SavedPage = { readBy, at };
+	if (size) {
+		page.width = size.width;
+		page.height = size.height;
+	}
+	if (bubbles.length === 0) page.empty = true;
+	else page.bubbles = bubbles.map((bubble) => ({ ...bubble }));
+	return page;
+}
+
+// "at": your computer's time to the minute, "2026-12-10T20:14".
+export function minuteStamp(date: Date): string {
+	const two = (n: number) => String(n).padStart(2, "0");
+	return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+// The file with one page added or replaced (a new object: the old one isn't changed).
+export function withPage(text: ComicText, image: string, page: SavedPage): ComicText {
+	return { ...text, pages: { ...text.pages, [image]: page } };
+}
+
+// Has this page been read? (A page in the file is never read again, spec §5.1.)
+export function pageOf(text: ComicText, image: string): SavedPage | null {
+	return Object.prototype.hasOwnProperty.call(text.pages, image) ? (text.pages[image] ?? null) : null;
+}
+
+// The file's text: JSON with two-space steps, so you can read it in a text editor.
+export function comicTextJson(text: ComicText): string {
+	return `${JSON.stringify(text, null, 2)}\n`;
+}
+
+// Read the file's text. null: it isn't a Comic text file Ob Reader can read (not JSON, another
+// version, no "comic" or "pages"). Then it's set aside and a new one started (spec §7).
+// One broken page inside a good file is left out (it'll be read again); one broken Bubble too.
+export function readComicText(json: string): ComicText | null {
+	let data: unknown;
+	try {
+		data = JSON.parse(json);
+	} catch {
+		return null;
+	}
+	if (!isObject(data) || data.version !== 1 || typeof data.comic !== "string" || !isObject(data.pages)) return null;
+	const pages: Record<string, SavedPage> = {};
+	for (const [image, value] of Object.entries(data.pages)) {
+		const page = pageFrom(value);
+		if (page) pages[image] = page;
+	}
+	return { version: 1, comic: data.comic, pages };
+}
+
+function pageFrom(value: unknown): SavedPage | null {
+	if (!isObject(value) || typeof value.readBy !== "string" || typeof value.at !== "string") return null;
+	const page: SavedPage = { readBy: value.readBy, at: value.at };
+	if (isSize(value.width) && isSize(value.height)) {
+		page.width = value.width;
+		page.height = value.height;
+	}
+	const bubbles = Array.isArray(value.bubbles) ? (value.bubbles as unknown[]).map(bubbleFrom).filter((one) => one !== null) : [];
+	if (bubbles.length > 0) page.bubbles = bubbles;
+	else if (value.empty === true) page.empty = true;
+	else return null; // neither Bubbles nor "empty": read it again
+	return page;
+}
+
+function bubbleFrom(value: unknown): SavedBubble | null {
+	if (!isObject(value) || typeof value.text !== "string" || value.text.trim() === "") return null;
+	const bubble: SavedBubble = { text: value.text };
+	const box = value.box;
+	if (Array.isArray(box) && box.length === 4 && box.every((n) => typeof n === "number" && n >= 0 && n <= 1)) {
+		bubble.box = box as [number, number, number, number];
+	}
+	if (value.edited === true) bubble.edited = true;
+	return bubble;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSize(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value > 0;
+}

@@ -10,6 +10,7 @@ import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
+import type { EngineId } from "../comics/engines";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../records/shelf-numbers";
@@ -621,6 +622,63 @@ export const EN = {
 	markAsFinished: "✓ Mark as finished",
 	// After the Progress line's words: "Chapter XII · 100% · ✓ Finished 4 Dec 2026". "day": fullDay.
 	finishedOn: (day: string) => `✓ Finished ${day}`,
+
+	// Stage 4, step 2: Comics in the Reader (spec §4, §5). Settings, the Test button and the test command.
+	settingsComicReader: "Comics in the Reader",
+	settingsComicReaderHelp: [
+		"Ob Reader reads the text of a comic page (speech bubbles, thought bubbles and captions) with an AI service, so you can read it in the Reader.",
+		"With Gemini, the page's picture is sent to Google, and nothing else. A page costs about a fifth of a US cent; a 25-page comic about $0.05. On Google's paid tier, your pages are not used to improve Google's products.",
+		"Google ties a Gemini API key to a service account: in Google Cloud, Credentials → Create credentials → API key → Gemini API.",
+		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there.",
+	],
+	settingsComicEngine: "Engine",
+	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model.",
+	comicEngineNames: { gemini: "Gemini (Google)", ollama: "Ollama (this computer)" } as Record<EngineId, string>,
+	settingsComicAddressHelp: "The service's OpenAI-style address.",
+	settingsComicModelHelp: "The model that reads the pages.",
+	settingsComicKeyHelp:
+		"Needed for Gemini, not for Ollama. Click the box, type a name of your own (for example gemini), then paste your API key. The key is kept on this computer, not in your vault.",
+	settingsComicTestHelp: "Reads a small picture with two speech bubbles, so you know it works before you read.",
+	comicReading: "Reading the text…",
+	comicTestWorks: (texts: string[]) =>
+		`✓ It works: read ${texts.length} ${texts.length === 1 ? "Bubble" : "Bubbles"}${texts.length === 0 ? "" : `: ${texts.map((text) => `“${text}”`).join(" · ")}`}`,
+	comicProblem: (problem: AskProblem): string => {
+		switch (problem.kind) {
+			case "not-set-up":
+				return "Comics in the Reader isn't set up: pick an engine and, for Gemini, your API key in Settings → Ob Reader → Comics in the Reader.";
+			case "no-connection":
+				return `Couldn't reach ${problem.host}. Check your internet connection and the address in Settings → Comics in the Reader.`;
+			case "too-slow":
+				return "The AI service didn't answer within 60 seconds. Try again later.";
+			case "wrong-key":
+				return `The AI service didn't accept your API key (${problem.status}). Check the key in Settings → Comics in the Reader.`;
+			case "no-balance":
+				return "Your account at the AI service has no money left (402).";
+			case "not-found":
+				return `The address or the model name looks wrong (404${problem.detail === "" ? "" : `: ${problem.detail}`}).`;
+			case "refused":
+				return `The AI service refused the request (${problem.status}${problem.detail === "" ? "" : `: ${problem.detail}`}). Check the model name.`;
+			case "too-many":
+				return "Too many requests just now (429). Wait a moment, then try again.";
+			case "server":
+				return `The AI service's server has a problem (${problem.status}). Try again later.`;
+			case "strange-reply":
+				return "The AI's answer couldn't be read. Try again, or check the model name.";
+		}
+	},
+	// The test command (build step 2 only; step 3's Reader replaces it).
+	comicReadPageCommand: "Read this comic page's text (test)",
+	comicPageAlready: (page: number, bubbles: number) =>
+		`Already read: page ${page}, ${bubbles} ${bubbles === 1 ? "Bubble" : "Bubbles"}. Nothing was sent.`,
+	comicPageRead: (page: number, bubbles: number) =>
+		bubbles === 0
+			? `Read page ${page}: no text on this page. Saved in _Ob Reader/Comic text/.`
+			: `Read page ${page}: ${bubbles} ${bubbles === 1 ? "Bubble" : "Bubbles"}. Saved in _Ob Reader/Comic text/.`,
+	comicPageFailed: (page: string, reason: string) => `Couldn't read ${page}: ${reason}`,
+	comicPageNotSaved:
+		"The page was read, but Ob Reader couldn't write its file in _Ob Reader/Comic text/. Is the file open in another program?",
+	comicTextUnreadable: (name: string, aside: string) =>
+		`Ob Reader couldn't read _Ob Reader/Comic text/${name}. It was renamed “${aside}”, and a new file was started: pages are read again.`,
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

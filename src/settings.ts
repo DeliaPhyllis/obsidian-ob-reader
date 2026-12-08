@@ -5,7 +5,7 @@
 // saveData() writes that file and loadData() reads it. It's plain text (JSON),
 // so you can open it in a text editor and look.
 
-import { App, type ButtonComponent, PluginSettingTab, SecretComponent, Setting, getLanguage } from "obsidian";
+import { App, type ButtonComponent, PluginSettingTab, SecretComponent, Setting, type TextComponent, getLanguage } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
 import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
@@ -15,6 +15,7 @@ import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMea
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type CardSize, cardSizeFrom } from "./records/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
+import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
 // for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
@@ -63,16 +64,19 @@ function bookSettingsFrom(saved: unknown): BookSettings {
 // Fit: "page" = Whole page (foliate's zoom "fit-page"), "width" = Page width ("fit-width").
 // A comic's direction isn't here: it belongs to each comic (its File record, or its ComicInfo.xml).
 export type ComicFit = "page" | "width";
+// Stage 4 (spec §4, §13): "reader" = Settings → Comics in the Reader (the engine that reads pages).
 export interface ComicSettings {
 	pages: BookPagesSetting;
 	fit: ComicFit;
+	reader: ComicReaderSettings;
 }
 
 function comicSettingsFrom(saved: unknown): ComicSettings {
-	const data = (saved ?? {}) as Partial<ComicSettings>;
+	const data = (saved ?? {}) as Partial<Record<keyof ComicSettings, unknown>>;
 	return {
 		pages: data.pages === "one" ? "one" : "two",
 		fit: data.fit === "width" ? "width" : "page",
+		reader: comicReaderFrom(data.reader),
 	};
 }
 
@@ -251,6 +255,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		this.displayComics(containerEl);
 
 		this.displayAskAi(containerEl);
+		this.displayComicReader(containerEl);
 
 		// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
 		new Setting(containerEl).setName(TEXTS.settingsVocabulary).setHeading();
@@ -397,6 +402,86 @@ export class ObReaderSettingTab extends PluginSettingTab {
 						await changed();
 					}),
 			);
+	}
+
+	// Stage 4 (spec §4): Comics in the Reader, after ✨ Ask AI. The Engine fills in its Address and
+	// Model; the Key may stay empty (Ollama needs none). Every change is saved at once.
+	private displayComicReader(containerEl: HTMLElement): void {
+		const comics = this.plugin.settings.comics;
+		const changed = () => this.plugin.saveSettings();
+
+		// The help text: what is sent, to whom, the cost, where it's saved, how to delete it.
+		const heading = new Setting(containerEl).setName(TEXTS.settingsComicReader).setHeading();
+		for (const line of TEXTS.settingsComicReaderHelp) heading.descEl.createDiv({ text: line, cls: "ob-reader-setting-paragraph" });
+
+		let address: TextComponent | null = null;
+		let model: TextComponent | null = null;
+		new Setting(containerEl)
+			.setName(TEXTS.settingsComicEngine)
+			.setDesc(TEXTS.settingsComicEngineHelp)
+			.addDropdown((dropdown) => {
+				for (const id of ENGINE_IDS) dropdown.addOption(id, TEXTS.comicEngineNames[id]);
+				dropdown.setValue(comics.reader.engine).onChange(async (value) => {
+					const engine = ENGINE_IDS.find((id) => id === value) ?? "gemini";
+					comics.reader = withEngine(comics.reader, engine);
+					address?.setValue(comics.reader.apiAddress);
+					model?.setValue(comics.reader.model);
+					await changed();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsApiAddress)
+			.setDesc(TEXTS.settingsComicAddressHelp)
+			.addText((text) => {
+				address = text;
+				text.setValue(comics.reader.apiAddress).onChange(async (value) => {
+					comics.reader.apiAddress = value.trim();
+					await changed();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsModel)
+			.setDesc(TEXTS.settingsComicModelHelp)
+			.addText((text) => {
+				model = text;
+				text.setValue(comics.reader.model).onChange(async (value) => {
+					comics.reader.model = value.trim();
+					await changed();
+				});
+			});
+
+		// Obsidian's own secret picker, as for Ask AI: only the secret's name is kept in data.json.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsApiKey)
+			.setDesc(TEXTS.settingsComicKeyHelp)
+			.addComponent((el) =>
+				new SecretComponent(this.app, el).setValue(comics.reader.secretName).onChange(async (name) => {
+					comics.reader.secretName = (name ?? "").trim();
+					await changed();
+				}),
+			);
+
+		// "Test": reads a small picture with two Bubbles, drawn by Ob Reader (spec §4).
+		const test = new Setting(containerEl).setName(TEXTS.settingsAskAiTest).setDesc(TEXTS.settingsComicTestHelp);
+		const result = test.descEl.createDiv({ cls: "ob-reader-ask-test-result" });
+		test.addButton((button) =>
+			button.setButtonText(TEXTS.askAiTestButton).onClick(async () => {
+				button.setDisabled(true);
+				result.removeClass("is-problem", "is-ok");
+				result.setText(TEXTS.comicReading);
+				const answer = await this.plugin.testComicReader();
+				button.setDisabled(false);
+				if (answer.ok) {
+					result.setText(TEXTS.comicTestWorks(answer.bubbles.map((bubble) => bubble.text)));
+					result.addClass("is-ok");
+				} else {
+					result.setText(TEXTS.comicProblem(answer.problem));
+					result.addClass("is-problem");
+				}
+			}),
+		);
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).

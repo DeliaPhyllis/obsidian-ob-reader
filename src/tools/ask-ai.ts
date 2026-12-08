@@ -180,7 +180,7 @@ export interface AskAnswer {
 export type AskProblem =
 	| { kind: "not-set-up" } // the three settings aren't filled in, or the secret is gone
 	| { kind: "no-connection"; host: string } // no internet, or the address can't be reached
-	| { kind: "too-slow" } // no reply in 30 seconds
+	| { kind: "too-slow" } // no reply in 30 seconds (60 for a comic page)
 	| { kind: "wrong-key"; status: number } // 401, 403
 	| { kind: "no-balance" } // 402: DeepSeek's "Insufficient Balance"
 	| { kind: "not-found"; detail: string } // 404: a wrong address, or a model that doesn't exist
@@ -202,12 +202,18 @@ export function readReply(status: number, body: string): AskResult {
 		const answer = answerFrom(body);
 		return answer ? { ok: true, answer } : { ok: false, problem: { kind: "strange-reply" } };
 	}
-	if (status === 401 || status === 403) return { ok: false, problem: { kind: "wrong-key", status } };
-	if (status === 402) return { ok: false, problem: { kind: "no-balance" } };
-	if (status === 404) return { ok: false, problem: { kind: "not-found", detail: errorDetail(body) } };
-	if (status === 429) return { ok: false, problem: { kind: "too-many" } };
-	if (status >= 500) return { ok: false, problem: { kind: "server", status } };
-	return { ok: false, problem: { kind: "refused", status, detail: errorDetail(body) } };
+	return { ok: false, problem: replyProblem(status, body) };
+}
+
+// What a reply that isn't OK (its status isn't 200–299) means. Stage 4: Comics in the Reader reads
+// its replies with the same rule (comics/page-reading.ts).
+export function replyProblem(status: number, body: string): AskProblem {
+	if (status === 401 || status === 403) return { kind: "wrong-key", status };
+	if (status === 402) return { kind: "no-balance" };
+	if (status === 404) return { kind: "not-found", detail: errorDetail(body) };
+	if (status === 429) return { kind: "too-many" };
+	if (status >= 500) return { kind: "server", status };
+	return { kind: "refused", status, detail: errorDetail(body) };
 }
 
 // The Meaning to save, the same way as a Dictionary button: "vt. 经营" (spec §5.3).

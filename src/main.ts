@@ -43,6 +43,10 @@ import { askSync } from "./modals/sync-modal";
 import { progressPercent } from "./books/plain-moving";
 import { txtRule } from "./books/txt-book";
 import { ICONS } from "./icons";
+import { ComicTextFiles } from "./comics/comic-text-file";
+import { readComicPages } from "./comics/comic-reading";
+import { shownPages } from "./books/comic-pages";
+import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
@@ -81,6 +85,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly fileRecords = new FileRecordsFile(this);
 	// Stage 2b: the Shelf's cover pictures and EPUB titles, in the hidden _Ob Reader/.covers/ (spec §5).
 	readonly covers = new CoversFile(this);
+	// Stage 4: the Comic text files, _Ob Reader/Comic text/ (spec §7).
+	readonly comicTexts = new ComicTextFiles(this);
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -156,6 +162,20 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_SHELF, (leaf) => new ShelfView(leaf, this));
 		this.addRibbonIcon(ICONS.shelf, TEXTS.openShelf, () => void this.openShelf());
 		this.addCommand({ id: "open-shelf", name: TEXTS.openShelf, callback: () => void this.openShelf() });
+		// Stage 4, build step 2 only (step 3's Reader replaces it): read the comic page on screen in
+		// Plain view and save it in its Comic text file (spec §5, §7). Only in a CBZ in Plain view.
+		this.addCommand({
+			id: "read-comic-page-test",
+			name: TEXTS.comicReadPageCommand,
+			checkCallback: (checking) => {
+				// The tab in the main area you were in last, even when a side panel (the outline) has the focus.
+				const view = this.app.workspace.getMostRecentLeaf()?.view;
+				const file = view instanceof PlainView ? view.file : null;
+				if (!file || file.extension.toLowerCase() !== "cbz") return false;
+				if (!checking) void this.readComicPageTest(file);
+				return true;
+			},
+		});
 		// Stage 3 (spec §10): "Sync reading progress", like ⟳ in the Reader. Only while a Reader with a
 		// book is in front (on a note it isn't in the list, so it does nothing).
 		this.addCommand({
@@ -466,6 +486,44 @@ export default class ObReaderPlugin extends Plugin {
 	// The Test button in Settings comes here directly: it never sends a book name (spec §13.1).
 	askAi(word: string, sentence: string, bookName: string | null = null): Promise<AskResult> {
 		return askAi(this.app, this.settings.askAi, word, sentence, bookName);
+	}
+
+	// Stage 4 (spec §4): Settings → Comics in the Reader → Test. Reads the small built-in picture.
+	async testComicReader(): Promise<PageResult> {
+		try {
+			return await readPicture(this.app, this.settings.comics.reader, await testPicture());
+		} catch (error) {
+			console.warn("Ob Reader couldn't draw the test picture", error);
+			return { ok: false, problem: { kind: "strange-reply" } };
+		}
+	}
+
+	// Stage 4, build step 2's test command: read the comic pages on screen and save them, with a
+	// message per page. Plain view's Bookmark names the first page on screen (a comic not turned
+	// yet: the cover); with Two pages its pair is read too. Step 3's Reader replaces it.
+	private async readComicPageTest(comic: TFile): Promise<void> {
+		const image = this.fileRecords.comicBookmark(comic.path)?.image;
+		const twoPages = this.settings.comics.pages === "two";
+		const working = new Notice(TEXTS.comicReading, 0);
+		try {
+			const readings = await readComicPages(this, comic, (names) => {
+				const index = image !== undefined && names.includes(image) ? names.indexOf(image) : 0;
+				const shown = shownPages(index, names.length, twoPages);
+				return shown.last > shown.first ? [shown.first, shown.last] : [shown.first];
+			});
+			for (const reading of readings) {
+				const bubbles = "page" in reading ? (reading.page.bubbles?.length ?? 0) : 0;
+				if (reading.kind === "already") new Notice(TEXTS.comicPageAlready(reading.number, bubbles));
+				else if (reading.kind === "read") new Notice(TEXTS.comicPageRead(reading.number, bubbles));
+				else if (reading.kind === "failed") new Notice(TEXTS.comicPageFailed(comic.basename, TEXTS.comicProblem(reading.problem)), 0);
+				else new Notice(TEXTS.comicPageNotSaved, 0);
+			}
+		} catch (error) {
+			console.error("Ob Reader couldn't read the comic page", error);
+			new Notice(TEXTS.comicPageFailed(comic.basename, String(error)), 0);
+		} finally {
+			working.hide();
+		}
 	}
 
 	// Stage 3 (spec §13.4): what happened for each Word + sentence asked about, kept until Obsidian
