@@ -37,7 +37,7 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 - **It needs Obsidian 1.14.4 or newer.**
 - **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
-- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader (with Gemini; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
+- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
 ---
 
@@ -118,7 +118,7 @@ Settings → **Ob Reader**:
 | **Books** | How every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages. The same as a book's [Aa panel](#the-aa-panel-how-books-look). |
 | **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
 | **✨ Ask AI** | Optional: see below. |
-| **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini or Ollama (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). |
+| **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). |
 | **Export for Anki** | Writes your Learning Words into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
 | **Dictionary** | At the end: whether the Dictionary is there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
 
@@ -186,14 +186,15 @@ Two more settings under ✨ Ask AI:
 
 A comic's text is part of its pictures, so Ob Reader can't read it by itself. **Comics in the Reader** sends a page's picture to an AI model, which gives back the text of its speech bubbles, thought bubbles and captions (each one is a **Bubble**). Sound effects ("BLAM!") are left out. Each page is read **once**, then saved (see [When pages are read](#when-pages-are-read)).
 
-Settings → Ob Reader → **Comics in the Reader** has an **Engine**, two ways to read pages:
+Settings → Ob Reader → **Comics in the Reader** has an **Engine**, three ways to read pages:
 
 | Engine | Where the page goes | Cost | Speed |
 |---|---|---|---|
 | **Gemini (Google)** (the default) | to Google | about a fifth of a US cent a page; a 25-page comic about $0.05 | about 2 seconds a page |
 | **Ollama (this computer)** | nowhere: a small AI model on your own computer reads it | nothing | about 13 seconds a page, with a good graphics card |
+| **Other OpenAI-style service** | to the address you type | the service's own price | depends on the service |
 
-Picking an Engine fills in its **API address** and **Model name** for you. The help text under the heading changes with the Engine.
+Picking Gemini or Ollama fills in its **API address** and **Model name** for you (for another service, you type them). The help text under the heading changes with the Engine.
 
 #### Gemini
 
@@ -226,7 +227,19 @@ A page takes about **13 seconds** (the first one longer, while the model loads),
 | **Ollama's context length is too small** | Step 3: Context length 8k or more. |
 | **Ollama doesn't have the model "…"** | Download it: `ollama pull` and the model's name. |
 
-**Keys never go into a terminal.** Neither engine needs one there. If a guide ever asks you to type a key into PowerShell, use `Read-Host -AsSecureString` (the key shows as `****`), never plain `Read-Host`, which shows it on screen.
+#### Another OpenAI-style service
+
+Any online service that works the OpenAI way, with a model that reads pictures, can be tried. **Ob Reader is tuned and tested for Gemini 3.5 Flash-Lite; other services may work, but their results aren't checked.** Read a few pages and compare them with the picture: some models change words into other real words (in a test, DeepSeek read SONS as SONGS).
+
+1. Settings → Ob Reader → Comics in the Reader: **Engine: Other OpenAI-style service**. **API address** and **Model name** are empty: type the service's own (see its guide). **Picking it empties the API key**, so a Gemini key is never sent to another service.
+2. **API key:** only if the service asks for one. Save its key with **Link…** as for Gemini, then pick it.
+3. **Box order:** how the model writes a Bubble's box, `[ymin, xmin, ymax, xmax] (Gemini's)` or `[xmin, ymin, xmax, ymax] (Qwen's)`. If the outline on the picture is in the wrong place, try the other one.
+4. **Answer shape:** **JSON schema** works with most services. If the service refuses the request, try **JSON object** (DeepSeek, for example, has no JSON schema).
+5. Click **Test**: "✓ It works: read 2 Bubbles: …".
+
+The picture goes only to the address you type, and the price is the service's own: see its price list. Back to Gemini or Ollama, its address and model are filled in again.
+
+**Keys never go into a terminal.** No engine needs one there. If a guide ever asks you to type a key into PowerShell, use `Read-Host -AsSecureString` (the key shows as `****`), never plain `Read-Host`, which shows it on screen.
 
 ---
 
@@ -238,7 +251,7 @@ A page takes about **13 seconds** (the first one longer, while the model loads),
 
 **✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
 
-**Comics in the Reader** sends **the page's picture**, and nothing else, to the AI service in Settings → Ob Reader → Comics in the Reader (Google, for Gemini). It sends a page only when you open a comic page in the Reader that hasn't been read yet, for the next page (read while you read), when you click **Read this page again**, when you run **"Read all pages of this comic"**, and when you click **Test** (a small picture Ob Reader draws). A page read once is saved and never sent again. Each page costs a little at Google (about a fifth of a US cent). On Google's paid tier, your pages are not used to improve Google's products. **With the Ollama engine nothing leaves your computer:** the picture goes to `localhost`, "this computer".
+**Comics in the Reader** sends **the page's picture**, and nothing else, to the address in Settings → Ob Reader → Comics in the Reader (Google, for Gemini; the service you typed, for Other OpenAI-style service). It sends pages only when you click **Read this page** or **Read all pages** (with the default "When a page is read: Only when I click"); with the other two choices, also when you open an unread page (and the next page, read ahead) or open a comic (every unread page; see [When pages are read](#when-pages-are-read)). It also sends one when you click **Read this page again**, when you run **"Read all pages of this comic"**, and when you click **Test** (a small picture Ob Reader draws). A page read once is saved and never sent again. Each page costs a little at Google (about a fifth of a US cent); another service has its own price. On Google's paid tier, your pages are not used to improve Google's products. **With the Ollama engine nothing leaves your computer:** the picture goes to `localhost`, "this computer".
 
 Your API keys are kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
 
@@ -525,13 +538,22 @@ The comic first needs **Comics in the Reader set up** in Settings (see [Setting 
 
 ### When pages are read
 
-- **A page is read when you open it** in the Reader: "Reading the text…" shows for a moment (about 2 seconds with Gemini, about 13 with Ollama). **The next page is read while you read this one**, so turning the page is usually at once.
+**Settings → Ob Reader → Comics in the Reader → "When a page is read"** decides when a page is sent to be read:
+
+| Choice | What happens |
+|---|---|
+| **Only when I click** (the default) | An unread page shows its picture and "This page hasn't been read yet.", with **Read this page** and **Read all pages**. Nothing is sent until you click. |
+| **This page and the next** | A page is read when you open it ("Reading the text…" for a moment: about 2 seconds with Gemini, about 13 with Ollama), and the next page is read while you read this one, so turning the page is usually at once. |
+| **The whole comic when I open it** | Opening a comic reads the open page, then every unread page ("Reading pages: 7 of 24", with **Stop**). |
+
+**The last two read ahead: those pages are sent (and, with a paid service, paid for) even if you stop reading.**
+
 - **Read once, then saved** in `_Ob Reader/Comic text/` (see [The files Ob Reader writes](#the-files-ob-reader-writes)). Opening the page again, also offline, costs nothing.
 - **"No text on this page."** shows on a page with no Bubbles (a picture-only page).
 - **If reading fails** (no internet, Ollama not running…), a message says why, with **Try again**.
-- **To read every page ahead** (for example before going offline), open the comic in the Reader, press **Ctrl+P** and run **"Read all pages of this comic"** (you can give it a hotkey). A message counts "Reading pages: 7 of 24", with **Stop**. At the end: "Read 20 pages (4 were already read)."
+- **To read every page ahead** (for example before going offline), click **Read all pages** on an unread page, or press **Ctrl+P** and run **"Read all pages of this comic"** (you can give it a hotkey). It starts from the page on screen. A message counts "Reading pages: 7 of 24", with **Stop**. At the end: "Read 20 pages (4 were already read)."
   - Pages already read are skipped, and your fixed Bubbles are never replaced.
-  - **Stop** finishes the page being read, saves it and stops. Run the command again to carry on where it stopped.
+  - **Stop** finishes the page being read, saves it and stops. Click **Read all pages**, or run the command, again to carry on where it stopped.
   - If a page fails, it stops with the reason; the pages read before it stay saved.
   - **The cost:** with Gemini, about $0.05 for a 25-page comic. With Ollama, nothing, but a 25-page comic takes 5–6 minutes, and the graphics card is busy meanwhile.
 
@@ -794,6 +816,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.4.0:** Ob Reader can show its buttons, menus and messages in 简体中文 ([Interface language](#interface-language); Follow Obsidian at first, so a Chinese Obsidian gets 简体中文 after the update). **The Dictionary has a Download button** (Settings → Ob Reader → [Dictionary](#the-dictionary)), and the file is now `dictionaries/dictionary-en-zh.tsv` in the plugin folder: an old `dictionary.tsv` and `ECDICT-LICENSE.txt` next to `main.js` move there by themselves, once. New: [card size S · M · L](#card-size-s--m--l) on the Shelf, and ✓ in the Reader's ☰ for [Chapters you've finished](#moving-through-a-book-1). Your files (Vocabulary, Reading log, `Files.json`) don't change.
 
 **Changed in version 1.5.0:** **English comics can be read in the Reader** ([Comics in the Reader](#comics-in-the-reader)): 🎓 on a comic, the page picture beside its Bubbles, read by Gemini or by Ollama on your own computer (Settings → Ob Reader → [Comics in the Reader](#setting-up-comics-in-the-reader-optional), off until you set it up). The Bubbles are saved in the new folder `_Ob Reader/Comic text/`. A comic's card menu on the Shelf now has "Open in the Reader", and ⟳ Sync works in comics. Your other files don't change.
+
+**Changed in version 1.5.1:** the new setting **"When a page is read"** ([When pages are read](#when-pages-are-read)) is **Only when I click** at first: an unread comic page waits for you to click **Read this page** or **Read all pages**, and nothing is sent before. Pick "This page and the next" for 1.5.0's way. New engine: **[Other OpenAI-style service](#another-openai-style-service)**. Your files don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file. Other reading statistics come in a later version.
 
