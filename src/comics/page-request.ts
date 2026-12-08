@@ -2,11 +2,12 @@
 // the engine. page-reading.ts builds the request and checks the answer (pure, tested).
 //
 // The key (Gemini) is read from Obsidian's secret storage only at the moment of sending, as Ask AI
-// does, and handed straight to the request: never kept, logged or shown. Ollama needs none.
+// does, and handed straight to the request: never kept, logged or shown. Ollama needs none; for
+// Other it is optional.
 
 import { type App, arrayBufferToBase64 } from "obsidian";
 import { readKey, sendRequest } from "../tools/ask-ai-request";
-import { type ComicReaderSettings, ENGINES, isComicReaderSetUp } from "./engines";
+import { type ComicReaderSettings, engineFacts, isComicReaderSetUp } from "./engines";
 import { type Bubble, type ComicProblem, buildPageRequest, engineProblem, readPageReply } from "./page-reading";
 
 // Wait at most 60 s for a page (spec §5.3: slowest Gemini page 3.5 s; Ollama's first page, with the
@@ -32,8 +33,9 @@ export function comicReaderReady(app: App, settings: ComicReaderSettings): boole
 // Read one page's picture. Never throws: every failure comes back as a problem.
 export async function readPicture(app: App, settings: ComicReaderSettings, picture: Blob): Promise<PageResult> {
 	if (!comicReaderReady(app, settings)) return { ok: false, problem: { kind: "not-set-up" } };
+	const facts = engineFacts(settings);
 	const key = readKey(app, settings.secretName);
-	if (key === null && ENGINES[settings.engine].needsKey) return { ok: false, problem: { kind: "not-set-up" } };
+	if (key === null && facts.needsKey) return { ok: false, problem: { kind: "not-set-up" } };
 
 	let prepared: { address: string; size: PictureSize | null };
 	try {
@@ -44,7 +46,7 @@ export async function readPicture(app: App, settings: ComicReaderSettings, pictu
 	}
 	const sent = await sendRequest(buildPageRequest(settings, key, prepared.address), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: engineProblem(sent.problem, settings) };
-	const reply = readPageReply(sent.status, sent.body, ENGINES[settings.engine].boxOrder);
+	const reply = readPageReply(sent.status, sent.body, facts.boxOrder);
 	if (!reply.ok) return { ok: false, problem: engineProblem(reply.problem, settings) };
 	return { ok: true, bubbles: reply.bubbles, size: prepared.size };
 }

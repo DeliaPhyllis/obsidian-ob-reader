@@ -6,10 +6,12 @@
 // characters, A–Z a–z 0–9 + /). "data:image/jpeg;base64,/9j/4AAQ…" is a whole picture in one text.
 //
 // The answer must have a fixed shape, so the request carries a JSON schema (JSON 结构定义): "give
-// an object with a list called bubbles; each one has a text and a box_2d of numbers".
+// an object with a list called bubbles; each one has a text and a box_2d of numbers". A service
+// with no JSON schema (Other engine, Answer shape "JSON object", stage 4.1) is asked for any JSON
+// object instead, and the prompt shows the shape.
 
 import { type AskProblem, type AskRequest, chatAddress, replyProblem } from "../tools/ask-ai.ts";
-import { type BoxOrder, type ComicReaderSettings, ENGINES } from "./engines.ts";
+import { type BoxOrder, type ComicReaderSettings, engineFacts } from "./engines.ts";
 
 // Step 1's prompt-2 (stage-4/ocr-test/prompt-2.txt in the planning folder), letter for letter.
 export const PAGE_PROMPT = [
@@ -25,6 +27,11 @@ export const PAGE_PROMPT = [
 	"- For each bubble give its box_2d: [ymin, xmin, ymax, xmax] on a 0-1000 scale of the page.",
 	"- If the page has no bubbles or captions, give an empty list.",
 ].join("\n");
+
+// Stage 4.1 (spec §5): the line added for Answer shape "JSON object", as research 10 Part 3 used
+// it with DeepSeek. Its box order is the prompt's own: the Box order setting says how the model
+// really writes boxes (Qwen writes [xmin, …] even when asked for [ymin, …]), not what is asked.
+export const SHAPE_LINE = 'Answer in JSON only, in this shape: {"bubbles": [{"text": "...", "box_2d": [ymin, xmin, ymax, xmax]}]}';
 
 // The answer's shape (spec §5.2).
 const BUBBLES_SCHEMA = {
@@ -68,6 +75,8 @@ export type PageReply = { ok: true; bubbles: Bubble[] } | { ok: false; problem: 
 // The request for one page. "picture": the page as a data: address. "key": null = no key line
 // (an engine that needs none, with the Key left empty).
 export function buildPageRequest(settings: ComicReaderSettings, key: string | null, picture: string): AskRequest {
+	const facts = engineFacts(settings);
+	const object = facts.answerShape === "object";
 	return {
 		url: chatAddress(settings.apiAddress),
 		method: "POST",
@@ -75,17 +84,18 @@ export function buildPageRequest(settings: ComicReaderSettings, key: string | nu
 		headers: key === null ? {} : { Authorization: `Bearer ${key}` },
 		body: JSON.stringify({
 			model: settings.model,
-			...ENGINES[settings.engine].extra,
+			...facts.extra,
 			messages: [
 				{
 					role: "user",
 					content: [
-						{ type: "text", text: PAGE_PROMPT },
+						{ type: "text", text: object ? `${PAGE_PROMPT}
+${SHAPE_LINE}` : PAGE_PROMPT },
 						{ type: "image_url", image_url: { url: picture } },
 					],
 				},
 			],
-			response_format: BUBBLES_SCHEMA,
+			response_format: object ? { type: "json_object" } : BUBBLES_SCHEMA,
 			stream: false,
 		}),
 	};
@@ -115,7 +125,7 @@ export function readPageReply(status: number, body: string, boxOrder: BoxOrder):
 // every engine (one general rule: only Ollama says it today); the other two only for an engine that
 // runs on this computer, where "can't reach" means the program isn't running.
 export function engineProblem(problem: AskProblem, settings: ComicReaderSettings): ComicProblem {
-	const runsHere = ENGINES[settings.engine].runsHere;
+	const runsHere = engineFacts(settings).runsHere;
 	if (problem.kind === "no-connection" && runsHere) return { kind: "local-not-running", host: problem.host };
 	if ((problem.kind === "refused" || problem.kind === "not-found") && /exceeds the available context size/i.test(problem.detail)) {
 		return { kind: "context-too-small" };

@@ -10,7 +10,7 @@ import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
-import type { EngineId } from "../comics/engines";
+import type { AnswerShape, BoxOrder, EngineId } from "../comics/engines";
 import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
@@ -639,21 +639,42 @@ export const EN = {
 	// The help text changes with the Engine (spec §4, step 2.5).
 	settingsComicReaderHelp: (engine: EngineId): string[] => [
 		"Ob Reader reads the text of a comic page (speech bubbles, thought bubbles and captions) with an AI model, so you can read it in the Reader.",
-		...(engine === "gemini"
-			? [
-					"With Gemini, the page's picture is sent to Google, and nothing else. A page costs about a fifth of a US cent; a 25-page comic about $0.05. On Google's paid tier, your pages are not used to improve Google's products.",
-					"Google ties a Gemini API key to a service account: in Google Cloud, Credentials → Create credentials → API key → Gemini API.",
-				]
-			: [
-					"With Ollama, a small AI model on this computer reads the page: nothing leaves your computer and nothing is paid. A page takes about 13 seconds (the first one longer, while the model loads), and the graphics card is busy meanwhile.",
-					"You need Ollama (ollama.com), the model (in a terminal: ollama pull qwen3-vl:4b-instruct, about 3.3 GB) and a graphics card with about 6 GB of memory. qwen3.5:4b works too; never use qwen3-vl:4b (it thinks for minutes on every page).",
-					"In Ollama's settings, set Context length to 8k or more: the default 4k is too small for a page.",
-				]),
+		...{
+			gemini: [
+				"With Gemini, the page's picture is sent to Google, and nothing else. A page costs about a fifth of a US cent; a 25-page comic about $0.05. On Google's paid tier, your pages are not used to improve Google's products.",
+				"Google ties a Gemini API key to a service account: in Google Cloud, Credentials → Create credentials → API key → Gemini API.",
+			],
+			ollama: [
+				"With Ollama, a small AI model on this computer reads the page: nothing leaves your computer and nothing is paid. A page takes about 13 seconds (the first one longer, while the model loads), and the graphics card is busy meanwhile.",
+				"You need Ollama (ollama.com), the model (in a terminal: ollama pull qwen3-vl:4b-instruct, about 3.3 GB) and a graphics card with about 6 GB of memory. qwen3.5:4b works too; never use qwen3-vl:4b (it thinks for minutes on every page).",
+				"In Ollama's settings, set Context length to 8k or more: the default 4k is too small for a page.",
+			],
+			// Stage 4.1 (spec §5): the human's words about other services.
+			other: [
+				"With another OpenAI-style service, the page's picture is sent to the address you type, and nothing else. The price is the service's own: see its price list. The service and model must read pictures; the Test button tries them.",
+				"Ob Reader is tuned and tested for Gemini 3.5 Flash-Lite. Other services and models may work, but their results haven't been checked: read a few pages and compare them with the picture. Some models change words into other real words (in a test, DeepSeek read SONS as SONGS).",
+			],
+		}[engine],
 		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader. To read every page ahead (for example before going offline), open the comic in the Reader and click \"Read all pages\" on a page that hasn't been read, or run the command \"Read all pages of this comic\".",
 	],
 	settingsComicEngine: "Engine",
-	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model.",
-	comicEngineNames: { gemini: "Gemini (Google)", ollama: "Ollama (this computer)" } as Record<EngineId, string>,
+	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model (for another service, you type them, and pick its key again).",
+	comicEngineNames: {
+		gemini: "Gemini (Google)",
+		ollama: "Ollama (this computer)",
+		other: "Other OpenAI-style service",
+	} as Record<EngineId, string>,
+	// Stage 4.1, step 2: the Other engine's two lines (stage 4.1 spec §5).
+	settingsComicBoxOrder: "Box order",
+	settingsComicBoxOrderHelp: "How the model writes a Bubble's box. If the outline on the picture is in the wrong place, try the other one.",
+	comicBoxOrderNames: {
+		"y-x": "[ymin, xmin, ymax, xmax] (Gemini's)",
+		"x-y": "[xmin, ymin, xmax, ymax] (Qwen's)",
+	} as Record<BoxOrder, string>,
+	settingsComicAnswerShape: "Answer shape",
+	settingsComicAnswerShapeHelp:
+		"JSON schema works with most services. If the service refuses the request, try JSON object (DeepSeek, for example, has no JSON schema).",
+	comicAnswerShapeNames: { schema: "JSON schema", object: "JSON object" } as Record<AnswerShape, string>,
 	// Stage 4.1, step 1: When a page is read (stage 4.1 spec §2).
 	settingsComicReadWhen: "When a page is read",
 	settingsComicReadWhenHelp:
@@ -666,7 +687,7 @@ export const EN = {
 	settingsComicAddressHelp: "The service's OpenAI-style address.",
 	settingsComicModelHelp: "The model that reads the pages.",
 	settingsComicKeyHelp:
-		"Needed for Gemini, not for Ollama. Click the box, type a name of your own (for example gemini), then paste your API key. The key is kept on this computer, not in your vault.",
+		"Needed for Gemini, not for Ollama; for another service, only if it asks for one. Click the box, type a name of your own (for example gemini), then paste your API key. The key is kept on this computer, not in your vault.",
 	settingsComicTestHelp: "Reads a small picture with two speech bubbles, so you know it works before you read.",
 	comicReading: "Reading the text…",
 	comicTestWorks: (texts: string[]) =>
@@ -680,7 +701,7 @@ export const EN = {
 			case "model-missing":
 				return `Ollama doesn't have the model “${problem.model}”. Download it in a terminal: ollama pull ${problem.model}`;
 			case "not-set-up":
-				return "Comics in the Reader isn't set up: pick an engine and, for Gemini, your API key in Settings → Ob Reader → Comics in the Reader.";
+				return "Comics in the Reader isn't set up: pick an engine and, for Gemini, your API key (for another service, its address and model) in Settings → Ob Reader → Comics in the Reader.";
 			case "no-connection":
 				return `Couldn't reach ${problem.host}. Check your internet connection and the address in Settings → Comics in the Reader.`;
 			case "too-slow":

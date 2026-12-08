@@ -12,7 +12,7 @@ import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
-import type { EngineId } from "../comics/engines";
+import type { AnswerShape, BoxOrder, EngineId } from "../comics/engines";
 import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
@@ -640,21 +640,42 @@ export const ZH: Texts = {
 	settingsComicReader: "学习视图中的漫画",
 	settingsComicReaderHelp: (engine: EngineId): string[] => [
 		"Ob Reader 用 AI 模型识别漫画页上的文字（对话气泡、思考气泡和旁白框），让你在学习视图中阅读。",
-		...(engine === "gemini"
-			? [
-					"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
-					"Google 要求 Gemini API 密钥绑定一个服务账号：在 Google Cloud 中依次点击 凭据 → 创建凭据 → API 密钥 → Gemini API。",
-				]
-			: [
-					"使用 Ollama 时，由这台电脑上的一个小型 AI 模型识别页面：任何内容都不会离开你的电脑，也不产生费用。每页约需 13 秒（第一页更久，因为要先加载模型），识别期间显卡处于繁忙状态。",
-					"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
-					"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
-				]),
+		...{
+			gemini: [
+				"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
+				"Google 要求 Gemini API 密钥绑定一个服务账号：在 Google Cloud 中依次点击 凭据 → 创建凭据 → API 密钥 → Gemini API。",
+			],
+			ollama: [
+				"使用 Ollama 时，由这台电脑上的一个小型 AI 模型识别页面：任何内容都不会离开你的电脑，也不产生费用。每页约需 13 秒（第一页更久，因为要先加载模型），识别期间显卡处于繁忙状态。",
+				"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
+				"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
+			],
+			// Stage 4.1 (spec §5): the human's words about other services.
+			other: [
+				"使用其他 OpenAI 兼容服务时，只有页面的图片会发送到你填写的地址，不发送其他内容。费用按该服务自己的价格计算，请查看其价目表。该服务和模型必须能识别图片；可以用“测试”按钮确认。",
+				"Ob Reader 针对 Gemini 3.5 Flash-Lite 做过调校和测试。其他服务和模型也许可以使用，但识别结果未经检查：请先识别几页，并与图片对照。有些模型会把单词改成另一个真实存在的单词（在一次测试中，DeepSeek 把 SONS 识别成了 SONGS）。",
+			],
+		}[engine],
 		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。要提前识别所有页面（比如在断网之前），在学习视图中打开这本漫画，在尚未识别的页面上点击“识别所有页面”，或者运行命令“识别这本漫画的所有页面”。",
 	],
 	settingsComicEngine: "识别引擎",
-	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型。",
-	comicEngineNames: { gemini: "Gemini（Google）", ollama: "Ollama（本机）" } as Record<EngineId, string>,
+	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型（选择其他服务时需要自己填写，并重新选择密钥）。",
+	comicEngineNames: {
+		gemini: "Gemini（Google）",
+		ollama: "Ollama（本机）",
+		other: "其他 OpenAI 兼容服务",
+	} as Record<EngineId, string>,
+	// Stage 4.1, step 2: the Other engine's two lines (stage 4.1 spec §5).
+	settingsComicBoxOrder: "方框顺序",
+	settingsComicBoxOrderHelp: "模型写出气泡方框坐标的顺序。如果图片上的气泡轮廓位置不对，请换另一种。",
+	comicBoxOrderNames: {
+		"y-x": "[ymin, xmin, ymax, xmax]（Gemini 的顺序）",
+		"x-y": "[xmin, ymin, xmax, ymax]（Qwen 的顺序）",
+	} as Record<BoxOrder, string>,
+	settingsComicAnswerShape: "回答格式",
+	settingsComicAnswerShapeHelp:
+		"JSON schema（JSON 结构定义）适用于大多数服务。如果该服务拒绝请求，请改用 JSON object（JSON 对象）（比如 DeepSeek 不支持 JSON schema）。",
+	comicAnswerShapeNames: { schema: "JSON schema（JSON 结构定义）", object: "JSON object（JSON 对象）" } as Record<AnswerShape, string>,
 	// Stage 4.1, step 1: When a page is read (stage 4.1 spec §2).
 	settingsComicReadWhen: "何时识别页面",
 	settingsComicReadWhenHelp:
@@ -667,7 +688,7 @@ export const ZH: Texts = {
 	settingsComicAddressHelp: "该服务的 OpenAI 兼容地址。",
 	settingsComicModelHelp: "识别页面所用的模型。",
 	settingsComicKeyHelp:
-		"Gemini 需要密钥，Ollama 不需要。点击输入框，输入一个你自己取的名字（比如 gemini），然后粘贴你的 API 密钥。密钥保存在这台电脑上，不在你的仓库里。",
+		"Gemini 需要密钥，Ollama 不需要；其他服务只在其要求时才需要。点击输入框，输入一个你自己取的名字（比如 gemini），然后粘贴你的 API 密钥。密钥保存在这台电脑上，不在你的仓库里。",
 	settingsComicTestHelp: "识别一张带两个对话气泡的小图片，让你在阅读前确认可以使用。",
 	comicReading: "正在识别文字…",
 	comicTestWorks: (texts: string[]) =>
@@ -681,7 +702,7 @@ export const ZH: Texts = {
 			case "model-missing":
 				return `Ollama 里没有模型“${problem.model}”。请在终端中下载：ollama pull ${problem.model}`;
 			case "not-set-up":
-				return "“学习视图中的漫画”还没有设置完成：请在 设置 → Ob Reader → 学习视图中的漫画 里选择识别引擎，使用 Gemini 时还要选择 API 密钥。";
+				return "“学习视图中的漫画”还没有设置完成：请在 设置 → Ob Reader → 学习视图中的漫画 里选择识别引擎；使用 Gemini 时还要选择 API 密钥，使用其他服务时还要填写地址和模型。";
 			case "no-connection":
 				return `无法连接 ${problem.host}。请检查网络连接，以及 设置 → 学习视图中的漫画 里的地址。`;
 			case "too-slow":

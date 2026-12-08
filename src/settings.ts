@@ -411,7 +411,8 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	}
 
 	// Stage 4 (spec §4): Comics in the Reader, after ✨ Ask AI. The Engine fills in its Address and
-	// Model; the Key may stay empty (Ollama needs none). Every change is saved at once.
+	// Model (Other: empties them, for you to type); the Key may stay empty (Ollama needs none, Other
+	// may). Box order and Answer shape show only for Other (stage 4.1). Every change is saved at once.
 	private displayComicReader(containerEl: HTMLElement): void {
 		const comics = this.plugin.settings.comics;
 		const changed = () => this.plugin.saveSettings();
@@ -429,6 +430,11 @@ export class ObReaderSettingTab extends PluginSettingTab {
 
 		let address: TextComponent | null = null;
 		let model: TextComponent | null = null;
+		let key: SecretComponent | null = null;
+		const otherLines: Setting[] = [];
+		const showOtherLines = () => {
+			for (const line of otherLines) line.settingEl.toggle(comics.reader.engine === "other");
+		};
 		new Setting(containerEl)
 			.setName(TEXTS.settingsComicEngine)
 			.setDesc(TEXTS.settingsComicEngineHelp)
@@ -439,7 +445,9 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					comics.reader = withEngine(comics.reader, engine);
 					address?.setValue(comics.reader.apiAddress);
 					model?.setValue(comics.reader.model);
+					key?.setValue(comics.reader.secretName); // emptied for Other
 					showHelp();
+					showOtherLines();
 					await changed();
 				});
 			});
@@ -470,12 +478,44 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(TEXTS.settingsApiKey)
 			.setDesc(TEXTS.settingsComicKeyHelp)
-			.addComponent((el) =>
-				new SecretComponent(this.app, el).setValue(comics.reader.secretName).onChange(async (name) => {
+			.addComponent((el) => {
+				key = new SecretComponent(this.app, el).setValue(comics.reader.secretName).onChange(async (name) => {
 					comics.reader.secretName = (name ?? "").trim();
 					await changed();
-				}),
-			);
+				});
+				return key;
+			});
+
+		// Stage 4.1 (spec §5): Other's two choices, kept in data.json even while another engine is picked.
+		otherLines.push(
+			new Setting(containerEl)
+				.setName(TEXTS.settingsComicBoxOrder)
+				.setDesc(TEXTS.settingsComicBoxOrderHelp)
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOption("y-x", TEXTS.comicBoxOrderNames["y-x"])
+						.addOption("x-y", TEXTS.comicBoxOrderNames["x-y"])
+						.setValue(comics.reader.boxOrder)
+						.onChange(async (value) => {
+							comics.reader.boxOrder = value === "x-y" ? "x-y" : "y-x";
+							await changed();
+						}),
+				),
+			new Setting(containerEl)
+				.setName(TEXTS.settingsComicAnswerShape)
+				.setDesc(TEXTS.settingsComicAnswerShapeHelp)
+				.addDropdown((dropdown) =>
+					dropdown
+						.addOption("schema", TEXTS.comicAnswerShapeNames.schema)
+						.addOption("object", TEXTS.comicAnswerShapeNames.object)
+						.setValue(comics.reader.answerShape)
+						.onChange(async (value) => {
+							comics.reader.answerShape = value === "object" ? "object" : "schema";
+							await changed();
+						}),
+				),
+		);
+		showOtherLines();
 
 		// "Test": reads a small picture with two Bubbles, drawn by Ob Reader (spec §4).
 		const test = new Setting(containerEl).setName(TEXTS.settingsAskAiTest).setDesc(TEXTS.settingsComicTestHelp);

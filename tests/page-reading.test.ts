@@ -4,11 +4,20 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAGE_PROMPT, boxFrom, buildPageRequest, cleanBubbleText, engineProblem, readPageReply } from "../src/comics/page-reading.ts";
+import {
+	PAGE_PROMPT,
+	SHAPE_LINE,
+	boxFrom,
+	buildPageRequest,
+	cleanBubbleText,
+	engineProblem,
+	readPageReply,
+} from "../src/comics/page-reading.ts";
 import {
 	type ComicReaderSettings,
 	comicReaderFrom,
 	defaultComicReader,
+	engineFacts,
 	isComicReaderSetUp,
 	withEngine,
 } from "../src/comics/engines.ts";
@@ -185,6 +194,8 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 		model: "gemini-3.5-flash-lite",
 		secretName: "",
 		readWhen: "click",
+		boxOrder: "y-x",
+		answerShape: "schema",
 	});
 	assert.deepEqual(comicReaderFrom({ engine: "nonsense" }), defaultComicReader("gemini"));
 	assert.deepEqual(comicReaderFrom({ engine: "ollama", model: " qwen3.5:4b ", secretName: "" }), {
@@ -193,6 +204,8 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 		model: "qwen3.5:4b",
 		secretName: "",
 		readWhen: "click",
+		boxOrder: "y-x",
+		answerShape: "schema",
 	});
 	assert.equal(comicReaderFrom({ apiAddress: "" }).apiAddress, ""); // you emptied the box
 });
@@ -200,7 +213,15 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 test("picking another engine fills in its address and model, and keeps the key", () => {
 	const gemini = { ...defaultComicReader("gemini"), model: "my-model", secretName: "gemini" };
 	const ollama = withEngine(gemini, "ollama");
-	assert.deepEqual(ollama, { engine: "ollama", apiAddress: "http://localhost:11434/v1/", model: "qwen3-vl:4b-instruct", secretName: "gemini", readWhen: "click" });
+	assert.deepEqual(ollama, {
+		engine: "ollama",
+		apiAddress: "http://localhost:11434/v1/",
+		model: "qwen3-vl:4b-instruct",
+		secretName: "gemini",
+		readWhen: "click",
+		boxOrder: "y-x",
+		answerShape: "schema",
+	});
 	assert.equal(withEngine(ollama, "gemini").model, "gemini-3.5-flash-lite");
 });
 
@@ -211,4 +232,97 @@ test("set up: Gemini needs a key that exists; Ollama needs none", () => {
 	assert.equal(isComicReaderSetUp({ ...gemini, secretName: "gemini" }, ["gemini"]), true);
 	assert.equal(isComicReaderSetUp(defaultComicReader("ollama"), []), true);
 	assert.equal(isComicReaderSetUp({ ...defaultComicReader("ollama"), model: "" }, []), false);
+});
+
+// --- Stage 4.1, step 2: the Other engine (stage 4.1 spec §5, §6) ---
+
+const OTHER: ComicReaderSettings = {
+	...defaultComicReader("other"),
+	apiAddress: "https://api.example.com/",
+	model: "some-model",
+};
+
+test("the engine's facts: Gemini and Ollama from their rows with a JSON schema; Other's box order and answer shape from Settings", () => {
+	const gemini = engineFacts({ ...defaultComicReader("gemini"), boxOrder: "x-y", answerShape: "object" });
+	assert.equal(gemini.boxOrder, "y-x"); // Other's choices never change Gemini
+	assert.equal(gemini.answerShape, "schema");
+	assert.equal(gemini.needsKey, true);
+	const ollama = engineFacts(defaultComicReader("ollama"));
+	assert.equal(ollama.boxOrder, "x-y");
+	assert.equal(ollama.answerShape, "schema");
+	assert.equal(ollama.runsHere, true);
+	const other = engineFacts({ ...OTHER, boxOrder: "x-y", answerShape: "object" });
+	assert.equal(other.boxOrder, "x-y");
+	assert.equal(other.answerShape, "object");
+	assert.equal(other.needsKey, false);
+	assert.equal(other.runsHere, false);
+	assert.deepEqual(other.extra, {});
+});
+
+test("Other's request, JSON schema: the typed address and model, no extras, the plain prompt, no key line when the Key is empty", () => {
+	const request = buildPageRequest(OTHER, null, PICTURE);
+	assert.equal(request.url, "https://api.example.com/chat/completions");
+	assert.deepEqual(request.headers, {});
+	const body = JSON.parse(request.body) as Record<string, unknown>;
+	assert.deepEqual(Object.keys(body).sort(), ["messages", "model", "response_format", "stream"]); // no reasoning_effort, think, temperature
+	assert.equal(body.model, "some-model");
+	assert.deepEqual(body.messages, [
+		{ role: "user", content: [{ type: "text", text: PAGE_PROMPT }, { type: "image_url", image_url: { url: PICTURE } }] },
+	]);
+	assert.equal((body.response_format as { type: string }).type, "json_schema");
+	// With a key: the usual line.
+	assert.deepEqual(buildPageRequest(OTHER, "made-up-key", PICTURE).headers, { Authorization: "Bearer made-up-key" });
+});
+
+test("Other's request, JSON object: response_format json_object and the shape line after the prompt", () => {
+	const body = JSON.parse(buildPageRequest({ ...OTHER, answerShape: "object" }, null, PICTURE).body) as Record<string, unknown>;
+	assert.deepEqual(body.response_format, { type: "json_object" });
+	const content = (body.messages as { content: { type: string; text?: string }[] }[])[0]?.content[0];
+	assert.equal(content?.text, `${PAGE_PROMPT}\n${SHAPE_LINE}`);
+	assert.ok(SHAPE_LINE.includes("JSON")); // DeepSeek's json_object needs the word "JSON" in the prompt
+	assert.ok(SHAPE_LINE.includes('"box_2d": [ymin, xmin, ymax, xmax]'));
+	assert.equal(body.reasoning_effort, undefined);
+});
+
+test("Other's answer is checked the same way, with its own box order", () => {
+	// A JSON object wrapped in ```json … ```, a line break inside the Bubble, an [xmin, …] box.
+	const bubbles = { bubbles: [{ text: "HOME. IT'S\nLATE!", box_2d: [50, 120, 160, 420] }] };
+	const content = "```json\n" + JSON.stringify(bubbles) + "\n```";
+	assert.deepEqual(readPageReply(200, reply(content), engineFacts({ ...OTHER, boxOrder: "x-y" }).boxOrder), {
+		ok: true,
+		bubbles: [{ text: "HOME. IT'S LATE!", box: [0.05, 0.12, 0.11, 0.3] }],
+	});
+});
+
+test("Other's problems: 'couldn't reach' stays (no 'Ollama isn't running'), and no 'ollama pull'", () => {
+	assert.deepEqual(engineProblem({ kind: "no-connection", host: "localhost:1234" }, OTHER), { kind: "no-connection", host: "localhost:1234" });
+	const missing = { kind: "not-found", status: 404, detail: "model 'x' not found" } as const;
+	assert.equal(engineProblem(missing, OTHER).kind, "not-found");
+});
+
+test("Other in data.json: picking it empties Address, Model and Key; Box order and Answer shape are kept, also across engines", () => {
+	const gemini = { ...defaultComicReader("gemini"), secretName: "gemini", boxOrder: "x-y" as const, answerShape: "object" as const };
+	const other = withEngine(gemini, "other");
+	assert.equal(other.apiAddress, "");
+	assert.equal(other.model, "");
+	assert.equal(other.secretName, ""); // emptied: a Gemini key is never sent to a typed-in service
+	assert.equal(other.boxOrder, "x-y");
+	assert.equal(other.answerShape, "object");
+	assert.equal(withEngine(other, "gemini").apiAddress, "https://generativelanguage.googleapis.com/v1beta/openai/");
+	const saved = comicReaderFrom({ engine: "other", apiAddress: " https://api.example.com/ ", model: "m", boxOrder: "x-y", answerShape: "object" });
+	assert.equal(saved.engine, "other");
+	assert.equal(saved.apiAddress, "https://api.example.com/");
+	assert.equal(saved.boxOrder, "x-y");
+	assert.equal(saved.answerShape, "object");
+	assert.equal(comicReaderFrom({ engine: "other" }).apiAddress, ""); // nothing saved → empty, for you to type
+	assert.equal(comicReaderFrom({ boxOrder: "z", answerShape: 3 }).boxOrder, "y-x");
+	assert.equal(comicReaderFrom({ boxOrder: "z", answerShape: 3 }).answerShape, "schema");
+});
+
+test("set up: Other needs its address and model; the Key is optional, but a picked Key must exist", () => {
+	assert.equal(isComicReaderSetUp(defaultComicReader("other"), []), false); // empty boxes
+	assert.equal(isComicReaderSetUp({ ...OTHER, model: "" }, []), false);
+	assert.equal(isComicReaderSetUp(OTHER, []), true);
+	assert.equal(isComicReaderSetUp({ ...OTHER, secretName: "deepseek" }, ["deepseek"]), true);
+	assert.equal(isComicReaderSetUp({ ...OTHER, secretName: "deepseek" }, []), false);
 });
