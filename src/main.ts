@@ -45,6 +45,7 @@ import { progressPercent } from "./books/plain-moving";
 import { txtRule } from "./books/txt-book";
 import { ICONS } from "./icons";
 import { ComicTextFiles } from "./comics/comic-text-file";
+import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 
@@ -86,6 +87,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly covers = new CoversFile(this);
 	// Stage 4: the Comic text files, _Ob Reader/Comic text/ (spec §7).
 	readonly comicTexts = new ComicTextFiles(this);
+	// Stage 4, step 7: "Read all pages of this comic", one comic at a time.
+	private readonly readAllPages = new ReadAllPages(this);
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -174,6 +177,20 @@ export default class ObReaderPlugin extends Plugin {
 			},
 		});
 
+		// Stage 4, step 7 (spec §5.1): "Read all pages of this comic", while a Reader with a comic is
+		// the tab you used last (a hotkey can be set for it). One page after another, with Stop.
+		this.addCommand({
+			id: "read-all-comic-pages",
+			name: TEXTS.comicReadAllCommand,
+			checkCallback: (checking) => {
+				const front = this.app.workspace.getMostRecentLeaf();
+				const comic = front?.view instanceof ReaderView ? front.view.openComic() : null;
+				if (!comic) return false;
+				if (!checking) void this.readAllPages.start(comic);
+				return true;
+			},
+		});
+
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
 		//    The Reader gets "this" (the plugin), so it can read the settings.
@@ -256,6 +273,8 @@ export default class ObReaderPlugin extends Plugin {
 	// onunload runs when the plugin is turned off.
 	// Obsidian removes most things by itself; the 🎓 buttons on notes we remove here.
 	onunload() {
+		// Stage 4, step 7: "Read all pages" starts no new page.
+		this.readAllPages.stop();
 		// Step 14: reading sessions end, and their rows are written now.
 		this.endAllReading();
 		this.readingLogFile.close();
@@ -910,6 +929,7 @@ export default class ObReaderPlugin extends Plugin {
 	// - Sentences (step 12): the Text next to each Sentence from it follows, in the CSV.
 	// - Its File record (its Bookmarks, stage 2a) moves with it.
 	// - The Reading log (step 14): its File column, and the session going on in its Reader.
+	// - Stage 4, step 7: a comic's Comic text file (the "comic" path inside it; spec §7).
 	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
 	private onFileRenamed(file: TAbstractFile, oldPath: string): void {
 		// Only Texts, book files and folders: not Ob Reader's own files (its safe saves rename a
@@ -931,6 +951,8 @@ export default class ObReaderPlugin extends Plugin {
 			this.fileRecords.renamed(oldPath, file.path);
 			// Stage 2b: its cover and EPUB title follow (spec §5.3).
 			void this.covers.renamed(oldPath, file.path);
+			// Stage 4, step 7 (spec §7): a comic's Comic text file follows (the path inside it).
+			if (!(file instanceof TFile) || file.extension.toLowerCase() === "cbz") this.comicTexts.renamed(oldPath, file.path);
 		}
 	}
 

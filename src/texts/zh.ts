@@ -649,7 +649,7 @@ export const ZH: Texts = {
 					"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
 					"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
 				]),
-		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。",
+		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。要提前识别所有页面（比如在断网之前），在学习视图中打开这本漫画，然后运行命令“识别这本漫画的所有页面”。",
 	],
 	settingsComicEngine: "识别引擎",
 	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型。",
@@ -714,4 +714,18 @@ export const ZH: Texts = {
 	comicReadAgainWarning: (count: number) => `这一页上你修改过的 ${count} 个气泡将被替换。`,
 	comicReadAgainFailed: (problem: string) => `无法重新识别这一页，原来的文字已保留。${problem}`,
 	comicFixNotSaved: "Ob Reader 无法把修改写入 _Ob Reader/Comic text/。该文件是否在其他程序中打开？没有做任何更改。",
+	// Stage 4, step 7: "Read all pages of this comic" (spec §5.1).
+	comicReadAllCommand: "识别这本漫画的所有页面",
+	comicReadAllStarting: "正在打开漫画…",
+	comicReadAllProgress: (page: number, pages: number) => `正在识别页面：第 ${page} 页，共 ${pages} 页`,
+	comicReadAllStop: "停止",
+	comicReadAllStopping: "识别完这一页后停止…",
+	comicReadAllDone: (read: number, already: number) =>
+		read === 0 ? `所有 ${already} 页都已识别过。` : `已识别 ${read} 页${already === 0 ? "" : `（另有 ${already} 页之前已识别）`}。`,
+	comicReadAllStopped: (read: number, already: number) =>
+		`已停止。本次识别了 ${read} 页${already === 0 ? "" : `（另有 ${already} 页之前已识别）`}。再次运行这个命令即可继续。`,
+	comicReadAllFailed: (read: number, problem: string) =>
+		`有一页无法识别，已停止。${read === 0 ? "" : `之前识别的 ${read} 页已保存。`}${problem}`,
+	comicReadAllBusy: (name: string) => `Ob Reader 正在识别“${name}”的所有页面。请等它完成，或点击“停止”。`,
+	comicReadAllNotOpened: "Ob Reader 无法打开这本漫画的文件来识别页面。",
 };

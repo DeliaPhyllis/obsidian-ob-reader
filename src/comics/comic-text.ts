@@ -37,10 +37,51 @@ export function newComicText(comicPath: string): ComicText {
 	return { version: 1, comic: comicPath, pages: {} };
 }
 
-// The file's name for a comic: its name without ".cbz", "Spider-Man 001.json".
-// (Two comics with the same name get " (2)" in build step 7.)
-export function comicTextName(comicBaseName: string): string {
-	return `${comicBaseName}.json`;
+// The file's name for a comic: its name without ".cbz", "Spider-Man 001.json". Number 2 and on
+// are for a second comic with the same name in another folder: "Spider-Man 001 (2).json".
+export function comicTextName(comicBaseName: string, number = 1): string {
+	return number <= 1 ? `${comicBaseName}.json` : `${comicBaseName} (${number}).json`;
+}
+
+// --- Stage 4, step 7: which file belongs to which comic (spec §7) ---
+// A file is found by the "comic" path inside it, not by its name: a renamed comic keeps its file
+// (only the path inside changes), and two comics with the same name each have their own file.
+
+// The name for a comic's new file: the first of "X.json", "X (2).json", "X (3).json"… not taken.
+export function freeComicTextName(comicBaseName: string, taken: (name: string) => boolean): string {
+	for (let number = 1; ; number++) {
+		const name = comicTextName(comicBaseName, number);
+		if (!taken(name)) return name;
+	}
+}
+
+// Is this a file name to look at? Only ".json", and not a file set aside ("… (unreadable).json").
+export function isComicTextFileName(name: string): boolean {
+	return name.endsWith(".json") && !/ \(unreadable(?: \d+)?\)\.json$/.test(name);
+}
+
+// Two files that say they hold the same comic (for example a copy you made by hand): the one
+// with the shortest name is used ("X.json" before "X (copy).json"), then the first by A–Z.
+export function preferredComicTextName(a: string, b: string): string {
+	if (a.length !== b.length) return a.length < b.length ? a : b;
+	return a < b ? a : b;
+}
+
+// Could this file be the comic's by its name ("X.json", "X (2).json"…)? Used only for a file Ob
+// Reader can't read, whose "comic" path is unknown: it's set aside when that comic is opened.
+export function isComicTextNameOf(name: string, comicBaseName: string): boolean {
+	if (name === comicTextName(comicBaseName)) return true;
+	const prefix = `${comicBaseName} (`;
+	if (!name.startsWith(prefix) || !name.endsWith(").json")) return false;
+	return /^[1-9]\d*$/.test(name.slice(prefix.length, -").json".length));
+}
+
+// A file or a folder was renamed or moved from oldPath to newPath: the comic's new path, or null
+// when this comic isn't affected. (A folder: every comic inside it moves with it.)
+export function renamedComicPath(comicPath: string, oldPath: string, newPath: string): string | null {
+	if (comicPath === oldPath) return newPath;
+	if (comicPath.startsWith(oldPath + "/")) return newPath + comicPath.slice(oldPath.length);
+	return null;
 }
 
 // A page just read → what's saved. No Bubbles → "empty".

@@ -1,7 +1,7 @@
 // Reading pages of a comic and saving them (stage 4 spec §5.1, §7): the Comic text file first
 // (a page in it is never read again), then the picture out of the CBZ, the engine, and the file.
 // The Reader (build step 3) reads one page at a time from the comic it has open (readOpenPage);
-// "Read all pages" (step 7) will use readComicPages.
+// "Read all pages of this comic" (step 7, read-all-pages.ts) uses readComicPages.
 
 import type { TFile } from "obsidian";
 import { type CbzComic, openCbz } from "../books/cbz-loader";
@@ -18,6 +18,18 @@ export type PageReading = { number: number } & (
 	| { kind: "not-saved" } // read, but the file couldn't be written
 );
 
+// Step 7: how "Read all pages" follows and stops the reading. "beforePage" is told each page's
+// number (from 1) and the number of pages, before it's looked at; "stopped" is asked before each
+// page (a page being read isn't cut off: it's finished and saved first).
+export interface ReadingWatch {
+	beforePage?: (number: number, pages: number) => void;
+	stopped?: () => boolean;
+}
+
+// Pages being read right now, by comic path and picture name. The Reader and "Read all pages"
+// may ask for the same page at the same moment: it's sent once, and both get the answer.
+const pagesBeingRead = new Map<string, Promise<PageReading>>();
+
 // Read some pages of a comic, one after another. "choose" gets the pictures' names in reading
 // order and gives the numbers of the pages to read (from 0). The comic is opened once. A failure
 // stops the rest (nothing runs up a bill by surprise).
@@ -25,13 +37,16 @@ export async function readComicPages(
 	plugin: ObReaderPlugin,
 	comic: TFile,
 	choose: (names: readonly string[]) => number[],
+	watch: ReadingWatch = {},
 ): Promise<PageReading[]> {
 	const cbz = await openCbz(await plugin.app.vault.readBinary(comic));
 	const results: PageReading[] = [];
 	try {
 		for (const index of choose(cbz.pages)) {
+			if (watch.stopped?.()) break;
 			const name = cbz.pages[index];
 			if (name === undefined) continue;
+			watch.beforePage?.(index + 1, cbz.pages.length);
 			const result = await readOnePage(plugin, comic, name, index + 1, () => cbz.loadPage(index));
 			results.push(result);
 			if (result.kind === "failed" || result.kind === "not-saved") break;
@@ -63,6 +78,8 @@ export async function readOpenPage(
 	}
 }
 
+// One page: from the file if it's there, else shared with a reading of it already going on, else
+// sent. (Throws only if the Comic text folder can't be looked at.)
 async function readOnePage(
 	plugin: ObReaderPlugin,
 	comic: TFile,
@@ -71,20 +88,42 @@ async function readOnePage(
 	picture: () => Promise<Blob>,
 	again = false,
 ): Promise<PageReading> {
-	const saved = again ? null : pageOf(plugin.comicTexts.load(comic.path, comic.basename), name);
+	if (again) return sendPage(plugin, comic, name, number, picture);
+	const saved = pageOf(plugin.comicTexts.load(comic.path, comic.basename), name);
 	if (saved) return { number, kind: "already", page: saved };
-
-	const settings = plugin.settings.comics.reader;
-	const result = await readPicture(plugin.app, settings, await picture());
-	if (!result.ok) return { number, kind: "failed", problem: result.problem };
-	const page = savedPage(settings.model, minuteStamp(new Date()), result.size, result.bubbles);
-	try {
-		// Loaded again just before writing: another page may have been saved meanwhile.
-		const latest = plugin.comicTexts.load(comic.path, comic.basename);
-		plugin.comicTexts.save(comic.basename, withPage(latest, name, page));
-	} catch (error) {
-		console.error("Ob Reader couldn't save the Comic text file", error);
-		return { number, kind: "not-saved" };
+	const key = `${comic.path}\n${name}`;
+	let reading = pagesBeingRead.get(key);
+	if (!reading) {
+		reading = sendPage(plugin, comic, name, number, picture).finally(() => pagesBeingRead.delete(key));
+		pagesBeingRead.set(key, reading);
 	}
-	return { number, kind: "read", page };
+	return reading;
+}
+
+// Send the page's picture to the engine and save what comes back. Never throws.
+async function sendPage(
+	plugin: ObReaderPlugin,
+	comic: TFile,
+	name: string,
+	number: number,
+	picture: () => Promise<Blob>,
+): Promise<PageReading> {
+	try {
+		const settings = plugin.settings.comics.reader;
+		const result = await readPicture(plugin.app, settings, await picture());
+		if (!result.ok) return { number, kind: "failed", problem: result.problem };
+		const page = savedPage(settings.model, minuteStamp(new Date()), result.size, result.bubbles);
+		try {
+			// Loaded again just before writing: another page may have been saved meanwhile.
+			const latest = plugin.comicTexts.load(comic.path, comic.basename);
+			plugin.comicTexts.save(comic.basename, withPage(latest, name, page));
+		} catch (error) {
+			console.error("Ob Reader couldn't save the Comic text file", error);
+			return { number, kind: "not-saved" };
+		}
+		return { number, kind: "read", page };
+	} catch (error) {
+		console.error("Ob Reader couldn't read the comic page", error);
+		return { number, kind: "failed", problem: { kind: "strange-reply" } };
+	}
 }

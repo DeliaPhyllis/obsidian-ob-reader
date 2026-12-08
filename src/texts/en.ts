@@ -28,6 +28,11 @@ function inWords(names: readonly string[], last: "and" | "or"): string {
 	return `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
 }
 
+// "1 page", "20 pages" (stage 4, step 7: Read all pages).
+function pageCount(count: number): string {
+	return `${count} ${count === 1 ? "page" : "pages"}`;
+}
+
 export const EN = {
 	loadedLog: "Ob Reader loaded",
 
@@ -643,7 +648,7 @@ export const EN = {
 					"You need Ollama (ollama.com), the model (in a terminal: ollama pull qwen3-vl:4b-instruct, about 3.3 GB) and a graphics card with about 6 GB of memory. qwen3.5:4b works too; never use qwen3-vl:4b (it thinks for minutes on every page).",
 					"In Ollama's settings, set Context length to 8k or more: the default 4k is too small for a page.",
 				]),
-		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader.",
+		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader. To read every page ahead (for example before going offline), open the comic in the Reader and run the command \"Read all pages of this comic\".",
 	],
 	settingsComicEngine: "Engine",
 	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model.",
@@ -712,6 +717,22 @@ export const EN = {
 	comicReadAgainFailed: (problem: string) => `Couldn't read the page again. The old text is kept. ${problem}`,
 	comicFixNotSaved:
 		"Ob Reader couldn't write the fix into _Ob Reader/Comic text/. Is the file open in another program? Nothing was changed.",
+	// Stage 4, step 7: "Read all pages of this comic" (spec §5.1).
+	comicReadAllCommand: "Read all pages of this comic",
+	comicReadAllStarting: "Opening the comic…",
+	comicReadAllProgress: (page: number, pages: number) => `Reading pages: ${page} of ${pages}`,
+	comicReadAllStop: "Stop",
+	comicReadAllStopping: "Stopping after this page…",
+	comicReadAllDone: (read: number, already: number) =>
+		read === 0
+			? `All ${already} pages were already read.`
+			: `Read ${pageCount(read)}${already === 0 ? "" : ` (${already} ${already === 1 ? "was" : "were"} already read)`}.`,
+	comicReadAllStopped: (read: number, already: number) =>
+		`Stopped. Read ${pageCount(read)}${already === 0 ? "" : ` (${already} ${already === 1 ? "was" : "were"} already read)`}. Run the command again to carry on.`,
+	comicReadAllFailed: (read: number, problem: string) =>
+		`Stopped at a page that couldn't be read.${read === 0 ? "" : ` The ${pageCount(read)} read before it ${read === 1 ? "is" : "are"} saved.`} ${problem}`,
+	comicReadAllBusy: (name: string) => `Ob Reader is already reading all pages of “${name}”. Wait for it, or press Stop.`,
+	comicReadAllNotOpened: "Ob Reader couldn't open the comic's file to read its pages.",
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

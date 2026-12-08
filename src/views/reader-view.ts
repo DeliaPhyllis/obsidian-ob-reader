@@ -553,6 +553,12 @@ export class ReaderView extends FileView {
 		return target ? { kind: "book", file, target } : null;
 	}
 
+	// Stage 4, step 7: the comic open in this Reader, for "Read all pages of this comic". null: a
+	// note or a book, or the comic isn't open (yet).
+	openComic(): TFile | null {
+		return this.comic && this.comic.file === this.file ? this.comic.file : null;
+	}
+
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.
 	// undefined in a note.
 	private textKey(): string | undefined {

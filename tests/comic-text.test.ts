@@ -8,6 +8,11 @@ import {
 	comicTextJson,
 	comicTextName,
 	fixedBubbleCount,
+	freeComicTextName,
+	isComicTextFileName,
+	isComicTextNameOf,
+	preferredComicTextName,
+	renamedComicPath,
 	minuteStamp,
 	newComicText,
 	pageOf,
@@ -23,6 +28,48 @@ const COMIC = "Comics/Spider-Man 001.cbz";
 
 test("the file's name is the comic's name with .json", () => {
 	assert.equal(comicTextName("Spider-Man 001"), "Spider-Man 001.json");
+});
+
+// --- Step 7: which file belongs to which comic (spec §7) ---
+
+test("a second comic with the same name gets \" (2)\", a third \" (3)\"", () => {
+	assert.equal(comicTextName("Spider-Man 001", 2), "Spider-Man 001 (2).json");
+	const taken = new Set(["Spider-Man 001.json"]);
+	assert.equal(freeComicTextName("Spider-Man 001", (name) => taken.has(name)), "Spider-Man 001 (2).json");
+	taken.add("Spider-Man 001 (2).json");
+	assert.equal(freeComicTextName("Spider-Man 001", (name) => taken.has(name)), "Spider-Man 001 (3).json");
+	assert.equal(freeComicTextName("Batman", (name) => taken.has(name)), "Batman.json");
+});
+
+test("files set aside and half-written files aren't looked at", () => {
+	assert.equal(isComicTextFileName("Spider-Man 001.json"), true);
+	assert.equal(isComicTextFileName("Spider-Man 001 (2).json"), true);
+	assert.equal(isComicTextFileName("Spider-Man 001 (unreadable).json"), false);
+	assert.equal(isComicTextFileName("Spider-Man 001 (unreadable 2).json"), false);
+	assert.equal(isComicTextFileName("Spider-Man 001.json.tmp"), false);
+	assert.equal(isComicTextFileName("notes.md"), false);
+});
+
+test("two files for the same comic: the shortest name is used, then A–Z", () => {
+	assert.equal(preferredComicTextName("Batman (gemini).json", "Batman.json"), "Batman.json");
+	assert.equal(preferredComicTextName("Batman.json", "Batman (gemini).json"), "Batman.json");
+	assert.equal(preferredComicTextName("B (3).json", "B (2).json"), "B (2).json");
+});
+
+test("an unreadable file is the comic's by its name: \"X.json\" or \"X (n).json\" only", () => {
+	assert.equal(isComicTextNameOf("Spider-Man 001.json", "Spider-Man 001"), true);
+	assert.equal(isComicTextNameOf("Spider-Man 001 (2).json", "Spider-Man 001"), true);
+	assert.equal(isComicTextNameOf("Spider-Man 001 (gemini).json", "Spider-Man 001"), false);
+	assert.equal(isComicTextNameOf("Spider-Man 0012.json", "Spider-Man 001"), false);
+	assert.equal(isComicTextNameOf("Spider-Man 001 (0).json", "Spider-Man 001"), false);
+});
+
+test("a renamed or moved comic, or its folder: the new path; anything else: null", () => {
+	assert.equal(renamedComicPath("Comics/A.cbz", "Comics/A.cbz", "Comics/B.cbz"), "Comics/B.cbz");
+	assert.equal(renamedComicPath("Comics/A.cbz", "Comics", "Old comics"), "Old comics/A.cbz");
+	assert.equal(renamedComicPath("Comics/Marvel/A.cbz", "Comics", "C"), "C/Marvel/A.cbz");
+	assert.equal(renamedComicPath("Comics2/A.cbz", "Comics", "C"), null);
+	assert.equal(renamedComicPath("Comics/A.cbz", "Comics/B.cbz", "Comics/C.cbz"), null);
 });
 
 test("a page read now: its model, time, size and Bubbles; no Bubbles → empty", () => {
