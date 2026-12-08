@@ -463,6 +463,9 @@ export const ZH: Texts = {
 	syncNoPlaceYet: "阅读视图还没有书签。",
 	syncButton: "同步",
 	syncDone: (name: string) => `已同步 · 阅读视图现在会从“${name}”打开。`,
+	syncComicHelp: "同步阅读进度：阅读视图将从这一页打开",
+	syncComicTarget: (page: number, percent: number) => `阅读视图将从第 ${page} 页（${percent}%）打开。`,
+	syncComicDone: (page: number) => `已同步 · 阅读视图现在会从第 ${page} 页打开。`,
 
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "回到阅读视图",

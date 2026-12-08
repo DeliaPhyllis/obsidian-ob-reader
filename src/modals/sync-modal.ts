@@ -2,7 +2,7 @@
 // sits next to ☰ and ✕ and is easy to hit by accident (the human's choice).
 //
 //   ┌ Sync reading progress ────────────────────────────────────┐
-//   │ Plain view will open at "V. DULCE DOMUM" (23%).            │
+//   │ Plain view will open at "V. DULCE DOMUM" (23%).            │  ← stage 4, a comic: "… at Page 7 (29%)."
 //   │ Its place now (41%) will be replaced.                      │  ← or "Plain view has no place yet."
 //   │                                       [Cancel]  [Sync]     │
 //   └────────────────────────────────────────────────────────────┘
@@ -13,8 +13,9 @@ import { App, Modal, Setting } from "obsidian";
 import { TEXTS } from "../texts";
 
 export interface SyncQuestion {
-	name: string; // the Chapter's name: "V. DULCE DOMUM"
-	targetPercent: number; // the Chapter's start, as Plain view measures it
+	// Where Plain view will open, already written (TEXTS.syncTarget / syncComicTarget):
+	// 'Plain view will open at "V. DULCE DOMUM" (23%).'
+	targetLine: string;
 	nowPercent: number | null; // Plain view's Bookmark now; null: it has none yet
 }
 
@@ -37,7 +38,7 @@ class SyncModal extends Modal {
 	onOpen(): void {
 		const { contentEl, question } = this;
 		this.setTitle(TEXTS.syncBoxTitle);
-		contentEl.createDiv({ text: TEXTS.syncTarget(question.name, question.targetPercent) });
+		contentEl.createDiv({ text: question.targetLine });
 		contentEl.createDiv({ text: question.nowPercent === null ? TEXTS.syncNoPlaceYet : TEXTS.syncReplaces(question.nowPercent) });
 		new Setting(contentEl)
 			.addButton((button) => button.setButtonText(TEXTS.languageCancel).onClick(() => this.close()))

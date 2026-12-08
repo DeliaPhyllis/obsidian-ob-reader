@@ -977,24 +977,33 @@ export default class ObReaderPlugin extends Plugin {
 	// view's Bookmark to the start of the Reader's Chapter (a .txt with its stamps as it is now), says
 	// so, and a Plain view tab of the same book opens there at once. You stay in the Reader. No
 	// Reading log rows.
+	// Stage 4 (spec §11.2): in a comic, Plain view's comic Bookmark gets the Reader's page itself.
 	async syncReadingProgress(reader: ReaderView): Promise<void> {
 		const sync = reader.syncTarget();
 		if (!sync) return;
-		const { file, target } = sync;
+		const { file } = sync;
 		const now = this.fileRecords.plainViewBookmark(file.path);
 		const nowFraction = now?.fraction;
+		const targetLine =
+			sync.kind === "comic"
+				? TEXTS.syncComicTarget(sync.place.page, progressPercent(sync.place.fraction, sync.place.atEnd))
+				: TEXTS.syncTarget(sync.target.name, progressPercent(sync.target.start.fraction, false));
 		const yes = await askSync(this.app, {
-			name: target.name,
-			targetPercent: progressPercent(target.start.fraction, false),
+			targetLine,
 			nowPercent: nowFraction === undefined ? null : progressPercent(nowFraction, now?.atEnd === true),
 		});
 		if (!yes) return;
-		const stamps =
-			file.extension === "txt"
-				? { rule: txtRule(this.fileRecords.languageOf(file.path) ?? ""), size: file.stat.size, changed: file.stat.mtime }
-				: undefined;
-		this.fileRecords.setPlainViewStart(file.path, { ...target.start, ...(stamps ? { stamps } : {}) });
-		new Notice(TEXTS.syncDone(target.name));
+		if (sync.kind === "comic") {
+			this.fileRecords.syncComicPlace(file.path, sync.place);
+			new Notice(TEXTS.syncComicDone(sync.place.page));
+		} else {
+			const stamps =
+				file.extension === "txt"
+					? { rule: txtRule(this.fileRecords.languageOf(file.path) ?? ""), size: file.stat.size, changed: file.stat.mtime }
+					: undefined;
+			this.fileRecords.setPlainViewStart(file.path, { ...sync.target.start, ...(stamps ? { stamps } : {}) });
+			new Notice(TEXTS.syncDone(sync.target.name));
+		}
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
 			if (leaf.view instanceof PlainView && leaf.view.file === file) leaf.view.openAtBookmark();
 		});

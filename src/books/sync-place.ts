@@ -9,11 +9,12 @@
 //   size (foliate's progress.js), plus how far into its section the line points. Used for the box's %
 //   and the Shelf card, until Plain view's next real move saves its own.
 // A book with no Contents ("Part 3"): that Part's start, by the Reader's fraction (close enough).
+// Stage 4: a comic is simpler: the Reader's page itself (comicSyncPlace, at the end).
 //
 // No Obsidian here (a pure function, 纯函数): tests/sync-place.test.ts checks it in plain Node.
 
 import type { BookSource, ReaderBook } from "./book-chapters.ts";
-import { bookFraction } from "../records/reader-bookmark.ts";
+import { bookFraction, makeComicBookmark } from "../records/reader-bookmark.ts";
 
 // A place for Plain view's Bookmark. href null: the book's very start (or only the fraction).
 export interface PlainStart {
@@ -71,6 +72,26 @@ export function syncTarget(book: ReaderBook, starts: (PlainStart | null)[], text
 	// No Contents: the Part's start, by the Reader's own fraction (Part 1: the book's start).
 	const fraction = bookFraction(book.texts, { text: textIndex, block: 0 });
 	return { name: book.hasContents && chapter ? chapter.name : text.name, start: { href: null, fraction } };
+}
+
+// --- Stage 4 (spec §11.2): Sync in a comic ---
+//
+// Both views count a comic's pages the same way, so Plain view lands on exactly the Reader's page.
+// Its comic Bookmark gets the page (from 1), its picture name, the fraction page / pages (the same
+// as the Reader's), the page count, and "atEnd" on the last page (2b spec §11.1).
+export interface ComicSyncPlace {
+	page: number;
+	image: string;
+	fraction: number;
+	pages: number;
+	atEnd: boolean;
+}
+
+// Sync for page "index" (from 0) of a comic with these pictures. null: no such page.
+export function comicSyncPlace(pages: readonly string[], index: number): ComicSyncPlace | null {
+	if (!Number.isInteger(index) || index < 0 || index >= pages.length) return null;
+	const { page, image, fraction } = makeComicBookmark(pages, index);
+	return { page, image, fraction, pages: pages.length, atEnd: index === pages.length - 1 };
 }
 
 // 6 digits, like the Reader's Bookmark.

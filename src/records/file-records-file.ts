@@ -233,6 +233,14 @@ export class FileRecordsFile {
 		return this.records[path]?.plainView;
 	}
 
+	// Stage 4 (spec §11.2): "Sync reading progress" in a comic puts the Reader's page here, saved at
+	// once (like setPlainViewStart), so a Plain view opened right after finds it.
+	syncComicPlace(path: string, place: { page: number; image: string; fraction: number; pages: number; atEnd: boolean }): void {
+		if (!setComicPlace(this.records, path, place)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
 	// After a real move in a comic (spec §8.6; 2b: also its fraction, page count and atEnd).
 	setComicPlace(path: string, place: { page: number; image: string; fraction: number; pages: number; atEnd: boolean }): void {
 		if (setComicPlace(this.records, path, place)) this.saveSoon();

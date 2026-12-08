@@ -3,7 +3,7 @@
 //   ┌────────────────────────────┐
 //   │ Open in new tab            │
 //   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
-//   │ Open in the Reader 🎓      │    EPUB and .txt, not comics
+//   │ Open in the Reader 🎓      │    EPUB, .txt and (stage 4) CBZ
 //   │ Change language…           │
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label

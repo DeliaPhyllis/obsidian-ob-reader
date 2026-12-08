@@ -1,11 +1,12 @@
-// Automatic tests for sync-place.ts: where "Sync reading progress" puts Plain view (stage 3, spec §10),
+// Automatic tests for sync-place.ts: where "Sync reading progress" puts Plain view (stage 3, spec §10;
+// stage 4: comics, at the end),
 // on made-up books. Words are counted by spaces here (the Reader uses its tokenizer).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type BookLine, type BookSource, makeReaderBook } from "../src/books/book-chapters.ts";
 import type { BookBlock } from "../src/books/book-blocks.ts";
-import { chapterStarts, lineFraction, syncTarget } from "../src/books/sync-place.ts";
+import { chapterStarts, comicSyncPlace, lineFraction, syncTarget } from "../src/books/sync-place.ts";
 import { makeTxtBook, txtBookSource } from "../src/books/txt-book.ts";
 
 const countWords = (text: string) => text.split(/\s+/).filter((word) => word !== "").length;
@@ -156,4 +157,24 @@ test("a .txt with headings and one without: the Plain view section's id", () => 
 	const plainStarts = chapterStarts(plainSource, plainBook, plain.sections.map((section) => section.size), plainIds);
 	assert.deepEqual(syncTarget(plainBook, plainStarts, 1)?.start.href, plain.sections[1]?.id);
 	assert.equal(syncTarget(plainBook, plainStarts, 1)?.name, "Part 2");
+});
+
+// --- Stage 4 (spec §11.2): Sync in a comic ---
+
+const pictures = ["0001.jpg", "0002.jpg", "0003.jpg", "0004.jpg", "0005.jpg", "0006.jpg", "0007.jpg"];
+
+test("a comic: Plain view gets the Reader's page, its picture and page / pages", () => {
+	assert.deepEqual(comicSyncPlace(pictures, 1), { page: 2, image: "0002.jpg", fraction: 0.285714, pages: 7, atEnd: false });
+	assert.deepEqual(comicSyncPlace(pictures, 0), { page: 1, image: "0001.jpg", fraction: 0.142857, pages: 7, atEnd: false });
+});
+
+test("a comic's last page: fraction 1 and atEnd", () => {
+	assert.deepEqual(comicSyncPlace(pictures, 6), { page: 7, image: "0007.jpg", fraction: 1, pages: 7, atEnd: true });
+	assert.deepEqual(comicSyncPlace(["only.png"], 0), { page: 1, image: "only.png", fraction: 1, pages: 1, atEnd: true });
+});
+
+test("a comic: no such page gives null", () => {
+	assert.equal(comicSyncPlace(pictures, 7), null);
+	assert.equal(comicSyncPlace(pictures, -1), null);
+	assert.equal(comicSyncPlace([], 0), null);
 });

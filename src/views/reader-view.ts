@@ -22,7 +22,7 @@ import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFi
 import { READER_BOOK_EXTENSIONS, READER_LANGUAGE } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
-import { type SyncTarget, syncTarget } from "../books/sync-place";
+import { type ComicSyncPlace, type SyncTarget, comicSyncPlace, syncTarget } from "../books/sync-place";
 import { makeTxtBook, txtRule } from "../books/txt-book";
 import {
 	type BookStamps,
@@ -47,6 +47,10 @@ import { comicReaderReady } from "../comics/page-request";
 
 // Stage 4 (spec §8): a comic (CBZ) in the Reader. One comic page is one Text; the Reader's
 // textIndex is the page (0 = the first). Its zip stays open while it's in the Reader.
+// What "Sync reading progress" does (main.ts syncReadingProgress): a book's Chapter start, or (stage 4)
+// a comic's page.
+export type ReaderSync = { kind: "book"; file: TFile; target: SyncTarget } | { kind: "comic"; file: TFile; place: ComicSyncPlace };
+
 interface OpenComic {
 	file: TFile;
 	cbz: CbzComic;
@@ -85,7 +89,7 @@ export class ReaderView extends FileView {
 	// Stage 3 (spec §7): ☰ and its panel, left of ✕, only in a book.
 	private contentsIcon: HTMLElement;
 	private contentsPanel: HeaderPanel;
-	// Stage 3 (spec §10): ⟳ "Sync reading progress", between ☰ and ✕, only in a book.
+	// Stage 3 (spec §10): ⟳ "Sync reading progress", between ☰ and ✕, only in a book (stage 4: a comic too).
 	private syncIcon: HTMLElement;
 
 	// Stage 3 (spec §2, §3): a book (EPUB or .txt) is read whole when it opens, and shown one Text at
@@ -202,11 +206,12 @@ export class ReaderView extends FileView {
 		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
-		// Stage 4: a comic has ☰ (its pages, build step 4), but no ⟳ yet (build step 5).
+		// Stage 4: a comic has ☰ (its pages) and ⟳ too, whose tooltip says "page" (spec §11.2).
 		this.contentsPanel.close();
 		this.closeComic();
 		this.contentsIcon.toggle(isReaderBook(file));
-		this.syncIcon.toggle(isReaderBook(file) && !isComic(file));
+		this.syncIcon.toggle(isReaderBook(file));
+		setTooltip(this.syncIcon, isComic(file) ? TEXTS.syncComicHelp : TEXTS.syncHelp);
 		this.book = null;
 		this.bookWords = [];
 		this.textIndex = 0;
@@ -504,13 +509,20 @@ export class ReaderView extends FileView {
 	}
 
 	// Stage 3 (spec §10): what "Sync reading progress" does for the Text on screen: the book file, the
-	// Chapter's name and its start for Plain view. null: a note, or the book isn't read (yet).
-	syncTarget(): { file: TFile; target: SyncTarget } | null {
+	// Chapter's name and its start for Plain view. Stage 4 (spec §11.2): in a comic, the page on
+	// screen. null: a note, or the book (comic) isn't open (yet).
+	syncTarget(): ReaderSync | null {
 		const file = this.file;
+		if (!file || !isReaderBook(file)) return null;
+		if (this.comic) {
+			if (this.comic.file !== file) return null;
+			const place = comicSyncPlace(this.comic.cbz.pages, this.textIndex);
+			return place ? { kind: "comic", file, place } : null;
+		}
 		const book = this.book;
-		if (!file || !book || !isReaderBook(file)) return null;
+		if (!book) return null;
 		const target = syncTarget(book.book, book.starts, this.textIndex);
-		return target ? { file, target } : null;
+		return target ? { kind: "book", file, target } : null;
 	}
 
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.

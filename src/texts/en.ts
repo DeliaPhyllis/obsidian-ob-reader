@@ -461,6 +461,10 @@ export const EN = {
 	syncNoPlaceYet: "Plain view has no place yet.",
 	syncButton: "Sync",
 	syncDone: (name: string) => `Plain view now opens at ${name}.`,
+	// Stage 4 (spec §11.2): the same Sync in a comic, with a page for a chapter.
+	syncComicHelp: "Sync reading progress: Plain view opens at this page",
+	syncComicTarget: (page: number, percent: number) => `Plain view will open at Page ${page} (${percent}%).`,
+	syncComicDone: (page: number) => `Plain view now opens at Page ${page}.`,
 
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "Back to Plain view",
