@@ -684,6 +684,8 @@ export const EN = {
 	},
 	// Stage 4, step 3: a comic page in the Reader (spec §2, §5.3, §8).
 	comicPageName: (page: number) => `Page ${page}`,
+	// Stage 4, step 4 (spec §9): under the last page's Bubbles, small and grey (a book says endOfBook).
+	endOfComic: "End of the comic.",
 	comicNoText: "No text on this page.",
 	comicReaderTip: "Tip: set up Comics in the Reader in Settings to read this page's text.",
 	comicTryAgain: "Try again",

@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type ContentsShape, doneItems, doneTexts, hasNewWord, textWordLists } from "../src/books/chapters-done.ts";
+import { type ContentsShape, doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../src/books/chapters-done.ts";
 import type { BookChapter } from "../src/books/book-chapters.ts";
 import type { ContentsItem } from "../src/books/foliate.ts";
 import type { Status } from "../src/words/statuses.ts";
@@ -114,4 +114,16 @@ test("a book with no Contents: each Part's line, by its own Part", () => {
 		opens: new Map(parts.map((part, text) => [part, text])),
 	};
 	assert.deepEqual(labels(doneItems(book, [true, true, false])), ["Part 1", "Part 2"]);
+});
+
+// --- Stage 4 (spec §9): ✓ on comic pages ---
+
+test("a comic page gets ✓: read, 0 New Words, before the page on screen", () => {
+	const status = (word: string) => (word === "new" ? "new" : "known");
+	// Page 0 read and known; page 1 has a New Word; page 2 not read yet; page 3 read with no Bubbles.
+	const pageWords = [["cat"], ["cat", "new"], null, []];
+	assert.deepEqual(donePages(pageWords, status, 3, false), [true, false, false, false]);
+	// On the last page (atEnd) the last page counts too; a page not read yet never does.
+	assert.deepEqual(donePages(pageWords, status, 3, true), [true, false, false, true]);
+	assert.deepEqual(donePages(pageWords, status, 0, false), [false, false, false, false]);
 });

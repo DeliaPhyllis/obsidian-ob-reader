@@ -156,3 +156,66 @@ function isCount(value: unknown): value is number {
 function isStamp(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
+
+// --- Stage 4 (spec §11.1): the Reader's Bookmark in a comic ---
+//
+//   "reader": { "page": 9, "image": "0009.jpg", "fraction": 0.375 }
+//
+// - page: the page on screen, from 1 (as Plain view and the title count).
+// - image: that page's picture name inside the CBZ, so a CBZ with pages added or taken out still
+//   opens on the same picture.
+// - fraction: page / pages (the last page = 1), for "Show Reader progress" on the Shelf.
+// The same names as Plain view's comic Bookmark; the two views keep their own.
+//
+// A File record's "reader" is now one of three kinds: a note's number, a book's group or a comic's
+// group. This is a tagged union (标签联合): one value that can be any of the three, and the code
+// checks which before it uses it. Here the "tag" is the shape itself: a number is a note's, a group
+// with "chapter" a book's, a group with "page" and "image" a comic's (isReaderBookmark,
+// isComicBookmark).
+export interface ComicReaderBookmark {
+	page: number;
+	image: string;
+	fraction: number;
+	// Values this version of Ob Reader doesn't know yet are kept as they are.
+	[other: string]: unknown;
+}
+
+// Every kind of Reader Bookmark a File record can hold.
+export type AnyReaderBookmark = number | ReaderBookmark | ComicReaderBookmark;
+
+// Which kind is this? null: none Ob Reader can use (missing, or broken).
+export function readerBookmarkKind(value: unknown): "note" | "book" | "comic" | null {
+	if (typeof value === "number") return isCount(value) ? "note" : null;
+	if (isReaderBookmark(value)) return "book";
+	if (isComicBookmark(value)) return "comic";
+	return null;
+}
+
+// Is this a comic's Reader Bookmark? Used when Files.json is read too.
+export function isComicBookmark(value: unknown): value is ComicReaderBookmark {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	const bookmark = value as Record<string, unknown>;
+	return (
+		isCount(bookmark.page) &&
+		bookmark.page >= 1 &&
+		typeof bookmark.image === "string" &&
+		typeof bookmark.fraction === "number" &&
+		bookmark.fraction >= 0 &&
+		bookmark.fraction <= 1
+	);
+}
+
+// The Bookmark for page "index" (from 0) of a comic with these pictures.
+export function makeComicBookmark(pages: readonly string[], index: number): ComicReaderBookmark {
+	const fraction = pages.length > 0 ? Math.min(1, (index + 1) / pages.length) : 0;
+	return { page: index + 1, image: pages[index] ?? "", fraction: roundFraction(fraction) };
+}
+
+// Where a comic opens in the Reader (from 0): the picture found by its name; else the page number,
+// if the comic still has it; else page 1. "saved" is whatever Files.json has.
+export function comicPageToOpen(saved: unknown, pages: readonly string[]): number {
+	if (!isComicBookmark(saved)) return 0;
+	const byName = pages.indexOf(saved.image);
+	if (byName >= 0) return byName;
+	return saved.page <= pages.length ? saved.page - 1 : 0;
+}

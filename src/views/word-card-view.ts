@@ -11,7 +11,7 @@
 //      (setStatus, pickMeaning …).
 //   5. The plugin saves it in the Vocabulary, repaints every open Reader, and redraws the card.
 
-import { ItemView, WorkspaceLeaf, setTooltip } from "obsidian";
+import { ItemView, Scope, WorkspaceLeaf, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import {
 	type MeaningLine,
@@ -31,6 +31,8 @@ import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
+import { READER_KEYS } from "../books/reader-moving";
+import { isTypingIn } from "./plain-view";
 
 // A unique name for our second kind of view.
 export const VIEW_TYPE_WORD_CARD = "ob-reader-word-card";
@@ -61,6 +63,17 @@ export class WordCardView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
 		this.plugin = plugin;
+		// Stage 4, step 4 (the human's wish): after a click on the card, the Reader's keys
+		// (← → Page Up Page Down Enter) still move the Reader. The card gets its own key list (Scope),
+		// which hands each key to the Reader in front. Typing in a box (the meaning box, Ask AI): the
+		// key is for the box. No Reader in front: the key goes on to Obsidian.
+		this.scope = new Scope(this.app.scope);
+		for (const [key, readerKey] of Object.entries(READER_KEYS)) {
+			this.scope.register([], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.plugin.pressReaderKey(readerKey);
+			});
+		}
 	}
 
 	getViewType(): string {

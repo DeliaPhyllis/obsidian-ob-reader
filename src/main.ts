@@ -3,6 +3,7 @@
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
 import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, type ViewState, WorkspaceLeaf, getLanguage } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./views/reader-view";
+import type { ReaderKey } from "./books/reader-moving";
 import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./views/plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
@@ -345,6 +346,15 @@ export default class ObReaderPlugin extends Plugin {
 	// A Reader says "these sessions ended": write their rows.
 	logReading(rows: LogRow[]): void {
 		this.readingLogFile.add(rows, this.openSessions());
+	}
+
+	// Stage 4, step 4: a Reader key pressed in the Word card goes to the Reader in front. false: no
+	// Reader there, so the key does nothing here.
+	pressReaderKey(key: ReaderKey): boolean {
+		const front = this.app.workspace.getMostRecentLeaf();
+		if (!(front?.view instanceof ReaderView)) return false;
+		front.view.pressKey(key);
+		return true;
 	}
 
 	// A click or scroll on the Word card counts for the Reader in front.

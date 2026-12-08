@@ -39,6 +39,19 @@ export function doneTexts(hasNew: readonly boolean[], bookmarkText: number, atEn
 	return hasNew.map((isNew, text) => !isNew && (atEnd || text < bookmarkText));
 }
 
+// Stage 4 (spec §9): which comic pages get ✓ in ☰. The same rule as for Chapters: 0 New Words and
+// before the Bookmark's page (or every page when the Bookmark is on the last page). "pageWords" is
+// each page's different Words, or null for a page not read yet: it never gets ✓ (☰ never reads).
+export function donePages(
+	pageWords: readonly (readonly string[] | null)[],
+	statusOf: (word: string) => Status,
+	bookmarkPage: number,
+	atEnd: boolean,
+): boolean[] {
+	const hasNew = pageWords.map((words) => words === null || hasNewWord(words, statusOf));
+	return doneTexts(hasNew, bookmarkPage, atEnd);
+}
+
 // What the ☰ panel is made of (ReaderBookShown in reader-book.ts has these).
 export interface ContentsShape {
 	book: { chapters: BookChapter[]; hasContents: boolean };

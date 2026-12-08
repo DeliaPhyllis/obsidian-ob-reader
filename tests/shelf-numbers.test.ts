@@ -174,3 +174,8 @@ test("the Last read day: Today, Yesterday, 3 days ago, 4 Dec, 4 Dec 2025", () =>
 	// Across the summer-time change (Europe, 29 March 2026): still whole days.
 	assert.deepEqual(dayAgo("2026-03-28", "2026-03-30"), { kind: "days", days: 2 });
 });
+
+test("LWT progress in a comic (stage 4, spec §11.3): the Reader's comic Bookmark's fraction", () => {
+	assert.deepEqual(lwtProgress({ page: 9, image: "0009.jpg", fraction: 0.375 }), { percent: 37, bar: 0.375 });
+	assert.deepEqual(lwtProgress({ page: 24, image: "0024.jpg", fraction: 1 }), { percent: 100, bar: 1 });
+});

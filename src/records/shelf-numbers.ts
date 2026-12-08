@@ -17,7 +17,7 @@
 import { type ReadRow, type Rename, VIEWS, readLogRows } from "./reading-log.ts";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session.ts";
 import type { FileRecord, PlainViewBookmark } from "./file-records";
-import { isReaderBookmark } from "./reader-bookmark.ts";
+import { isComicBookmark, isReaderBookmark } from "./reader-bookmark.ts";
 import { barFraction, progressPercent } from "../books/plain-moving.ts";
 import type { DateOrder } from "../dates";
 
@@ -95,9 +95,14 @@ export function cardNumbers(record: Readonly<FileRecord>, reading: BookReading |
 	return { progress: lwtProgress(record.reader), minutes: reading?.learningMinutes ?? null, day: reading?.lastStudied ?? null };
 }
 
-// LWT progress: from the Reader's Bookmark in a book (stage 3). A note's old Reader place (a
-// number) or no Bookmark: none.
+// LWT progress: from the Reader's Bookmark in a book (stage 3), or in a comic (stage 4, spec §11.3:
+// its fraction; the last page = 1 is the end). A note's old Reader place (a number) or no Bookmark:
+// none.
 export function lwtProgress(bookmark: FileRecord["reader"]): { percent: number; bar: number } | null {
+	if (isComicBookmark(bookmark)) {
+		const atEnd = bookmark.fraction >= 1;
+		return { percent: progressPercent(bookmark.fraction, atEnd), bar: barFraction(bookmark.fraction, atEnd) };
+	}
 	if (!isReaderBookmark(bookmark)) return null;
 	const atEnd = bookmark.atEnd === true;
 	return { percent: progressPercent(bookmark.fraction, atEnd), bar: barFraction(bookmark.fraction, atEnd) };

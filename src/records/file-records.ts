@@ -20,7 +20,7 @@
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
 import { type ShelfGroup, shelfGroupFrom } from "./shelf.ts";
-import { type ReaderBookmark, isReaderBookmark } from "./reader-bookmark.ts";
+import { type AnyReaderBookmark, type ComicReaderBookmark, type ReaderBookmark, isComicBookmark, isReaderBookmark } from "./reader-bookmark.ts";
 
 // --- What a File record holds (spec §11.1) ---
 
@@ -59,8 +59,9 @@ export interface FileRecord {
 	direction?: "ltr" | "rtl"; // a comic's direction, only after you changed it (spec §8.3, step 10)
 	plainView?: PlainViewBookmark;
 	// The Reader's Bookmark. A note: the first paragraph (block) on your page (Reader). A book (stage 3):
-	// its Chapter, Part, block, fraction and stamps (reader-bookmark.ts).
-	reader?: number | ReaderBookmark;
+	// its Chapter, Part, block, fraction and stamps (reader-bookmark.ts). A comic (stage 4): its page,
+	// picture name and fraction. One of the three kinds: readerBookmarkKind says which.
+	reader?: AnyReaderBookmark;
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
@@ -107,7 +108,8 @@ function recordFrom(raw: unknown): FileRecord | null {
 	if (!isObject(raw)) return null;
 	const record: FileRecord = { ...raw };
 	if (record.language !== undefined && typeof record.language !== "string") delete record.language;
-	if (record.reader !== undefined && !isPlace(record.reader) && !isReaderBookmark(record.reader)) delete record.reader;
+	if (record.reader !== undefined && !isPlace(record.reader) && !isReaderBookmark(record.reader) && !isComicBookmark(record.reader))
+		delete record.reader;
 	if (record.deletedOn !== undefined && !isDay(record.deletedOn)) delete record.deletedOn;
 	if (record.direction !== undefined && record.direction !== "ltr" && record.direction !== "rtl") delete record.direction;
 	if (record.lastView !== undefined && record.lastView !== "reader") delete record.lastView;
@@ -150,8 +152,9 @@ export function readerPlace(records: FileRecords, path: string): number {
 	return typeof reader === "number" ? reader : 0;
 }
 
-// Stage 3 (spec §8): save the Reader's Bookmark in a book. Returns true when something changed.
-export function setReaderBookmark(records: FileRecords, path: string, bookmark: ReaderBookmark): boolean {
+// Stage 3 (spec §8): save the Reader's Bookmark in a book (stage 4: or a comic). Returns true when
+// something changed.
+export function setReaderBookmark(records: FileRecords, path: string, bookmark: ReaderBookmark | ComicReaderBookmark): boolean {
 	const record = liveRecord(records, path);
 	if (JSON.stringify(record.reader) === JSON.stringify(bookmark)) return false;
 	record.reader = { ...bookmark };

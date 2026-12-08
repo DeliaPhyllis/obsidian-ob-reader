@@ -24,9 +24,18 @@ import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
 import { type SyncTarget, syncTarget } from "../books/sync-place";
 import { makeTxtBook, txtRule } from "../books/txt-book";
-import { type BookStamps, bookFraction, makeBookmark, placeAtFraction, placeToOpen, readerRule } from "../records/reader-bookmark";
+import {
+	type BookStamps,
+	bookFraction,
+	comicPageToOpen,
+	makeBookmark,
+	makeComicBookmark,
+	placeAtFraction,
+	placeToOpen,
+	readerRule,
+} from "../records/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
-import { doneItems, doneTexts, hasNewWord, textWordLists } from "../books/chapters-done";
+import { doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../books/chapters-done";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -129,8 +138,7 @@ export class ReaderView extends FileView {
 			this.scope.register([], key, () => {
 				// Typing in a box (the Word card's meaning box, a search box…): the key is for the box.
 				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				this.noteActivity();
-				this.onKey(readerKey);
+				this.pressKey(readerKey);
 				return false; // handled: the browser doesn't scroll or click by itself too
 			});
 		}
@@ -194,10 +202,10 @@ export class ReaderView extends FileView {
 		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
-		// Stage 4: a comic has no ☰ or ⟳ yet (build steps 4 and 5).
+		// Stage 4: a comic has ☰ (its pages, build step 4), but no ⟳ yet (build step 5).
 		this.contentsPanel.close();
 		this.closeComic();
-		this.contentsIcon.toggle(isReaderBook(file) && !isComic(file));
+		this.contentsIcon.toggle(isReaderBook(file));
 		this.syncIcon.toggle(isReaderBook(file) && !isComic(file));
 		this.book = null;
 		this.bookWords = [];
@@ -328,11 +336,12 @@ export class ReaderView extends FileView {
 
 	// --- Stage 4: a comic page in the Reader (spec §2, §5, §8) ---
 
-	// Open the comic's zip and show a page: page 1 the first time (spec §2; its Bookmark comes in build
-	// step 4), the same page when the comic file changed while it's open.
+	// Open the comic's zip and show a page: the page of the Reader's comic Bookmark (spec §11.1: the
+	// picture by its name, else its number, else page 1), or the same page when the comic file changed
+	// while it's open.
 	private async loadComic(file: TFile): Promise<void> {
 		const again = this.comic?.file === file;
-		const startAt = again ? this.textIndex : 0;
+		const pageBefore = this.textIndex;
 		const timer = window.setTimeout(() => {
 			if (this.file !== file || again) return;
 			this.contentEl.empty();
@@ -367,7 +376,8 @@ export class ReaderView extends FileView {
 		// The text side scrolls on its own (not the whole tab): scrolling it shows you're reading.
 		side.textPane.addEventListener("scroll", () => this.noteActivity(), { passive: true });
 		this.comic = { file, cbz, side, reading: new Map(), bubbles: [], state: { kind: "reading" } };
-		await this.openComicPage(Math.min(startAt, cbz.pages.length - 1));
+		const startAt = again ? pageBefore : comicPageToOpen(this.plugin.fileRecords.readerBookmark(file.path), cbz.pages);
+		await this.openComicPage(Math.max(0, Math.min(startAt, cbz.pages.length - 1)));
 	}
 
 	// The comic goes (another file, the Reader closes, or it's opened again): its zip is closed and the
@@ -387,11 +397,13 @@ export class ReaderView extends FileView {
 	}
 
 	// Show page "index" (from 0): the picture at once; the Bubbles from the Comic text file, or read
-	// now (spec §5.1, §5.3). Then the next page is read quietly, so → rarely waits.
+	// now (spec §5.1, §5.3). Then the next page is read quietly, so → rarely waits. Every page opened
+	// (←, →, the keys, ☰, Finish page, Undo) is saved as the Reader's comic Bookmark (spec §11.1).
 	private async openComicPage(index: number): Promise<void> {
 		const comic = this.comic;
 		if (!comic) return;
 		this.textIndex = index;
+		this.plugin.fileRecords.setReaderBookmark(comic.file.path, makeComicBookmark(comic.cbz.pages, index));
 		void comic.side.showPicture(comic.cbz.loadPage(index));
 		comic.side.textPane.scrollTop = 0;
 		const saved = this.savedComicPage(comic, index);
@@ -504,7 +516,7 @@ export class ReaderView extends FileView {
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.
 	// undefined in a note.
 	private textKey(): string | undefined {
-		if (this.comic) return `${this.textIndex + 1}:0`; // stage 4: a comic's page (build step 4 checks the log)
+		if (this.comic) return `${this.textIndex + 1}:0`; // stage 4: a comic's page, from 1
 		const text = this.book?.book.texts[this.textIndex];
 		return text ? `${text.chapter}:${text.part}` : undefined;
 	}
@@ -522,6 +534,7 @@ export class ReaderView extends FileView {
 	// ☰ in a book (spec §7): Plain view's panel, with every line of the open Chapter marked, and its
 	// Part's line under it.
 	private drawContentsPanel(panelEl: HTMLElement): void {
+		if (this.comic) return this.drawComicContents(panelEl, this.comic);
 		const book = this.book;
 		if (!book) {
 			drawContents(panelEl, null, () => {});
@@ -539,6 +552,31 @@ export class ReaderView extends FileView {
 			this.contentsPanel.close();
 			const index = book.opens.get(item);
 			if (index !== undefined) this.openText(index);
+		});
+	}
+
+	// Stage 4 (spec §9): ☰ in a comic lists every page, "Page 1 … Page 24", the page on screen marked.
+	// ✓ on a page whose text is saved and has 0 New Words, before the page on screen (its Bookmark),
+	// or every such page on the last page (stage 3.5's rule). ☰ never reads pages.
+	private drawComicContents(panelEl: HTMLElement, comic: OpenComic): void {
+		const items: ContentsItem[] = comic.cbz.pages.map((_name, index) => ({
+			label: TEXTS.comicPageName(index + 1),
+			href: String(index),
+			children: [],
+		}));
+		const saved = this.plugin.comicTexts.load(comic.file.path, comic.file.basename);
+		const pageWords = comic.cbz.pages.map((name) => {
+			const page = pageOf(saved, name);
+			if (!page) return null;
+			return bubbleBlocks(page).flatMap((block) => tokenize(block.text, this.plugin.hasWord).flatMap((token) => token.word ?? []));
+		});
+		const doneList = donePages(pageWords, (word) => this.plugin.statusOf(word), this.textIndex, isEndOfAll(this.place()));
+		const done = new Set(items.filter((_item, index) => doneList[index]));
+		const current = items[this.textIndex] ?? null;
+		drawContents(panelEl, { items, current, done }, (item) => {
+			this.contentsPanel.close();
+			const index = items.indexOf(item);
+			if (index >= 0) void this.openComicPage(index);
 		});
 	}
 
@@ -591,6 +629,12 @@ export class ReaderView extends FileView {
 		};
 	}
 
+	// A Reader key was pressed here, or (stage 4, step 4) in the Word card while it has the focus.
+	pressKey(key: ReaderKey): void {
+		this.noteActivity();
+		this.onKey(key);
+	}
+
 	// A key (stage 3, spec §6.3). ← → Page Up Page Down move like the buttons, but on a Page taller
 	// than the window they first scroll one screen. Enter presses Finish page, if it's shown.
 	private onKey(key: ReaderKey): void {
@@ -618,7 +662,7 @@ export class ReaderView extends FileView {
 			this.pageIndex = move.page;
 			this.drawPage();
 		} else if (this.comic) {
-			// Stage 4: a comic's page before or after (its Bookmark comes in build step 4).
+			// Stage 4: a comic's page before or after (openComicPage saves its Bookmark).
 			void this.openComicPage(move.text);
 		} else {
 			const blocks = this.book?.book.texts[move.text]?.blocks ?? [];
@@ -637,7 +681,12 @@ export class ReaderView extends FileView {
 	// Undo after Finish page (step 8): show the Page with this block on it again. Stage 3: in a book,
 	// "text" is the Chapter or Part it was in (Finish page may have opened the next one).
 	// (A note: the plugin remembers it as your reading place. A book saves its own Bookmark here.)
+	// Stage 4: in a comic, "text" is the page; that page opens again (and is saved as its Bookmark).
 	showPageWithBlock(block: number, text?: number): void {
+		if (this.comic) {
+			if (text !== undefined && text !== this.textIndex) void this.openComicPage(text);
+			return;
+		}
 		const bookText = text === undefined ? undefined : this.book?.book.texts[text];
 		if (bookText && text !== undefined && text !== this.textIndex) {
 			this.textIndex = text;
@@ -660,7 +709,8 @@ export class ReaderView extends FileView {
 		const file = this.file;
 		if (!file) return;
 		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
-		const text = this.book ? this.textIndex : undefined; // stage 3: Undo reopens this Chapter or Part
+		// Stage 3: Undo reopens this Chapter or Part. Stage 4: or this comic page.
+		const text = this.book || this.comic ? this.textIndex : undefined;
 		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage(), text });
 		// Stage 3 (spec §6.2): a Chapter's last Page turns to the next Chapter, like →.
 		if (!isEndOfAll(this.place())) this.move(1);
@@ -693,6 +743,7 @@ export class ReaderView extends FileView {
 
 		if (comic && this.blocks.length === 0) {
 			this.drawComicMessage(page, comic);
+			this.drawEndOfComic(page);
 			this.drawPageButtons(page);
 			return;
 		}
@@ -733,9 +784,15 @@ export class ReaderView extends FileView {
 		// Stage 3 (spec §6.1): the book's last Page says so, small and grey, under the Text.
 		if (this.book && isEndOfAll(this.place())) page.createDiv({ text: TEXTS.endOfBook, cls: "ob-reader-end-of-book" });
 
-		// Stage 4: Finish page comes to comics in build step 4.
-		if (!comic) this.drawFinishButton(page);
+		this.drawEndOfComic(page);
+		// Stage 4 (spec §9): Finish page in a comic too (Enter).
+		this.drawFinishButton(page);
 		this.drawPageButtons(page);
+	}
+
+	// Stage 4 (spec §9): a comic's last page says so, small and grey, as a book's does.
+	private drawEndOfComic(page: HTMLElement): void {
+		if (this.comic && isEndOfAll(this.place())) page.createDiv({ text: TEXTS.endOfComic, cls: "ob-reader-end-of-book" });
 	}
 
 	// The Finish page button (step 8, spec §3.4), at the bottom right, above →.
@@ -757,7 +814,8 @@ export class ReaderView extends FileView {
 		if (!button) return;
 		const newCount = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word)).length;
 		const atEnd = isEndOfAll(this.place());
-		const lastPageOfText = this.pageIndex === this.pageStarts.length - 1;
+		// Stage 4: a comic page is one Page (Reader), so its "next" is always a page.
+		const lastPageOfText = this.pageIndex === this.pageStarts.length - 1 && !this.comic;
 		button.setText(TEXTS.finishPage(newCount, atEnd ? "end" : lastPageOfText ? "chapter" : "page"));
 		button.parentElement?.toggle(!(atEnd && newCount === 0));
 	}
@@ -814,7 +872,7 @@ export class ReaderView extends FileView {
 
 		const row = page.createDiv({ cls: "ob-reader-page-row" });
 		this.drawPageButton(row, -1);
-		// Stage 4: in a comic, its page and how many (build step 4 names the buttons).
+		// Stage 4: in a comic, its page and how many (the buttons name the pages before and after).
 		const number = this.comic
 			? TEXTS.pageOf(this.textIndex + 1, this.comic.cbz.pages.length)
 			: TEXTS.pageOf(this.pageIndex + 1, pageCount);
@@ -826,9 +884,15 @@ export class ReaderView extends FileView {
 	// In a book, when it crosses into another Chapter or Part, it names it (stage 3, spec §6.1):
 	// "VI. MR. TOAD →", "← V. DULCE DOMUM". A long name is cut with "…" (styles.css), and the
 	// tooltip shows it whole. The buttons always turn at once (the keys scroll a tall Page first).
+	// Stage 4 (spec §9): in a comic, "← Page 6", "Page 8 →".
 	private drawPageButton(row: HTMLElement, step: -1 | 1): void {
 		const move = whereTo(this.place(), step);
-		const name = move?.kind === "text" ? this.book?.book.texts[move.text]?.name : undefined;
+		const name =
+			move?.kind !== "text"
+				? undefined
+				: this.comic
+					? TEXTS.comicPageName(move.text + 1)
+					: this.book?.book.texts[move.text]?.name;
 		const arrow = step < 0 ? "←" : "→";
 		const button = row.createEl("button", { cls: "ob-reader-page-button" });
 		if (name) {

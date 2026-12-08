@@ -691,6 +691,7 @@ export const ZH: Texts = {
 	},
 	// Stage 4, step 3: a comic page in the Reader (spec §2, §5.3, §8).
 	comicPageName: (page: number) => `第 ${page} 页`,
+	endOfComic: "漫画完。",
 	comicNoText: "这一页没有文字。",
 	comicReaderTip: "提示：在 设置 → Ob Reader → 学习视图中的漫画 里完成设置后，即可识别这一页的文字。",
 	comicTryAgain: "重试",
