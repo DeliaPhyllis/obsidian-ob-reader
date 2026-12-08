@@ -5,10 +5,9 @@
 // does, and handed straight to the request: never kept, logged or shown. Ollama needs none.
 
 import { type App, arrayBufferToBase64 } from "obsidian";
-import type { AskProblem } from "../tools/ask-ai";
 import { readKey, sendRequest } from "../tools/ask-ai-request";
 import { type ComicReaderSettings, ENGINES, isComicReaderSetUp } from "./engines";
-import { type Bubble, buildPageRequest, readPageReply } from "./page-reading";
+import { type Bubble, type ComicProblem, buildPageRequest, engineProblem, readPageReply } from "./page-reading";
 
 // Wait at most 60 s for a page (spec §5.3: slowest Gemini page 3.5 s; Ollama's first page, with the
 // model loading, up to 31 s).
@@ -23,7 +22,7 @@ export interface PictureSize {
 
 export type PageResult =
 	| { ok: true; bubbles: Bubble[]; size: PictureSize | null }
-	| { ok: false; problem: AskProblem };
+	| { ok: false; problem: ComicProblem };
 
 // Is Comics in the Reader set up? Obsidian gives only the NAMES of the secrets here, never a key.
 export function comicReaderReady(app: App, settings: ComicReaderSettings): boolean {
@@ -44,9 +43,10 @@ export async function readPicture(app: App, settings: ComicReaderSettings, pictu
 		return { ok: false, problem: { kind: "strange-reply" } };
 	}
 	const sent = await sendRequest(buildPageRequest(settings, key, prepared.address), TIME_LIMIT_MS);
-	if ("problem" in sent) return { ok: false, problem: sent.problem };
+	if ("problem" in sent) return { ok: false, problem: engineProblem(sent.problem, settings) };
 	const reply = readPageReply(sent.status, sent.body, ENGINES[settings.engine].boxOrder);
-	return reply.ok ? { ok: true, bubbles: reply.bubbles, size: prepared.size } : reply;
+	if (!reply.ok) return { ok: false, problem: engineProblem(reply.problem, settings) };
+	return { ok: true, bubbles: reply.bubbles, size: prepared.size };
 }
 
 // The picture as a data: address (base64), made smaller first only when a side is over 4,000 px.
@@ -79,26 +79,29 @@ async function dataAddress(picture: Blob): Promise<string> {
 
 // The Test button's picture (spec §4): two white speech bubbles with black capitals, drawn here,
 // so Ob Reader needs no picture file. A good engine reads 2 Bubbles.
+// It is as big as a comic page (2,000 × 3,000), so it costs a local model as much room as a real
+// page (about 4,000 tokens; an 800 × 600 picture took only about 400). Then Test says "context too
+// small" whenever real pages would (step 2.5, found on the human's PC).
 export async function testPicture(): Promise<Blob> {
-	const canvas = new OffscreenCanvas(800, 600);
+	const canvas = new OffscreenCanvas(2000, 3000);
 	const draw = canvas.getContext("2d");
 	if (!draw) throw new Error("No 2D drawing");
 	draw.fillStyle = "#e8c070";
-	draw.fillRect(0, 0, 800, 600);
+	draw.fillRect(0, 0, 2000, 3000);
 	const bubble = (x: number, y: number, lines: string[]) => {
 		draw.fillStyle = "#ffffff";
 		draw.strokeStyle = "#000000";
-		draw.lineWidth = 4;
+		draw.lineWidth = 10;
 		draw.beginPath();
-		draw.ellipse(x, y, 230, 90, 0, 0, Math.PI * 2);
+		draw.ellipse(x, y, 575, 225, 0, 0, Math.PI * 2);
 		draw.fill();
 		draw.stroke();
 		draw.fillStyle = "#000000";
-		draw.font = "bold 34px sans-serif";
+		draw.font = "bold 85px sans-serif";
 		draw.textAlign = "center";
-		lines.forEach((line, i) => draw.fillText(line, x, y - 8 + i * 40));
+		lines.forEach((line, i) => draw.fillText(line, x, y - 20 + i * 100));
 	};
-	bubble(270, 140, ["WHERE ARE YOU", "GOING, PAL?"]);
-	bubble(530, 430, ["HOME. IT'S", "LATE!"]);
+	bubble(700, 700, ["WHERE ARE YOU", "GOING, PAL?"]);
+	bubble(1300, 2200, ["HOME. IT'S", "LATE!"]);
 	return canvas.convertToBlob({ type: "image/png" });
 }

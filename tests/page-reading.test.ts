@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAGE_PROMPT, boxFrom, buildPageRequest, cleanBubbleText, readPageReply } from "../src/comics/page-reading.ts";
+import { PAGE_PROMPT, boxFrom, buildPageRequest, cleanBubbleText, engineProblem, readPageReply } from "../src/comics/page-reading.ts";
 import {
 	type ComicReaderSettings,
 	comicReaderFrom,
@@ -37,7 +37,7 @@ test("Gemini's request: the address, the key, low thinking, the prompt, the pict
 	assert.equal(format.json_schema.name, "bubbles");
 });
 
-test("Ollama's request: no key line, think off, temperature 0, no reasoning_effort", () => {
+test("Ollama's request: no key line, thinking off (reasoning_effort none, think false), temperature 0", () => {
 	const request = buildPageRequest(defaultComicReader("ollama"), null, PICTURE);
 	assert.equal(request.url, "http://localhost:11434/v1/chat/completions");
 	assert.deepEqual(request.headers, {});
@@ -45,7 +45,7 @@ test("Ollama's request: no key line, think off, temperature 0, no reasoning_effo
 	assert.equal(body.model, "qwen3-vl:4b-instruct");
 	assert.equal(body.think, false);
 	assert.equal(body.temperature, 0);
-	assert.equal(body.reasoning_effort, undefined);
+	assert.equal(body.reasoning_effort, "none"); // the switch Ollama's OpenAI-style address obeys
 });
 
 test("the prompt is step 1's prompt-2", () => {
@@ -107,6 +107,56 @@ test("error replies use Ask AI's problem kinds", () => {
 		problem: { kind: "refused", status: 400, detail: "" },
 	});
 	assert.deepEqual(readPageReply(503, "", "y-x"), { ok: false, problem: { kind: "server", status: 503 } });
+});
+
+// Step 2.5: Ollama's own error replies, as it really sent them on the human's PC (Ollama 0.40.21).
+function failed(status: number, body: string) {
+	const answer = readPageReply(status, body, "x-y");
+	assert.equal(answer.ok, false);
+	return answer.ok ? null : answer.problem;
+}
+const OLLAMA = defaultComicReader("ollama");
+const GEMINI = { ...defaultComicReader("gemini"), secretName: "gemini" };
+
+test("Ollama closed: nothing answers at localhost → Ollama isn't running (Gemini: still 'couldn't reach')", () => {
+	const problem = { kind: "no-connection", host: "localhost:11434" } as const;
+	assert.deepEqual(engineProblem(problem, OLLAMA), { kind: "local-not-running", host: "localhost:11434" });
+	assert.deepEqual(engineProblem({ kind: "no-connection", host: "generativelanguage.googleapis.com" }, GEMINI), {
+		kind: "no-connection",
+		host: "generativelanguage.googleapis.com",
+	});
+});
+
+test("Ollama's 4k context → context too small", () => {
+	const body = JSON.stringify({
+		error: {
+			message: "request (4338 tokens) exceeds the available context size (4096 tokens), try increasing it",
+			type: "invalid_request_error",
+			param: null,
+			code: null,
+		},
+	});
+	const problem = failed(400, body);
+	assert.ok(problem && problem.kind === "refused");
+	assert.deepEqual(engineProblem(problem, OLLAMA), { kind: "context-too-small" });
+});
+
+test("a model Ollama doesn't have → model not found, with the model's name for 'ollama pull'", () => {
+	const body = JSON.stringify({ error: { message: "model 'qwen9:1b' not found", type: "not_found_error", param: null, code: null } });
+	const problem = failed(404, body);
+	assert.ok(problem && problem.kind === "not-found");
+	assert.deepEqual(engineProblem(problem, { ...OLLAMA, model: "qwen9:1b" }), { kind: "model-missing", model: "qwen9:1b" });
+	// Gemini's 404 stays Ask AI's "not found" (no "ollama pull" for Google's models).
+	assert.equal(engineProblem(problem, GEMINI).kind, "not-found");
+});
+
+test("other problems are left as they are", () => {
+	assert.deepEqual(engineProblem({ kind: "too-slow" }, OLLAMA), { kind: "too-slow" });
+	assert.deepEqual(engineProblem({ kind: "refused", status: 400, detail: "bad schema" }, OLLAMA), {
+		kind: "refused",
+		status: 400,
+		detail: "bad schema",
+	});
 });
 
 test("a Bubble's text: line breaks become spaces", () => {

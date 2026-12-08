@@ -410,9 +410,16 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		const comics = this.plugin.settings.comics;
 		const changed = () => this.plugin.saveSettings();
 
-		// The help text: what is sent, to whom, the cost, where it's saved, how to delete it.
+		// The help text: what is sent, to whom, the cost, where it's saved, how to delete it. It
+		// changes with the Engine (step 2.5), so it is drawn again when you pick another one.
 		const heading = new Setting(containerEl).setName(TEXTS.settingsComicReader).setHeading();
-		for (const line of TEXTS.settingsComicReaderHelp) heading.descEl.createDiv({ text: line, cls: "ob-reader-setting-paragraph" });
+		const showHelp = () => {
+			heading.descEl.empty();
+			for (const line of TEXTS.settingsComicReaderHelp(comics.reader.engine)) {
+				heading.descEl.createDiv({ text: line, cls: "ob-reader-setting-paragraph" });
+			}
+		};
+		showHelp();
 
 		let address: TextComponent | null = null;
 		let model: TextComponent | null = null;
@@ -426,6 +433,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					comics.reader = withEngine(comics.reader, engine);
 					address?.setValue(comics.reader.apiAddress);
 					model?.setValue(comics.reader.model);
+					showHelp();
 					await changed();
 				});
 			});

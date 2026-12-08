@@ -17,6 +17,9 @@ export interface Engine {
 	address: string; // filled in when you pick the engine
 	model: string; // filled in when you pick the engine
 	needsKey: boolean; // false: the Key may stay empty (and no key is sent)
+	// true: the engine is a program on this computer (Ollama, at a localhost address = 本机地址), so
+	// "no answer" means it isn't running, and a missing model is fetched with "ollama pull".
+	runsHere: boolean;
 	extra: Readonly<Record<string, unknown>>; // extra values in the request
 	boxOrder: BoxOrder;
 }
@@ -27,16 +30,20 @@ export const ENGINES: Readonly<Record<EngineId, Engine>> = {
 		address: "https://generativelanguage.googleapis.com/v1beta/openai/",
 		model: "gemini-3.5-flash-lite",
 		needsKey: true,
+		runsHere: false,
 		extra: { reasoning_effort: "low" },
 		boxOrder: "y-x",
 	},
 	// Step 1.5: the instruct model (never "qwen3-vl:4b", the thinking one: minutes a page).
-	// think: false switches Qwen3.5's thinking off; temperature 0 = always the most likely answer.
+	// reasoning_effort "none" switches Qwen3.5's thinking off. Ollama's OpenAI-style address ignores
+	// its own "think: false" (checked in step 2.5: Qwen3.5 still thought, 10+ minutes on a page);
+	// step 1.5's script sent both, so both are sent here. temperature 0 = always the most likely answer.
 	ollama: {
 		address: "http://localhost:11434/v1/",
 		model: "qwen3-vl:4b-instruct",
 		needsKey: false,
-		extra: { think: false, temperature: 0 },
+		runsHere: true,
+		extra: { reasoning_effort: "none", think: false, temperature: 0 },
 		boxOrder: "x-y",
 	},
 };

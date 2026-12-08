@@ -4,7 +4,7 @@
 
 import type { TFile } from "obsidian";
 import { openCbz } from "../books/cbz-loader";
-import type { AskProblem } from "../tools/ask-ai";
+import type { ComicProblem } from "./page-reading";
 import { type SavedPage, minuteStamp, pageOf, savedPage, withPage } from "./comic-text";
 import { readPicture } from "./page-request";
 import type ObReaderPlugin from "../main";
@@ -13,7 +13,7 @@ import type ObReaderPlugin from "../main";
 export type PageReading = { number: number } & (
 	| { kind: "already"; page: SavedPage } // in the file: nothing sent
 	| { kind: "read"; page: SavedPage } // read now and saved
-	| { kind: "failed"; problem: AskProblem } // nothing saved
+	| { kind: "failed"; problem: ComicProblem } // nothing saved
 	| { kind: "not-saved" } // read, but the file couldn't be written
 );
 

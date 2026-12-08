@@ -55,6 +55,14 @@ export interface Bubble {
 	box?: [number, number, number, number];
 }
 
+// Why a page couldn't be read: Ask AI's problem kinds, plus three of a local engine (spec §4,
+// step 2.5). The words come from Ollama itself (checked 2026-12-08 on the human's PC, Ollama 0.40.21).
+export type ComicProblem =
+	| AskProblem
+	| { kind: "local-not-running"; host: string } // nothing answers at the engine's address on this computer
+	| { kind: "context-too-small" } // 400 "request (4338 tokens) exceeds the available context size (4096 tokens)"
+	| { kind: "model-missing"; model: string }; // 404 "model 'x' not found": "ollama pull x"
+
 export type PageReply = { ok: true; bubbles: Bubble[] } | { ok: false; problem: AskProblem };
 
 // The request for one page. "picture": the page as a data: address. "key": null = no key line
@@ -101,6 +109,21 @@ export function readPageReply(status: number, body: string, boxOrder: BoxOrder):
 		bubbles.push(box ? { text, box } : { text });
 	}
 	return { ok: true, bubbles };
+}
+
+// Ask AI's problem → what it means for this engine (spec §4). "context too small" is checked for
+// every engine (one general rule: only Ollama says it today); the other two only for an engine that
+// runs on this computer, where "can't reach" means the program isn't running.
+export function engineProblem(problem: AskProblem, settings: ComicReaderSettings): ComicProblem {
+	const runsHere = ENGINES[settings.engine].runsHere;
+	if (problem.kind === "no-connection" && runsHere) return { kind: "local-not-running", host: problem.host };
+	if ((problem.kind === "refused" || problem.kind === "not-found") && /exceeds the available context size/i.test(problem.detail)) {
+		return { kind: "context-too-small" };
+	}
+	if (problem.kind === "not-found" && runsHere && /\bmodel\b.*\bnot found\b/i.test(problem.detail)) {
+		return { kind: "model-missing", model: settings.model };
+	}
+	return problem;
 }
 
 // A Bubble's text, the same way for every engine (spec §5.3):

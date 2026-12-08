@@ -13,6 +13,7 @@ import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { EngineId } from "../comics/engines";
+import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../records/shelf-numbers";
@@ -633,10 +634,18 @@ export const ZH: Texts = {
 
 	// Stage 4, step 2: Comics in the Reader (spec §4, §5). Settings, the Test button and the test command.
 	settingsComicReader: "学习视图中的漫画",
-	settingsComicReaderHelp: [
-		"Ob Reader 用 AI 服务识别漫画页上的文字（对话气泡、思考气泡和旁白框），让你在学习视图中阅读。",
-		"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
-		"Google 要求 Gemini API 密钥绑定一个服务账号：在 Google Cloud 中依次点击 凭据 → 创建凭据 → API 密钥 → Gemini API。",
+	settingsComicReaderHelp: (engine: EngineId): string[] => [
+		"Ob Reader 用 AI 模型识别漫画页上的文字（对话气泡、思考气泡和旁白框），让你在学习视图中阅读。",
+		...(engine === "gemini"
+			? [
+					"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
+					"Google 要求 Gemini API 密钥绑定一个服务账号：在 Google Cloud 中依次点击 凭据 → 创建凭据 → API 密钥 → Gemini API。",
+				]
+			: [
+					"使用 Ollama 时，由这台电脑上的一个小型 AI 模型识别页面：任何内容都不会离开你的电脑，也不产生费用。每页约需 13 秒（第一页更久，因为要先加载模型），识别期间显卡处于繁忙状态。",
+					"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
+					"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
+				]),
 		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可。",
 	],
 	settingsComicEngine: "识别引擎",
@@ -650,8 +659,14 @@ export const ZH: Texts = {
 	comicReading: "正在识别文字…",
 	comicTestWorks: (texts: string[]) =>
 		`✓ 可以用：识别出 ${texts.length} 个气泡${texts.length === 0 ? "" : `：${texts.map((text) => `“${text}”`).join(" · ")}`}`,
-	comicProblem: (problem: AskProblem): string => {
+	comicProblem: (problem: ComicProblem): string => {
 		switch (problem.kind) {
+			case "local-not-running":
+				return `Ollama 没有运行（${problem.host} 没有回应）。请从开始菜单启动 Ollama（时钟旁会出现羊驼图标），然后重试。`;
+			case "context-too-small":
+				return "Ollama 的上下文长度太小，放不下一页漫画。请在 Ollama 的设置中把 Context length（上下文长度）设为 8k 或更大，然后重试。";
+			case "model-missing":
+				return `Ollama 里没有模型“${problem.model}”。请在终端中下载：ollama pull ${problem.model}`;
 			case "not-set-up":
 				return "“学习视图中的漫画”还没有设置完成：请在 设置 → Ob Reader → 学习视图中的漫画 里选择识别引擎，使用 Gemini 时还要选择 API 密钥。";
 			case "no-connection":
