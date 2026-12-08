@@ -88,7 +88,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Stage 4: the Comic text files, _Ob Reader/Comic text/ (spec §7).
 	readonly comicTexts = new ComicTextFiles(this);
 	// Stage 4, step 7: "Read all pages of this comic", one comic at a time.
-	private readonly readAllPages = new ReadAllPages(this);
+	readonly readAllPages = new ReadAllPages(this); // stage 4.1: the Reader starts it too
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -184,9 +184,9 @@ export default class ObReaderPlugin extends Plugin {
 			name: TEXTS.comicReadAllCommand,
 			checkCallback: (checking) => {
 				const front = this.app.workspace.getMostRecentLeaf();
-				const comic = front?.view instanceof ReaderView ? front.view.openComic() : null;
-				if (!comic) return false;
-				if (!checking) void this.readAllPages.start(comic);
+				const reader = front?.view instanceof ReaderView ? front.view : null;
+				if (!reader?.hasComicOpen()) return false;
+				if (!checking) reader.readAllPages(); // stage 4.1: from the page on screen
 				return true;
 			},
 		});

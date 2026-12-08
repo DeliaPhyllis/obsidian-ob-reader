@@ -1388,6 +1388,12 @@
 	min-width: 0;
 	overflow-y: auto;
 }
+/* Stage 4.1 (spec §3): an unread page's Read this page and Read all pages, side by side. */
+.ob-reader-comic-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
 /* A Bubble on the text side: a little mark while the mouse is on it, so you see which one is outlined. */
 .ob-reader-bubble {
 	border-radius: var(--radius-s);

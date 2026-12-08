@@ -52,8 +52,9 @@ import {
 	withBubbleText,
 	withPage,
 } from "../comics/comic-text";
-import { type PageReading, readOpenPage } from "../comics/comic-reading";
+import { type PageReading, isPageBeingRead, readOpenPage } from "../comics/comic-reading";
 import { comicReaderReady } from "../comics/page-request";
+import { pagePlan } from "../comics/read-when";
 import { askReadAgain } from "../modals/read-again-modal";
 import { type BubbleEditor, drawBubbleEditor } from "./bubble-editor";
 
@@ -78,8 +79,14 @@ interface OpenComic {
 }
 
 // spec §2, §5.3, §8.2: "Reading the text…", the "Tip: set up…" line, a failure with Try again, or
-// the Bubbles ("ready"; none: "No text on this page.").
-type ComicState = { kind: "reading" } | { kind: "tip" } | { kind: "failed"; message: string } | { kind: "ready" };
+// the Bubbles ("ready"; none: "No text on this page."). Stage 4.1 (spec §3): "unread" = "This page
+// hasn't been read yet." with Read this page and Read all pages (When a page is read: Only when I click).
+type ComicState =
+	| { kind: "reading" }
+	| { kind: "tip" }
+	| { kind: "failed"; message: string }
+	| { kind: "unread" }
+	| { kind: "ready" };
 
 // "No pages" (step 14): after you stop scrolling, wait this long, then look which blocks you
 // scrolled past (looking at every scroll would be slow on a long Text).
@@ -409,7 +416,35 @@ export class ReaderView extends FileView {
 			rereading: null,
 		};
 		const startAt = again ? pageBefore : comicPageToOpen(this.plugin.fileRecords.readerBookmark(file.path), cbz.pages);
-		await this.openComicPage(Math.max(0, Math.min(startAt, cbz.pages.length - 1)));
+		const index = Math.max(0, Math.min(startAt, cbz.pages.length - 1));
+		// The page is asked for first, so "Read all pages" shares its request instead of sending it twice.
+		const opened = this.openComicPage(index);
+		// Stage 4.1 (spec §4): "The whole comic when I open it" starts Read all pages by itself, quietly
+		// (no message when every page is read already). Not when the comic file only changed.
+		const reader = this.plugin.settings.comics.reader;
+		if (!again && pagePlan(reader.readWhen, true).readAll && comicReaderReady(this.app, reader)) {
+			this.readAllPages(true);
+		}
+		await opened;
+	}
+
+	// Stage 4.1 (spec §3, §4): "Read all pages" of the comic on screen, from the page on screen: the
+	// Read all pages button, the command (main.ts) and "The whole comic when I open it" (quiet). Each
+	// page read shows at once if it's the page on screen. false: no comic is open.
+	readAllPages(quiet = false): boolean {
+		const comic = this.comic;
+		if (!comic || comic.file !== this.file) return false;
+		void this.plugin.readAllPages.start(comic.file, {
+			first: this.textIndex,
+			quiet,
+			stillWanted: () => this.comic === comic,
+			onPage: (reading) => {
+				if (this.comic !== comic || this.textIndex !== reading.number - 1) return;
+				if (comic.state.kind === "ready" || comic.editing !== null) return;
+				if (reading.kind === "already" || reading.kind === "read") this.showComicText(comic, reading.page, reading.number - 1);
+			},
+		});
+		return true;
 	}
 
 	// The comic goes (another file, the Reader closes, or it's opened again): its zip is closed and the
@@ -431,6 +466,10 @@ export class ReaderView extends FileView {
 	// Show page "index" (from 0): the picture at once; the Bubbles from the Comic text file, or read
 	// now (spec §5.1, §5.3). Then the next page is read quietly, so → rarely waits. Every page opened
 	// (←, →, the keys, ☰, Finish page, Undo) is saved as the Reader's comic Bookmark (spec §11.1).
+	// Stage 4.1 (spec §2): "When a page is read" decides whether an unread page is read now or waits
+	// for Read this page (a page already being read, by the button or Read all pages, is waited for),
+	// and whether the next one is read ahead. It's looked at when a page opens, so a change in
+	// Settings counts from the next page.
 	private async openComicPage(index: number): Promise<void> {
 		const comic = this.comic;
 		if (!comic) return;
@@ -441,7 +480,15 @@ export class ReaderView extends FileView {
 		comic.side.textPane.scrollTop = 0;
 		const saved = this.savedComicPage(comic, index);
 		if (saved) return this.showComicText(comic, saved, index);
-		if (!comicReaderReady(this.app, this.plugin.settings.comics.reader)) return this.showComicState(comic, { kind: "tip" });
+		const reader = this.plugin.settings.comics.reader;
+		if (!comicReaderReady(this.app, reader)) return this.showComicState(comic, { kind: "tip" });
+		const beingRead = isPageBeingRead(comic.file, comic.cbz.pages[index] ?? "");
+		if (!pagePlan(reader.readWhen, false).read && !beingRead) return this.showComicState(comic, { kind: "unread" });
+		await this.readAndShowComicPage(comic, index);
+	}
+
+	// Read the page on screen and show what comes back: opening it (above), Read this page, Try again.
+	private async readAndShowComicPage(comic: OpenComic, index: number): Promise<void> {
 		this.showComicState(comic, { kind: "reading" });
 		const reading = await this.readComicPage(comic, index);
 		// Meanwhile you may have turned to another page, or closed the comic: then it's only saved.
@@ -459,12 +506,13 @@ export class ReaderView extends FileView {
 		return pageOf(this.plugin.comicTexts.load(comic.file.path, comic.file.basename), name);
 	}
 
-	// A page's Bubbles on the text side, as text blocks (spec §8.2), then the next page read ahead.
+	// A page's Bubbles on the text side, as text blocks (spec §8.2), then the next page read ahead
+	// (stage 4.1: only with "This page and the next").
 	private showComicText(comic: OpenComic, page: SavedPage, index: number): void {
 		comic.state = { kind: "ready" };
 		comic.bubbles = page.bubbles ?? [];
 		this.useBlocks(bubbleBlocks(page), 0);
-		this.readAhead(comic, index + 1);
+		if (pagePlan(this.plugin.settings.comics.reader.readWhen, false).readAhead) this.readAhead(comic, index + 1);
 	}
 
 	// No Bubbles to show (yet): the text side shows what's happening.
@@ -502,11 +550,22 @@ export class ReaderView extends FileView {
 					? TEXTS.comicReaderTip
 					: state.kind === "failed"
 						? state.message
-						: TEXTS.comicNoText;
+						: state.kind === "unread"
+							? TEXTS.comicNotRead
+							: TEXTS.comicNoText;
 		page.createEl("p", { text, cls: "ob-reader-empty" });
 		if (state.kind === "failed") {
 			const button = page.createEl("button", { text: TEXTS.comicTryAgain, cls: "mod-cta" });
-			button.onClickEvent(() => void this.openComicPage(this.textIndex));
+			button.onClickEvent(() => void this.readAndShowComicPage(comic, this.textIndex));
+		}
+		// Stage 4.1 (spec §3): Read this page reads only this page (nothing read ahead after it);
+		// Read all pages is the command's reading, from this page.
+		if (state.kind === "unread") {
+			const buttons = page.createDiv({ cls: "ob-reader-comic-buttons" });
+			const readThis = buttons.createEl("button", { text: TEXTS.comicReadThisPage, cls: "mod-cta" });
+			readThis.onClickEvent(() => void this.readAndShowComicPage(comic, this.textIndex));
+			const readAll = buttons.createEl("button", { text: TEXTS.comicReadAllButton });
+			readAll.onClickEvent(() => this.readAllPages());
 		}
 	}
 
@@ -553,10 +612,10 @@ export class ReaderView extends FileView {
 		return target ? { kind: "book", file, target } : null;
 	}
 
-	// Stage 4, step 7: the comic open in this Reader, for "Read all pages of this comic". null: a
-	// note or a book, or the comic isn't open (yet).
-	openComic(): TFile | null {
-		return this.comic && this.comic.file === this.file ? this.comic.file : null;
+	// Stage 4, step 7: is a comic open in this Reader? For "Read all pages of this comic", which then
+	// calls readAllPages (stage 4.1). false: a note or a book, or the comic isn't open (yet).
+	hasComicOpen(): boolean {
+		return this.comic !== null && this.comic.file === this.file;
 	}
 
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.

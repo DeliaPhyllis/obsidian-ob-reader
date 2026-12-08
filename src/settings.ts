@@ -16,6 +16,7 @@ import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-cs
 import { type CardSize, cardSizeFrom } from "./records/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
+import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./views/comic-layout";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
@@ -495,6 +496,19 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				}
 			}),
 		);
+
+		// Stage 4.1 (spec §2): When a page is read. After Test, so the engine's own lines stay together.
+		// It counts from the next page you open (the Reader looks at it each time).
+		new Setting(containerEl)
+			.setName(TEXTS.settingsComicReadWhen)
+			.setDesc(TEXTS.settingsComicReadWhenHelp)
+			.addDropdown((dropdown) => {
+				for (const choice of READ_WHEN_CHOICES) dropdown.addOption(choice, TEXTS.comicReadWhenNames[choice]);
+				dropdown.setValue(comics.reader.readWhen).onChange(async (value) => {
+					comics.reader.readWhen = readWhenFrom(value);
+					await changed();
+				});
+			});
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).

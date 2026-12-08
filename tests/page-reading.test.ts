@@ -184,6 +184,7 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 		apiAddress: "https://generativelanguage.googleapis.com/v1beta/openai/",
 		model: "gemini-3.5-flash-lite",
 		secretName: "",
+		readWhen: "click",
 	});
 	assert.deepEqual(comicReaderFrom({ engine: "nonsense" }), defaultComicReader("gemini"));
 	assert.deepEqual(comicReaderFrom({ engine: "ollama", model: " qwen3.5:4b ", secretName: "" }), {
@@ -191,6 +192,7 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 		apiAddress: "http://localhost:11434/v1/",
 		model: "qwen3.5:4b",
 		secretName: "",
+		readWhen: "click",
 	});
 	assert.equal(comicReaderFrom({ apiAddress: "" }).apiAddress, ""); // you emptied the box
 });
@@ -198,7 +200,7 @@ test("settings from data.json: nothing saved → Gemini filled in, no key", () =
 test("picking another engine fills in its address and model, and keeps the key", () => {
 	const gemini = { ...defaultComicReader("gemini"), model: "my-model", secretName: "gemini" };
 	const ollama = withEngine(gemini, "ollama");
-	assert.deepEqual(ollama, { engine: "ollama", apiAddress: "http://localhost:11434/v1/", model: "qwen3-vl:4b-instruct", secretName: "gemini" });
+	assert.deepEqual(ollama, { engine: "ollama", apiAddress: "http://localhost:11434/v1/", model: "qwen3-vl:4b-instruct", secretName: "gemini", readWhen: "click" });
 	assert.equal(withEngine(ollama, "gemini").model, "gemini-3.5-flash-lite");
 });
 

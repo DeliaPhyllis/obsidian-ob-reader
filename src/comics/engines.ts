@@ -6,6 +6,8 @@
 // is one row in ENGINES. The request, the answer check and Settings read the row, so the rest of
 // the code has no "if Gemini … else …", and another engine later is one more row.
 
+import { type ReadWhen, readWhenFrom } from "./read-when.ts";
+
 export type EngineId = "gemini" | "ollama";
 export const ENGINE_IDS: readonly EngineId[] = ["gemini", "ollama"];
 
@@ -55,11 +57,12 @@ export interface ComicReaderSettings {
 	apiAddress: string;
 	model: string;
 	secretName: string; // may be empty (always fine for Ollama)
+	readWhen: ReadWhen; // stage 4.1: when a page is read (read-when.ts); "click" at first
 }
 
 // At first: Gemini, filled in, no key picked yet.
 export function defaultComicReader(engine: EngineId = "gemini"): ComicReaderSettings {
-	return { engine, apiAddress: ENGINES[engine].address, model: ENGINES[engine].model, secretName: "" };
+	return { engine, apiAddress: ENGINES[engine].address, model: ENGINES[engine].model, secretName: "", readWhen: "click" };
 }
 
 // Whatever is in data.json → good settings. Missing or broken → the default. An empty address or
@@ -74,10 +77,11 @@ export function comicReaderFrom(saved: unknown): ComicReaderSettings {
 		apiAddress: text(data.apiAddress, ENGINES[engine].address),
 		model: text(data.model, ENGINES[engine].model),
 		secretName: text(data.secretName, ""),
+		readWhen: readWhenFrom(data.readWhen),
 	};
 }
 
-// Picking another engine fills in its address and model; the Key stays as it was.
+// Picking another engine fills in its address and model; the Key (and When a page is read) stays as it was.
 export function withEngine(settings: ComicReaderSettings, engine: EngineId): ComicReaderSettings {
 	return { ...settings, engine, apiAddress: ENGINES[engine].address, model: ENGINES[engine].model };
 }

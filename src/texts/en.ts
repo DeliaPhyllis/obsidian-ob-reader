@@ -11,6 +11,7 @@ import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { EngineId } from "../comics/engines";
+import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
@@ -648,11 +649,20 @@ export const EN = {
 					"You need Ollama (ollama.com), the model (in a terminal: ollama pull qwen3-vl:4b-instruct, about 3.3 GB) and a graphics card with about 6 GB of memory. qwen3.5:4b works too; never use qwen3-vl:4b (it thinks for minutes on every page).",
 					"In Ollama's settings, set Context length to 8k or more: the default 4k is too small for a page.",
 				]),
-		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader. To read every page ahead (for example before going offline), open the comic in the Reader and run the command \"Read all pages of this comic\".",
+		"Each page is read once and saved in _Ob Reader/Comic text/, one file per comic. To delete a comic's saved text, delete its file there; to read one page again, use \"Read this page again\" under its text in the Reader. To read every page ahead (for example before going offline), open the comic in the Reader and click \"Read all pages\" on a page that hasn't been read, or run the command \"Read all pages of this comic\".",
 	],
 	settingsComicEngine: "Engine",
 	settingsComicEngineHelp: "Who reads the pages. Picking one fills in its address and model.",
 	comicEngineNames: { gemini: "Gemini (Google)", ollama: "Ollama (this computer)" } as Record<EngineId, string>,
+	// Stage 4.1, step 1: When a page is read (stage 4.1 spec §2).
+	settingsComicReadWhen: "When a page is read",
+	settingsComicReadWhenHelp:
+		"Only when I click: nothing is sent until you click Read this page. The other two read ahead, so pages are ready when you turn to them, but they are sent (and, with a paid service, paid for) even if you stop reading. The whole comic: with Gemini about $0.05 for 25 pages; with Ollama about 5–6 minutes, the graphics card busy.",
+	comicReadWhenNames: {
+		click: "Only when I click",
+		next: "This page and the next",
+		whole: "The whole comic when I open it",
+	} as Record<ReadWhen, string>,
 	settingsComicAddressHelp: "The service's OpenAI-style address.",
 	settingsComicModelHelp: "The model that reads the pages.",
 	settingsComicKeyHelp:
@@ -698,6 +708,10 @@ export const EN = {
 	comicNoText: "No text on this page.",
 	comicReaderTip: "Tip: set up Comics in the Reader in Settings to read this page's text.",
 	comicTryAgain: "Try again",
+	// Stage 4.1 (spec §3): a page not read yet, with "Only when I click".
+	comicNotRead: "This page hasn't been read yet.",
+	comicReadThisPage: "Read this page",
+	comicReadAllButton: "Read all pages",
 	comicPictureHelp: "Click to zoom in or out",
 	comicDragHelp: "Drag to change the width",
 	comicPageNotSaved:
@@ -728,7 +742,7 @@ export const EN = {
 			? `All ${already} pages were already read.`
 			: `Read ${pageCount(read)}${already === 0 ? "" : ` (${already} ${already === 1 ? "was" : "were"} already read)`}.`,
 	comicReadAllStopped: (read: number, already: number) =>
-		`Stopped. Read ${pageCount(read)}${already === 0 ? "" : ` (${already} ${already === 1 ? "was" : "were"} already read)`}. Run the command again to carry on.`,
+		`Stopped. Read ${pageCount(read)}${already === 0 ? "" : ` (${already} ${already === 1 ? "was" : "were"} already read)`}. Click Read all pages, or run the command, again to carry on.`,
 	comicReadAllFailed: (read: number, problem: string) =>
 		`Stopped at a page that couldn't be read.${read === 0 ? "" : ` The ${pageCount(read)} read before it ${read === 1 ? "is" : "are"} saved.`} ${problem}`,
 	comicReadAllBusy: (name: string) => `Ob Reader is already reading all pages of “${name}”. Wait for it, or press Stop.`,

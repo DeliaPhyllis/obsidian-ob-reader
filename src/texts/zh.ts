@@ -13,6 +13,7 @@ import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { EngineId } from "../comics/engines";
+import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
@@ -649,11 +650,20 @@ export const ZH: Texts = {
 					"需要安装 Ollama（ollama.com）和模型（在终端中运行：ollama pull qwen3-vl:4b-instruct，约 3.3 GB），并需要一块约 6 GB 显存的显卡。也可以使用 qwen3.5:4b；不要使用 qwen3-vl:4b（它每页都要思考好几分钟）。",
 					"在 Ollama 的设置中，把 Context length（上下文长度）设为 8k 或更大：默认的 4k 放不下一页。",
 				]),
-		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。要提前识别所有页面（比如在断网之前），在学习视图中打开这本漫画，然后运行命令“识别这本漫画的所有页面”。",
+		"每页只识别一次，保存在 _Ob Reader/Comic text/ 中，每本漫画一个文件。要删除某本漫画已保存的文字，删除那里的对应文件即可；要重新识别某一页，在学习视图中点击该页文字下方的“重新识别这一页”。要提前识别所有页面（比如在断网之前），在学习视图中打开这本漫画，在尚未识别的页面上点击“识别所有页面”，或者运行命令“识别这本漫画的所有页面”。",
 	],
 	settingsComicEngine: "识别引擎",
 	settingsComicEngineHelp: "由谁来识别页面。选择后会自动填入对应的地址和模型。",
 	comicEngineNames: { gemini: "Gemini（Google）", ollama: "Ollama（本机）" } as Record<EngineId, string>,
+	// Stage 4.1, step 1: When a page is read (stage 4.1 spec §2).
+	settingsComicReadWhen: "何时识别页面",
+	settingsComicReadWhenHelp:
+		"仅在点击时：点击“识别这一页”之前，不会发送任何内容。另外两个选项会提前识别，翻页时文字已经准备好；但即使你中途不再阅读，这些页面也已经发送（使用付费服务时也已计费）。整本漫画：使用 Gemini 时 25 页约 0.05 美元；使用 Ollama 时约需 5–6 分钟，期间显卡处于繁忙状态。",
+	comicReadWhenNames: {
+		click: "仅在点击时",
+		next: "当前页和下一页",
+		whole: "打开时识别整本漫画",
+	} as Record<ReadWhen, string>,
 	settingsComicAddressHelp: "该服务的 OpenAI 兼容地址。",
 	settingsComicModelHelp: "识别页面所用的模型。",
 	settingsComicKeyHelp:
@@ -698,6 +708,10 @@ export const ZH: Texts = {
 	comicNoText: "这一页没有文字。",
 	comicReaderTip: "提示：在 设置 → Ob Reader → 学习视图中的漫画 里完成设置后，即可识别这一页的文字。",
 	comicTryAgain: "重试",
+	// Stage 4.1 (spec §3): a page not read yet, with "Only when I click".
+	comicNotRead: "这一页尚未识别。",
+	comicReadThisPage: "识别这一页",
+	comicReadAllButton: "识别所有页面",
 	comicPictureHelp: "点击放大或还原",
 	comicDragHelp: "拖动以调整宽度",
 	comicPageNotSaved: "页面已识别，但 Ob Reader 无法写入 _Ob Reader/Comic text/ 中的文件。该文件是否在其他程序中打开？",
@@ -723,7 +737,7 @@ export const ZH: Texts = {
 	comicReadAllDone: (read: number, already: number) =>
 		read === 0 ? `所有 ${already} 页都已识别过。` : `已识别 ${read} 页${already === 0 ? "" : `（另有 ${already} 页之前已识别）`}。`,
 	comicReadAllStopped: (read: number, already: number) =>
-		`已停止。本次识别了 ${read} 页${already === 0 ? "" : `（另有 ${already} 页之前已识别）`}。再次运行这个命令即可继续。`,
+		`已停止。本次识别了 ${read} 页${already === 0 ? "" : `（另有 ${already} 页之前已识别）`}。再次点击“识别所有页面”或运行这个命令即可继续。`,
 	comicReadAllFailed: (read: number, problem: string) =>
 		`有一页无法识别，已停止。${read === 0 ? "" : `之前识别的 ${read} 页已保存。`}${problem}`,
 	comicReadAllBusy: (name: string) => `Ob Reader 正在识别“${name}”的所有页面。请等它完成，或点击“停止”。`,

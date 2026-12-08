@@ -20,15 +20,22 @@ export type PageReading = { number: number } & (
 
 // Step 7: how "Read all pages" follows and stops the reading. "beforePage" is told each page's
 // number (from 1) and the number of pages, before it's looked at; "stopped" is asked before each
-// page (a page being read isn't cut off: it's finished and saved first).
+// page (a page being read isn't cut off: it's finished and saved first). Stage 4.1: "afterPage" is
+// told each page's result, so the Reader can show the page on screen when it's read.
 export interface ReadingWatch {
 	beforePage?: (number: number, pages: number) => void;
 	stopped?: () => boolean;
+	afterPage?: (reading: PageReading) => void; // stage 4.1: each page's result, as it comes
 }
 
 // Pages being read right now, by comic path and picture name. The Reader and "Read all pages"
 // may ask for the same page at the same moment: it's sent once, and both get the answer.
 const pagesBeingRead = new Map<string, Promise<PageReading>>();
+
+// Stage 4.1: is this page (by its picture's name) being read right now, by the Reader or Read all pages?
+export function isPageBeingRead(comic: TFile, name: string): boolean {
+	return pagesBeingRead.has(`${comic.path}\n${name}`);
+}
 
 // Read some pages of a comic, one after another. "choose" gets the pictures' names in reading
 // order and gives the numbers of the pages to read (from 0). The comic is opened once. A failure
@@ -49,6 +56,7 @@ export async function readComicPages(
 			watch.beforePage?.(index + 1, cbz.pages.length);
 			const result = await readOnePage(plugin, comic, name, index + 1, () => cbz.loadPage(index));
 			results.push(result);
+			watch.afterPage?.(result);
 			if (result.kind === "failed" || result.kind === "not-saved") break;
 		}
 	} finally {
