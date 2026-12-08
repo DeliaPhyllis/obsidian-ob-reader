@@ -19,9 +19,9 @@ test("only EPUB and CBZ have a Cover", () => {
 	assert.deepEqual(COVER_ENDINGS, ["epub", "cbz"]);
 });
 
-test("the Reader shows .txt and EPUB, not comics", () => {
+test("the Reader shows .txt, EPUB and (since stage 4) comics", () => {
 	// Before 3.5 it was written ["txt", "epub"]; only "is it in the list" is ever asked.
-	assert.deepEqual([...READER_BOOK_EXTENSIONS].sort(), ["epub", "txt"]);
+	assert.deepEqual([...READER_BOOK_EXTENSIONS].sort(), ["cbz", "epub", "txt"]);
 	assert.deepEqual(READER_ENDINGS, READER_BOOK_EXTENSIONS);
 });
 

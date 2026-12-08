@@ -30,6 +30,26 @@ import { doneItems, doneTexts, hasNewWord, textWordLists } from "../books/chapte
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
+import { type CbzComic, openCbz } from "../books/cbz-loader";
+import { ComicSide } from "./comic-side";
+import { type SavedBubble, type SavedPage, bubbleBlocks, pageOf } from "../comics/comic-text";
+import { type PageReading, readOpenPage } from "../comics/comic-reading";
+import { comicReaderReady } from "../comics/page-request";
+
+// Stage 4 (spec §8): a comic (CBZ) in the Reader. One comic page is one Text; the Reader's
+// textIndex is the page (0 = the first). Its zip stays open while it's in the Reader.
+interface OpenComic {
+	file: TFile;
+	cbz: CbzComic;
+	side: ComicSide; // the picture side and the drag line; the text side is side.textPane
+	reading: Map<number, Promise<PageReading>>; // pages being read now (the one on screen, the next one)
+	bubbles: SavedBubble[]; // the page on screen's Bubbles, one per text block (for the outline)
+	state: ComicState; // what the text side shows when there are no Bubbles
+}
+
+// spec §2, §5.3, §8.2: "Reading the text…", the "Tip: set up…" line, a failure with Try again, or
+// the Bubbles ("ready"; none: "No text on this page.").
+type ComicState = { kind: "reading" } | { kind: "tip" } | { kind: "failed"; message: string } | { kind: "ready" };
 
 // "No pages" (step 14): after you stop scrolling, wait this long, then look which blocks you
 // scrolled past (looking at every scroll would be slow on a long Text).
@@ -66,6 +86,8 @@ export class ReaderView extends FileView {
 	// Stage 3.5 (spec §11): each Text's different Words, kept when the book opens, for ✓ in ☰.
 	private bookWords: string[][] = [];
 	private bookProblem: string | null = null; // "Ob Reader couldn't open this book: …"
+	// Stage 4 (spec §8): a comic on screen. null: a note or a book (or the comic couldn't be opened).
+	private comic: OpenComic | null = null;
 
 	// What the Reader knows about the open Text (filled by loadText):
 	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
@@ -172,9 +194,11 @@ export class ReaderView extends FileView {
 		// ✕ goes back to the normal note, or for a book file (a .txt) to Plain view (stage 2a, spec §10).
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
+		// Stage 4: a comic has no ☰ or ⟳ yet (build steps 4 and 5).
 		this.contentsPanel.close();
-		this.contentsIcon.toggle(isReaderBook(file));
-		this.syncIcon.toggle(isReaderBook(file));
+		this.closeComic();
+		this.contentsIcon.toggle(isReaderBook(file) && !isComic(file));
+		this.syncIcon.toggle(isReaderBook(file) && !isComic(file));
 		this.book = null;
 		this.bookWords = [];
 		this.textIndex = 0;
@@ -199,6 +223,7 @@ export class ReaderView extends FileView {
 		// Step 14: closing the Text (or opening another file in this tab) ends its reading session.
 		this.endReading();
 		this.tracker = null;
+		this.closeComic();
 		this.contentEl.empty();
 		await super.onUnloadFile(file);
 	}
@@ -221,6 +246,7 @@ export class ReaderView extends FileView {
 	private async loadText(placeBlock: number): Promise<void> {
 		const file = this.file;
 		if (!file) return;
+		if (isComic(file)) return this.loadComic(file);
 		if (isReaderBook(file)) return this.loadBook(file);
 
 		// cachedRead: read the file only to show it. The Reader never writes to your Texts.
@@ -300,6 +326,150 @@ export class ReaderView extends FileView {
 		if (again) this.saveBookPlace();
 	}
 
+	// --- Stage 4: a comic page in the Reader (spec §2, §5, §8) ---
+
+	// Open the comic's zip and show a page: page 1 the first time (spec §2; its Bookmark comes in build
+	// step 4), the same page when the comic file changed while it's open.
+	private async loadComic(file: TFile): Promise<void> {
+		const again = this.comic?.file === file;
+		const startAt = again ? this.textIndex : 0;
+		const timer = window.setTimeout(() => {
+			if (this.file !== file || again) return;
+			this.contentEl.empty();
+			this.contentEl.createDiv({ cls: "ob-reader-page" }).createEl("p", { text: TEXTS.openingBook, cls: "ob-reader-empty" });
+		}, OPENING_MESSAGE_DELAY);
+		let cbz: CbzComic | null = null;
+		let problem: string | null = null;
+		try {
+			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
+			await this.plugin.dictionaryReady;
+			cbz = await openCbz(await this.app.vault.readBinary(file));
+		} catch (error) {
+			console.warn("Ob Reader couldn't open the comic for the Reader", error);
+			problem = TEXTS.bookOpenFailed(problemOf(error));
+		} finally {
+			window.clearTimeout(timer);
+		}
+		// While it was opened, another file may have been put in this tab. Then stop here.
+		if (this.file !== file) {
+			cbz?.close();
+			return;
+		}
+		this.closeComic();
+		this.bookProblem = problem;
+		this.notText = false;
+		if (!cbz) {
+			this.textIndex = 0;
+			this.useBlocks([], 0);
+			return;
+		}
+		const side = new ComicSide(this.contentEl, this.plugin.settings.comics.pictureWidth, (share) => void this.saveComicShare(share));
+		// The text side scrolls on its own (not the whole tab): scrolling it shows you're reading.
+		side.textPane.addEventListener("scroll", () => this.noteActivity(), { passive: true });
+		this.comic = { file, cbz, side, reading: new Map(), bubbles: [], state: { kind: "reading" } };
+		await this.openComicPage(Math.min(startAt, cbz.pages.length - 1));
+	}
+
+	// The comic goes (another file, the Reader closes, or it's opened again): its zip is closed and the
+	// picture's memory given back. A page being read goes on and is saved; nothing more is shown.
+	private closeComic(): void {
+		const comic = this.comic;
+		if (!comic) return;
+		this.comic = null;
+		comic.side.close();
+		comic.cbz.close();
+	}
+
+	// The drag line was let go (spec §8.1): one width for all comics, in data.json.
+	private async saveComicShare(share: number): Promise<void> {
+		this.plugin.settings.comics.pictureWidth = share;
+		await this.plugin.saveSettings();
+	}
+
+	// Show page "index" (from 0): the picture at once; the Bubbles from the Comic text file, or read
+	// now (spec §5.1, §5.3). Then the next page is read quietly, so → rarely waits.
+	private async openComicPage(index: number): Promise<void> {
+		const comic = this.comic;
+		if (!comic) return;
+		this.textIndex = index;
+		void comic.side.showPicture(comic.cbz.loadPage(index));
+		comic.side.textPane.scrollTop = 0;
+		const saved = this.savedComicPage(comic, index);
+		if (saved) return this.showComicText(comic, saved, index);
+		if (!comicReaderReady(this.app, this.plugin.settings.comics.reader)) return this.showComicState(comic, { kind: "tip" });
+		this.showComicState(comic, { kind: "reading" });
+		const reading = await this.readComicPage(comic, index);
+		// Meanwhile you may have turned to another page, or closed the comic: then it's only saved.
+		if (this.comic !== comic || this.textIndex !== index) return;
+		if (reading.kind === "already" || reading.kind === "read") this.showComicText(comic, reading.page, index);
+		else if (reading.kind === "failed") this.showComicState(comic, { kind: "failed", message: TEXTS.comicProblem(reading.problem) });
+		else this.showComicState(comic, { kind: "failed", message: TEXTS.comicPageNotSaved });
+	}
+
+	// The page's saved Bubbles, or null: not read yet. (The file is read again each time: it's small,
+	// and a page read in the background is in it now.)
+	private savedComicPage(comic: OpenComic, index: number): SavedPage | null {
+		const name = comic.cbz.pages[index];
+		if (name === undefined) return null;
+		return pageOf(this.plugin.comicTexts.load(comic.file.path, comic.file.basename), name);
+	}
+
+	// A page's Bubbles on the text side, as text blocks (spec §8.2), then the next page read ahead.
+	private showComicText(comic: OpenComic, page: SavedPage, index: number): void {
+		comic.state = { kind: "ready" };
+		comic.bubbles = page.bubbles ?? [];
+		this.useBlocks(bubbleBlocks(page), 0);
+		this.readAhead(comic, index + 1);
+	}
+
+	// No Bubbles to show (yet): the text side shows what's happening.
+	private showComicState(comic: OpenComic, state: ComicState): void {
+		comic.state = state;
+		comic.bubbles = [];
+		this.useBlocks([], 0);
+	}
+
+	// Read a page once, even when it's asked for twice at the same time (read ahead, then you turn to it).
+	private readComicPage(comic: OpenComic, index: number): Promise<PageReading> {
+		let reading = comic.reading.get(index);
+		if (!reading) {
+			reading = readOpenPage(this.plugin, comic.file, comic.cbz, index).finally(() => comic.reading.delete(index));
+			comic.reading.set(index, reading);
+		}
+		return reading;
+	}
+
+	// The next page, read quietly (spec §5.1). A failure shows nothing until you go there.
+	private readAhead(comic: OpenComic, index: number): void {
+		if (index >= comic.cbz.pages.length || comic.reading.has(index)) return;
+		if (this.savedComicPage(comic, index)) return;
+		if (!comicReaderReady(this.app, this.plugin.settings.comics.reader)) return;
+		void this.readComicPage(comic, index);
+	}
+
+	// The text side's message when a comic page has no Bubbles to show.
+	private drawComicMessage(page: HTMLElement, comic: OpenComic): void {
+		const state = comic.state;
+		const text =
+			state.kind === "reading"
+				? TEXTS.comicReading
+				: state.kind === "tip"
+					? TEXTS.comicReaderTip
+					: state.kind === "failed"
+						? state.message
+						: TEXTS.comicNoText;
+		page.createEl("p", { text, cls: "ob-reader-empty" });
+		if (state.kind === "failed") {
+			const button = page.createEl("button", { text: TEXTS.comicTryAgain, cls: "mod-cta" });
+			button.onClickEvent(() => void this.openComicPage(this.textIndex));
+		}
+	}
+
+	// The element that scrolls the text: the tab, or a comic's text side.
+	private scroller(): HTMLElement {
+		return this.comic?.side.textPane ?? this.contentEl;
+	}
+
 	// The book's stamps as it is now (spec §8): the Reader's rule stamp (a .txt adds its heading rule
 	// stamp, read with the English list), and the file's size and change time.
 	private bookStamps(file: TFile): BookStamps {
@@ -334,6 +504,7 @@ export class ReaderView extends FileView {
 	// Stage 3 (spec §12.3): the open Text's Chapter and Part, "3:1", for the Reading log's keys.
 	// undefined in a note.
 	private textKey(): string | undefined {
+		if (this.comic) return `${this.textIndex + 1}:0`; // stage 4: a comic's page (build step 4 checks the log)
 		const text = this.book?.book.texts[this.textIndex];
 		return text ? `${text.chapter}:${text.part}` : undefined;
 	}
@@ -344,7 +515,7 @@ export class ReaderView extends FileView {
 		if (!text) return;
 		this.textIndex = index;
 		this.useBlocks(text.blocks, 0);
-		this.contentEl.scrollTop = 0;
+		this.scroller().scrollTop = 0;
 		this.saveBookPlace();
 	}
 
@@ -385,6 +556,12 @@ export class ReaderView extends FileView {
 	// Cut the blocks into Pages with the Page size from Settings, and pick the Page
 	// with block number "placeBlock" on it.
 	private cutIntoPages(placeBlock: number): void {
+		// Stage 4 (spec §8.2): a comic page's Bubbles are always one Page (a tall panel scrolls).
+		if (this.comic) {
+			this.pageStarts = [0];
+			this.pageIndex = 0;
+			return;
+		}
 		const sizes = this.blocks.map((block, index) => ({
 			words: (this.blockTokens[index] ?? []).filter((token) => token.word !== null).length,
 			isHeading: block.kind === "heading",
@@ -410,7 +587,7 @@ export class ReaderView extends FileView {
 			pageIndex: this.pageIndex,
 			pageCount: this.pageStarts.length,
 			textIndex: this.textIndex,
-			textCount: this.book?.book.texts.length ?? 0,
+			textCount: this.book?.book.texts.length ?? this.comic?.cbz.pages.length ?? 0,
 		};
 	}
 
@@ -422,7 +599,7 @@ export class ReaderView extends FileView {
 			return;
 		}
 		const step = key === "back" ? -1 : 1;
-		const view = this.contentEl;
+		const view = this.scroller();
 		const scroll = { top: view.scrollTop, height: view.clientHeight, total: view.scrollHeight };
 		if (keyScrollsFirst(scroll, step) === "scroll") view.scrollBy({ top: step * view.clientHeight * KEY_SCROLL_SHARE });
 		else this.move(step);
@@ -440,6 +617,9 @@ export class ReaderView extends FileView {
 		if (move.kind === "page") {
 			this.pageIndex = move.page;
 			this.drawPage();
+		} else if (this.comic) {
+			// Stage 4: a comic's page before or after (its Bookmark comes in build step 4).
+			void this.openComicPage(move.text);
 		} else {
 			const blocks = this.book?.book.texts[move.text]?.blocks ?? [];
 			this.textIndex = move.text;
@@ -447,10 +627,11 @@ export class ReaderView extends FileView {
 		}
 		// Forward: start reading at the new Page's top. Back: land at its bottom, like turning back
 		// in a paper book (and a key on a tall Page then scrolls up through it, Plain view's rule).
-		this.contentEl.scrollTop = step > 0 ? 0 : this.contentEl.scrollHeight;
+		const scroller = this.scroller();
+		scroller.scrollTop = step > 0 ? 0 : scroller.scrollHeight;
 		// Stage 3 (spec §8): a book saves its own Bookmark (Chapter, Part, block, fraction, stamps).
 		if (this.book) this.saveBookPlace();
-		else this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
+		else if (!this.comic) this.plugin.setReadingPlace(this.file.path, this.firstBlockOnPage());
 	}
 
 	// Undo after Finish page (step 8): show the Page with this block on it again. Stage 3: in a book,
@@ -461,13 +642,13 @@ export class ReaderView extends FileView {
 		if (bookText && text !== undefined && text !== this.textIndex) {
 			this.textIndex = text;
 			this.useBlocks(bookText.blocks, block);
-			this.contentEl.scrollTop = 0;
+			this.scroller().scrollTop = 0;
 		} else {
 			const index = pageWithBlock(this.pageStarts, block);
 			if (index === this.pageIndex) return;
 			this.pageIndex = index;
 			this.drawPage();
-			this.contentEl.scrollTop = 0;
+			this.scroller().scrollTop = 0;
 		}
 		this.saveBookPlace();
 	}
@@ -493,17 +674,28 @@ export class ReaderView extends FileView {
 
 		// Start from an empty page, then add one element (元素) per text block.
 		// createEl only puts text into the page, never code, so a Text can't break anything.
-		this.contentEl.empty();
+		// Stage 4: a comic's page is drawn on its text side; the picture side stays.
+		const comic = this.comic;
+		const root = comic ? comic.side.textPane : this.contentEl;
+		root.empty();
 		this.selectedWordEl = null; // the old Word boxes are gone, and their outline with them
 		this.countBarEl = null;
 		this.finishButtonEl = null;
 		this.blockEls = [];
-		const page = this.contentEl.createDiv({ cls: "ob-reader-page" });
+		const page = root.createDiv({ cls: "ob-reader-page" });
 		// Stage 3 (spec §5): in a book, the book's title small and grey, then the Text's name big.
+		// Stage 4 (spec §8.1): in a comic, the comic's name small and grey, then "Page 7" big.
 		const text = this.book?.book.texts[this.textIndex];
 		if (this.book) page.createDiv({ text: this.book.title, cls: "ob-reader-book-title" });
-		page.createEl("h1", { text: text?.name ?? file.basename, cls: "ob-reader-title" });
+		if (comic) page.createDiv({ text: file.basename, cls: "ob-reader-book-title" });
+		const title = comic ? TEXTS.comicPageName(this.textIndex + 1) : (text?.name ?? file.basename);
+		page.createEl("h1", { text: title, cls: "ob-reader-title" });
 
+		if (comic && this.blocks.length === 0) {
+			this.drawComicMessage(page, comic);
+			this.drawPageButtons(page);
+			return;
+		}
 		if (this.blocks.length === 0) {
 			const message = this.bookProblem ?? (this.notText ? TEXTS.txtNotUtf8 : TEXTS.emptyText);
 			page.createEl("p", { text: message, cls: "ob-reader-empty" });
@@ -529,12 +721,20 @@ export class ReaderView extends FileView {
 			}
 			this.drawWords(blockEl, index);
 			this.blockEls.push({ index, el: blockEl });
+			// Stage 4 (spec §8.3): with the mouse on a Bubble, its outline on the picture.
+			if (comic) {
+				const box = comic.bubbles[index]?.box;
+				blockEl.addClass("ob-reader-bubble");
+				blockEl.addEventListener("mouseenter", () => comic.side.showOutline(box));
+				blockEl.addEventListener("mouseleave", () => comic.side.hideOutline());
+			}
 		}
 
 		// Stage 3 (spec §6.1): the book's last Page says so, small and grey, under the Text.
 		if (this.book && isEndOfAll(this.place())) page.createDiv({ text: TEXTS.endOfBook, cls: "ob-reader-end-of-book" });
 
-		this.drawFinishButton(page);
+		// Stage 4: Finish page comes to comics in build step 4.
+		if (!comic) this.drawFinishButton(page);
 		this.drawPageButtons(page);
 	}
 
@@ -610,11 +810,15 @@ export class ReaderView extends FileView {
 	// shown in a book (stage 3, spec §5).
 	private drawPageButtons(page: HTMLElement): void {
 		const pageCount = this.pageStarts.length;
-		if (pageCount < 2 && !this.book) return;
+		if (pageCount < 2 && !this.book && !this.comic) return;
 
 		const row = page.createDiv({ cls: "ob-reader-page-row" });
 		this.drawPageButton(row, -1);
-		row.createSpan({ text: TEXTS.pageOf(this.pageIndex + 1, pageCount), cls: "ob-reader-page-number" });
+		// Stage 4: in a comic, its page and how many (build step 4 names the buttons).
+		const number = this.comic
+			? TEXTS.pageOf(this.textIndex + 1, this.comic.cbz.pages.length)
+			: TEXTS.pageOf(this.pageIndex + 1, pageCount);
+		row.createSpan({ text: number, cls: "ob-reader-page-number" });
 		this.drawPageButton(row, 1);
 	}
 
@@ -769,7 +973,7 @@ export class ReaderView extends FileView {
 	// the top of the screen; when you reach the end of the Text, everything counts.
 	private logScrolledPast(): void {
 		if (!this.tracker || this.plugin.settings.pageSize !== "none") return;
-		const view = this.contentEl;
+		const view = this.scroller();
 		const top = view.getBoundingClientRect().top;
 		const atEnd = view.scrollTop + view.clientHeight >= view.scrollHeight - 4;
 		const passed = this.blockEls
@@ -803,9 +1007,14 @@ export class ReaderView extends FileView {
 	}
 }
 
-// Stage 3: a book the Reader shows by its Chapters (EPUB, .txt).
+// Stage 3: a book the Reader shows by its Chapters (EPUB, .txt), or (stage 4) by its pages (CBZ).
 function isReaderBook(file: TFile): boolean {
 	return READER_BOOK_EXTENSIONS.includes(file.extension);
+}
+
+// Stage 4: a comic, shown one page at a time with its picture (spec §8).
+function isComic(file: TFile): boolean {
+	return file.extension.toLowerCase() === "cbz";
 }
 
 // A book file (EPUB, CBZ, .txt; spec §1 "Words") belongs to Plain view, not to Obsidian's editor.

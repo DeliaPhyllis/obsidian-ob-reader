@@ -16,6 +16,7 @@ import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-cs
 import { type CardSize, cardSizeFrom } from "./records/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
+import { pictureShareFrom } from "./views/comic-layout";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
 // for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
@@ -65,10 +66,13 @@ function bookSettingsFrom(saved: unknown): BookSettings {
 // A comic's direction isn't here: it belongs to each comic (its File record, or its ComicInfo.xml).
 export type ComicFit = "page" | "width";
 // Stage 4 (spec §4, §13): "reader" = Settings → Comics in the Reader (the engine that reads pages).
+// "pictureWidth" = how wide the picture side of a comic page in the Reader is, as a share of the tab
+// (spec §8.1: where you left the drag line, one value for all comics; 0.5 at first).
 export interface ComicSettings {
 	pages: BookPagesSetting;
 	fit: ComicFit;
 	reader: ComicReaderSettings;
+	pictureWidth: number;
 }
 
 function comicSettingsFrom(saved: unknown): ComicSettings {
@@ -77,6 +81,7 @@ function comicSettingsFrom(saved: unknown): ComicSettings {
 		pages: data.pages === "one" ? "one" : "two",
 		fit: data.fit === "width" ? "width" : "page",
 		reader: comicReaderFrom(data.reader),
+		pictureWidth: pictureShareFrom(data.pictureWidth),
 	};
 }
 

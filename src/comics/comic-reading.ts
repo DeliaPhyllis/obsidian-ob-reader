@@ -1,9 +1,10 @@
 // Reading pages of a comic and saving them (stage 4 spec §5.1, §7): the Comic text file first
 // (a page in it is never read again), then the picture out of the CBZ, the engine, and the file.
-// Build step 2's test command uses it; step 3's Reader will too.
+// The Reader (build step 3) reads one page at a time from the comic it has open (readOpenPage);
+// "Read all pages" (step 7) will use readComicPages.
 
 import type { TFile } from "obsidian";
-import { openCbz } from "../books/cbz-loader";
+import { type CbzComic, openCbz } from "../books/cbz-loader";
 import type { ComicProblem } from "./page-reading";
 import { type SavedPage, minuteStamp, pageOf, savedPage, withPage } from "./comic-text";
 import { readPicture } from "./page-request";
@@ -39,6 +40,19 @@ export async function readComicPages(
 		cbz.close();
 	}
 	return results;
+}
+
+// Read one page (from 0) of a comic that's already open (the Reader keeps its CBZ open). A page in
+// the Comic text file comes back as "already", with nothing sent. Never throws.
+export async function readOpenPage(plugin: ObReaderPlugin, comic: TFile, cbz: CbzComic, index: number): Promise<PageReading> {
+	const name = cbz.pages[index];
+	if (name === undefined) return { number: index + 1, kind: "failed", problem: { kind: "strange-reply" } };
+	try {
+		return await readOnePage(plugin, comic, name, index + 1, () => cbz.loadPage(index));
+	} catch (error) {
+		console.error("Ob Reader couldn't read the comic page", error);
+		return { number: index + 1, kind: "failed", problem: { kind: "strange-reply" } };
+	}
 }
 
 async function readOnePage(

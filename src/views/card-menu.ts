@@ -48,7 +48,7 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 	// Stage 3 (spec §11.2, the human's change in build step 1): both views, each opening the book in a
 	// new tab, with ✓ on the view used last (the one a click on the card opens). The one you pick
 	// becomes the view used last. Only for the kinds the Reader can show (stage 3.5: from the one list
-	// of book file types, so not on comics until they get "inReader").
+	// of book file types: comics too since stage 4).
 	if (READER_ENDINGS.includes(file.extension)) {
 		const last = plugin.fileRecords.viewToOpen(file.path);
 		menu.addItem((item) =>

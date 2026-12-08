@@ -12,6 +12,7 @@
 // comic doesn't move text to the wrong page.
 
 import type { Bubble } from "./page-reading.ts";
+import type { TextBlock } from "../books/text-blocks.ts";
 
 export interface SavedBubble extends Bubble {
 	edited?: true; // you fixed or added it (spec §10, step 6)
@@ -68,6 +69,13 @@ export function withPage(text: ComicText, image: string, page: SavedPage): Comic
 // Has this page been read? (A page in the file is never read again, spec §5.1.)
 export function pageOf(text: ComicText, image: string): SavedPage | null {
 	return Object.prototype.hasOwnProperty.call(text.pages, image) ? (text.pages[image] ?? null) : null;
+}
+
+// A saved page's Bubbles → the Reader's text blocks (spec §6, §18): one paragraph each, in reading
+// order, so Words, colors, the Word card and the Count bar work as in a note or a book. "line" is
+// the Bubble's number on the page (0 = the first), its "where". An empty page → no blocks.
+export function bubbleBlocks(page: SavedPage): TextBlock[] {
+	return (page.bubbles ?? []).map((bubble, index) => ({ kind: "paragraph", level: 0, text: bubble.text, line: index }));
 }
 
 // The file's text: JSON with two-space steps, so you can read it in a text editor.

@@ -604,7 +604,7 @@ export const EN = {
 
 	// Stage 2b, step 6: the card's menu (spec §8) and removing a book (spec §9).
 	openInNewTab: "Open in new tab",
-	openInTheReader: "Open in the Reader", // the card's menu (stage 3: EPUB and .txt, not comics)
+	openInTheReader: "Open in the Reader", // the card's menu (EPUB and .txt; comics since stage 4)
 	openInPlainView: "Open in Plain view", // the card's menu, next to it (stage 3, spec §11.2: ✓ on the view used last)
 	readingStateLabel: "READING STATE", // the menu's grey label
 	removeFromShelf: "Remove from Shelf", // the menu's red line
@@ -682,15 +682,13 @@ export const EN = {
 				return "The AI's answer couldn't be read. Try again, or check the model name.";
 		}
 	},
-	// The test command (build step 2 only; step 3's Reader replaces it).
-	comicReadPageCommand: "Read this comic page's text (test)",
-	comicPageAlready: (page: number, bubbles: number) =>
-		`Already read: page ${page}, ${bubbles} ${bubbles === 1 ? "Bubble" : "Bubbles"}. Nothing was sent.`,
-	comicPageRead: (page: number, bubbles: number) =>
-		bubbles === 0
-			? `Read page ${page}: no text on this page. Saved in _Ob Reader/Comic text/.`
-			: `Read page ${page}: ${bubbles} ${bubbles === 1 ? "Bubble" : "Bubbles"}. Saved in _Ob Reader/Comic text/.`,
-	comicPageFailed: (page: string, reason: string) => `Couldn't read ${page}: ${reason}`,
+	// Stage 4, step 3: a comic page in the Reader (spec §2, §5.3, §8).
+	comicPageName: (page: number) => `Page ${page}`,
+	comicNoText: "No text on this page.",
+	comicReaderTip: "Tip: set up Comics in the Reader in Settings to read this page's text.",
+	comicTryAgain: "Try again",
+	comicPictureHelp: "Click to zoom in or out",
+	comicDragHelp: "Drag to change the width",
 	comicPageNotSaved:
 		"The page was read, but Ob Reader couldn't write its file in _Ob Reader/Comic text/. Is the file open in another program?",
 	comicTextUnreadable: (name: string, aside: string) =>

@@ -24,8 +24,8 @@ export const READER_LANGUAGE = READER_LANGUAGE_RECORD.code;
 // Made from the one list of book file types (records/book-types.ts).
 export const BOOK_FILE_EXTENSIONS = BOOK_ENDINGS;
 
-// The book files the Reader can show: .txt, and EPUB since stage 3 build step 2. Comics wait for
-// stage 4 (OCR). Made from the book types whose Reader flag is on.
+// The book files the Reader can show: .txt, EPUB since stage 3 build step 2, CBZ since stage 4
+// build step 3. Made from the book types whose Reader flag is on.
 export const READER_BOOK_EXTENSIONS = READER_ENDINGS;
 
 // "Books/Alice.epub" → "epub". A dot in a folder's name doesn't count; no dot → "".

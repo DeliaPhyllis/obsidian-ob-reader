@@ -689,14 +689,13 @@ export const ZH: Texts = {
 				return "无法读取 AI 的回复。请重试，或检查模型名称。";
 		}
 	},
-	// The test command (build step 2 only; step 3's Reader replaces it).
-	comicReadPageCommand: "识别这一页漫画的文字（测试）",
-	comicPageAlready: (page: number, bubbles: number) => `已识别过：第 ${page} 页，${bubbles} 个气泡。没有发送任何内容。`,
-	comicPageRead: (page: number, bubbles: number) =>
-		bubbles === 0
-			? `已识别第 ${page} 页：这一页没有文字。已保存到 _Ob Reader/Comic text/。`
-			: `已识别第 ${page} 页：${bubbles} 个气泡。已保存到 _Ob Reader/Comic text/。`,
-	comicPageFailed: (page: string, reason: string) => `无法识别 ${page}：${reason}`,
+	// Stage 4, step 3: a comic page in the Reader (spec §2, §5.3, §8).
+	comicPageName: (page: number) => `第 ${page} 页`,
+	comicNoText: "这一页没有文字。",
+	comicReaderTip: "提示：在 设置 → Ob Reader → 学习视图中的漫画 里完成设置后，即可识别这一页的文字。",
+	comicTryAgain: "重试",
+	comicPictureHelp: "点击放大或还原",
+	comicDragHelp: "拖动以调整宽度",
 	comicPageNotSaved: "页面已识别，但 Ob Reader 无法写入 _Ob Reader/Comic text/ 中的文件。该文件是否在其他程序中打开？",
 	comicTextUnreadable: (name: string, aside: string) =>
 		`Ob Reader 无法读取 _Ob Reader/Comic text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,

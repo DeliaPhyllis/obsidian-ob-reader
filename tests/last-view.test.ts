@@ -19,8 +19,10 @@ test("books the Reader can't show always open in Plain view", () => {
 	// a language that isn't English (changed later), or never asked
 	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Geschichte.txt"), "plain");
 	assert.equal(viewToOpen({ lastView: "reader" }, "Books/Story.txt"), "plain");
-	// a comic (until stage 4)
-	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Comics/Manga.cbz"), "plain");
+	// a comic that isn't English
+	assert.equal(viewToOpen({ language: "ja", lastView: "reader" }, "Comics/Manga.cbz"), "plain");
+	// an English comic opens in the Reader since stage 4 step 3
+	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Comics/Spider-Man 001.cbz"), "reader");
 	// an English EPUB opens in the Reader since stage 3 step 2
 	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Books/Alice.epub"), "reader");
 });

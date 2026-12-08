@@ -165,7 +165,7 @@ export class PlainView extends FileView {
 		);
 		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
 		// before it, so 🎓 comes first, then Aa, then ☰, to read "☰ Aa 🎓".
-		// Step 8 (spec §10): 🎓 opens the Reader. Shown only on a .txt or an EPUB (onLoadFile).
+		// Step 8 (spec §10): 🎓 opens the Reader. Shown on a .txt, an EPUB and a comic (onLoadFile).
 		this.readerIcon = this.addAction(ICONS.reader, TEXTS.openInReader, () => {
 			if (this.file) void this.plugin.openTextInReader(this.file, this.leaf);
 		});
@@ -200,7 +200,7 @@ export class PlainView extends FileView {
 	// Obsidian puts a file into this tab.
 	async onLoadFile(file: TFile): Promise<void> {
 		await super.onLoadFile(file);
-		// 🎓 on a .txt and (since stage 3, spec §2) an EPUB; a comic waits for stage 4.
+		// 🎓 on a .txt, (since stage 3, spec §2) an EPUB and (since stage 4) a comic.
 		this.readerIcon?.toggle(READER_BOOK_EXTENSIONS.includes(file.extension));
 		// A comic has no ☰ (spec §8); its Aa has its own panel and tooltip (spec §8.3).
 		const comic = file.extension === "cbz";

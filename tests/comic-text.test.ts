@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+	bubbleBlocks,
 	comicTextJson,
 	comicTextName,
 	minuteStamp,
@@ -81,4 +82,17 @@ test("a broken page or Bubble inside a good file is left out (it's read again)",
 
 test("the time is your computer's, to the minute", () => {
 	assert.equal(minuteStamp(new Date(2026, 11, 10, 20, 4, 59)), "2026-12-10T20:04");
+});
+
+test("a page's Bubbles become the Reader's paragraphs, in reading order (step 3)", () => {
+	const page = savedPage("m", "2026-12-08T10:00", null, [
+		{ text: "I'M GONNA FIND HIM, MJ.", box: [0.1, 0.1, 0.2, 0.1] },
+		{ text: "NOT ALONE, YOU AREN'T!" },
+	]);
+	assert.deepEqual(bubbleBlocks(page), [
+		{ kind: "paragraph", level: 0, text: "I'M GONNA FIND HIM, MJ.", line: 0 },
+		{ kind: "paragraph", level: 0, text: "NOT ALONE, YOU AREN'T!", line: 1 },
+	]);
+	// an empty page: no blocks ("No text on this page.")
+	assert.deepEqual(bubbleBlocks(savedPage("m", "2026-12-08T10:00", null, [])), []);
 });

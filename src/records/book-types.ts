@@ -9,13 +9,13 @@ export interface BookType {
 	ending: string; // "epub": the file's ending, in small letters, without the dot
 	name: string; // "EPUB": its name on screen (the Shelf's type filter, messages)
 	hasCover: boolean; // the Shelf makes a Cover from the book's own picture
-	inReader: boolean; // the Reader can show it (comics wait for stage 4, OCR)
+	inReader: boolean; // the Reader can show it (comics since stage 4: their text read by an AI, OCR)
 }
 
 // In this order on screen (the Shelf's type filter, "EPUB, CBZ and .txt").
 export const BOOK_TYPES: readonly BookType[] = [
 	{ ending: "epub", name: "EPUB", hasCover: true, inReader: true },
-	{ ending: "cbz", name: "CBZ", hasCover: true, inReader: false },
+	{ ending: "cbz", name: "CBZ", hasCover: true, inReader: true },
 	{ ending: "txt", name: ".txt", hasCover: false, inReader: true },
 ];
 
