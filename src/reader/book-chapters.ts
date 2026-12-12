@@ -11,7 +11,7 @@
 // No Obsidian here (a pure function, 纯函数): tests/book-chapters.test.ts checks it in plain Node.
 
 import type { BookBlock } from "./book-blocks.ts";
-import type { TextBlock } from "./text-blocks.ts";
+import type { TextBlock } from "../books/text-blocks.ts";
 
 // A piece under this many Words joins the next one (§3.2). Fixed, no setting.
 export const MIN_WORDS = 50;

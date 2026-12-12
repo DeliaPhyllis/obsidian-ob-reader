@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isEndOfAll, keyScrollsFirst, whereTo } from "../src/books/reader-moving.ts";
+import { isEndOfAll, keyScrollsFirst, whereTo } from "../src/reader/reader-moving.ts";
 import { TEXTS } from "../src/texts.ts";
 
 // Helper: Page "page" of "pages", in Text "text" of a book with "texts" Texts (0: a note).

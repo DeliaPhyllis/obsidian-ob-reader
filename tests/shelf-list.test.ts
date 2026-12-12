@@ -18,7 +18,7 @@ import {
 	searchWords,
 	shelfList,
 	sortBooks,
-} from "../src/records/shelf-list.ts";
+} from "../src/shelf/shelf-list.ts";
 
 function book(path: string, title: string, record: FileRecord = {}, lastDay: string | null = null): ListBook {
 	return { path, title, record: { shelf: {}, ...record }, reading: lastDay === null ? null : { minutes: 5, lastDay, learningMinutes: null, lastStudied: null } };

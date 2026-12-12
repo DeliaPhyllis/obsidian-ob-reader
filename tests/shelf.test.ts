@@ -16,7 +16,7 @@ import {
 	shelfTime,
 	stateFromBookmarks,
 	upgradeToShelf,
-} from "../src/records/shelf.ts";
+} from "../src/shelf/shelf.ts";
 
 const PLAIN = "Plain view";
 

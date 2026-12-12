@@ -15,8 +15,8 @@
 import type { TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
-import { openAudioModal } from "../modals/audio-modal";
-import { fileTitle, timeText } from "../audio/audio-moving";
+import { openAudioModal } from "./audio-modal";
+import { fileTitle, timeText } from "./audio-moving";
 
 // Everything the Playlist shows, as one string: when it hasn't changed, the panel isn't drawn again
 // (the player says "changed" several times a second while playing).

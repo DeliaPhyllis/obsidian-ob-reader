@@ -18,11 +18,11 @@ import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } fro
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { BOOK_FILE_EXTENSIONS, isTypingIn } from "./plain-view";
-import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../books/reader-moving";
+import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
 import { READER_BOOK_EXTENSIONS, READER_LANGUAGE } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
-import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../books/reader-book";
-import { type ComicSyncPlace, type SyncTarget, comicSyncPlace, syncTarget } from "../books/sync-place";
+import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../reader/reader-book";
+import { type ComicSyncPlace, type SyncTarget, comicSyncPlace, syncTarget } from "../reader/sync-place";
 import { makeTxtBook, txtRule } from "../books/txt-book";
 import {
 	type BookStamps,
@@ -33,14 +33,14 @@ import {
 	placeAtFraction,
 	placeToOpen,
 	readerRule,
-} from "../records/reader-bookmark";
+} from "../reader/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
-import { doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../books/chapters-done";
+import { doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../reader/chapters-done";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 import { type CbzComic, openCbz } from "../books/cbz-loader";
-import { ComicSide } from "./comic-side";
+import { ComicSide } from "../comics/comic-side";
 import {
 	type SavedBubble,
 	type SavedPage,
@@ -55,9 +55,9 @@ import {
 import { type PageReading, isPageBeingRead, readOpenPage } from "../comics/comic-reading";
 import { comicReaderReady } from "../comics/page-request";
 import { pagePlan } from "../comics/read-when";
-import { askReadAgain } from "../modals/read-again-modal";
-import { type BubbleEditor, drawBubbleEditor } from "./bubble-editor";
-import { ViewAudio } from "./player-bar";
+import { askReadAgain } from "../comics/read-again-modal";
+import { type BubbleEditor, drawBubbleEditor } from "../comics/bubble-editor";
+import { ViewAudio } from "../audio/player-bar";
 
 // Stage 4 (spec §8): a comic (CBZ) in the Reader. One comic page is one Text; the Reader's
 // textIndex is the page (0 = the first). Its zip stays open while it's in the Reader.

@@ -23,10 +23,10 @@
 import { App, Modal, Notice, TFile, setIcon } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { AUDIO_FOLDER } from "../records/file-records-file";
-import { type BooksFolderFile, importPlan } from "../records/import-names";
-import { matchesSearch, searchWords } from "../records/shelf-list";
-import { SOUND_ENDINGS, addFiles, fileNameOf, isSoundFile, moveDown, moveUp, removeAt, sortByName, soundFileName } from "../audio/audio-list";
-import { BIG_FILE_BYTES } from "./import-modal";
+import { type BooksFolderFile, importPlan } from "../shelf/import-names";
+import { matchesSearch, searchWords } from "../shelf/shelf-list";
+import { SOUND_ENDINGS, addFiles, fileNameOf, isSoundFile, moveDown, moveUp, removeAt, sortByName, soundFileName } from "./audio-list";
+import { BIG_FILE_BYTES } from "../shelf/import-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 

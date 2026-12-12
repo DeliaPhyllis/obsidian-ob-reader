@@ -14,10 +14,10 @@
 //   LWT progress from the Reader's Bookmark (same rule: rounded down, 100% only at the very end),
 //   Learning time = the "Reader" rows' Minutes, Last studied day = the newest "Reader" row.
 
-import { type ReadRow, type Rename, VIEWS, readLogRows } from "./reading-log.ts";
-import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session.ts";
-import type { FileRecord, PlainViewBookmark } from "./file-records";
-import { isComicBookmark, isReaderBookmark } from "./reader-bookmark.ts";
+import { type ReadRow, type Rename, VIEWS, readLogRows } from "../records/reading-log.ts";
+import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "../records/reading-session.ts";
+import type { FileRecord, PlainViewBookmark } from "../records/file-records";
+import { isComicBookmark, isReaderBookmark } from "../reader/reader-bookmark.ts";
 import { barFraction, progressPercent } from "../books/plain-moving.ts";
 import type { DateOrder } from "../dates";
 

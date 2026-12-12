@@ -3,10 +3,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOOK_ENDINGS, BOOK_TYPE_NAMES, COVER_ENDINGS, READER_ENDINGS, bookTypeName } from "../src/records/book-types.ts";
+import { BOOK_ENDINGS, BOOK_TYPE_NAMES, COVER_ENDINGS, READER_ENDINGS, bookTypeName } from "../src/books/book-types.ts";
 import { BOOK_FILE_EXTENSIONS, READER_BOOK_EXTENSIONS } from "../src/records/last-view.ts";
-import { FILE_TYPES } from "../src/records/shelf-list.ts";
-import { bookFileName } from "../src/records/import-names.ts";
+import { FILE_TYPES } from "../src/shelf/shelf-list.ts";
+import { bookFileName } from "../src/shelf/import-names.ts";
 import { TEXTS } from "../src/texts.ts";
 
 test("every book ending, in the Shelf's order, as before", () => {

@@ -9,7 +9,7 @@
 // - added: the Date added, with the time ("2026-12-04T10:31"); the Shelf page shows only the day.
 // - finished / abandoned: when you set Finished or Abandoned by hand (at most one of them).
 
-import type { FileRecord, FileRecords } from "./file-records";
+import type { FileRecord, FileRecords } from "../records/file-records";
 
 export interface ShelfGroup {
 	added?: string;

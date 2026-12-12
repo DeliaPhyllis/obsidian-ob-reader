@@ -14,8 +14,8 @@
 // This file only works with text, so the tests can check it (tests/txt-book.test.ts).
 
 import { findHeadings, headingLabel, headingListVersion, tidyLine } from "./txt-headings.ts";
-import type { BookBlock } from "./book-blocks.ts";
-import type { BookLine, BookSource } from "./book-chapters.ts";
+import type { BookBlock } from "../reader/book-blocks.ts";
+import type { BookLine, BookSource } from "../reader/book-chapters.ts";
 
 // A section is cut after the paragraph that brings it to about this many characters (spec §7.3).
 export const PART_SIZE = 12000;

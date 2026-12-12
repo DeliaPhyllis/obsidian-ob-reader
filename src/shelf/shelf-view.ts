@@ -31,8 +31,8 @@
 
 import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
-import { BOOK_FILE_EXTENSIONS } from "./plain-view";
-import { BOOK_TYPE_NAMES, bookTypeName } from "../records/book-types";
+import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
+import { BOOK_TYPE_NAMES, bookTypeName } from "../books/book-types";
 import { type ShelfBook, drawBookCard, showCover } from "./book-card";
 import { showCardMenu } from "./card-menu";
 import {
@@ -52,9 +52,9 @@ import {
 	isNarrowed,
 	naturalSort,
 	shelfList,
-} from "../records/shelf-list";
-import { TOOLTIP_DELAY_MS } from "./tooltips";
-import { ImportModal } from "../modals/import-modal";
+} from "./shelf-list";
+import { TOOLTIP_DELAY_MS } from "../views/tooltips";
+import { ImportModal } from "./import-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 

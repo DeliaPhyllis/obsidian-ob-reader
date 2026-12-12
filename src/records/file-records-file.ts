@@ -55,9 +55,9 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
+import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "../shelf/shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
-import type { ComicReaderBookmark, ReaderBookmark } from "./reader-bookmark";
+import type { ComicReaderBookmark, ReaderBookmark } from "../reader/reader-bookmark";
 import { type AudioGroup, renameAudio, setLength, withFiles } from "../audio/audio-list";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";

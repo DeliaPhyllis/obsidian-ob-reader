@@ -2,7 +2,7 @@
 //
 // 🎓 and ✕ replace the view in the same tab (main.ts, leaf.setViewState), so a player living inside
 // the Reader or Plain view would stop at every swap. This one is made once in onload and lives as long
-// as Ob Reader: the Player bars (views/player-bar.ts) only show it and send it clicks. When something
+// as Ob Reader: the Player bars (audio/player-bar.ts) only show it and send it clicks. When something
 // changes (play, pause, the time, another file, another book), it tells every bar ("listeners").
 //
 // - One book at a time: ▶ in another book's bar saves this book's Audio place and loads that book.

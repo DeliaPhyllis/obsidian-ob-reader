@@ -1,6 +1,6 @@
 // The rules of the cover list, _Ob Reader/.covers/covers.json (stage 2b, spec §5.3, §5.4), with no
 // Obsidian, so they can be tested (tests/covers.test.ts). covers-file.ts reads and writes the real
-// folder; books/covers.ts makes the small pictures.
+// folder; shelf/cover-picture.ts makes the small pictures.
 //
 // The list is a cache (缓存): a copy kept to save work. If it's missing or broken, every cover is
 // simply made again; nothing else depends on it. One line per book file:

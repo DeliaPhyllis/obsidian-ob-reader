@@ -13,11 +13,11 @@ import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
-import { type CardSize, cardSizeFrom } from "./records/shelf-list";
+import { type CardSize, cardSizeFrom } from "./shelf/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
-import { pictureShareFrom } from "./views/comic-layout";
+import { pictureShareFrom } from "./comics/comic-layout";
 import { type AudioSettings, audioSettingsFrom } from "./audio/audio-moving";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks

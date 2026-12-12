@@ -13,7 +13,7 @@
 // It knows nothing about pages or Obsidian (a pure function, 纯函数), so the tests check it in
 // plain Node (tests/book-blocks.test.ts), with no web page at all.
 
-import { LINE_BREAK_MARK, type TextBlock, keepLineBreaks } from "./text-blocks.ts";
+import { LINE_BREAK_MARK, type TextBlock, keepLineBreaks } from "../books/text-blocks.ts";
 
 // One small piece of a section's page, in page order.
 export type BookPiece =

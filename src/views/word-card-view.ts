@@ -31,7 +31,7 @@ import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
-import { READER_KEYS } from "../books/reader-moving";
+import { READER_KEYS } from "../reader/reader-moving";
 import { isTypingIn } from "./plain-view";
 
 // A unique name for our second kind of view.

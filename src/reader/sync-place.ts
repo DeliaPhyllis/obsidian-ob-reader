@@ -14,7 +14,7 @@
 // No Obsidian here (a pure function, 纯函数): tests/sync-place.test.ts checks it in plain Node.
 
 import type { BookSource, ReaderBook } from "./book-chapters.ts";
-import { bookFraction, makeComicBookmark } from "../records/reader-bookmark.ts";
+import { bookFraction, makeComicBookmark } from "./reader-bookmark.ts";
 
 // A place for Plain view's Bookmark. href null: the book's very start (or only the fraction).
 export interface PlainStart {

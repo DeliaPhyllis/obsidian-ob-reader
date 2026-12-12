@@ -5,7 +5,7 @@
 //
 //  ⏮5s  ▶  ━━━━━━━●━━━━━━━━━━━  02 - The Open Road · 12:40 / 31:05   1×   ♫
 //
-// ♫ (step 3) opens the Playlist above the bar (views/playlist-panel.ts).
+// ♫ (step 3) opens the Playlist above the bar (audio/playlist-panel.ts).
 //
 // Where it sits: its own row at the very bottom of the tab, under the view's whole page (Plain view's
 // book and Progress line; the Reader's page, Count bar and page buttons; both comic sides). The page
@@ -17,10 +17,10 @@ import { type FileView, type TFile, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
-import { openAudioModal } from "../modals/audio-modal";
-import { SPEEDS, fileTitle, speedText, timeText } from "../audio/audio-moving";
-import { leaveRoomForStatusBar } from "./status-bar-room";
-import { HeaderPanel } from "./plain-panels";
+import { openAudioModal } from "./audio-modal";
+import { SPEEDS, fileTitle, speedText, timeText } from "./audio-moving";
+import { leaveRoomForStatusBar } from "../views/status-bar-room";
+import { HeaderPanel } from "../views/plain-panels";
 import { drawPlaylist, playlistLook } from "./playlist-panel";
 
 // The seek line's steps (a share of the file, 0–1000).

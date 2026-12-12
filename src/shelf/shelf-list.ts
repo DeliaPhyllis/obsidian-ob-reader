@@ -11,12 +11,12 @@
 //   "Show LWT progress" on, Reading progress and Last read sort by the Reader's numbers (LWT
 //   progress, Last studied day), the ones the cards show.
 
-import type { FileRecord } from "./file-records";
+import type { FileRecord } from "../records/file-records";
 import type { BookReading } from "./shelf-numbers";
 import { cardNumbers } from "./shelf-numbers.ts";
 import { type ReadingState, readingState } from "./shelf.ts";
 import { simple } from "../languages.ts";
-import { BOOK_ENDINGS } from "./book-types.ts";
+import { BOOK_ENDINGS } from "../books/book-types.ts";
 
 // What the list rules need to know about one Shelf book.
 export interface ListBook {

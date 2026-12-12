@@ -23,11 +23,11 @@
 import { App, Modal, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
-import { BOOK_TYPE_NAMES } from "../records/book-types";
+import { BOOK_TYPE_NAMES } from "../books/book-types";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
-import { type BooksFolderFile, bookFileName, importPlan } from "../records/import-names";
-import { matchesSearch, searchWords } from "../records/shelf-list";
-import { shelfTime } from "../records/shelf";
+import { type BooksFolderFile, bookFileName, importPlan } from "./import-names";
+import { matchesSearch, searchWords } from "./shelf-list";
+import { shelfTime } from "./shelf";
 import { TEXTS } from "../texts";
 
 // A file bigger than this gets a Notice before it's copied: it sits in memory for a moment (§7.3).

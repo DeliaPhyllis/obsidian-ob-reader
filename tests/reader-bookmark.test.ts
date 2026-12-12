@@ -15,7 +15,7 @@ import {
 	placeToOpen,
 	readerBookmarkKind,
 	readerRule,
-} from "../src/records/reader-bookmark.ts";
+} from "../src/reader/reader-bookmark.ts";
 import { readFilesJson, readerPlace, setReaderBookmark } from "../src/records/file-records.ts";
 
 // A made-up book: Chapter 0 (one Text, 2 blocks), Chapter 1 cut into 2 Parts, Chapter 2.

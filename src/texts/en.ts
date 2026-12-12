@@ -15,15 +15,15 @@ import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
-import type { DayAgo } from "../records/shelf-numbers";
-import type { ReadingState } from "../records/shelf";
-import type { FilterId, SortKey } from "../records/shelf-list";
+import type { DayAgo } from "../shelf/shelf-numbers";
+import type { ReadingState } from "../shelf/shelf";
+import type { FilterId, SortKey } from "../shelf/shelf-list";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // A list in words: ["EPUB", "CBZ", ".txt"] and "and" → "EPUB, CBZ and .txt" (stage 3.5: the book
-// types' names come from records/book-types.ts).
+// types' names come from books/book-types.ts).
 function inWords(names: readonly string[], last: "and" | "or"): string {
 	if (names.length <= 1) return names.join("");
 	return `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;

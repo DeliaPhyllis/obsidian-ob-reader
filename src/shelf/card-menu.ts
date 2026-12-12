@@ -25,11 +25,11 @@
 import { type App, Menu, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import type { ShelfBook } from "./book-card";
-import { readingState, shelfTime, stateFromBookmarks } from "../records/shelf";
+import { readingState, shelfTime, stateFromBookmarks } from "./shelf";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
-import { askRemove } from "../modals/remove-modal";
-import { openAudioModal } from "../modals/audio-modal";
-import { READER_ENDINGS } from "../records/book-types";
+import { askRemove } from "./remove-modal";
+import { openAudioModal } from "../audio/audio-modal";
+import { READER_ENDINGS } from "../books/book-types";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 

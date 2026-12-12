@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookFileName, importPlan } from "../src/records/import-names.ts";
+import { bookFileName, importPlan } from "../src/shelf/import-names.ts";
 
 test("only EPUB, CBZ and .txt can be copied in; the ending becomes small letters", () => {
 	assert.equal(bookFileName("Emma.epub"), "Emma.epub");

@@ -4,12 +4,12 @@
 // - book-blocks.ts turns an EPUB section's pieces into text blocks;
 // - book-chapters.ts makes the Chapters and Parts (the pure rules).
 
-import { type ContentsItem, readEpubForReader } from "./foliate";
+import { type ContentsItem, readEpubForReader } from "../books/foliate";
 import { blocksFromPieces } from "./book-blocks";
 import { type BookLine, type PartNames, type ReaderBook, makeReaderBook } from "./book-chapters";
-import { type TxtBook, firstWords, txtBookSource } from "./txt-book";
+import { type TxtBook, firstWords, txtBookSource } from "../books/txt-book";
 import { type PlainStart, chapterStarts } from "./sync-place";
-import { looksLikeFileName, ownTitle } from "../records/covers";
+import { looksLikeFileName, ownTitle } from "../shelf/covers";
 import { TEXTS } from "../texts";
 
 export interface ReaderBookShown {

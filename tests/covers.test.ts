@@ -1,4 +1,4 @@
-// Automatic tests for covers.ts: the cover list in _Ob Reader/.covers/covers.json (stage 2b spec
+// Automatic tests for shelf/covers.ts: the cover list in _Ob Reader/.covers/covers.json (stage 2b spec
 // §5.3, §5.4): reading it, renames, tidying, picture names and an EPUB's own title.
 
 import { test } from "node:test";
@@ -16,7 +16,7 @@ import {
 	readCoverList,
 	renameCovers,
 	tidyCovers,
-} from "../src/records/covers.ts";
+} from "../src/shelf/covers.ts";
 
 const ALICE: CoverLine = { size: 1000, modified: 5, title: "Alice's Adventures", picture: "abcd1234.webp" };
 

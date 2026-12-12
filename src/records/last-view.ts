@@ -12,7 +12,7 @@
 // (tests/last-view.test.ts). views/last-view-patch.ts uses it when a tab opens.
 
 import type { FileRecord } from "./file-records.ts";
-import { BOOK_ENDINGS, READER_ENDINGS } from "./book-types.ts";
+import { BOOK_ENDINGS, READER_ENDINGS } from "../books/book-types.ts";
 import { READER_LANGUAGE_RECORD } from "../language-records.ts";
 
 export type BookView = "reader" | "plain";
@@ -21,7 +21,7 @@ export type BookView = "reader" | "plain";
 export const READER_LANGUAGE = READER_LANGUAGE_RECORD.code;
 
 // Book files: they open in Plain view or the Reader, never in Obsidian's editor (2a spec §1).
-// Made from the one list of book file types (records/book-types.ts).
+// Made from the one list of book file types (books/book-types.ts).
 export const BOOK_FILE_EXTENSIONS = BOOK_ENDINGS;
 
 // The book files the Reader can show: .txt, EPUB since stage 3 build step 2, CBZ since stage 4

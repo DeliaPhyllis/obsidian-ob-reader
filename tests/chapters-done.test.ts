@@ -2,8 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type ContentsShape, doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../src/books/chapters-done.ts";
-import type { BookChapter } from "../src/books/book-chapters.ts";
+import { type ContentsShape, doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../src/reader/chapters-done.ts";
+import type { BookChapter } from "../src/reader/book-chapters.ts";
 import type { ContentsItem } from "../src/books/foliate.ts";
 import type { Status } from "../src/words/statuses.ts";
 

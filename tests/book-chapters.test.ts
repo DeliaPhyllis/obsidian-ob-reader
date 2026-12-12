@@ -3,8 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type BookLine, type BookSource, equalCuts, makeReaderBook, sameWords } from "../src/books/book-chapters.ts";
-import type { BookBlock } from "../src/books/book-blocks.ts";
+import { type BookLine, type BookSource, equalCuts, makeReaderBook, sameWords } from "../src/reader/book-chapters.ts";
+import type { BookBlock } from "../src/reader/book-blocks.ts";
 import { makeTxtBook, txtBookSource } from "../src/books/txt-book.ts";
 
 const countWords = (text: string) => text.split(/\s+/).filter((word) => word !== "").length;

@@ -17,15 +17,15 @@ import type { ReadWhen } from "../comics/read-when";
 import type { ComicProblem } from "../comics/page-reading";
 import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
-import type { DayAgo } from "../records/shelf-numbers";
-import type { ReadingState } from "../records/shelf";
-import type { FilterId, SortKey } from "../records/shelf-list";
+import type { DayAgo } from "../shelf/shelf-numbers";
+import type { ReadingState } from "../shelf/shelf";
+import type { FilterId, SortKey } from "../shelf/shelf-list";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
 // A list in words: ["EPUB", "CBZ", ".txt"] and "and" → "EPUB、CBZ 和 .txt" ("or" → "或"). The names
-// come from records/book-types.ts.
+// come from books/book-types.ts.
 function inWords(names: readonly string[], last: "and" | "or"): string {
 	if (names.length <= 1) return names.join("");
 	return `${names.slice(0, -1).join("、")} ${last === "and" ? "和" : "或"} ${names[names.length - 1]}`;

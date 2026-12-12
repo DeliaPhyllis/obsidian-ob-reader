@@ -19,7 +19,7 @@ import {
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
-import type { BookPiece } from "./book-blocks";
+import type { BookPiece } from "../reader/book-blocks";
 import type { CbzComic } from "./cbz-loader";
 import type { Shown, ShownBook, TextPoint } from "../records/plain-reading";
 import {
@@ -818,7 +818,7 @@ function openWebLink(href: string): void {
 
 // Wait for a promise, but give up after TIME_LIMIT_SECONDS.
 // (A race, Promise.race: whichever ends first, the opening or the time limit, wins.)
-// Also used for reading a comic's cover (books/covers.ts), with the same limit.
+// Also used for reading a comic's cover (shelf/cover-picture.ts), with the same limit.
 export async function withTimeLimit<T>(promise: Promise<T>): Promise<T> {
 	let timer = 0;
 	const timeLimit = new Promise<never>((_, reject) => {
@@ -922,7 +922,7 @@ export interface ReaderContentsLine {
 
 // An EPUB, read for the Reader. Nothing in it is a piece of the book's page: only strings.
 export interface ReaderEpub {
-	title: unknown; // the book's own title (a string, or a language map: records/covers.ts ownTitle)
+	title: unknown; // the book's own title (a string, or a language map: shelf/covers.ts ownTitle)
 	contents: ContentsItem[]; // the ☰ tree
 	lines: ReaderContentsLine[]; // every line of it, every level, in Contents order
 	sections: BookPiece[][]; // each section's pieces (book-blocks.ts), in reading order

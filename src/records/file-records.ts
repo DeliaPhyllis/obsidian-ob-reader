@@ -21,8 +21,8 @@
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
-import { type ShelfGroup, shelfGroupFrom } from "./shelf.ts";
-import { type AnyReaderBookmark, type ComicReaderBookmark, type ReaderBookmark, isComicBookmark, isReaderBookmark } from "./reader-bookmark.ts";
+import { type ShelfGroup, shelfGroupFrom } from "../shelf/shelf.ts";
+import { type AnyReaderBookmark, type ComicReaderBookmark, type ReaderBookmark, isComicBookmark, isReaderBookmark } from "../reader/reader-bookmark.ts";
 import { type AudioGroup, audioGroupFrom } from "../audio/audio-list.ts";
 
 // --- What a File record holds (spec §11.1) ---

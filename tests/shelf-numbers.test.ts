@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addUpReading, cardNumbers, cardProgress, dayAgo, logRows, lwtProgress } from "../src/records/shelf-numbers.ts";
+import { addUpReading, cardNumbers, cardProgress, dayAgo, logRows, lwtProgress } from "../src/shelf/shelf-numbers.ts";
 import type { LogRow, SessionSnapshot } from "../src/records/reading-session.ts";
 import { TEXTS } from "../src/texts.ts";
 

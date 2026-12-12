@@ -14,7 +14,7 @@
 //
 // No Obsidian here (pure functions): tests/chapters-done.test.ts checks them in plain Node.
 
-import type { ContentsItem } from "./foliate.ts";
+import type { ContentsItem } from "../books/foliate.ts";
 import type { BookChapter } from "./book-chapters.ts";
 import type { Status } from "../words/statuses.ts";
 

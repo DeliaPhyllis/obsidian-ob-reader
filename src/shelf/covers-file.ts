@@ -12,9 +12,9 @@
 
 import { TFile, debounce } from "obsidian";
 import { VOCABULARY_FOLDER } from "../words/vocabulary-file";
-import { makeCover } from "../books/covers";
+import { makeCover } from "./cover-picture";
 import { problemOf } from "../books/foliate";
-import { COVER_ENDINGS } from "./book-types";
+import { COVER_ENDINGS } from "../books/book-types";
 import {
 	COVERS_FOLDER_NAME,
 	COVERS_LIST_NAME,

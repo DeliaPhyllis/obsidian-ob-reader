@@ -19,11 +19,11 @@
 
 import { setIcon, setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
-import type { ListBook } from "../records/shelf-list";
-import { cardNumbers, dayAgo } from "../records/shelf-numbers";
-import { readingState } from "../records/shelf";
+import type { ListBook } from "./shelf-list";
+import { cardNumbers, dayAgo } from "./shelf-numbers";
+import { readingState } from "./shelf";
 import { todayString } from "../words/vocabulary";
-import { TOOLTIP_DELAY_MS } from "./tooltips";
+import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 

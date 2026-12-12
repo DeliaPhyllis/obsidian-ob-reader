@@ -10,9 +10,9 @@
 // A picture that's already small isn't made bigger. An SVG picture (矢量图) the browser can't
 // decode this way is kept as it is (it's small, and an <img> shows it sharp at any size).
 
-import { bookCover, withTimeLimit } from "./foliate";
-import { openCbz } from "./cbz-loader";
-import { ownTitle } from "../records/covers";
+import { bookCover, withTimeLimit } from "../books/foliate";
+import { openCbz } from "../books/cbz-loader";
+import { ownTitle } from "./covers";
 
 // About 2× the card's width on screen (spec §5.3).
 const COVER_WIDTH = 300;

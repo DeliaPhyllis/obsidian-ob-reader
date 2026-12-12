@@ -1,9 +1,9 @@
-// Automatic tests for views/comic-layout.ts: the sums for a comic page's picture side in the Reader
+// Automatic tests for comics/comic-layout.ts: the sums for a comic page's picture side in the Reader
 // (stage 4 spec §8.1, §8.3). Run them with: npm test
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PICTURE_SHARE, containRect, outlineRect, pictureShareFrom } from "../src/views/comic-layout.ts";
+import { PICTURE_SHARE, containRect, outlineRect, pictureShareFrom } from "../src/comics/comic-layout.ts";
 
 test("the picture side's width: half at first, and the drag line stops at 0.2 and 0.8", () => {
 	assert.equal(pictureShareFrom(undefined), PICTURE_SHARE.first);

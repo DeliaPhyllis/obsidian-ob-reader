@@ -16,7 +16,7 @@ import {
 	withoutSentence,
 } from "../src/words/sentence-list.ts";
 import { Vocabulary } from "../src/words/vocabulary.ts";
-import { BOOK_ENDINGS } from "../src/records/book-types.ts";
+import { BOOK_ENDINGS } from "../src/books/book-types.ts";
 
 const one = (sentence: string, text = "Sample Texts/a.md"): SavedSentence => ({ sentence, text });
 const five = ["One.", "Two.", "Three.", "Four.", "Five."].map((sentence) => one(sentence));

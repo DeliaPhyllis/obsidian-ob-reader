@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type BookPiece, blocksFromPieces, isNoteMark } from "../src/books/book-blocks.ts";
+import { type BookPiece, blocksFromPieces, isNoteMark } from "../src/reader/book-blocks.ts";
 
 // Small helpers to write pieces quickly.
 const block = (tag: string, target = false): BookPiece => ({ kind: "block", tag, target });

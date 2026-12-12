@@ -9,7 +9,7 @@
 // Every function here gives back a NEW list and never changes the one it's given.
 // Like the tokenizer, this file knows nothing about Obsidian (tests/sentence-list.test.ts).
 
-import { BOOK_ENDINGS } from "../records/book-types.ts";
+import { BOOK_ENDINGS } from "../books/book-types.ts";
 
 // A Word keeps up to 5 Sentences (spec §5.4).
 export const MAX_SENTENCES = 5;

@@ -23,7 +23,7 @@ import * as path from "path";
 import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "../words/vocabulary-file";
 import { BACKUP_FOLDER_NAME, READING_LOG_BACKUP, backupName, backupsToDelete, needsBackup, BACKUPS_KEPT } from "./backups";
 import { type ReadRow, type Rename, updateLog } from "./reading-log";
-import { logRows } from "./shelf-numbers";
+import { logRows } from "../shelf/shelf-numbers";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "./reading-session";
 import { renamedPath } from "../words/sentence-list";
 import { todayString } from "../words/vocabulary";
