@@ -25,7 +25,7 @@ import { KeptAnswers, askKey } from "./tools/ask-ai-memory";
 import { textName } from "./words/sentence-list";
 import { askAi, askAiReady } from "./tools/ask-ai-request";
 import { AnkiExportFile } from "./tools/anki-export-file";
-import { FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
+import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./records/shelf";
 import { VIEWS } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
@@ -1109,9 +1109,9 @@ export default class ObReaderPlugin extends Plugin {
 
 // Is this one of Ob Reader's own files (the _Ob Reader folder)? Their safe saves rename .tmp files.
 // Stage 2b (spec §9.1): books copied into _Ob Reader/Books/ are your books, not Ob Reader's own
-// files, so they're followed like any other.
+// files, so they're followed like any other. Stage 4.5: so are sound files copied into _Ob Reader/Audio/.
 function isOwnPath(path: string): boolean {
-	if (isInside(path, SHELF_BOOKS_FOLDER)) return false;
+	if (isInside(path, SHELF_BOOKS_FOLDER) || isInside(path, AUDIO_FOLDER)) return false;
 	return isInside(path, VOCABULARY_FOLDER);
 }
 

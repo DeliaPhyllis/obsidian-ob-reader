@@ -58,6 +58,7 @@ import {
 import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "./reader-bookmark";
+import { renameAudio, withFiles } from "../audio/audio-list";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -66,6 +67,9 @@ export const FILES_PATH = `${VOCABULARY_FOLDER}/Files.json`;
 // Stage 2b: books copied in from your computer go here (spec §7.3). Unlike Ob Reader's other files,
 // they're followed when renamed or deleted, like any book (spec §9.1).
 export const SHELF_BOOKS_FOLDER = `${VOCABULARY_FOLDER}/Books`;
+// Stage 4.5: sound files copied in from your computer go into a folder per book here (spec §3), and
+// are followed when renamed, like the books in Books/.
+export const AUDIO_FOLDER = `${VOCABULARY_FOLDER}/Audio`;
 const JSON_ENDING = ".json";
 
 // Save at most once every 5 seconds while you read (spec §11.3).
@@ -353,10 +357,33 @@ export class FileRecordsFile {
 		return joined.length;
 	}
 
+	// --- A book's Audio (stage 4.5, spec §3, §9; audio/audio-list.ts) ---
+
+	// The book's Audio list, in order ([] = no Audio). A copy: changing it changes nothing here.
+	audioFiles(path: string): string[] {
+		return [...(this.records[path]?.audio?.files ?? [])];
+	}
+
+	// The Audio… box's Save: the new list (an empty one = no Audio). Saved at once, like the language.
+	setAudioFiles(path: string, files: readonly string[]): void {
+		const record = this.records[path] ?? {};
+		const before = JSON.stringify(record.audio);
+		const audio = withFiles(record.audio, files);
+		if (JSON.stringify(audio) === before) return;
+		if (audio === undefined) delete record.audio;
+		else record.audio = audio;
+		this.records[path] = record;
+		this.saveSoon();
+		this.flush();
+	}
+
 	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---
 
+	// Stage 4.5: a sound file (or its folder) on a book's Audio list follows too, in every book.
 	renamed(oldPath: string, newPath: string): void {
-		if (renameRecords(this.records, oldPath, newPath)) this.saveSoon();
+		const moved = renameRecords(this.records, oldPath, newPath);
+		const audioMoved = renameAudio(this.records, oldPath, newPath);
+		if (moved || audioMoved) this.saveSoon();
 	}
 
 	deleted(path: string): void {

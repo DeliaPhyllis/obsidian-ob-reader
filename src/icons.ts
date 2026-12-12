@@ -19,5 +19,7 @@ export const ICONS = {
 	editBubble: "pen-line", // ✎ on a comic's Bubble in the Reader (stage 4, spec §10.1); not Obsidian's "pencil"
 	moveUp: "arrow-up", // ↑ while fixing a Bubble: one place up in the reading order
 	moveDown: "arrow-down", // ↓ while fixing a Bubble: one place down
+	audio: "headphones", // 🎧 stage 4.5: the card menu's "Audio…" line (and the tab header's 🎧 from step 2)
+	audioRemove: "x", // ✕ in the Audio… box: take a file off the list (the file stays in the vault)
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

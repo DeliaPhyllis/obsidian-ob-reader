@@ -1446,3 +1446,78 @@
 	gap: var(--size-4-2);
 	margin-top: 1.5em;
 }
+
+/* ---------- Stage 4.5, step 1: the Audio… box (spec §3); it borrows the Import box's look ---------- */
+
+/* A row of the list: its number, the name, "missing", ↑ ↓ ✕. Not a tick row, so no hand cursor. */
+.ob-reader-audio-row {
+	cursor: default;
+}
+
+.ob-reader-audio-number {
+	flex: 0 0 auto;
+	min-width: 1.8em;
+	text-align: right;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* A file that isn't in the vault any more: it stays on the list, grey. */
+.ob-reader-audio-row.is-missing .ob-reader-import-names {
+	color: var(--text-faint);
+}
+
+.ob-reader-audio-button {
+	flex: 0 0 auto;
+}
+
+.ob-reader-audio-button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+/* Add from the vault… and From your computer… under the list; Cancel and Save on the right. */
+.ob-reader-audio-adds {
+	display: flex;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-2);
+}
+
+.ob-reader-audio-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+}
+
+/* While files are copied in from your computer: "Copying 2 of 6: …" under the buttons. */
+.ob-reader-audio-copying {
+	margin-top: var(--size-4-2);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* "Add sound files": one header row per folder (☐ ▸ path  N files), its files indented under it. */
+.ob-reader-audio-folder {
+	font-weight: var(--font-semibold);
+}
+
+.ob-reader-audio-folder.is-on-shelf {
+	cursor: pointer;
+}
+
+.ob-reader-audio-arrow {
+	display: flex;
+	flex: 0 0 auto;
+	color: var(--text-muted);
+}
+
+.ob-reader-audio-arrow svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+
+.ob-reader-audio-file {
+	padding-left: calc(var(--size-4-2) + 2.6em);
+}

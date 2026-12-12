@@ -16,11 +16,14 @@
 // and in a book the Reader's Bookmark becomes a group (Chapter, Part, block, fraction, stamps;
 // reader-bookmark.ts). A note keeps its number.
 //
+// Stage 4.5 adds "audio": a book's Audio list, its Audio place and its files' lengths (audio/audio-list.ts).
+//
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
 import { type ShelfGroup, shelfGroupFrom } from "./shelf.ts";
 import { type AnyReaderBookmark, type ComicReaderBookmark, type ReaderBookmark, isComicBookmark, isReaderBookmark } from "./reader-bookmark.ts";
+import { type AudioGroup, audioGroupFrom } from "../audio/audio-list.ts";
 
 // --- What a File record holds (spec §11.1) ---
 
@@ -65,6 +68,7 @@ export interface FileRecord {
 	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
+	audio?: AudioGroup; // stage 4.5: the book's Audio (its sound files, the Audio place; audio/audio-list.ts)
 	[other: string]: unknown;
 }
 
@@ -134,6 +138,11 @@ function recordFrom(raw: unknown): FileRecord | null {
 		const shelf = shelfGroupFrom(record.shelf);
 		if (shelf) record.shelf = shelf;
 		else delete record.shelf;
+	}
+	if (record.audio !== undefined) {
+		const audio = audioGroupFrom(record.audio);
+		if (audio) record.audio = audio;
+		else delete record.audio;
 	}
 	return record;
 }

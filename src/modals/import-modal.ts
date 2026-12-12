@@ -31,7 +31,7 @@ import { shelfTime } from "../records/shelf";
 import { TEXTS } from "../texts";
 
 // A file bigger than this gets a Notice before it's copied: it sits in memory for a moment (§7.3).
-const BIG_FILE_BYTES = 300 * 1024 * 1024;
+export const BIG_FILE_BYTES = 300 * 1024 * 1024;
 
 // Rows sorted by path, A → Z, with numbers in their natural order ("Book 2" before "Book 10").
 const paths = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });

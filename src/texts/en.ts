@@ -768,6 +768,30 @@ export const EN = {
 		`Stopped at a page that couldn't be read.${read === 0 ? "" : ` The ${pageCount(read)} read before it ${read === 1 ? "is" : "are"} saved.`} ${problem}`,
 	comicReadAllBusy: (name: string) => `Ob Reader is already reading all pages of “${name}”. Wait for it, or press Stop.`,
 	comicReadAllNotOpened: "Ob Reader couldn't open the comic's file to read its pages.",
+	// Stage 4.5, step 1: the Audio… box (spec §3). "audio" is the card menu's line.
+	audio: "Audio…",
+	audioTitle: (book: string) => `Audio for ${book}`,
+	audioEmpty: "No audio yet. Add sound files from the vault or from your computer.",
+	audioMissing: "missing",
+	audioMoveUp: "Move up",
+	audioMoveDown: "Move down",
+	audioRemove: "Take off the list (the file stays in the vault)",
+	audioAddFromVault: "Add from the vault…",
+	audioCopying: (number: number, total: number, fileName: string) => `Copying ${number} of ${total}: ${fileName}…`,
+	audioCancel: "Cancel",
+	audioSave: "Save",
+	audioSaved: (count: number) => (count === 1 ? "Audio saved: 1 file" : `Audio saved: ${count} files`),
+	audioCleared: "This book has no audio now.",
+	audioCopied: (count: number, folder: string) =>
+		count === 1 ? `1 sound file copied into ${folder}` : `${count} sound files copied into ${folder}`,
+	notASoundFile: (types: readonly string[], fileName: string) => `Only sound files (${types.join(", ")}) can be added: ${fileName}`,
+	// "Add from the vault…": the second box, like the Import box (its search text is importSearch).
+	audioAddTitle: "Add sound files",
+	audioNoFiles: (types: readonly string[]) => `There are no sound files (${types.join(", ")}) in this vault yet.`,
+	audioNoMatch: "No sound files match",
+	audioInTheList: "In the list",
+	audioFolderCount: (count: number) => (count === 1 ? "1 file" : `${count} files`),
+	audioAddCount: (count: number) => (count === 1 ? "Add 1 file" : `Add ${count} files`),
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

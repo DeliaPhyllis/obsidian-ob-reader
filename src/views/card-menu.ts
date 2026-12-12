@@ -5,6 +5,7 @@
 //   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
 //   │ Open in the Reader 🎓      │    EPUB, .txt and (stage 4) CBZ
 //   │ Change language…           │
+//   │ Audio…                     │  ← stage 4.5: the book's sound files (the Audio… box)
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label
 //   │ ✓ Reading                  │
@@ -27,6 +28,7 @@ import type { ShelfBook } from "./book-card";
 import { readingState, shelfTime, stateFromBookmarks } from "../records/shelf";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "../modals/remove-modal";
+import { openAudioModal } from "../modals/audio-modal";
 import { READER_ENDINGS } from "../records/book-types";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -76,6 +78,14 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 			.setTitle(TEXTS.changeLanguage)
 			.setIcon(ICONS.language)
 			.onClick(() => void plugin.changeLanguage(file)),
+	);
+	// Stage 4.5 (spec §3): the book's Audio, its sound files in order (the Audio… box).
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.audio)
+			.setIcon(ICONS.audio)
+			.onClick(() => openAudioModal(plugin, file)),
 	);
 
 	// The READING STATE group (spec §10.2): "Not started" or "Reading" (whichever the Bookmarks give),
