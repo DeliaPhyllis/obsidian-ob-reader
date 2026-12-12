@@ -786,4 +786,16 @@ export const ZH: Texts = {
 	audioInTheList: "已在列表中",
 	audioFolderCount: (count: number) => `${count} 个文件`,
 	audioAddCount: (count: number) => `添加 ${count} 个文件`,
+	// Stage 4.5, step 2: 🎧 in the tab header and the Player bar (spec §4).
+	audioAddButton: "为本书添加音频…",
+	playerHide: "隐藏播放条（声音继续）",
+	playerShow: "显示播放条",
+	playerBack: "后退 5 秒",
+	playerBackLabel: "5秒",
+	playerPlay: "播放",
+	playerPause: "暂停",
+	playerSeek: "在本文件中跳转",
+	playerSpeed: "播放速度（所有书通用）",
+	playerNoFiles: "找不到本书的任何音频文件。",
+	playerCantPlay: (fileName: string) => `Ob Reader 无法播放 ${fileName}。`,
 };

@@ -15,6 +15,7 @@ import type { BookPlace } from "../books/foliate";
 import { barFraction, chapterName, clampFraction, progressPercent } from "../books/plain-moving";
 import { comicPageAt, pageBoxDigits, pageFromBox } from "../books/comic-pages";
 import { TEXTS } from "../texts";
+import { leaveRoomForStatusBar } from "./status-bar-room";
 
 // What the line asks Plain view to do.
 export interface ProgressActions {
@@ -29,6 +30,7 @@ export interface ProgressActions {
 }
 
 export class ProgressLine {
+	private readonly lineEl: HTMLElement;
 	private readonly prevButton: HTMLButtonElement;
 	private readonly nextButton: HTMLButtonElement;
 	private readonly wordsEl: HTMLElement;
@@ -45,6 +47,7 @@ export class ProgressLine {
 	constructor(parent: HTMLElement, actions: ProgressActions) {
 		this.actions = actions;
 		const line = parent.createDiv({ cls: "ob-reader-plain-line" });
+		this.lineEl = line;
 		// The same ← → buttons as the Reader's (v1), with the same words for screen readers.
 		// The left button is "before" and the right one "next", the other way round in a comic
 		// that reads right to left (draw() sets their words for screen readers).
@@ -80,7 +83,14 @@ export class ProgressLine {
 		this.draw();
 	}
 
+	// Stage 4.5 step 2: where Obsidian's floating status bar covers the line, → moves left of it
+	// (views/status-bar-room.ts). Plain view calls this when the window's size changes too.
+	clearStatusBar(): void {
+		leaveRoomForStatusBar(this.lineEl, "var(--size-4-3)");
+	}
+
 	private draw(): void {
+		this.clearStatusBar();
 		const place = this.place;
 		const rightToLeft = this.rightToLeft();
 		// Before the first place comes, both buttons are grey. Right to left: ← is "next", so it's

@@ -43,6 +43,7 @@ import { type LogRow, type SessionSnapshot, ReadingTracker } from "../records/re
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
+import { ViewAudio } from "./player-bar";
 import { shelfTime } from "../records/shelf";
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { BOOK_ENDINGS } from "../records/book-types";
@@ -92,6 +93,8 @@ export class PlainView extends FileView {
 	// Step 9: a comic has no ☰ (spec §8). Step 10: Aa shows the comic's own panel.
 	private lookIcon: HTMLElement | null = null;
 	private contentsIcon: HTMLElement | null = null;
+	// Stage 4.5 (spec §4): 🎧 and the Player bar (made in onload, after the other icons).
+	private viewAudio: ViewAudio | null = null;
 	// Step 6 (spec §7.4): a .txt's stamps, as the text on screen was read, and the last place the
 	// book showed (a .txt that changes is read again there).
 	private txtStamps: TxtStamps | null = null;
@@ -157,6 +160,8 @@ export class PlainView extends FileView {
 		}
 		// Obsidian's theme changed (light ↔ dark, another theme): send the book our CSS again.
 		this.registerEvent(this.app.workspace.on("css-change", () => this.book?.setStyles(this.css())));
+		// Stage 4.5 step 2: the window's size changed: Obsidian's status bar may cover → now, or not.
+		this.registerEvent(this.app.workspace.on("resize", () => this.progressLine?.clearStatusBar()));
 		// A file changed on disk ("modify"): if it's the .txt in this tab, it's read again (spec §7.4).
 		this.registerEvent(
 			this.app.vault.on("modify", (changed) => {
@@ -190,6 +195,8 @@ export class PlainView extends FileView {
 		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) =>
 			drawContents(panelEl, this.book?.contents() ?? null, (item) => this.goToChapter(item)),
 		);
+		// Stage 4.5 (spec §4.1): 🎧, added last so it sits left of ☰: "🎧 ☰ Aa 🎓".
+		this.viewAudio = new ViewAudio(this, this.plugin);
 	}
 
 	onunload(): void {
@@ -207,6 +214,7 @@ export class PlainView extends FileView {
 		this.contentsIcon?.toggle(!comic);
 		this.lookIcon?.setAttr("aria-label", comic ? TEXTS.comicLookPanel : TEXTS.lookPanel);
 		this.lookPanel?.close(); // it may show a book's choices, and this may be a comic now
+		this.viewAudio?.attach(file); // stage 4.5: 🎧 and the Player bar
 		// Step 12: opening a book yourself starts a session, once it shows (not the time in the
 		// language box). When Obsidian is still starting and puts this tab back, nothing counts.
 		this.openedByYou = this.app.workspace.layoutReady;
@@ -433,6 +441,7 @@ export class PlainView extends FileView {
 		this.endReading();
 		this.tracker = null;
 		this.openedByYou = false;
+		this.viewAudio?.detach(); // stage 4.5: the bar goes; the sound doesn't stop here
 		this.closeBook();
 		// The book closes: its Bookmark (if one is waiting) is saved now (spec §11.3, §14.4).
 		this.plugin.fileRecords.flush();

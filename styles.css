@@ -609,14 +609,15 @@
 }
 /* Step 2 (spec §4): the line under the book. ← on the left, → on the right (the Reader's own
    buttons, .ob-reader-page-button), the Progress line in the middle.
-   Empty room under it, about the height of Obsidian's status bar (26px): with the right
-   sidebar closed, the floating status bar covers the tab's bottom-right corner, where → is. */
+   A little empty room under it. With the right sidebar closed, Obsidian's floating status bar
+   covers the tab's bottom-right corner: then the line leaves room on its right, so → sits left of
+   it (stage 4.5 step 2; it was 26px of room under the line before). */
 .ob-reader-plain-line {
 	flex: 0 0 auto;
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-4);
-	padding: var(--size-4-1) var(--size-4-3) calc(var(--size-4-1) + 26px);
+	padding: var(--size-4-1) var(--size-4-3) calc(var(--size-4-1) + 4px);
 }
 /* A switched-off ← or →: clearly grey, with the "not allowed" mouse pointer (⌀). Stage 3: the
    Reader's Page row looks the same as Plain view's (the human's choice). */
@@ -1520,4 +1521,62 @@
 
 .ob-reader-audio-file {
 	padding-left: calc(var(--size-4-2) + 2.6em);
+}
+
+/* --- Stage 4.5, step 2 (spec §4): the Player bar --- */
+/* Its own row at the very bottom of the tab, under the whole page (the tab's box is a column: the
+   header, the page, then this bar), so it covers nothing; the page gets a little shorter. Where
+   Obsidian's floating status bar covers its right end, it leaves room there (status-bar-room.ts). */
+.workspace-leaf-content[data-type="ob-reader-view"] > .view-content,
+.workspace-leaf-content[data-type="ob-reader-plain-view"] > .view-content {
+	min-height: 0;
+}
+.ob-reader-player-bar {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	padding: var(--size-4-1) var(--size-4-2);
+	border-top: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+	overflow: hidden;
+}
+.ob-reader-player-bar button.clickable-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+.ob-reader-player-back-label {
+	font-size: var(--font-ui-smaller);
+}
+/* The seek line takes the room left; the file name is cut with "…" first (narrow tabs). */
+.ob-reader-player-seek {
+	flex: 1 1 120px;
+	min-width: 60px;
+}
+.ob-reader-player-label {
+	flex: 0 1 auto;
+	display: flex;
+	min-width: 0;
+	color: var(--text-muted);
+}
+.ob-reader-player-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 2em;
+}
+.ob-reader-player-time {
+	flex: 0 0 auto;
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-player-speed.dropdown {
+	flex: 0 0 auto;
+	width: auto;
+	font-size: var(--font-ui-smaller);
+	padding-top: 0;
+	padding-bottom: 0;
+	height: auto;
 }

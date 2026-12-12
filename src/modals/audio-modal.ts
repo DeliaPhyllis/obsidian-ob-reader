@@ -142,6 +142,7 @@ class AudioModal extends Modal {
 	private save(): void {
 		const before = this.plugin.fileRecords.audioFiles(this.book.path);
 		this.plugin.fileRecords.setAudioFiles(this.book.path, this.files);
+		this.plugin.player.listChanged(this.book.path); // step 2: the book's Player bars appear or draw again
 		if (this.files.length > 0) new Notice(TEXTS.audioSaved(this.files.length));
 		else if (before.length > 0) new Notice(TEXTS.audioCleared);
 		this.close();

@@ -792,6 +792,18 @@ export const EN = {
 	audioInTheList: "In the list",
 	audioFolderCount: (count: number) => (count === 1 ? "1 file" : `${count} files`),
 	audioAddCount: (count: number) => (count === 1 ? "Add 1 file" : `Add ${count} files`),
+	// Stage 4.5, step 2: 🎧 in the tab header and the Player bar (spec §4).
+	audioAddButton: "Give this book audio…",
+	playerHide: "Hide the Player bar (the sound goes on)",
+	playerShow: "Show the Player bar",
+	playerBack: "Back 5 seconds",
+	playerBackLabel: "5s",
+	playerPlay: "Play",
+	playerPause: "Pause",
+	playerSeek: "Jump in this file",
+	playerSpeed: "Speed (for all books)",
+	playerNoFiles: "None of this book's sound files can be found.",
+	playerCantPlay: (fileName: string) => `Ob Reader couldn't play ${fileName}.`,
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

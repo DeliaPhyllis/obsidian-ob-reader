@@ -58,7 +58,7 @@ import {
 import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "./reader-bookmark";
-import { renameAudio, withFiles } from "../audio/audio-list";
+import { type AudioGroup, renameAudio, withFiles } from "../audio/audio-list";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -377,6 +377,24 @@ export class FileRecordsFile {
 		this.flush();
 	}
 
+	// Stage 4.5, step 2: the book's whole Audio group (the player reads its place and lengths), or
+	// undefined: no Audio. Not a copy: don't change it.
+	audioGroup(path: string): Readonly<AudioGroup> | undefined {
+		return this.records[path]?.audio;
+	}
+
+	// The player's Audio place (spec §5): on pause, a file change, a tab close, quit, and every 15 s
+	// while playing. Saved a moment later (quit and close flush it). Only for a file on the list. The
+	// Shelf isn't drawn again for it (nothing it shows changed).
+	setAudioPlace(path: string, place: { file: string; second: number }): void {
+		const audio = this.records[path]?.audio;
+		if (!audio || !audio.files.includes(place.file)) return;
+		const second = Math.round(place.second * 10) / 10;
+		if (audio.place?.file === place.file && audio.place.second === second) return;
+		audio.place = { ...(audio.place ?? {}), file: place.file, second };
+		this.saveSoon(false);
+	}
+
 	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---
 
 	// Stage 4.5: a sound file (or its folder) on a book's Audio list follows too, in every book.
@@ -397,8 +415,8 @@ export class FileRecordsFile {
 
 	// --- Saving ---
 
-	private saveSoon(): void {
-		this.plugin.shelfChanged(); // stage 2b: a record changed, so the Shelf page is drawn again
+	private saveSoon(tellShelf = true): void {
+		if (tellShelf) this.plugin.shelfChanged(); // stage 2b: a record changed, so the Shelf page is drawn again
 		if (this.saveTimer !== null) return; // a save is already waiting: it takes this change too
 		this.saveTimer = window.setTimeout(() => {
 			this.saveTimer = null;

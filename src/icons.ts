@@ -21,5 +21,8 @@ export const ICONS = {
 	moveDown: "arrow-down", // ↓ while fixing a Bubble: one place down
 	audio: "headphones", // 🎧 stage 4.5: the card menu's "Audio…" line (and the tab header's 🎧 from step 2)
 	audioRemove: "x", // ✕ in the Audio… box: take a file off the list (the file stays in the vault)
+	audioBack: "rotate-ccw", // ⏮5s on the Player bar (stage 4.5 step 2): back 5 seconds
+	audioPlay: "play", // ▶ on the Player bar
+	audioPause: "pause", // ⏸ on the Player bar
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

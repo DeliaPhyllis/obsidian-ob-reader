@@ -57,6 +57,7 @@ import { comicReaderReady } from "../comics/page-request";
 import { pagePlan } from "../comics/read-when";
 import { askReadAgain } from "../modals/read-again-modal";
 import { type BubbleEditor, drawBubbleEditor } from "./bubble-editor";
+import { ViewAudio } from "./player-bar";
 
 // Stage 4 (spec §8): a comic (CBZ) in the Reader. One comic page is one Text; the Reader's
 // textIndex is the page (0 = the first). Its zip stays open while it's in the Reader.
@@ -115,6 +116,8 @@ export class ReaderView extends FileView {
 	private contentsPanel: HeaderPanel;
 	// Stage 3 (spec §10): ⟳ "Sync reading progress", between ☰ and ✕, only in a book (stage 4: a comic too).
 	private syncIcon: HTMLElement;
+	// Stage 4.5 (spec §4): 🎧 and the Player bar, under the whole page.
+	private viewAudio: ViewAudio;
 
 	// Stage 3 (spec §2, §3): a book (EPUB or .txt) is read whole when it opens, and shown one Text at
 	// a time (one Chapter, or one Part of a long one). null: a note, or the book isn't read (yet).
@@ -158,6 +161,8 @@ export class ReaderView extends FileView {
 		this.contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel.toggle());
 		this.contentsIcon.hide();
 		this.contentsPanel = new HeaderPanel(this.containerEl, this.contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
+		// Stage 4.5 (spec §4.1): 🎧, added last so it sits left of ☰: "🎧 ☰ ⟳ ✕". Shown on Shelf books.
+		this.viewAudio = new ViewAudio(this, plugin);
 		// Stage 3 (spec §6.3): the keys, in every Text (books and notes). A "scope" (按键范围) is
 		// Obsidian's list of keys for the tab in front, as in Plain view: while the Reader is in front,
 		// ← → Page Up Page Down Enter come here first. Every other key goes on to Obsidian.
@@ -236,6 +241,7 @@ export class ReaderView extends FileView {
 		this.contentsIcon.toggle(isReaderBook(file));
 		this.syncIcon.toggle(isReaderBook(file));
 		setTooltip(this.syncIcon, isComic(file) ? TEXTS.syncComicHelp : TEXTS.syncHelp);
+		this.viewAudio.attach(file); // stage 4.5: 🎧 and the Player bar
 		this.book = null;
 		this.bookWords = [];
 		this.textIndex = 0;
@@ -260,6 +266,7 @@ export class ReaderView extends FileView {
 		// Step 14: closing the Text (or opening another file in this tab) ends its reading session.
 		this.endReading();
 		this.tracker = null;
+		this.viewAudio.detach(); // stage 4.5: the bar goes; the sound doesn't stop here
 		this.closeComic();
 		this.contentEl.empty();
 		await super.onUnloadFile(file);

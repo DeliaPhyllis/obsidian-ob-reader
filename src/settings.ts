@@ -18,6 +18,7 @@ import { buttonText, stateLine } from "./words/dictionary-download";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./views/comic-layout";
+import { type AudioSettings, audioSettingsFrom } from "./audio/audio-moving";
 
 // The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
 // for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
@@ -132,6 +133,8 @@ export interface ObReaderSettings {
 	comics: ComicSettings;
 	// Stage 3: the Shelf page's "Show LWT progress" (off at first).
 	shelf: ShelfSettings;
+	// Stage 4.5 (spec §4, §9): the Player bar's speed (one for all books) and whether it shows (🎧).
+	audio: AudioSettings;
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
 	// With it here, the upgrade never runs again. You never set this yourself.
 	shelfUpgraded?: string;
@@ -168,6 +171,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		books,
 		comics,
 		shelf,
+		audio: audioSettingsFrom(data.audio),
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
 	if (typeof data.shelfUpgraded === "string") settings.shelfUpgraded = data.shelfUpgraded;

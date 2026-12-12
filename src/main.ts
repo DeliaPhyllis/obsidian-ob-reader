@@ -48,6 +48,7 @@ import { ComicTextFiles } from "./comics/comic-text-file";
 import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
+import { BookPlayer } from "./audio/book-player";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -89,6 +90,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly comicTexts = new ComicTextFiles(this);
 	// Stage 4, step 7: "Read all pages of this comic", one comic at a time.
 	readonly readAllPages = new ReadAllPages(this); // stage 4.1: the Reader starts it too
+	// Stage 4.5 (spec §2): the one player. It lives as long as Ob Reader, so 🎓 / ✕ don't stop it.
+	readonly player = new BookPlayer(this);
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -155,6 +158,7 @@ export default class ObReaderPlugin extends Plugin {
 		//    session never starts without the shelf group.
 		await this.upgradeToShelf();
 		this.startReadingLog();
+		this.startPlayer();
 		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
 		this.dictionaryReady = this.loadDictionary();
@@ -275,6 +279,8 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		// Stage 4, step 7: "Read all pages" starts no new page.
 		this.readAllPages.stop();
+		// Stage 4.5: the sound stops, and the Audio place is saved (before Files.json is written below).
+		this.player.close();
 		// Step 14: reading sessions end, and their rows are written now.
 		this.endAllReading();
 		this.readingLogFile.close();
@@ -318,9 +324,44 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on("quit", () => {
 				this.endAllReading();
+				this.player.saveNow(); // stage 4.5: the Audio place
 				this.fileRecords.flush(); // stage 2a: Bookmarks still waiting
 			}),
 		);
+	}
+
+	// --- The player (stage 4.5, spec §2, §5) ---
+
+	private startPlayer(): void {
+		// Every 15 seconds while playing, the Audio place is saved (the Reading log's beat).
+		this.registerInterval(window.setInterval(() => this.player.tick(), READING_TICK_MS));
+		// Closing a book's LAST tab pauses it (spec §2). Looked at a moment after the tabs change:
+		// 🎓 / ✕ put a new view into the same tab, and the book must be found in it by then.
+		let timer: number | null = null;
+		const look = () => {
+			if (timer !== null) window.clearTimeout(timer);
+			timer = window.setTimeout(() => {
+				timer = null;
+				this.player.tabsChanged(this.openBookPaths());
+			}, 500);
+		};
+		this.registerEvent(this.app.workspace.on("layout-change", look));
+		this.registerEvent(this.app.workspace.on("file-open", look));
+		this.register(() => {
+			if (timer !== null) window.clearTimeout(timer);
+		});
+	}
+
+	// The files open in a Reader or Plain view tab now.
+	private openBookPaths(): Set<string> {
+		const paths = new Set<string>();
+		for (const type of [VIEW_TYPE_READER, VIEW_TYPE_PLAIN]) {
+			this.app.workspace.getLeavesOfType(type).forEach((leaf) => {
+				const view = leaf.view;
+				if ((view instanceof ReaderView || view instanceof PlainView) && view.file) paths.add(view.file.path);
+			});
+		}
+		return paths;
 	}
 
 	// Every open Reader.
@@ -949,6 +990,7 @@ export default class ObReaderPlugin extends Plugin {
 
 		if (!isOwnFile) {
 			this.fileRecords.renamed(oldPath, file.path);
+			this.player.renamed(oldPath, file.path); // stage 4.5: the book or file playing
 			// Stage 2b: its cover and EPUB title follow (spec §5.3).
 			void this.covers.renamed(oldPath, file.path);
 			// Stage 4, step 7 (spec §7): a comic's Comic text file follows (the path inside it).
