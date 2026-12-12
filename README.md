@@ -10,7 +10,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
-The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)).
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)).
 
 > **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
 
@@ -102,6 +102,8 @@ Your words are saved by themselves; there's no Save button.
 **To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
 
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it. Reading time is recorded only for books on the Shelf.
+
+**To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
 
 ---
 
@@ -260,6 +262,8 @@ Once downloaded, the Dictionary (ECDICT) works offline.
 **Plain view never goes online.** A book's pages may show only pictures, fonts and styles from inside the book itself. A web link in a book (`http:`, `https:` or `mailto:`) opens in your web browser only when you click it; other kinds of links in a book do nothing.
 
 **Scripts in a book never run.** An EPUB can carry small programs (scripts). Inside Obsidian such a script could reach your files, so Plain view always removes them before a page shows.
+
+**Audio never goes online.** A book's sound files play on your computer, and nothing about them is ever sent anywhere.
 
 ---
 
@@ -586,6 +590,118 @@ The AI sometimes misreads a word, or keeps a sound effect. For learning, the tex
 
 ---
 
+## Audiobooks
+
+**A book on the Shelf can have Audio:** its sound files (an audiobook), played in order like one long tape while you read the book in Plain view or the Reader. EPUB books, comics and `.txt` books can have Audio; notes (`.md`) can't.
+
+**The Audio belongs to the whole book, not to a Chapter:** turning pages never moves the sound, and the sound never turns pages.
+
+```
+ ⟲5s  ▶  ━━━━━━━●━━━━━━━━━━━  02 - The Open Road · 12:40 / 31:05   1×  ♫
+```
+
+### Giving a book its Audio
+
+The **Audio…** box opens in three ways:
+
+- Right-click the book's card on the Shelf → **Audio…** (under "Change language…").
+- Click **🎧** at the top right of the book's tab, on a book with no Audio yet.
+- Click **✎ Change audio…** at the bottom of the [Playlist](#the-playlist).
+
+```
+Audio for The Wind in the Willows
+  1  01 - The River Bank.mp3          ↑ ↓ ✕
+  2  02 - The Open Road.mp3           ↑ ↓ ✕
+  …
+[ Add from the vault… ]  [ From your computer… ]
+                                  [ Cancel ]  [ Save ]
+```
+
+- **Add from the vault…** lists the sound files in your vault, grouped by folder, with a search box. Tick a folder to take all its files, or tick single files.
+- **From your computer…** copies the files you pick into **`_Ob Reader/Audio/<book name>/`** (for example `_Ob Reader/Audio/The Wind in the Willows/`), one after another, with a line "Copying 2 of 6: …". **The originals on your computer are never touched.** The same file again (same name, same size) isn't copied twice; a different file with the same name is copied as "… (2)". A file over 300 MB shows "Copying a big file, this may take a moment" first.
+- **New files are sorted by name**, with numbers as numbers: "2" comes before "10". **↑ ↓** change the order by hand.
+- **✕ only takes a file off the list.** The file itself stays in your vault.
+- **Save** keeps the list. **Cancel**, or closing the box, keeps nothing. Saving an empty list takes the book's Audio away.
+- The same file can't be in one list twice.
+
+**Which sound files play:** mp3, m4a, m4b, wav, ogg, oga, opus, flac, webm and aac. Checked: mp3, m4a and m4b (the usual audiobook file), also an hour-long CD file, where a jump lands on the right second.
+
+### The Player bar
+
+A book with Audio shows the **Player bar** at the bottom of its tab, in Plain view and in the Reader. It has its own row, so it never covers the page: in Plain view it's under the Progress line; in the Reader it's under the page, the Count bar and the page buttons, and under both sides of a comic.
+
+| Part | What it does |
+|---|---|
+| **⟲ 5s** | Back 5 seconds (at a file's start: into the end of the file before) |
+| **▶ / ⏸** | Play / pause |
+| **The seek line** | The file playing now, from its start to its end. Click or drag it to jump. |
+| **File · time** | The file's name and "time / length", such as "02 - The Open Road · 12:40 / 31:05" |
+| **Speed** | 0.5× to 2×. One speed for all books, remembered. |
+| **♫** | Opens the [Playlist](#the-playlist) |
+
+- **One long tape:** when a file ends, the next one starts by itself. After the last file it stops; ▶ starts again at the first file.
+- **The Audio place:** each book remembers where you are in its Audio (which file, which second), apart from its Bookmarks. Plain view and the Reader share it. It's saved when you pause, when a file changes, when you close the tab or quit Obsidian, and every 15 seconds while playing. ⟳ Sync, Finish page and Undo never move it.
+- **Opening a book never starts the sound:** the bar shows the Audio place, paused.
+- **🎓 and ✕ keep playing:** the sound goes on, and the other view's bar shows the same place.
+- **Closing the book's last tab pauses.** A book open in two tabs: closing one changes nothing.
+- **One book at a time:** ▶ in another book's tab pauses the first one (its Audio place is saved).
+- **🎧 hides or shows the bar** on a book with Audio. The sound goes on while the bar is hidden. Hidden or shown counts for all books.
+- **A narrow tab:** the file's name is cut short with "…"; the bar stays one row.
+- **The sound goes on with Obsidian in the back**, behind another window.
+
+### The Playlist
+
+**♫** on the bar opens the Playlist above it, like ☰ Contents:
+
+```
+  ▶ 01 - The River Bank        28:14
+    02 - The Open Road         31:05
+    03 - The Wild Wood         (missing)
+  ─────
+  ✎ Change audio…
+```
+
+- **Each file with its length.** The first time, the lengths take a moment (Ob Reader reads them from the files, one after another); then they're kept and show at once.
+- **▶ marks the file playing** (or paused at the Audio place).
+- **Click a line** to play that file from its start.
+- **A missing file** (deleted, or moved outside Obsidian) is grey, says "(missing)" and can't be clicked. Playing skips it.
+- **✎ Change audio…** opens the Audio… box.
+
+### Space, commands and media keys
+
+- **Space plays and pauses a book with Audio**, in Plain view and the Reader. On a book without Audio, Space does what it did before; in a text box, Space is a space. The arrows, Page Up / Page Down and Enter stay as they are.
+- **Three commands** in Ctrl+P: **"Play or pause the book's audio"**, **"Audio: back 5 seconds"** and **"Audio: forward 5 seconds"**. They have no keys at first: give them your own in Settings → Hotkeys. They act on the book playing now, else on the book with Audio in the tab in front; with neither, a short message says so. (Forward 5 seconds has no button on the bar.)
+- **Media keys** (媒体键) work: the play/pause key on your keyboard and the button on your headphones play and pause the book. Windows' media box shows the file's name and the book's name. The keys act on the book loaded last, so after you close its tab the play key can start it again.
+
+### Listening time
+
+The time you listen goes into the [Reading log](#the-reading-log), as rows with the View **Audio**:
+
+```
+2026-12-12,21:05,34,Books/The Wind in the Willows.epub,Audio,English,en,0,
+```
+
+- **Only the time the sound really plays counts**, in your own time: 30 minutes at 1.5× is 30 minutes. Paused time doesn't count.
+- **It counts with Obsidian in the back too**, or with another tab in front: listening while doing something else is still listening.
+- **A row ends** after a 10-minute pause, when you close the book's last tab, when you quit Obsidian, or when another book starts playing. Under half a minute gives no row.
+- **Pages read is 0 and Words read is empty.** The row has the book's language.
+- **Reading while listening counts in both:** a Plain view (or Reader) row and an Audio row.
+- **The Shelf doesn't count Audio rows:** a card's Reading time and Learning time stay reading only. Listening time isn't shown on the card.
+
+### Sound files that move, and deleting copied audio
+
+- **Sound files you rename or move inside Obsidian follow**, in every book's list and Audio place. Outside Obsidian (in Windows Explorer) Ob Reader can't follow: the file shows "(missing)" in the Playlist; take it off the list with ✕ and add it again.
+- **Removing a book from the Shelf keeps its Audio list** in `Files.json`: import the book again, and its Audio is back.
+
+**Copied sound files stay in `_Ob Reader/Audio/<book name>/`** when you take them off a list, remove the book from the Shelf or delete the book. An audiobook is often several hundred MB, so delete the files you don't need any more:
+
+1. Open the book's Audio… box, take the files off with ✕ (or all of them), and click **Save**.
+2. Delete the book's folder in `_Ob Reader/Audio/`: right-click it in Obsidian's file list → **Delete**, or in Windows Explorer (right-click `_Ob Reader` in Obsidian's file list → **Show in system explorer**, then open `Audio`).
+
+If you delete the files first, they show "(missing)" in the list until you take them off.
+
+---
+
 ## The Shelf
 
 The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`.cbz`) and `.txt` files. The **Shelf page** shows them as a gallery of **Book cards**.
@@ -684,6 +800,7 @@ Right-click a card:
 | **Open in new tab** | Opens the book in a new tab, in the view you used last. |
 | **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt`. **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
+| **Audio…** | Gives the book its sound files (see [Giving a book its Audio](#giving-a-book-its-audio)). |
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
 
@@ -709,7 +826,7 @@ Every book on the Shelf is in one of four **Reading states**:
 **Remove from Shelf** asks first, and tells you what happens:
 
 - **Only the book's place on the Shelf goes**: its Date added and its Finished or Abandoned mark (the box warns you if it has one).
-- **Kept:** the book file, its Bookmarks, its language, and all its Reading log rows. It still opens in Plain view where you left it, but records no new Reading time.
+- **Kept:** the book file, its Bookmarks, its language, its Audio list, and all its Reading log rows. It still opens in Plain view where you left it, but records no new Reading time.
 - **A book you copied in** (it's in `_Ob Reader/Books/`) has one more line: **"☐ Also move Emma.epub to the trash"**. Tick it to delete the copy too (it goes to the trash your Obsidian setting uses). The original on your computer is never touched.
 - **Import a removed book again:** its % and Reading time are all back; its Date added is new; Finished or Abandoned doesn't come back.
 
@@ -722,15 +839,16 @@ A book file you delete loses its card too. Put it back from the trash within 30 
 | File | What's in it |
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
-| `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, and for a Shelf book its `shelf` group (Date added, Finished or Abandoned). |
+| `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
+| `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
-Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json`, and the Dictionary in `dictionaries/` (only when you click Download).
+Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed and whether the Player bar shows), and the Dictionary in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -738,23 +856,27 @@ To find the folder on your computer: in Obsidian, right-click `_Ob Reader` in th
 
 ### Git users
 
-If you keep your vault in Git (for example with the Obsidian Git plugin), **add these two lines to your vault's `.gitignore` file**:
+If you keep your vault in Git (for example with the Obsidian Git plugin), **add these three lines to your vault's `.gitignore` file**:
 
 ```
 _Ob Reader/Books/
+_Ob Reader/Audio/
 _Ob Reader/.covers/
 ```
 
 - `Books/`: a big comic can be over **GitHub's limit of 100 MB per file**, and then a push fails.
+- `Audio/`: one sound file, such as an hour-long CD file, can be over that limit too.
 - `.covers/`: the covers are made again anyway, so there's no need to keep them.
 
-Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload `Books/`, like any other file.
+Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload `Books/` and `Audio/`, like any other file.
 
 ### Rename and move files inside Obsidian
 
 When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Reader follows it: its Bookmarks and language in `Files.json`, the Text next to each Sentence in your Vocabulary, and the File column of the Reading log.
 
 If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed. The same for a file you delete: put it back from the trash within 30 days, and its Bookmark is back too.
+
+**Sound files follow too** (inside Obsidian), in every book's Audio list (see [Audiobooks](#sound-files-that-move-and-deleting-copied-audio)).
 
 **A comic's saved text follows it too** (inside Obsidian): its Comic text file keeps its pages, so nothing is read again. The file **keeps its old name**; only the comic's path inside it changes.
 
@@ -775,19 +897,20 @@ If `Files.json` can't be read (for example after a hand edit with a mistake), Ob
 
 ### The Reading log
 
-`Reading log.csv` has one row per reading session. **Plain view writes rows only for books on the Shelf**; the Reader writes rows for every Text.
+`Reading log.csv` has one row per reading or listening session. **Plain view writes rows only for books on the Shelf**; the Reader writes rows for every Text; Audio rows are written for books with Audio.
 
 ```
 Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
 2026-11-30,20:15,23,Books/Alice.epub,Plain view,English,en,9,2140
 2026-11-30,22:00,15,Comics/Batman 01.cbz,Plain view,English,en,12,
+2026-12-12,21:05,34,Books/The Wind in the Willows.epub,Audio,English,en,0,
 ```
 
 | Column | What's in it |
 |---|---|
 | **Date, Start, Minutes** | When you read, and for how long |
 | **File** | The file's path in your vault |
-| **View** | **Reader** (learning words) or **Plain view** (just reading) |
+| **View** | **Reader** (learning words), **Plain view** (just reading) or **Audio** (listening, see [Listening time](#listening-time)) |
 | **Language** | The language's own name: English, Deutsch, 中文 … |
 | **Language code** | Its 2-letter code: en, de, zh … |
 | **Pages read, Words read** | What you read in this session (see the next table) |
@@ -800,12 +923,13 @@ What "Pages read" and "Words read" count depends on the View and the file:
 | Reader | `.cbz` | the comic's pages you moved past | the Words of their Bubbles |
 | Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
 | Plain view | `.cbz` | the comic's pages you turned forward from | empty |
+| Audio | any book with Audio | 0 | empty |
 
 - **An empty cell means "not counted"**; 0 means "counted, and there was nothing".
 - In Plain view, only what you **moved past** counts, each part once per session: turning back, and chapters you skipped with ☰, the bar or a link, don't count. A book's last page counts as soon as it shows.
 - In Plain view, words are counted by the browser's word cutter for every language, so Chinese and Japanese count words, not characters.
 
-**How the minutes count:** only time with the Reader or Plain view in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row.
+**How the minutes count:** only time with the Reader or Plain view in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row. (Audio rows count differently: see [Listening time](#listening-time).)
 
 **Changed in version 1.1.0:** the column **Text** is now called **File**, and **Language code** is new, right after Language. Your old rows got `en`, and your own columns stay. **If you have your own Excel formula that looks for the column "Text", change it to "File".**
 
@@ -819,7 +943,9 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.5.1:** the new setting **"When a page is read"** ([When pages are read](#when-pages-are-read)) is **Only when I click** at first: an unread comic page waits for you to click **Read this page** or **Read all pages**, and nothing is sent before. Pick "This page and the next" for 1.5.0's way. New engine: **[Other OpenAI-style service](#another-openai-style-service)**. Your files don't change.
 
-The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file. Other reading statistics come in a later version.
+**Changed in version 1.6.0:** **Audiobooks** ([Audiobooks](#audiobooks)): give a Shelf book its sound files with **Audio…** (the card's menu or 🎧) and listen while you read, with the Player bar, the Playlist, Space, three commands and media keys. Listening time goes into this file as rows with the View **Audio**; the Shelf doesn't count them. `Files.json` gets each book's Audio list and Audio place, and copied sound files go into the new folder `_Ob Reader/Audio/` (Git users: see [Git users](#git-users)). Your other files don't change.
+
+The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
 ### If you deleted the `_Ob Reader` folder
 

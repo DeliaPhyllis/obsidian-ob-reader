@@ -788,8 +788,8 @@ export const ZH: Texts = {
 	audioAddCount: (count: number) => `添加 ${count} 个文件`,
 	// Stage 4.5, step 2: 🎧 in the tab header and the Player bar (spec §4).
 	audioAddButton: "为本书添加音频…",
-	playerHide: "隐藏播放条（声音继续）",
-	playerShow: "显示播放条",
+	playerHide: "隐藏播放控制栏（声音继续）",
+	playerShow: "显示播放控制栏",
 	playerBack: "后退 5 秒",
 	playerBackLabel: "5秒",
 	playerPlay: "播放",

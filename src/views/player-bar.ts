@@ -1,4 +1,4 @@
-// The Player bar (播放条) and the 🎧 button of one tab (stage 4.5, spec §4, §4.1). The Reader and
+// The Player bar (播放控制栏) and the 🎧 button of one tab (stage 4.5, spec §4, §4.1). The Reader and
 // Plain view each keep one ViewAudio: it adds 🎧 to the tab header, and draws the bar from the
 // plugin's one player (audio/book-player.ts). The bar only shows the player and sends it clicks, so
 // 🎓 / ✕ (a new view in the same tab) don't stop the sound: the new view's bar finds it playing.
