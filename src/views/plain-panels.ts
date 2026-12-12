@@ -4,6 +4,8 @@
 //    on a comic: Pages and Fit for every comic, and this comic's Direction (step 10, spec §8.3).
 // One panel piece (HeaderPanel) is used for both: it opens under its icon, and closes on a click
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
+// Stage 4.5 step 3: the Player bar's ♫ Playlist uses it too, opening ABOVE its icon (the bar is at
+// the tab's bottom).
 
 import type { BookContents, ContentsItem } from "../books/foliate";
 import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "../books/book-css";
@@ -14,6 +16,7 @@ export class HeaderPanel {
 	private readonly host: HTMLElement; // the tab's own box (the panel is placed inside it)
 	private readonly icon: HTMLElement; // its icon in the tab header
 	private readonly draw: (panelEl: HTMLElement) => void;
+	private readonly opensAbove: boolean;
 	private panelEl: HTMLElement | null = null;
 	// While the panel is open: our listeners on Obsidian's page, to be removed when it closes.
 	private readonly onPointerDown = (event: PointerEvent) => {
@@ -29,10 +32,11 @@ export class HeaderPanel {
 		this.close();
 	};
 
-	constructor(host: HTMLElement, icon: HTMLElement, draw: (panelEl: HTMLElement) => void) {
+	constructor(host: HTMLElement, icon: HTMLElement, draw: (panelEl: HTMLElement) => void, opensAbove = false) {
 		this.host = host;
 		this.icon = icon;
 		this.draw = draw;
+		this.opensAbove = opensAbove;
 	}
 
 	get isOpen(): boolean {
@@ -76,11 +80,21 @@ export class HeaderPanel {
 	}
 
 	// Under its icon, with its right edge at the icon's right edge (the icons sit on the right).
+	// Above it for the Playlist, no taller than the room above the icon.
 	// The numbers go to styles.css as CSS variables (变量).
 	private place(): void {
 		if (!this.panelEl) return;
 		const hostBox = this.host.getBoundingClientRect();
 		const iconBox = this.icon.getBoundingClientRect();
+		if (this.opensAbove) {
+			this.panelEl.setCssProps({
+				"--ob-reader-panel-top": "auto",
+				"--ob-reader-panel-bottom": `${hostBox.bottom - iconBox.top + 4}px`,
+				"--ob-reader-panel-right": `${Math.max(4, hostBox.right - iconBox.right)}px`,
+				"--ob-reader-panel-max-height": `${Math.max(120, iconBox.top - hostBox.top - 48)}px`,
+			});
+			return;
+		}
 		this.panelEl.setCssProps({
 			"--ob-reader-panel-top": `${iconBox.bottom - hostBox.top + 4}px`,
 			"--ob-reader-panel-right": `${Math.max(4, hostBox.right - iconBox.right)}px`,

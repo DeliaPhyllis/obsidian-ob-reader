@@ -804,6 +804,14 @@ export const EN = {
 	playerSpeed: "Speed (for all books)",
 	playerNoFiles: "None of this book's sound files can be found.",
 	playerCantPlay: (fileName: string) => `Ob Reader couldn't play ${fileName}.`,
+	// Stage 4.5, step 3: the Playlist (spec §6) and the three commands (spec §7).
+	playerPlaylist: "Playlist",
+	playlistMissing: "(missing)",
+	playlistChange: "✎ Change audio…",
+	audioCommandPlayPause: "Play or pause the book's audio",
+	audioCommandBack: "Audio: back 5 seconds",
+	audioCommandForward: "Audio: forward 5 seconds",
+	audioCommandNoBook: "No book with audio is playing or open in front.",
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

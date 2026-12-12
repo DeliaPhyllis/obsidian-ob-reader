@@ -7,9 +7,11 @@ import {
 	addFiles,
 	audioGroupFrom,
 	isSoundFile,
+	knownLength,
 	moveDown,
 	moveUp,
 	removeAt,
+	setLength,
 	renameAudio,
 	renameInGroup,
 	sortByName,
@@ -142,4 +144,25 @@ test("a rename follows in every book that lists the file; books without Audio un
 	assert.deepEqual(records["Wind 2.epub"]?.audio?.files, [B, "new.mp3"]);
 	assert.deepEqual(records["Emma.epub"], { language: "en" });
 	assert.equal(renameAudio(records, "nothing.mp3", "x.mp3"), false);
+});
+
+test("lengths: kept with the file's size; a changed size means read it again", () => {
+	const group: AudioGroup = { files: [A, B] };
+	assert.equal(knownLength(group, A, 1000), null);
+	assert.equal(setLength(group, A, 1694.24, 1000), true);
+	assert.deepEqual(group.lengths?.[A], { seconds: 1694.2, size: 1000 });
+	assert.equal(knownLength(group, A, 1000), 1694.2);
+	assert.equal(knownLength(group, A, 2000), null);
+	assert.equal(setLength(group, A, 1694.2, 1000), false);
+	assert.equal(setLength(group, A, 1700, 2000), true);
+	assert.equal(knownLength(group, A, 2000), 1700);
+});
+
+test("lengths: only for a file on the list, and only a real length", () => {
+	const group: AudioGroup = { files: [A] };
+	assert.equal(setLength(group, "other.mp3", 10, 1), false);
+	assert.equal(setLength(group, A, Number.NaN, 1), false);
+	assert.equal(setLength(group, A, Number.POSITIVE_INFINITY, 1), false);
+	assert.equal(setLength(group, A, 0, 1), false);
+	assert.equal(group.lengths, undefined);
 });

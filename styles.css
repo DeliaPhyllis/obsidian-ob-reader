@@ -670,13 +670,16 @@
 
 /* --- Step 5 (spec §5, §6): the ☰ and Aa panels, under their icons in the tab header --- */
 /* The panel sits inside the tab's own box, so that box is where its place is measured from. */
-.workspace-leaf-content[data-type="ob-reader-plain-view"] {
+.workspace-leaf-content[data-type="ob-reader-plain-view"],
+.workspace-leaf-content[data-type="ob-reader-view"] {
 	position: relative;
 }
 .ob-reader-panel {
 	position: absolute;
 	top: var(--ob-reader-panel-top, 40px);
+	bottom: var(--ob-reader-panel-bottom, auto);
 	right: var(--ob-reader-panel-right, 8px);
+	max-height: var(--ob-reader-panel-max-height, none);
 	z-index: var(--layer-popover);
 	max-width: min(420px, calc(100% - 16px));
 	padding: var(--size-4-2);
@@ -1579,4 +1582,75 @@
 	padding-top: 0;
 	padding-bottom: 0;
 	height: auto;
+}
+
+/* --- Stage 4.5, step 3 (spec §6): ♫ and the Playlist, above the Player bar --- */
+.ob-reader-player-bar button.ob-reader-player-playlist {
+	flex: 0 0 auto;
+}
+/* A column: the list scrolls inside, "✎ Change audio…" stays at the bottom. */
+.ob-reader-playlist-panel {
+	display: flex;
+	flex-direction: column;
+	min-width: 260px;
+}
+.ob-reader-playlist-list {
+	position: relative;
+	min-height: 0;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+/* One line: ▶ (room kept on every line, so ▶ never moves the text), the name (cut with "…"), the length. */
+.ob-reader-playlist-item {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
+	padding: var(--size-4-1) var(--size-4-2);
+	border-radius: var(--radius-s);
+	cursor: pointer;
+	white-space: nowrap;
+}
+.ob-reader-playlist-item:hover {
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-playlist-mark {
+	flex: 0 0 1em;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+}
+.ob-reader-playlist-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ob-reader-playlist-length {
+	flex: 0 0 auto;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+/* The one playing (or paused at the Audio place). */
+.ob-reader-playlist-item.is-current {
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
+}
+/* A file that can't be found: grey, not clickable. */
+.ob-reader-playlist-item.is-missing,
+.ob-reader-playlist-item.is-missing:hover {
+	cursor: default;
+	color: var(--text-faint);
+	background-color: transparent;
+}
+.ob-reader-playlist-item.is-missing .ob-reader-playlist-length {
+	color: var(--text-faint);
+}
+.ob-reader-playlist-line {
+	flex: 0 0 auto;
+	margin: var(--size-4-1) 0;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-playlist-change {
+	flex: 0 0 auto;
+	color: var(--text-muted);
 }

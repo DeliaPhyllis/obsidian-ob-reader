@@ -9,16 +9,22 @@
 // - The Audio place is saved on pause, a file change, closing the book's last tab, quit, and every
 //   15 seconds while playing (the plugin's timer calls tick()).
 // - A file that can't be found is skipped; after the last file it stops at the end.
+// - Step 3: the Playlist plays a file from its start (playFile), the commands go forward 5 s, each
+//   file's length is read once (an <audio> loading only its metadata 元数据) and kept with its size,
+//   and Windows' media keys and media box talk to it through the Media Session (媒体会话).
 // The sums (which file is next, back 5 s across a file…) are in audio-moving.ts, with tests.
 
 import { Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 import { renamedPath } from "../words/sentence-list";
+import { knownLength } from "./audio-list";
 import {
 	type AudioTarget,
 	atTapeEnd,
 	backTarget,
+	fileTitle,
+	forwardTarget,
 	nextFile,
 	secondAt,
 	secondOf,
@@ -47,6 +53,11 @@ export class BookPlayer {
 	// A click on the seek line before the file's length was known: that share of the file, once it is.
 	private pendingFraction: number | null = null;
 	private readonly listeners = new Set<() => void>();
+	// Step 3: files whose length is still to be read (one at a time), and the <audio> reading one now.
+	private lengthQueue: { book: string; file: string }[] = [];
+	private measurer: HTMLAudioElement | null = null;
+	// What Windows' media box shows now ("book|file"), so it is told only when that changes.
+	private shownInMediaBox = "";
 
 	constructor(plugin: ObReaderPlugin) {
 		this.plugin = plugin;
@@ -62,6 +73,7 @@ export class BookPlayer {
 		});
 		audio.addEventListener("ended", () => this.onEnded());
 		audio.addEventListener("error", () => this.onError());
+		this.setUpMediaSession();
 	}
 
 	// --- For the bars ---
@@ -85,13 +97,13 @@ export class BookPlayer {
 	stateOf(bookPath: string): PlayerState {
 		const speed = this.plugin.settings.audio.speed;
 		if (this.book === bookPath && this.file !== null) {
-			const length = Number.isFinite(this.audio.duration) ? this.audio.duration : null;
+			const length = this.fileLength(bookPath, this.file);
 			const second = this.pending && "second" in this.pending ? this.pending.second : this.audio.currentTime;
 			return { live: true, playing: !this.audio.paused, file: this.file, second, length, speed };
 		}
 		const group = this.plugin.fileRecords.audioGroup(bookPath);
 		const target = group ? startTarget(group.files, group.place, this.exists) : null;
-		const length = target ? (group?.lengths?.[target.file]?.seconds ?? null) : null;
+		const length = target ? this.fileLength(bookPath, target.file) : null;
 		return { live: false, playing: false, file: target?.file ?? null, second: target?.second ?? 0, length, speed };
 	}
 
@@ -141,9 +153,68 @@ export class BookPlayer {
 		const group = this.plugin.fileRecords.audioGroup(bookPath);
 		if (!group || this.file === null) return;
 		const second = this.pending && "second" in this.pending ? this.pending.second : this.audio.currentTime;
-		const target = backTarget(group.files, this.file, second, this.exists);
-		if (target.file === this.file && "second" in target) this.seekTo(target.second);
-		else this.loadFile(target.file, target, !this.audio.paused || this.playAfterLoad);
+		this.goTo(backTarget(group.files, this.file, second, this.exists));
+	}
+
+	// The "Audio: forward 5 seconds" command (spec §7): on into the next file past this one's end.
+	forward(bookPath: string): void {
+		if (this.book !== bookPath) this.load(bookPath, false);
+		const group = this.plugin.fileRecords.audioGroup(bookPath);
+		if (!group || this.file === null) return;
+		const second = this.pending && "second" in this.pending ? this.pending.second : this.audio.currentTime;
+		const length = this.fileLength(bookPath, this.file) ?? Number.NaN;
+		this.goTo(forwardTarget(group.files, this.file, second, length, this.exists));
+	}
+
+	// A click on a Playlist line (spec §6): that file of the book, from its start, playing. Another
+	// book playing is paused first (its place saved), like ▶.
+	playFile(bookPath: string, path: string): void {
+		const group = this.plugin.fileRecords.audioGroup(bookPath);
+		if (!group || !group.files.includes(path) || !this.exists(path)) return;
+		if (this.book !== bookPath) {
+			if (this.book !== null) {
+				this.pause();
+				this.unload();
+			}
+			this.book = bookPath;
+		}
+		if (this.file === path && !this.pending) {
+			this.seekTo(0);
+			this.play(bookPath);
+		} else this.loadFile(path, { file: path, second: 0 }, true);
+	}
+
+	// --- Lengths (the Playlist, spec §6) ---
+
+	// Can this file be found in the vault now? (A missing file is grey in the Playlist and skipped.)
+	fileExists(path: string): boolean {
+		return this.exists(path);
+	}
+
+	// A file's length in seconds: the player's own if it has the file loaded, else the one kept in
+	// Files.json if the file's size hasn't changed since. null: not known (yet).
+	fileLength(bookPath: string, path: string): number | null {
+		if (this.book === bookPath && this.file === path && !this.pending && Number.isFinite(this.audio.duration)) {
+			return this.audio.duration;
+		}
+		const group = this.plugin.fileRecords.audioGroup(bookPath);
+		const file = this.plugin.app.vault.getFileByPath(path);
+		if (!group || !(file instanceof TFile)) return null;
+		return knownLength(group, path, file.stat.size);
+	}
+
+	// The Playlist opened: the lengths not known yet are read, one file after another (only the
+	// metadata, not the whole file). Each one found is kept and the bars draw again.
+	readLengths(bookPath: string): void {
+		const group = this.plugin.fileRecords.audioGroup(bookPath);
+		if (!group) return;
+		const waiting = new Set(this.lengthQueue.map((item) => item.file));
+		for (const file of group.files) {
+			if (!waiting.has(file) && this.exists(file) && this.fileLength(bookPath, file) === null) {
+				this.lengthQueue.push({ book: bookPath, file });
+			}
+		}
+		if (this.measurer === null) this.measureNext();
 	}
 
 	// A click or drag on the seek line: that share (0–1) of the file playing now.
@@ -212,6 +283,9 @@ export class BookPlayer {
 		this.audio.removeAttribute("src");
 		this.audio.load();
 		this.listeners.clear();
+		this.lengthQueue = [];
+		this.stopMeasuring();
+		this.closeMediaSession();
 	}
 
 	// Quit: only the place (Obsidian closes the window by itself).
@@ -262,6 +336,7 @@ export class BookPlayer {
 		if (target === null) return;
 		this.pending = null;
 		const length = this.audio.duration;
+		this.keepLength(this.book, this.file, length); // the player knows this file's length now anyway
 		const fraction = this.pendingFraction;
 		this.pendingFraction = null;
 		this.audio.currentTime = fraction === null ? secondOf(target, length) : secondAt(fraction, length);
@@ -302,6 +377,21 @@ export class BookPlayer {
 		console.warn("Ob Reader couldn't start playing", error);
 	}
 
+	// Go to a target: in the file loaded now → jump there; another file → load it, playing if this
+	// one was playing.
+	private goTo(target: AudioTarget): void {
+		if (target.file === this.file && "second" in target) {
+			if (this.pending) {
+				this.pending = target; // the file is still loading: go there once it has
+				this.pendingFraction = null;
+				this.savePlace();
+				this.changed();
+			} else this.seekTo(target.second);
+			return;
+		}
+		this.loadFile(target.file, target, !this.audio.paused || this.playAfterLoad);
+	}
+
 	private seekTo(second: number): void {
 		this.audio.currentTime = second;
 		this.savePlace();
@@ -327,6 +417,105 @@ export class BookPlayer {
 	}
 
 	private changed(): void {
+		this.updateMediaSession();
 		for (const listener of this.listeners) listener();
+	}
+
+	// --- Reading lengths, one file at a time ---
+
+	private measureNext(): void {
+		this.stopMeasuring();
+		const next = this.lengthQueue.shift();
+		if (next === undefined) return;
+		const file = this.plugin.app.vault.getFileByPath(next.file);
+		if (!(file instanceof TFile) || this.fileLength(next.book, next.file) !== null) {
+			this.measureNext();
+			return;
+		}
+		const measurer = new Audio();
+		measurer.preload = "metadata";
+		measurer.muted = true;
+		this.measurer = measurer;
+		const done = () => {
+			if (this.measurer !== measurer) return; // stopped meanwhile
+			this.measureNext();
+		};
+		measurer.addEventListener("loadedmetadata", () => {
+			this.keepLength(next.book, next.file, measurer.duration);
+			done();
+		});
+		measurer.addEventListener("error", done);
+		measurer.src = this.plugin.app.vault.getResourcePath(file);
+	}
+
+	private stopMeasuring(): void {
+		if (this.measurer === null) return;
+		this.measurer.removeAttribute("src");
+		this.measurer.load();
+		this.measurer = null;
+	}
+
+	// A file's length, kept in Files.json with its size (setAudioLength ignores a length that isn't real).
+	private keepLength(book: string | null, path: string | null, seconds: number): void {
+		if (book === null || path === null) return;
+		const file = this.plugin.app.vault.getFileByPath(path);
+		if (!(file instanceof TFile)) return;
+		const before = this.plugin.fileRecords.audioGroup(book)?.lengths?.[path]?.seconds;
+		this.plugin.fileRecords.setAudioLength(book, path, seconds, file.stat.size);
+		if (this.plugin.fileRecords.audioGroup(book)?.lengths?.[path]?.seconds !== before) this.changed();
+	}
+
+	// --- The Media Session (spec §7): the keyboard's play/pause key, headphone buttons, Windows' media box ---
+
+	private setUpMediaSession(): void {
+		const session = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+		if (!session) return;
+		const actions: [MediaSessionAction, () => void][] = [
+			["play", () => this.withBook((book) => this.play(book))],
+			["pause", () => this.pause()],
+			["seekbackward", () => this.withBook((book) => this.back(book))],
+			["seekforward", () => this.withBook((book) => this.forward(book))],
+		];
+		for (const [action, handler] of actions) {
+			try {
+				session.setActionHandler(action, handler);
+			} catch {
+				// This action isn't known here: the others still work.
+			}
+		}
+	}
+
+	// The keys act on the book loaded now (playing, or paused); nothing loaded → nothing to do.
+	private withBook(act: (book: string) => void): void {
+		if (this.book !== null) act(this.book);
+	}
+
+	// The book's and the file's names in Windows' media box, and whether it plays.
+	private updateMediaSession(): void {
+		const session = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+		if (!session) return;
+		const shown = this.book === null || this.file === null ? "" : `${this.book}|${this.file}`;
+		if (shown !== this.shownInMediaBox) {
+			this.shownInMediaBox = shown;
+			session.metadata =
+				this.book === null || this.file === null
+					? null
+					: new MediaMetadata({ title: fileTitle(this.file), artist: fileTitle(this.book), album: fileTitle(this.book) });
+		}
+		session.playbackState = this.book === null ? "none" : this.audio.paused ? "paused" : "playing";
+	}
+
+	private closeMediaSession(): void {
+		const session = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+		if (!session) return;
+		for (const action of ["play", "pause", "seekbackward", "seekforward"] as MediaSessionAction[]) {
+			try {
+				session.setActionHandler(action, null);
+			} catch {
+				// not known here
+			}
+		}
+		session.metadata = null;
+		session.playbackState = "none";
 	}
 }

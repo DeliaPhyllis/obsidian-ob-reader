@@ -9,7 +9,8 @@
 //
 // - "files": the list, in the order they play (one long tape). No "audio" group = no Audio.
 // - "place": the Audio place (音频位置): which file and which second (the player saves it, step 2).
-// - "lengths": each file's length, read once (the Playlist, step 3).
+// - "lengths": each file's length, read once with the file's size (the Playlist, step 3): a changed
+//   size means the file changed, so its length is read again.
 //
 // This file holds only rules, with no Obsidian, so the tests can check it (tests/audio-list.test.ts).
 // file-records.ts reads the group with audioGroupFrom; file-records-file.ts saves it.
@@ -147,6 +148,26 @@ export function withFiles(group: AudioGroup | undefined, files: readonly string[
 		result.lengths = lengths;
 	}
 	return result;
+}
+
+// --- Lengths (the Playlist, stage 4.5 step 3, spec §6) ---
+
+// The length kept for a file, if it was read when the file had this size; else null (never read, or
+// the file changed since: read it again).
+export function knownLength(group: Readonly<AudioGroup>, file: string, size: number): number | null {
+	const length = group.lengths?.[file];
+	return length !== undefined && length.size === size ? length.seconds : null;
+}
+
+// Keep a file's length (rounded to 0.1 s) with its size. Only for a file on the list, and only a real
+// length. Returns true when something changed.
+export function setLength(group: AudioGroup, file: string, seconds: number, size: number): boolean {
+	if (!group.files.includes(file) || !Number.isFinite(seconds) || seconds <= 0 || !isAmount(size)) return false;
+	const rounded = Math.round(seconds * 10) / 10;
+	const before = group.lengths?.[file];
+	if (before !== undefined && before.seconds === rounded && before.size === size) return false;
+	group.lengths = { ...(group.lengths ?? {}), [file]: { ...(before ?? {}), seconds: rounded, size } };
+	return true;
 }
 
 // --- Renames ---

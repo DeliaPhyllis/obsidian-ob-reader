@@ -58,7 +58,7 @@ import {
 import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "./shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "./reader-bookmark";
-import { type AudioGroup, renameAudio, withFiles } from "../audio/audio-list";
+import { type AudioGroup, renameAudio, setLength, withFiles } from "../audio/audio-list";
 import { todayString } from "../words/vocabulary";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
@@ -393,6 +393,13 @@ export class FileRecordsFile {
 		if (audio.place?.file === place.file && audio.place.second === second) return;
 		audio.place = { ...(audio.place ?? {}), file: place.file, second };
 		this.saveSoon(false);
+	}
+
+	// Stage 4.5, step 3 (spec §6): a sound file's length, read once, kept with its size (a changed
+	// size = read again). Saved a moment later; the Shelf isn't drawn again for it.
+	setAudioLength(path: string, file: string, seconds: number, size: number): void {
+		const audio = this.records[path]?.audio;
+		if (audio && setLength(audio, file, seconds, size)) this.saveSoon(false);
 	}
 
 	// --- Renames, moves and deletes inside Obsidian (spec §11.4) ---

@@ -175,6 +175,14 @@ export class ReaderView extends FileView {
 				return false; // handled: the browser doesn't scroll or click by itself too
 			});
 		}
+		// Stage 4.5 step 3: Space plays / pauses a book with Audio (ViewAudio.spaceKey); on a book
+		// without Audio it goes on as before. (" " is the key's name; "Space" in case Obsidian uses that.)
+		for (const key of [" ", "Space"]) {
+			this.scope.register([], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.viewAudio.spaceKey(); // handled: false, so the browser doesn't scroll or click too
+			});
+		}
 	}
 
 	getViewType(): string {

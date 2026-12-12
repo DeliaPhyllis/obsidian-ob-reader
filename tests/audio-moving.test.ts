@@ -7,6 +7,7 @@ import {
 	audioSettingsFrom,
 	backTarget,
 	fileTitle,
+	forwardTarget,
 	nextFile,
 	previousFile,
 	secondAt,
@@ -100,4 +101,12 @@ test("what the bar shows: times and file names", () => {
 	assert.equal(timeText(Number.NaN), "–:––");
 	assert.equal(fileTitle("_Ob Reader/Audio/Wind/02 - The Open Road.mp3"), "02 - The Open Road");
 	assert.equal(fileTitle("P1-CoM CD01.m4a"), "P1-CoM CD01");
+});
+
+test("forward 5 s: in this file; past its end into the next file; the last file → its end", () => {
+	assert.deepEqual(forwardTarget(FILES, "a/01.mp3", 100, 1000, all), { file: "a/01.mp3", second: 105 });
+	assert.deepEqual(forwardTarget(FILES, "a/01.mp3", 998, 1000, all), { file: "a/02.mp3", second: 3 });
+	assert.deepEqual(forwardTarget(FILES, "a/01.mp3", 998, 1000, without("a/02.mp3")), { file: "a/03.mp3", second: 3 });
+	assert.deepEqual(forwardTarget(FILES, "a/04.mp3", 998, 1000, all), { file: "a/04.mp3", second: 1000 });
+	assert.deepEqual(forwardTarget(FILES, "a/01.mp3", 7, Number.NaN, all), { file: "a/01.mp3", second: 12 });
 });

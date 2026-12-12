@@ -195,6 +195,12 @@ export default class ObReaderPlugin extends Plugin {
 			},
 		});
 
+		// Stage 4.5, step 3 (spec §7): three audio commands, with no keys set (you set your own hotkeys).
+		// They act on the book playing now, else the book in the tab in front; else a short message.
+		this.addCommand({ id: "audio-play-pause", name: TEXTS.audioCommandPlayPause, callback: () => this.audioCommand((book) => this.player.toggle(book)) });
+		this.addCommand({ id: "audio-back", name: TEXTS.audioCommandBack, callback: () => this.audioCommand((book) => this.player.back(book)) });
+		this.addCommand({ id: "audio-forward", name: TEXTS.audioCommandForward, callback: () => this.audioCommand((book) => this.player.forward(book)) });
+
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
 		//    The Reader gets "this" (the plugin), so it can read the settings.
@@ -350,6 +356,23 @@ export default class ObReaderPlugin extends Plugin {
 		this.register(() => {
 			if (timer !== null) window.clearTimeout(timer);
 		});
+	}
+
+	// An audio command (spec §7): on the book playing now, else the book with Audio in the tab in front.
+	private audioCommand(act: (book: string) => void): void {
+		const book = this.player.isPlaying() ? this.player.loadedBook() : this.frontAudioBook();
+		if (book === null) {
+			new Notice(TEXTS.audioCommandNoBook);
+			return;
+		}
+		act(book);
+	}
+
+	// The book in the tab in front (the tab you used last), if it is a Reader or Plain view with Audio.
+	private frontAudioBook(): string | null {
+		const view = this.app.workspace.getMostRecentLeaf()?.view;
+		if (!(view instanceof ReaderView || view instanceof PlainView) || !view.file) return null;
+		return this.fileRecords.audioGroup(view.file.path) ? view.file.path : null;
 	}
 
 	// The files open in a Reader or Plain view tab now.

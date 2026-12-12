@@ -798,4 +798,12 @@ export const ZH: Texts = {
 	playerSpeed: "播放速度（所有书通用）",
 	playerNoFiles: "找不到本书的任何音频文件。",
 	playerCantPlay: (fileName: string) => `Ob Reader 无法播放 ${fileName}。`,
+	// Stage 4.5, step 3: the Playlist (spec §6) and the three commands (spec §7).
+	playerPlaylist: "播放列表",
+	playlistMissing: "（缺失）",
+	playlistChange: "✎ 更改音频…",
+	audioCommandPlayPause: "播放或暂停本书音频",
+	audioCommandBack: "音频：后退 5 秒",
+	audioCommandForward: "音频：前进 5 秒",
+	audioCommandNoBook: "没有正在播放的有声书，前台也没有打开有音频的书。",
 };

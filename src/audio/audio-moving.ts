@@ -13,8 +13,9 @@ export type AudioTarget = { file: string; second: number } | { file: string; fro
 // The speeds in the bar's drop-down (spec §4). One speed for all books.
 export const SPEEDS: readonly number[] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-// ⏮5s goes back this far.
+// ⏮5s goes back this far; the "forward 5 seconds" command (stage 4.5 step 3) goes forward this far.
 export const BACK_SECONDS = 5;
+export const FORWARD_SECONDS = 5;
 
 // Closer than this to a file's end counts as "at the end" (the last file ended).
 const END_MARGIN = 0.5;
@@ -87,6 +88,23 @@ export function backTarget(files: readonly string[], current: string, second: nu
 	const before = previousFile(files, current, exists);
 	if (before === null) return { file: current, second: 0 };
 	return { file: before, fromEnd: BACK_SECONDS - second };
+}
+
+// "Audio: forward 5 seconds" (spec §7): 5 seconds on in this file; past its end → on into the next
+// file that can be found (the rest of the 5 seconds); in the last file → its end. The file's length
+// not known yet (NaN) → 5 seconds on in this file.
+export function forwardTarget(
+	files: readonly string[],
+	current: string,
+	second: number,
+	length: number,
+	exists: Exists,
+): { file: string; second: number } {
+	const to = second + FORWARD_SECONDS;
+	if (!Number.isFinite(length) || length <= 0 || to < length) return { file: current, second: to };
+	const next = nextFile(files, current, exists);
+	if (next === null) return { file: current, second: length };
+	return { file: next, second: to - length };
 }
 
 // The second a target means, once its file's length is known.

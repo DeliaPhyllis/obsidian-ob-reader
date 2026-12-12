@@ -3,7 +3,9 @@
 // plugin's one player (audio/book-player.ts). The bar only shows the player and sends it clicks, so
 // 🎓 / ✕ (a new view in the same tab) don't stop the sound: the new view's bar finds it playing.
 //
-//  ⏮5s  ▶  ━━━━━━━●━━━━━━━━━━━  02 - The Open Road · 12:40 / 31:05   1×
+//  ⏮5s  ▶  ━━━━━━━●━━━━━━━━━━━  02 - The Open Road · 12:40 / 31:05   1×   ♫
+//
+// ♫ (step 3) opens the Playlist above the bar (views/playlist-panel.ts).
 //
 // Where it sits: its own row at the very bottom of the tab, under the view's whole page (Plain view's
 // book and Progress line; the Reader's page, Count bar and page buttons; both comic sides). The page
@@ -18,6 +20,8 @@ import { TEXTS } from "../texts";
 import { openAudioModal } from "../modals/audio-modal";
 import { SPEEDS, fileTitle, speedText, timeText } from "../audio/audio-moving";
 import { leaveRoomForStatusBar } from "./status-bar-room";
+import { HeaderPanel } from "./plain-panels";
+import { drawPlaylist, playlistLook } from "./playlist-panel";
 
 // The seek line's steps (a share of the file, 0–1000).
 const SEEK_STEPS = 1000;
@@ -60,6 +64,14 @@ export class ViewAudio {
 		this.bar = null;
 		this.file = null;
 		this.icon.hide();
+	}
+
+	// Space (stage 4.5 step 3, the human's wish): play / pause on a book with Audio. Returns false on a
+	// book without Audio: there Space does what it did before.
+	spaceKey(): boolean {
+		if (!this.file || !this.hasAudio()) return false;
+		this.plugin.player.toggle(this.file.path);
+		return true;
 	}
 
 	private hasAudio(): boolean {
@@ -107,7 +119,11 @@ class PlayerBar {
 	private readonly nameEl: HTMLElement;
 	private readonly timeEl: HTMLElement;
 	private readonly speedEl: HTMLSelectElement;
+	private readonly playlist: HeaderPanel;
 	private bookPath: string;
+	// The Playlist as last drawn (playlistLook), and where its list was scrolled (null: not drawn yet).
+	private playlistShown = "";
+	private playlistScroll: number | null = null;
 	private dragging = false; // you hold the seek line: the player doesn't move it under you
 	private shownPlaying: boolean | null = null;
 
@@ -147,6 +163,27 @@ class PlayerBar {
 		for (const speed of SPEEDS) this.speedEl.createEl("option", { text: speedText(speed), value: String(speed) });
 		setTooltip(this.speedEl, TEXTS.playerSpeed);
 		this.speedEl.addEventListener("change", () => player.setSpeed(Number(this.speedEl.value)));
+
+		const playlistButton = this.el.createEl("button", { cls: "clickable-icon ob-reader-player-playlist" });
+		setIcon(playlistButton, ICONS.playlist);
+		setTooltip(playlistButton, TEXTS.playerPlaylist);
+		this.playlist = new HeaderPanel(parent, playlistButton, (panelEl) => this.drawPlaylist(panelEl), true);
+		playlistButton.addEventListener("click", () => {
+			if (!this.playlist.isOpen) {
+				this.playlistScroll = null; // opened: the ▶ line in the middle
+				player.readLengths(this.bookPath); // the lengths not known yet, one file after another
+			}
+			this.playlist.toggle();
+		});
+	}
+
+	private drawPlaylist(panelEl: HTMLElement): void {
+		const book = this.plugin.app.vault.getFileByPath(this.bookPath);
+		if (!book) return;
+		this.playlistShown = playlistLook(this.plugin, this.bookPath);
+		const listEl = drawPlaylist(panelEl, this.plugin, book, () => this.playlist.close(), this.playlistScroll);
+		this.playlistScroll = listEl.scrollTop;
+		listEl.addEventListener("scroll", () => (this.playlistScroll = listEl.scrollTop));
 	}
 
 	draw(bookPath: string): void {
@@ -169,6 +206,8 @@ class PlayerBar {
 		}
 		this.seekEl.disabled = state.file === null;
 		if (this.speedEl.value !== String(state.speed)) this.speedEl.value = String(state.speed);
+		// The open Playlist draws again only when something it shows changed (▶, a length, a file).
+		if (this.playlist.isOpen && playlistLook(this.plugin, bookPath) !== this.playlistShown) this.playlist.redraw();
 		this.clearStatusBar();
 	}
 
@@ -178,6 +217,7 @@ class PlayerBar {
 	}
 
 	remove(): void {
+		this.playlist.close();
 		this.el.remove();
 	}
 }

@@ -127,6 +127,14 @@ export class PlainView extends FileView {
 				return false; // handled: the browser doesn't do its own thing with the key
 			});
 		}
+		// Stage 4.5 step 3: Space plays / pauses a book with Audio (ViewAudio.spaceKey); on a book
+		// without Audio it goes on as before. (" " is the key's name; "Space" in case Obsidian uses that.)
+		for (const key of [" ", "Space"]) {
+			this.scope.register([], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.viewAudio?.spaceKey(); // handled: false, so the browser doesn't scroll or click too
+			});
+		}
 	}
 
 	getViewType(): string {
@@ -644,6 +652,11 @@ export class PlainView extends FileView {
 		this.noteActivity();
 		if (isTypingIn(event.target)) return;
 		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+		// Stage 4.5 step 3: Space inside the book's page plays / pauses a book with Audio.
+		if (plain && event.key === " " && this.viewAudio?.spaceKey()) {
+			event.preventDefault();
+			return;
+		}
 		const keyMove = plain ? KEY_MOVES[event.key] : undefined;
 		if (keyMove) {
 			event.preventDefault();

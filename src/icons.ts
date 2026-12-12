@@ -24,5 +24,6 @@ export const ICONS = {
 	audioBack: "rotate-ccw", // ⏮5s on the Player bar (stage 4.5 step 2): back 5 seconds
 	audioPlay: "play", // ▶ on the Player bar
 	audioPause: "pause", // ⏸ on the Player bar
+	playlist: "list-music", // ♫ on the Player bar (stage 4.5 step 3): opens the Playlist
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };
