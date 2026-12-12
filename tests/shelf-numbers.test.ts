@@ -104,6 +104,34 @@ test("the session going on now counts, as the row it would become", () => {
 	});
 });
 
+test("Audio rows (Listening time, stage 4.5 spec §8) change no number on the card", () => {
+	const withAudio = csv(
+		"2026-12-01,20:06,23,Books/Alice.epub,Plain view,English,en,10,2000",
+		"2026-12-02,09:00,7,Books/Alice.epub,Plain view,English,en,3,600",
+		"2026-12-03,21:15,40,Books/Alice.epub,Reader,English,en,5,900",
+		"2026-12-05,07:30,55,Books/Alice.epub,Audio,English,en,0,", // newer than every other row
+		"2026-12-05,07:30,20,Books/Only heard.epub,Audio,English,en,0,",
+	);
+	const alice = { minutes: 30, lastDay: "2026-12-02", ...ALICE_READER };
+	assert.deepEqual(numbers(withAudio).get("Books/Alice.epub"), alice);
+	// Waiting in data.json, or a listening session going on now: not counted either.
+	const waiting = [waitingRow({ file: "Books/Alice.epub", date: "2026-12-06", view: "Audio", minutes: 9, pages: 0, words: null })];
+	const listening: SessionSnapshot = {
+		file: "Books/Alice.epub",
+		view: "Audio",
+		language: "English",
+		languageCode: "en",
+		startMs: new Date(2026, 11, 7, 8, 0).getTime(),
+		activeMs: 12 * 60000,
+		pages: 0,
+		words: null,
+	};
+	assert.deepEqual(numbers(withAudio, waiting, [], [listening]).get("Books/Alice.epub"), alice);
+	// A book only listened to: no Reading time, no Learning time, no days.
+	const heard = numbers(withAudio).get("Books/Only heard.epub");
+	assert.ok(heard === undefined || (heard.minutes === null && heard.lastDay === null && heard.learningMinutes === null && heard.lastStudied === null));
+});
+
 test("dates written by Excel are read; a Minutes cell that isn't a number is 0", () => {
 	const excel = csv("3/12/2026,8:15 PM,abc,Books/Alice.epub,Plain view,English,en,1,1", "4/12/2026,9:00,6,Books/Alice.epub,Plain view,English,en,1,1");
 	assert.deepEqual(numbers(excel).get("Books/Alice.epub"), { minutes: 6, lastDay: "2026-12-04", learningMinutes: null, lastStudied: null });

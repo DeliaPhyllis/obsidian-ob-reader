@@ -58,6 +58,11 @@ export class BookPlayer {
 	private measurer: HTMLAudioElement | null = null;
 	// What Windows' media box shows now ("book|file"), so it is told only when that changes.
 	private shownInMediaBox = "";
+	// Step 4 (spec §8): who is told when a book starts or stops playing (Listening time), and the
+	// book they were last told about (null: nothing playing). Only on a real change, not every
+	// "timeupdate" several times a second.
+	private readonly playStateListeners = new Set<(playingBook: string | null) => void>();
+	private toldPlaying: string | null = null;
 
 	constructor(plugin: ObReaderPlugin) {
 		this.plugin = plugin;
@@ -82,6 +87,13 @@ export class BookPlayer {
 	listen(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
+	}
+
+	// Step 4: told "this book plays now" or "nothing plays now" (null), only when that changes.
+	// Returns the function that stops it.
+	onPlayState(listener: (playingBook: string | null) => void): () => void {
+		this.playStateListeners.add(listener);
+		return () => this.playStateListeners.delete(listener);
 	}
 
 	// The book playing now (or loaded, paused), or null.
@@ -262,6 +274,8 @@ export class BookPlayer {
 		if (this.book !== null) this.book = renamedPath(this.book, oldPath, newPath);
 		if (this.file !== null) this.file = renamedPath(this.file, oldPath, newPath);
 		if (this.pending) this.pending = { ...this.pending, file: renamedPath(this.pending.file, oldPath, newPath) };
+		// Not a new book playing: the Listening tracker renames its session by itself.
+		if (this.toldPlaying !== null) this.toldPlaying = renamedPath(this.toldPlaying, oldPath, newPath);
 	}
 
 	// Every 15 seconds (the plugin's timer): while playing, the Audio place is saved.
@@ -282,7 +296,9 @@ export class BookPlayer {
 		this.audio.pause();
 		this.audio.removeAttribute("src");
 		this.audio.load();
+		this.tellPlayState();
 		this.listeners.clear();
+		this.playStateListeners.clear();
 		this.lengthQueue = [];
 		this.stopMeasuring();
 		this.closeMediaSession();
@@ -418,7 +434,16 @@ export class BookPlayer {
 
 	private changed(): void {
 		this.updateMediaSession();
+		this.tellPlayState();
 		for (const listener of this.listeners) listener();
+	}
+
+	// Step 4: a book started or stopped playing since the last time? Tell the play-state listeners.
+	private tellPlayState(): void {
+		const playing = this.isPlaying() ? this.book : null;
+		if (playing === this.toldPlaying) return;
+		this.toldPlaying = playing;
+		for (const listener of this.playStateListeners) listener(playing);
 	}
 
 	// --- Reading lengths, one file at a time ---

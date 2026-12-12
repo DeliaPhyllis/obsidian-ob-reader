@@ -27,7 +27,7 @@ import { askAi, askAiReady } from "./tools/ask-ai-request";
 import { AnkiExportFile } from "./tools/anki-export-file";
 import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./records/shelf";
-import { VIEWS } from "./records/reading-log";
+import { VIEWS, readingKind } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
 import { LANGUAGE_CODES, Languages, browserName, propertyLabel } from "./languages";
 import { type LanguageBox, askLanguage } from "./modals/language-modal";
@@ -49,6 +49,7 @@ import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 import { BookPlayer } from "./audio/book-player";
+import { ListeningTracker } from "./audio/listening-session";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -92,6 +93,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly readAllPages = new ReadAllPages(this); // stage 4.1: the Reader starts it too
 	// Stage 4.5 (spec §2): the one player. It lives as long as Ob Reader, so 🎓 / ✕ don't stop it.
 	readonly player = new BookPlayer(this);
+	// Stage 4.5, step 4 (spec §8): Listening time, fed by the player's "started / stopped playing".
+	private listening = new ListeningTracker();
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -341,6 +344,9 @@ export default class ObReaderPlugin extends Plugin {
 	private startPlayer(): void {
 		// Every 15 seconds while playing, the Audio place is saved (the Reading log's beat).
 		this.registerInterval(window.setInterval(() => this.player.tick(), READING_TICK_MS));
+		// Listening time (step 4, spec §8): the player says when a book starts or stops playing, with
+		// Obsidian in front or not (the reading timer above checks the 10-minute pause).
+		this.register(this.player.onPlayState((book) => this.playStateChanged(book)));
 		// Closing a book's LAST tab pauses it (spec §2). Looked at a moment after the tabs change:
 		// 🎓 / ✕ put a new view into the same tab, and the book must be found in it by then.
 		let timer: number | null = null;
@@ -348,7 +354,11 @@ export default class ObReaderPlugin extends Plugin {
 			if (timer !== null) window.clearTimeout(timer);
 			timer = window.setTimeout(() => {
 				timer = null;
-				this.player.tabsChanged(this.openBookPaths());
+				const open = this.openBookPaths();
+				this.player.tabsChanged(open);
+				// The listened book's last tab closed: its listening session ends now (spec §8).
+				const listened = this.listening.bookPath;
+				if (listened !== null && !open.has(listened)) this.logReading(this.listening.end(Date.now()));
 			}, 500);
 		};
 		this.registerEvent(this.app.workspace.on("layout-change", look));
@@ -356,6 +366,17 @@ export default class ObReaderPlugin extends Plugin {
 		this.register(() => {
 			if (timer !== null) window.clearTimeout(timer);
 		});
+	}
+
+	// A book started playing (its path), or nothing plays now (null): Listening time (step 4).
+	private playStateChanged(book: string | null): void {
+		const now = Date.now();
+		if (book === null) {
+			this.listening.stopped(now);
+			return;
+		}
+		const language = readingKind(VIEWS.audio, this.fileRecords.languageOf(book) ?? "", this.languages);
+		this.logReading(this.listening.started(now, book, language));
 	}
 
 	// An audio command (spec §7): on the book playing now, else the book with Audio in the tab in front.
@@ -406,11 +427,11 @@ export default class ObReaderPlugin extends Plugin {
 		return views;
 	}
 
-	// The sessions going on now, in every Reader and Plain view.
+	// The sessions going on now, in every Reader and Plain view, and the listening session (stage 4.5).
 	private openSessions(): SessionSnapshot[] {
-		return this.readingViews()
-			.map((view) => view.readingSnapshot())
-			.filter((snapshot): snapshot is SessionSnapshot => snapshot !== null);
+		return [...this.readingViews().map((view) => view.readingSnapshot()), this.listening.snapshot(Date.now())].filter(
+			(snapshot): snapshot is SessionSnapshot => snapshot !== null,
+		);
 	}
 
 	private readingFrontChanged(): void {
@@ -419,11 +440,13 @@ export default class ObReaderPlugin extends Plugin {
 
 	private readingTick(): void {
 		for (const view of this.readingViews()) view.readingTick();
+		this.logReading(this.listening.tick(Date.now())); // a 10-minute pause ends a listening session
 		this.readingLogFile.keepOpenSessions(this.openSessions());
 	}
 
 	private endAllReading(): void {
 		for (const view of this.readingViews()) view.endReading();
+		this.logReading(this.listening.end(Date.now())); // stage 4.5: quitting ends listening too
 	}
 
 	// A Reader says "these sessions ended": write their rows.
@@ -1003,6 +1026,7 @@ export default class ObReaderPlugin extends Plugin {
 		if (!isOwnFile && (!(file instanceof TFile) || logged(file))) {
 			this.readingLogFile.renameFile(oldPath, file.path);
 			for (const view of this.readingViews()) view.readingTextRenamed(oldPath, file.path);
+			this.listening.rename(oldPath, file.path); // stage 4.5: the listening session's book
 		}
 
 		if (this.vocabularyFile.renameText(oldPath, file.path).length > 0) this.refreshWordCards();

@@ -46,7 +46,8 @@ export const LOG_COLUMNS = [
 // words on a button: they stay the same when a later stage translates the buttons, so the
 // statistics can always find old rows.
 // - Reader: Learning time (LWT mode). Plain view: Reading time (stage 2a).
-export const VIEWS = { reader: "Reader", plainView: "Plain view" } as const;
+// - Audio: Listening time (stage 4.5, spec §8): Pages read 0, Words read empty.
+export const VIEWS = { reader: "Reader", plainView: "Plain view", audio: "Audio" } as const;
 
 // How a session was read: in which View, and the file's language, as its own name for you to
 // read ("Deutsch") and as its code for the program ("de"). See readingKind().
