@@ -46,7 +46,7 @@ import { ProgressLine } from "./progress-line";
 import { ViewAudio } from "../audio/player-bar";
 import { shelfTime } from "../shelf/shelf";
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
-import { BOOK_ENDINGS } from "../books/book-types";
+import { PLAIN_ENDINGS } from "../books/book-types";
 import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -54,8 +54,9 @@ import { TEXTS } from "../texts";
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 
-// The file types that open in Plain view (spec §2): every book type (books/book-types.ts).
-export const PLAIN_VIEW_EXTENSIONS = BOOK_ENDINGS;
+// The file types that open in Plain view (spec §2): every book type Plain view opens (books/book-types.ts;
+// stage 4.7: not PDF, which stays Obsidian's).
+export const PLAIN_VIEW_EXTENSIONS = PLAIN_ENDINGS;
 
 // Book files (spec §1 "Words"): every one has a language, and right-click → "Change language…"
 // (spec §9.4). Stage 3: the list itself lives in records/last-view.ts (the view used last needs it).

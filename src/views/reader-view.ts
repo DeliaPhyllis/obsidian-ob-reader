@@ -17,7 +17,7 @@ import { type ClickedWord, sentenceAround } from "../words/sentences";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
-import { BOOK_FILE_EXTENSIONS, isTypingIn } from "./plain-view";
+import { PLAIN_VIEW_EXTENSIONS, isTypingIn } from "./plain-view";
 import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
 import { READER_BOOK_EXTENSIONS, READER_LANGUAGE } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
@@ -1371,5 +1371,5 @@ function isComic(file: TFile): boolean {
 
 // A book file (EPUB, CBZ, .txt; spec §1 "Words") belongs to Plain view, not to Obsidian's editor.
 function isBookFile(file: TFile): boolean {
-	return BOOK_FILE_EXTENSIONS.includes(file.extension);
+	return PLAIN_VIEW_EXTENSIONS.includes(file.extension);
 }

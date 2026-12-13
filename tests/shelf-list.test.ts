@@ -212,7 +212,7 @@ test("stage 4.6: saved filters: kept when they fit, wrong ones → All", () => {
 		state: "finished",
 		place: "away",
 	});
-	assert.deepEqual(filtersFrom({ type: "pdf", language: 3, state: "lost", place: "moon", other: "x" }), allChoices());
+	assert.deepEqual(filtersFrom({ type: "mobi", language: 3, state: "lost", place: "moon", other: "x" }), allChoices());
 	// A language is kept here; the Shelf page puts it back to All if no book has it now.
 	assert.equal(filtersFrom({ language: "xx" }).language, "xx");
 });

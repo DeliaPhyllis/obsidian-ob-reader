@@ -4,6 +4,7 @@
 // - EPUB: foliate's getCover(), through foliate.ts (the facade). Only a picture counts.
 // - CBZ: page 0 (the first picture), through our own cbz-loader.ts, which unpacks only that one.
 // - .txt: no cover (the Title card shows); this file is never asked.
+// - PDF (stage 4.7): page 1, drawn with Obsidian's own pdf.js (pdf/pdf-pages.ts).
 //
 // Shrinking happens in the browser itself: the picture is decoded (解码) once, made about 300 px
 // wide (2× the card, sharp on high-density screens), drawn on a canvas (画布) and saved as WebP.
@@ -13,9 +14,13 @@
 import { bookCover, withTimeLimit } from "../books/foliate";
 import { openCbz } from "../books/cbz-loader";
 import { ownTitle } from "./covers";
+import { PdfPages } from "../pdf/pdf-pages";
 
 // About 2× the card's width on screen (spec §5.3).
 const COVER_WIDTH = 300;
+// A PDF's page 1 is drawn this big on its long side, then shrunk like any cover (2× COVER_WIDTH:
+// sharp after shrinking).
+const PDF_COVER_LONG_SIDE = 2 * COVER_WIDTH;
 // WebP quality, 0–1: small files that still look clean.
 const WEBP_QUALITY = 0.8;
 
@@ -41,7 +46,24 @@ export async function makeCover(data: ArrayBuffer, fileName: string, extension: 
 			comic.close();
 		}
 	}
+	if (extension === "pdf") return { picture: await pdfCover(data), title: null };
 	return { picture: null, title: null };
+}
+
+// Stage 4.7 (spec §3): a PDF's Cover is page 1, drawn with Obsidian's own pdf.js (loadPdfJs). Its
+// title stays null: the card shows the file name (a PDF's own "Title" label is often junk, like
+// "Microsoft Word - draft3.doc"). Each part has the 10-second limit; too slow → throws (Title card).
+async function pdfCover(data: ArrayBuffer): Promise<Blob> {
+	const pdf = await PdfPages.fromBytes(new Uint8Array(data));
+	try {
+		const page = await pdf.drawPage(1, PDF_COVER_LONG_SIDE);
+		if (page === null) throw new Error("Page 1 of the PDF wasn't drawn in time");
+		const picture = await new Promise<Blob | null>((done) => page.toBlob(done, "image/png"));
+		if (picture === null) throw new Error("Page 1 of the PDF couldn't be saved as a picture");
+		return await shrink(picture);
+	} finally {
+		await pdf.close();
+	}
 }
 
 // A picture → a small WebP (or PNG, if this computer can't write WebP: the browser then gives PNG).

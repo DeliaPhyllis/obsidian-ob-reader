@@ -61,5 +61,7 @@ test("the file's ending, and which files are book files", () => {
 	assert.equal(isBookPath("Books/Alice.epub"), true);
 	assert.equal(isBookPath("Comics/Manga.cbz"), true);
 	assert.equal(isBookPath("Notes/Town.md"), false);
+	// Stage 4.7: a PDF can be on the Shelf, but Obsidian's own view opens it: never the view used last.
 	assert.equal(isBookPath("Papers/Paper.pdf"), false);
+	assert.equal(isBookPath("Books/Paper.PDF"), false);
 });

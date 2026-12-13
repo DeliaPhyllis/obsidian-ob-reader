@@ -5,7 +5,7 @@
 //   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
 //   │ Open in the Reader 🎓      │    EPUB, .txt and (stage 4) CBZ
 //   │ Change language…           │
-//   │ Audio…                     │  ← stage 4.5: the book's sound files (the Audio… box)
+//   │ Audio…                     │  ← stage 4.5: the book's sound files (the Audio… box); not PDF
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label
 //   │ ✓ Reading                  │
@@ -22,6 +22,9 @@
 // Stage 4.6 (spec §3.2): a grey card (a book Not in this vault) has "Where is it?…" (step 3),
 // "Find the file…" (step 2), the READING STATE group and Remove: the other lines need the file.
 //
+// Stage 4.7 (spec §3): a PDF has Open in new tab (Obsidian's own PDF view), Change language…,
+// READING STATE and Remove: no view lines (it isn't in the Reader) and no Audio….
+//
 // The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
 // the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
 
@@ -33,7 +36,7 @@ import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "./remove-modal";
 import { findTheFile, openWhereIsIt } from "./away-modal";
 import { openAudioModal } from "../audio/audio-modal";
-import { READER_ENDINGS } from "../books/book-types";
+import { OBSIDIAN_ENDINGS, READER_ENDINGS } from "../books/book-types";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -89,7 +92,10 @@ function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
 			.setIcon(ICONS.language)
 			.onClick(() => void plugin.changeLanguage(file)),
 	);
-	// Stage 4.5 (spec §3): the book's Audio, its sound files in order (the Audio… box).
+	// Stage 4.5 (spec §3): the book's Audio, its sound files in order (the Audio… box). Stage 4.7
+	// (spec §3): not on a PDF: the Player bar lives in Plain view and the Reader, never in Obsidian's
+	// own PDF view, so its Audio would have nowhere to play.
+	if (OBSIDIAN_ENDINGS.includes(file.extension)) return;
 	menu.addItem((item) =>
 		item
 			.setSection("open")

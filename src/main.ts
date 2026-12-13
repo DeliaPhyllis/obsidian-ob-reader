@@ -51,6 +51,7 @@ import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "
 import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
 import { PdfCheck } from "./pdf/pdf-check";
+import { PdfOpen, isShelfPdf, pdfLanguageLabel } from "./pdf/pdf-open";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -207,6 +208,8 @@ export default class ObReaderPlugin extends Plugin {
 
 		// Stage 4.7, step 1 (TEMPORARY, removed in step 5): the developer command "PDF check" (spec §11).
 		new PdfCheck(this);
+		// Stage 4.7, step 2 (spec §5): a Shelf PDF with no language gets the language box when it opens.
+		new PdfOpen(this);
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
@@ -238,7 +241,8 @@ export default class ObReaderPlugin extends Plugin {
 					);
 				}
 				//    Stage 2a: right-click a book file → "Change language…" (spec §9.4). Stage 2b: a note too.
-				if (BOOK_FILE_EXTENSIONS.includes(file.extension) || isNote(file)) {
+				//    Stage 4.7 (spec §1, §5): a PDF only when it's on the Shelf (other PDFs get nothing new).
+				if (PLAIN_VIEW_EXTENSIONS.includes(file.extension) || isNote(file) || isShelfPdf(this, file)) {
 					menu.addItem((item) =>
 						item
 							.setTitle(TEXTS.changeLanguage)
@@ -975,6 +979,7 @@ export default class ObReaderPlugin extends Plugin {
 			const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
 			return this.languages.fromLabel(propertyLabel(frontmatter?.language));
 		}
+		if (file.extension === "pdf") return this.languages.fromLabel(await pdfLanguageLabel(this, file));
 		if (file.extension !== "epub" && file.extension !== "cbz") return "";
 		try {
 			const bytes = data ?? (await this.app.vault.readBinary(file));
@@ -1010,9 +1015,10 @@ export default class ObReaderPlugin extends Plugin {
 	// The language box the first time a book file opens (Plain view, and 🎓 on a .txt, 2a spec §9.1).
 	// Stage 2b (spec §7.6): a book file not on the Shelf gets the "☐ Add to the Shelf" line; ticked
 	// and answered, the book joins the Shelf now (before its language is saved and it opens, so its
-	// first Plain view session counts). A note (spec §14) never gets the line.
+	// first Plain view session counts). A note (spec §14) never gets the line. Stage 4.7 (spec §5): nor
+	// a PDF (only Shelf PDFs are asked; a PDF joins the Shelf only through Import).
 	firstLanguageBox(file: TFile, filled: string): LanguageBox {
-		const shelfLine = BOOK_FILE_EXTENSIONS.includes(file.extension) && !this.fileRecords.isShelfBook(file.path);
+		const shelfLine = PLAIN_VIEW_EXTENSIONS.includes(file.extension) && !this.fileRecords.isShelfBook(file.path);
 		const question = { kind: "open" as const, fileName: file.name, filled, shelfLine, note: isNote(file) };
 		const box = askLanguage(this.app, this.languages, question);
 		const answer = box.answer.then((language) => {

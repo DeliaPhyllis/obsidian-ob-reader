@@ -12,12 +12,26 @@ import { type App, type TFile, loadPdfJs } from "obsidian";
 // How long each part may take, in milliseconds (spec §3: a Cover gives up after 10 s).
 export const PDF_TIME_LIMIT_MS = 10_000;
 
+// Where Obsidian keeps pdf.js's helper files (Obsidian 1.15.1's own PDF view passes the same ones;
+// read from its code, 2026-12-13, stage 4.7 step 2). Without them pdf.js can't draw JPEG 2000 and
+// JBIG2 pictures (wasm, the usual pictures of scanned books: the 480-page test PDF's page 1 came out
+// white) or some Chinese, Japanese and Korean text (cMaps). If a later Obsidian moves them, pages
+// still open; only those pictures or letters are missing.
+const OBSIDIAN_PDFJS_FILES = {
+	cMapUrl: "/lib/pdfjs/cmaps/",
+	cMapPacked: true,
+	standardFontDataUrl: "/lib/pdfjs/standard_fonts/",
+	wasmUrl: "/lib/pdfjs/wasm/",
+	iccUrl: "/lib/pdfjs/iccs/",
+	isEvalSupported: false,
+};
+
 // A page with more than this many letters (not spaces) has a text layer (spec §7.1).
 const TEXT_LAYER_LETTERS = 20;
 
 // The parts of pdf.js we use, as far as we know them.
 interface PdfJsLib {
-	getDocument: (source: { data: Uint8Array }) => { promise: Promise<PdfDocument>; destroy?: () => Promise<void> };
+	getDocument: (source: { data: Uint8Array } & typeof OBSIDIAN_PDFJS_FILES) => { promise: Promise<PdfDocument>; destroy?: () => Promise<void> };
 }
 interface PdfDocument {
 	numPages: number;
@@ -49,7 +63,7 @@ export class PdfPages {
 	static async fromBytes(data: Uint8Array): Promise<PdfPages> {
 		const pdfjs = (await withLimit(loadPdfJs() as Promise<PdfJsLib>)) ?? null;
 		if (!pdfjs) throw new Error("pdf.js didn't load in time");
-		const task = pdfjs.getDocument({ data });
+		const task = pdfjs.getDocument({ data, ...OBSIDIAN_PDFJS_FILES });
 		const pdf = await withLimit(task.promise);
 		if (!pdf) {
 			void task.destroy?.();

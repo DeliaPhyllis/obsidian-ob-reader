@@ -4,11 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bookFileName, importPlan } from "../src/shelf/import-names.ts";
 
-test("only EPUB, CBZ and .txt can be copied in; the ending becomes small letters", () => {
+test("only EPUB, CBZ, .txt and (stage 4.7) PDF can be copied in; the ending becomes small letters", () => {
 	assert.equal(bookFileName("Emma.epub"), "Emma.epub");
 	assert.equal(bookFileName("Batman 01.CBZ"), "Batman 01.cbz");
 	assert.equal(bookFileName("notes.v2.Txt"), "notes.v2.txt");
-	assert.equal(bookFileName("Notes.pdf"), null);
+	assert.equal(bookFileName("Paper.PDF"), "Paper.pdf");
+	assert.equal(bookFileName("Notes.mobi"), null);
 	assert.equal(bookFileName("Notes.md"), null);
 	assert.equal(bookFileName("epub"), null);
 	assert.equal(bookFileName(".epub"), null);

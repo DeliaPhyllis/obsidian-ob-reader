@@ -126,7 +126,7 @@ test("stage 3: textName() drops .epub and .cbz too, and only the last ending", (
 	assert.equal(textName("Books/The Wind in the Willows.epub"), "The Wind in the Willows");
 	assert.equal(textName("Comics/Manga.CBZ"), "Manga");
 	assert.equal(textName("v1.2 notes.md"), "v1.2 notes");
-	assert.equal(textName("Books/Old.pdf"), "Old.pdf");
+	assert.equal(textName("Books/Old.mobi"), "Old.mobi");
 });
 
 test("stage 3.5: textName() takes off every book file type's ending, from the one list", () => {

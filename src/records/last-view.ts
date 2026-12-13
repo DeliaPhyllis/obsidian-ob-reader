@@ -12,7 +12,7 @@
 // (tests/last-view.test.ts). views/last-view-patch.ts uses it when a tab opens.
 
 import type { FileRecord } from "./file-records.ts";
-import { BOOK_ENDINGS, READER_ENDINGS } from "../books/book-types.ts";
+import { BOOK_ENDINGS, PLAIN_ENDINGS, READER_ENDINGS } from "../books/book-types.ts";
 import { READER_LANGUAGE_RECORD } from "../language-records.ts";
 
 export type BookView = "reader" | "plain";
@@ -20,8 +20,8 @@ export type BookView = "reader" | "plain";
 // The one language the Reader supports for now (2a spec §10): its code, from its Language record.
 export const READER_LANGUAGE = READER_LANGUAGE_RECORD.code;
 
-// Book files: they open in Plain view or the Reader, never in Obsidian's editor (2a spec §1).
-// Made from the one list of book file types (books/book-types.ts).
+// Book files: the files that can be on the Shelf (2a spec §1). Made from the one list of book file
+// types (books/book-types.ts). Stage 4.7: PDF too, which Obsidian's own view opens.
 export const BOOK_FILE_EXTENSIONS = BOOK_ENDINGS;
 
 // The book files the Reader can show: .txt, EPUB since stage 3 build step 2, CBZ since stage 4
@@ -35,9 +35,10 @@ export function extensionOf(path: string): string {
 	return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 }
 
-// Is this path a book file (EPUB, CBZ, .txt)? Notes and PDFs aren't: they open as before.
+// Is this path a book file Plain view opens (EPUB, CBZ, .txt)? Notes and PDFs aren't: they open as
+// before (stage 4.7: a Shelf PDF too, in Obsidian's own view).
 export function isBookPath(path: string): boolean {
-	return BOOK_FILE_EXTENSIONS.includes(extensionOf(path));
+	return PLAIN_ENDINGS.includes(extensionOf(path));
 }
 
 // Which view this book file opens in (§9): the Reader only when you switched to it last AND the
