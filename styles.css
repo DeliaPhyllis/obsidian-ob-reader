@@ -1710,3 +1710,54 @@
 	width: 100%;
 	margin-top: var(--size-4-2);
 }
+
+/* Stage 4.7, step 4: the Page text tab, split beside a Shelf PDF (spec §7.4). */
+.ob-reader-page-text {
+	padding: var(--size-4-4) var(--size-4-6);
+}
+.ob-reader-page-text-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	padding-bottom: var(--size-4-2);
+	margin-bottom: var(--size-4-3);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.ob-reader-page-text-title {
+	font-weight: var(--font-semibold);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ob-reader-page-text-where {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	flex-shrink: 0;
+	color: var(--text-muted);
+}
+.ob-reader-page-text-paragraphs {
+	user-select: text;
+	line-height: var(--line-height-normal);
+}
+.ob-reader-page-text-paragraphs p {
+	margin: 0 0 var(--size-4-3);
+}
+.ob-reader-page-text-message {
+	color: var(--text-muted);
+	margin-bottom: var(--size-4-3);
+}
+.ob-reader-page-text-message.mod-warning {
+	color: var(--text-error);
+}
+.ob-reader-page-text-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin: var(--size-4-3) 0;
+}
+.ob-reader-page-text-read-by {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}

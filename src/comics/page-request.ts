@@ -7,6 +7,7 @@
 
 import { type App, arrayBufferToBase64 } from "obsidian";
 import { readKey, sendRequest } from "../tools/ask-ai-request";
+import type { AskProblem, AskRequest } from "../tools/ask-ai";
 import { type ComicReaderSettings, engineFacts, isComicReaderSetUp } from "./engines";
 import { type Bubble, type ComicProblem, buildPageRequest, engineProblem, readPageReply } from "./page-reading";
 
@@ -32,6 +33,27 @@ export function comicReaderReady(app: App, settings: ComicReaderSettings): boole
 
 // Read one page's picture. Never throws: every failure comes back as a problem.
 export async function readPicture(app: App, settings: ComicReaderSettings, picture: Blob): Promise<PageResult> {
+	const facts = engineFacts(settings);
+	const sent = await sendPicture(
+		app,
+		settings,
+		picture,
+		(key, address) => buildPageRequest(settings, key, address),
+		(status, body) => readPageReply(status, body, facts.boxOrder),
+	);
+	return sent.ok ? { ok: true, bubbles: sent.value.bubbles, size: sent.size } : sent;
+}
+
+// Send a picture to the engine in Settings → Comics in the Reader and read its answer (stage 4.7:
+// shared by comics and Page text). "build" makes the request from the key and the picture's data:
+// address; "read" checks the answer. Never throws: every failure comes back as a problem.
+export async function sendPicture<T>(
+	app: App,
+	settings: ComicReaderSettings,
+	picture: Blob,
+	build: (key: string | null, address: string) => AskRequest,
+	read: (status: number, body: string) => ({ ok: true } & T) | { ok: false; problem: AskProblem },
+): Promise<{ ok: true; value: T; size: PictureSize | null } | { ok: false; problem: ComicProblem }> {
 	if (!comicReaderReady(app, settings)) return { ok: false, problem: { kind: "not-set-up" } };
 	const facts = engineFacts(settings);
 	const key = readKey(app, settings.secretName);
@@ -44,11 +66,11 @@ export async function readPicture(app: App, settings: ComicReaderSettings, pictu
 		console.warn("Ob Reader couldn't prepare the page's picture", error);
 		return { ok: false, problem: { kind: "strange-reply" } };
 	}
-	const sent = await sendRequest(buildPageRequest(settings, key, prepared.address), TIME_LIMIT_MS);
+	const sent = await sendRequest(build(key, prepared.address), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: engineProblem(sent.problem, settings) };
-	const reply = readPageReply(sent.status, sent.body, facts.boxOrder);
+	const reply = read(sent.status, sent.body);
 	if (!reply.ok) return { ok: false, problem: engineProblem(reply.problem, settings) };
-	return { ok: true, bubbles: reply.bubbles, size: prepared.size };
+	return { ok: true, value: reply, size: prepared.size };
 }
 
 // The picture as a data: address (base64), made smaller first only when a side is over 4,000 px.

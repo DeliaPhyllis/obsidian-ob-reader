@@ -75,6 +75,20 @@ export type PageReply = { ok: true; bubbles: Bubble[] } | { ok: false; problem: 
 // The request for one page. "picture": the page as a data: address. "key": null = no key line
 // (an engine that needs none, with the Key left empty).
 export function buildPageRequest(settings: ComicReaderSettings, key: string | null, picture: string): AskRequest {
+	return buildPictureRequest(settings, key, picture, { prompt: PAGE_PROMPT, shapeLine: SHAPE_LINE, schema: BUBBLES_SCHEMA });
+}
+
+// What a picture request asks (stage 4.7: comics ask for Bubbles, Page text for paragraphs). "shapeLine"
+// is added under the prompt for an engine set to Answer shape "JSON object"; else "schema" is sent.
+export interface PictureAsk {
+	prompt: string;
+	shapeLine: string;
+	schema: unknown;
+}
+
+// One picture and one question, for the engine in Settings → Comics in the Reader (stage 4.7: shared
+// by comics and Page text, so both send the same way).
+export function buildPictureRequest(settings: ComicReaderSettings, key: string | null, picture: string, ask: PictureAsk): AskRequest {
 	const facts = engineFacts(settings);
 	const object = facts.answerShape === "object";
 	return {
@@ -89,13 +103,12 @@ export function buildPageRequest(settings: ComicReaderSettings, key: string | nu
 				{
 					role: "user",
 					content: [
-						{ type: "text", text: object ? `${PAGE_PROMPT}
-${SHAPE_LINE}` : PAGE_PROMPT },
+						{ type: "text", text: object ? `${ask.prompt}\n${ask.shapeLine}` : ask.prompt },
 						{ type: "image_url", image_url: { url: picture } },
 					],
 				},
 			],
-			response_format: object ? { type: "json_object" } : BUBBLES_SCHEMA,
+			response_format: object ? { type: "json_object" } : ask.schema,
 			stream: false,
 		}),
 	};
@@ -104,10 +117,9 @@ ${SHAPE_LINE}` : PAGE_PROMPT },
 // Read the reply (spec §5.3). Not the JSON shape → a strange reply (a failure, nothing saved).
 // An empty text is dropped; a box that isn't 4 numbers inside 0–1000 is dropped (its Bubble stays).
 export function readPageReply(status: number, body: string, boxOrder: BoxOrder): PageReply {
-	if (status < 200 || status >= 300) return { ok: false, problem: replyProblem(status, body) };
-	const content = field(field(firstOf(field(parseJson(body), "choices")), "message"), "content");
-	if (typeof content !== "string") return { ok: false, problem: { kind: "strange-reply" } };
-	const list = field(parseJson(jsonPart(content)), "bubbles");
+	const answer = replyObject(status, body);
+	if (!answer.ok) return answer;
+	const list = field(answer.value, "bubbles");
 	if (!Array.isArray(list)) return { ok: false, problem: { kind: "strange-reply" } };
 
 	const bubbles: Bubble[] = [];
@@ -119,6 +131,17 @@ export function readPageReply(status: number, body: string, boxOrder: BoxOrder):
 		bubbles.push(box ? { text, box } : { text });
 	}
 	return { ok: true, bubbles };
+}
+
+// The JSON object the model wrote in its answer (stage 4.7: shared by comics and Page text). A status
+// that isn't 2xx → its problem; no text or no JSON in it → a strange reply.
+export function replyObject(status: number, body: string): { ok: true; value: unknown } | { ok: false; problem: AskProblem } {
+	if (status < 200 || status >= 300) return { ok: false, problem: replyProblem(status, body) };
+	const content = field(field(firstOf(field(parseJson(body), "choices")), "message"), "content");
+	if (typeof content !== "string") return { ok: false, problem: { kind: "strange-reply" } };
+	const value = parseJson(jsonPart(content));
+	if (typeof value !== "object" || value === null) return { ok: false, problem: { kind: "strange-reply" } };
+	return { ok: true, value };
 }
 
 // Ask AI's problem → what it means for this engine (spec §4). "context too small" is checked for

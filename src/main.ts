@@ -45,6 +45,9 @@ import { progressPercent } from "./books/plain-moving";
 import { txtRule } from "./books/txt-book";
 import { ICONS } from "./icons";
 import { ComicTextFiles } from "./comics/comic-text-file";
+import { PageTextFiles } from "./pdf/page-text-file";
+import { OBSIDIAN_ENDINGS } from "./books/book-types";
+import { PageTextDoor } from "./pdf/page-text-view";
 import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
@@ -92,6 +95,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly covers = new CoversFile(this);
 	// Stage 4: the Comic text files, _Ob Reader/Comic text/ (spec §7).
 	readonly comicTexts = new ComicTextFiles(this);
+	// Stage 4.7, step 4: the Page text files of Shelf PDFs, _Ob Reader/Page text/ (spec §7.3).
+	readonly pageTexts = new PageTextFiles(this);
 	// Stage 4, step 7: "Read all pages of this comic", one comic at a time.
 	readonly readAllPages = new ReadAllPages(this); // stage 4.1: the Reader starts it too
 	// Stage 4.5 (spec §2): the one player. It lives as long as Ob Reader, so 🎓 / ✕ don't stop it.
@@ -100,6 +105,8 @@ export default class ObReaderPlugin extends Plugin {
 	private listening = new ListeningTracker();
 	// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDF tabs (pdf/pdf-reading.ts).
 	private pdfReading: PdfReading | null = null;
+	// Stage 4.7, step 4 (spec §7.1): the Page text button on Shelf PDF tabs, its command and its tab.
+	private pageTextDoor: PageTextDoor | null = null;
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -215,6 +222,8 @@ export default class ObReaderPlugin extends Plugin {
 		new PdfOpen(this);
 		// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDFs (Obsidian's own PDF view).
 		this.pdfReading = new PdfReading(this);
+		// Stage 4.7, step 4 (spec §7): Page text for scanned pages: the button, the command, the split tab.
+		this.pageTextDoor = new PageTextDoor(this);
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
@@ -538,6 +547,7 @@ export default class ObReaderPlugin extends Plugin {
 		this.showNoteButtons();
 		// Stage 4.7: a PDF open in a tab may have joined (or left) the Shelf.
 		this.pdfReading?.look();
+		this.pageTextDoor?.addButtons(); // stage 4.7 step 4: a PDF imported or removed
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -1080,6 +1090,8 @@ export default class ObReaderPlugin extends Plugin {
 			void this.covers.renamed(oldPath, file.path);
 			// Stage 4, step 7 (spec §7): a comic's Comic text file follows (the path inside it).
 			if (!(file instanceof TFile) || file.extension.toLowerCase() === "cbz") this.comicTexts.renamed(oldPath, file.path);
+			// Stage 4.7, step 4 (spec §7.3): a PDF's Page text file follows (the "book" path inside it).
+			if (!(file instanceof TFile) || OBSIDIAN_ENDINGS.includes(file.extension.toLowerCase())) this.pageTexts.renamed(oldPath, file.path);
 		}
 	}
 

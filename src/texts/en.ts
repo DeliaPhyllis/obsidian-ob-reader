@@ -668,6 +668,7 @@ export const EN = {
 	// The help text changes with the Engine (spec §4, step 2.5).
 	settingsComicReaderHelp: (engine: EngineId): string[] => [
 		"Ob Reader reads the text of a comic page (speech bubbles, thought bubbles and captions) with an AI model, so you can read it in the Reader.",
+		"Also used for Page text in scanned PDFs.", // stage 4.7 (spec §7.2)
 		...{
 			gemini: [
 				"With Gemini, the page's picture is sent to Google, and nothing else. A page costs about a fifth of a US cent; a 25-page comic about $0.05. On Google's paid tier, your pages are not used to improve Google's products.",
@@ -841,6 +842,30 @@ export const EN = {
 	audioCommandBack: "Audio: back 5 seconds",
 	audioCommandForward: "Audio: forward 5 seconds",
 	audioCommandNoBook: "No book with audio is playing or open in front.",
+	// Stage 4.7, step 4: Page text for scanned PDF pages (spec §7). Problems from the engine use comicProblem.
+	pageTextTitle: "Page text", // the button in a Shelf PDF tab's top bar, and the tab's name
+	pageTextTab: (book: string) => `Page text: ${book}`,
+	pageTextCommand: "Read this PDF page",
+	pageTextPageName: (page: number) => `Page ${page}`,
+	pageTextPrevious: "Previous page",
+	pageTextNext: "Next page",
+	pageTextReading: (page: number) => `Reading page ${page}…`,
+	pageTextNotRead: (page: number) => `Page ${page} has no Page text yet.`,
+	pageTextReadThisPage: "Read this page",
+	pageTextReadAgain: "Read this page again",
+	pageTextTryAgain: "Try again",
+	pageTextCopy: "Copy",
+	pageTextCopied: "The page's text is copied.",
+	pageTextEmpty: (page: number) => `No text was found on page ${page}.`,
+	pageTextHasText: "This page already has text: you can select it in the PDF.",
+	pageTextReadAnyway: "Read it with AI anyway",
+	pageTextReadBy: (model: string, at: string) => `Read by ${model}, ${at}`,
+	pageTextReadNotice: (book: string, page: number) => `Page text: page ${page} of “${book}” is read.`,
+	pageTextNotDrawn: "Ob Reader couldn't draw this page as a picture: the PDF may be broken, or the page took longer than 10 seconds.",
+	pageTextNotSaved: "The page was read, but Ob Reader couldn't write its file in _Ob Reader/Page text/. Is the file open in another program?",
+	pageTextNoFile: "This PDF isn't in the vault any more.",
+	pageTextUnreadable: (name: string, aside: string) =>
+		`Ob Reader couldn't read _Ob Reader/Page text/${name}. It was renamed “${aside}”, and a new file was started: pages are read again.`,
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

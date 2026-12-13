@@ -27,5 +27,8 @@ export const ICONS = {
 	playlist: "list-music", // ♫ on the Player bar (stage 4.5 step 3): opens the Playlist
 	findFile: "file-search", // the grey card's menu: "Find the file…" (stage 4.6, spec §5)
 	whereIsIt: "map-pin", // the grey card's menu: "Where is it?…" (stage 4.6, spec §6)
+	pageText: "scan-text", // the Page text button in a Shelf PDF tab's top bar, and its tab (stage 4.7, spec §7.1)
+	pageTextPrevious: "chevron-left", // ← in the Page text tab, when the PDF's page can't be followed (spec §7.4)
+	pageTextNext: "chevron-right", // → in the Page text tab
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };
