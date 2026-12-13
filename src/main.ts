@@ -53,7 +53,6 @@ import { type PageResult, readPicture, testPicture } from "./comics/page-request
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
-import { PdfCheck } from "./pdf/pdf-check";
 import { PdfOpen, isShelfPdf, pdfLanguageLabel } from "./pdf/pdf-open";
 import { PdfReading } from "./pdf/pdf-reading";
 
@@ -216,8 +215,6 @@ export default class ObReaderPlugin extends Plugin {
 		this.addCommand({ id: "audio-back", name: TEXTS.audioCommandBack, callback: () => this.audioCommand((book) => this.player.back(book)) });
 		this.addCommand({ id: "audio-forward", name: TEXTS.audioCommandForward, callback: () => this.audioCommand((book) => this.player.forward(book)) });
 
-		// Stage 4.7, step 1 (TEMPORARY, removed in step 5): the developer command "PDF check" (spec §11).
-		new PdfCheck(this);
 		// Stage 4.7, step 2 (spec §5): a Shelf PDF with no language gets the language box when it opens.
 		new PdfOpen(this);
 		// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDFs (Obsidian's own PDF view).

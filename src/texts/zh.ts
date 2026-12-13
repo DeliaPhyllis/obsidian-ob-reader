@@ -670,7 +670,7 @@ export const ZH: Texts = {
 	settingsComicReader: "学习视图中的漫画",
 	settingsComicReaderHelp: (engine: EngineId): string[] => [
 		"Ob Reader 用 AI 模型识别漫画页上的文字（对话气泡、思考气泡和旁白框），让你在学习视图中阅读。",
-		"扫描版 PDF 的页面文字也使用这里的设置。", // stage 4.7 (spec §7.2)
+		"此设置也适用于识别不含 OCR 的扫描版 PDF。", // stage 4.7 (spec §7.2)
 		...{
 			gemini: [
 				"使用 Gemini 时，只有页面的图片会发送给 Google，不发送其他内容。每页约 0.2 美分；一本 25 页的漫画约 0.05 美元。使用 Google 付费层级时，你的页面不会被用于改进 Google 的产品。",
@@ -840,25 +840,25 @@ export const ZH: Texts = {
 	// Stage 4.7, step 4: Page text for scanned PDF pages (spec §7).
 	pageTextTitle: "页面文字",
 	pageTextTab: (book: string) => `页面文字：${book}`,
-	pageTextCommand: "读取此 PDF 页面",
+	pageTextCommand: "识别此 PDF 页面",
 	pageTextPageName: (page: number) => `第 ${page} 页`,
 	pageTextPrevious: "上一页",
 	pageTextNext: "下一页",
-	pageTextReading: (page: number) => `正在读取第 ${page} 页…`,
-	pageTextNotRead: (page: number) => `第 ${page} 页还没有页面文字。`,
-	pageTextReadThisPage: "读取此页",
-	pageTextReadAgain: "再次读取此页",
+	pageTextReading: (page: number) => `正在识别第 ${page} 页…`,
+	pageTextNotRead: (page: number) => `第 ${page} 页还没有文字。`,
+	pageTextReadThisPage: "识别此页",
+	pageTextReadAgain: "再次识别此页",
 	pageTextTryAgain: "重试",
 	pageTextCopy: "复制",
 	pageTextCopied: "已复制本页文字。",
 	pageTextEmpty: (page: number) => `第 ${page} 页没有找到文字。`,
-	pageTextHasText: "此页已有文字：可以直接在 PDF 中选中。",
-	pageTextReadAnyway: "仍用 AI 读取",
-	pageTextReadBy: (model: string, at: string) => `由 ${model} 读取，${at}`,
-	pageTextReadNotice: (book: string, page: number) => `页面文字：已读取《${book}》第 ${page} 页。`,
+	pageTextHasText: "此页的 PDF 中已含文字。如需在这里选中或复制文字，请点击“仍用 AI 识别”。",
+	pageTextReadAnyway: "仍用 AI 识别",
+	pageTextReadBy: (model: string, at: string) => `由 ${model} 识别，${at}`,
+	pageTextReadNotice: (book: string, page: number) => `页面文字：已识别《${book}》第 ${page} 页。`,
 	pageTextNotDrawn: "Ob Reader 无法把此页绘制成图片：PDF 可能已损坏，或此页绘制超过了 10 秒。",
-	pageTextNotSaved: "页面已读取，但 Ob Reader 无法写入 _Ob Reader/Page text/ 中的文件。该文件是否在其他程序中打开？",
+	pageTextNotSaved: "页面已识别，但 Ob Reader 无法写入 _Ob Reader/Page text/ 中的文件。该文件是否在其他程序中打开？",
 	pageTextNoFile: "这个 PDF 已不在仓库中。",
 	pageTextUnreadable: (name: string, aside: string) =>
-		`Ob Reader 无法读取 _Ob Reader/Page text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新读取。`,
+		`Ob Reader 无法读取 _Ob Reader/Page text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,
 };

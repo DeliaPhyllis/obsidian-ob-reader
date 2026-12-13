@@ -857,7 +857,7 @@ export const EN = {
 	pageTextCopy: "Copy",
 	pageTextCopied: "The page's text is copied.",
 	pageTextEmpty: (page: number) => `No text was found on page ${page}.`,
-	pageTextHasText: "This page already has text: you can select it in the PDF.",
+	pageTextHasText: "This page already has text inside the PDF. To select or copy it here, click “Read it with AI anyway”.",
 	pageTextReadAnyway: "Read it with AI anyway",
 	pageTextReadBy: (model: string, at: string) => `Read by ${model}, ${at}`,
 	pageTextReadNotice: (book: string, page: number) => `Page text: page ${page} of “${book}” is read.`,

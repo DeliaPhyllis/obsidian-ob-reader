@@ -10,7 +10,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
-The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)).
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
 > **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
 
@@ -37,13 +37,13 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 - **It needs Obsidian 1.14.4 or newer.**
 - **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
-- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
+- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader and Page text for scanned PDFs (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
 ---
 
 ## ⚠️ Important: the `_Ob Reader` folder is where your words live
 
-> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups, Reading log, the books you copied in and your comics' saved text are inside.**
+> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabulary, Bookmarks, backups, Reading log, the books you copied in and the saved text of your comics and scanned PDFs are inside.**
 
 - You **may** open the folder in Windows Explorer and open its files in Excel, to look at your words (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)).
 - **Don't delete, move or rename** the folder or the files in it. Ob Reader always looks for them in exactly this place.
@@ -101,7 +101,7 @@ Your words are saved by themselves; there's no Save button.
 
 **To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
 
-**To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it. Reading time is recorded only for books on the Shelf.
+**To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it (PDFs too). Reading time is recorded only for books on the Shelf.
 
 **To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
 
@@ -120,7 +120,7 @@ Settings → **Ob Reader**:
 | **Books** | How every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages. The same as a book's [Aa panel](#the-aa-panel-how-books-look). |
 | **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
 | **✨ Ask AI** | Optional: see below. |
-| **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). |
+| **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Also used for [Page text in scanned PDFs](#page-text-for-scanned-pdfs). |
 | **Export for Anki** | Writes your Learning Words into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
 | **Dictionary** | At the end: whether the Dictionary is there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
 
@@ -188,6 +188,8 @@ Two more settings under ✨ Ask AI:
 
 A comic's text is part of its pictures, so Ob Reader can't read it by itself. **Comics in the Reader** sends a page's picture to an AI model, which gives back the text of its speech bubbles, thought bubbles and captions (each one is a **Bubble**). Sound effects ("BLAM!") are left out. Each page is read **once**, then saved (see [When pages are read](#when-pages-are-read)).
 
+**The same engine reads [Page text in scanned PDFs](#page-text-for-scanned-pdfs)**: there are no other settings for it.
+
 Settings → Ob Reader → **Comics in the Reader** has an **Engine**, three ways to read pages:
 
 | Engine | Where the page goes | Cost | Speed |
@@ -247,13 +249,15 @@ The picture goes only to the address you type, and the price is the service's ow
 
 ## Network use
 
-**Ob Reader uses the internet in three ways only, and only when you ask:** ✨ Ask AI, Comics in the Reader, and the Dictionary's Download button.
+**Ob Reader uses the internet in four ways only, and only when you ask:** ✨ Ask AI, Comics in the Reader, Page text for scanned PDFs, and the Dictionary's Download button.
 
 **The Download button** (Settings → Ob Reader → Dictionary) downloads `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB) from this plugin's own release on GitHub, only when you click it. Nothing is sent but the request for the two files.
 
 **✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
 
 **Comics in the Reader** sends **the page's picture**, and nothing else, to the address in Settings → Ob Reader → Comics in the Reader (Google, for Gemini; the service you typed, for Other OpenAI-style service). It sends pages only when you click **Read this page** or **Read all pages** (with the default "When a page is read: Only when I click"); with the other two choices, also when you open an unread page (and the next page, read ahead) or open a comic (every unread page; see [When pages are read](#when-pages-are-read)). It also sends one when you click **Read this page again**, when you run **"Read all pages of this comic"**, and when you click **Test** (a small picture Ob Reader draws). A page read once is saved and never sent again. Each page costs a little at Google (about a fifth of a US cent); another service has its own price. On Google's paid tier, your pages are not used to improve Google's products. **With the Ollama engine nothing leaves your computer:** the picture goes to `localhost`, "this computer".
+
+**Page text for scanned PDFs** sends **one PDF page, drawn as a picture**, and the book's language (if it's set), to the same address as Comics in the Reader. It sends a page only when you click the **Page text** button in a Shelf PDF's tab, run **"Read this PDF page"**, or click **Read this page**, **Read this page again** or **Read it with AI anyway** in the Page text tab. Nothing is sent by itself, and a page read once is saved and never sent again. The PDF's name and the rest of the PDF are never sent. With Ollama, nothing leaves your computer.
 
 Your API keys are kept in **Obsidian's secret storage**, on this computer only, outside your vault. Ob Reader's settings file (`data.json`) keeps only the secret's name, so syncing or sharing your vault never carries the key. Other plugins that need the same key can pick the same secret. On another computer, you type the key once more.
 
@@ -592,7 +596,7 @@ The AI sometimes misreads a word, or keeps a sound effect. For learning, the tex
 
 ## Audiobooks
 
-**A book on the Shelf can have Audio:** its sound files (an audiobook), played in order like one long tape while you read the book in Plain view or the Reader. EPUB books, comics and `.txt` books can have Audio; notes (`.md`) can't.
+**A book on the Shelf can have Audio:** its sound files (an audiobook), played in order like one long tape while you read the book in Plain view or the Reader. EPUB books, comics and `.txt` books can have Audio; notes (`.md`) and PDFs can't.
 
 **The Audio belongs to the whole book, not to a Chapter:** turning pages never moves the sound, and the sound never turns pages.
 
@@ -704,7 +708,7 @@ If you delete the files first, they show "(missing)" in the list until you take 
 
 ## The Shelf
 
-The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`.cbz`) and `.txt` files. The **Shelf page** shows them as a gallery of **Book cards**.
+The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`.cbz`), `.txt` files and PDFs (see [PDFs on the Shelf](#pdfs-on-the-shelf)). The **Shelf page** shows them as a gallery of **Book cards**.
 
 **Reading time is recorded only for books on the Shelf.** A book that isn't on it still opens in Plain view as always, but its reading isn't written in the Reading log. (The Reader is different: its Learning time counts for every file.)
 
@@ -714,7 +718,7 @@ The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`
 
 ```
 ┌────────┐
-│EPUB  ▼✓│ ← the type (EPUB, CBZ, TXT); a green flag with ✓ = Finished
+│EPUB  ▼✓│ ← the type (EPUB, CBZ, TXT, PDF); a green flag with ✓ = Finished
 │ cover  │
 │55%·3 h │ ← how far you are · Reading time
 │▬▬▬▬────│ ← the progress bar
@@ -723,14 +727,14 @@ Pride and Prejudice   ← the title
 3 days ago            ← the Last read day
 ```
 
-- **The cover:** an EPUB's own cover, or a comic's first page. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
-- **The title:** an EPUB's own title from inside the book, else the file name.
+- **The cover:** an EPUB's own cover, or the first page of a comic or a PDF. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
+- **The title:** an EPUB's own title from inside the book, else the file name (always the file name for a PDF).
 - **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
 - **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it in Plain view. Never read: nothing.
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
 - **Not in this vault:** a paler card with "Not in this vault" in the dark strip: its file isn't in your vault now (see [Books not in this vault](#books-not-in-this-vault)).
 - **Hover** over a card to see its file name, the day you added it and its Reading state.
-- **Click** a card to open the book in this tab, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
+- **Click** a card to open the book in this tab, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (a PDF: in Obsidian's PDF view, at your page; Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
 
 The page stays up to date while it's open: a new Reading time, a renamed book, a book you added, all show by themselves.
 
@@ -739,7 +743,7 @@ The page stays up to date while it's open: a new Reading time, a renamed book, a
 The row at the top of the Shelf:
 
 - **Search:** type words from the title or the folder, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`.
-- **Four filters:** **File type** (EPUB, CBZ, .txt), **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
+- **Four filters:** **File type** (EPUB, CBZ, .txt, PDF), **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
 - **Reset filters** (after the filters) puts every filter back to "All" in one click. The search and the sort stay. It's greyed out while every filter is on "All".
 - **Sort** by Title, Reading progress, Last read or Date added. **⇅** turns the order round. Books with no % or never read always stay at the end.
 - When nothing matches, **Clear search and filters** shows every book again.
@@ -760,13 +764,13 @@ The row at the top of the Shelf:
 | **The time** | Reading time: minutes in Plain view | Learning time: minutes in the Reader |
 | **The day** | Last read: the last day in Plain view | Last studied: the last day in the Reader |
 
-- A book with nothing for the Reader (never opened there, not English) says **"No data"**.
+- A book with nothing for the Reader (never opened there, not English, a PDF) says **"No data"**.
 - With the button on, **Sort** offers "Reader progress" and "Last studied" instead of "Reading progress" and "Last read".
 - The button stays as you left it, also after a restart. It only changes what the cards show; a click still opens the view you used last.
 
 ### Import: putting books on the Shelf
 
-Click **Import** (at the top right of the Shelf, or **Import books** on an empty Shelf). The **Import books** box lists every EPUB, CBZ and `.txt` file in your vault.
+Click **Import** (at the top right of the Shelf, or **Import books** on an empty Shelf). The **Import books** box lists every EPUB, CBZ, `.txt` and PDF file in your vault.
 
 - **Search** the list by file name or folder, then **tick** the books you want. **Tick all shown** ticks every book the search shows. Your ticks stay when you search again, so you can collect books from several searches.
 - Books already on the Shelf are ticked, greyed and say **"On the Shelf"**.
@@ -777,13 +781,13 @@ There are two more ways a book joins the Shelf:
 - The **"☐ Add to the Shelf"** line in the language box, the first time a book opens (see [The first time: the book's language](#the-first-time-the-books-language)).
 - **Books you'd already started** joined the Shelf by themselves, once, when you first started this version of Ob Reader (a message said how many).
 
-Opening a book never puts it on the Shelf by itself. Notes (`.md`) and PDF files can't go on the Shelf.
+Opening a book never puts it on the Shelf by itself. Notes (`.md`) can't go on the Shelf. A PDF joins only through Import (its language box has no "Add to the Shelf" line).
 
 A new book's language is asked the first time you open it, as always. To set it earlier, right-click its card → **Change language…**.
 
 #### From your computer…
 
-**From your computer…** at the bottom of the Import box opens Windows' window for choosing files. Pick one book or several (only EPUB, CBZ and `.txt` files are shown).
+**From your computer…** at the bottom of the Import box opens Windows' window for choosing files. Pick one book or several (only EPUB, CBZ, `.txt` and PDF files are shown).
 
 - Each book is **copied into `_Ob Reader/Books/`** in your vault and put on the Shelf. **The original on your computer is never touched.**
 - The Import box stays open, so the ticks you'd made aren't lost.
@@ -800,9 +804,9 @@ Right-click a card:
 | Line | What it does |
 |---|---|
 | **Open in new tab** | Opens the book in a new tab, in the view you used last. |
-| **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt`. **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
+| **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt` (not a PDF). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
-| **Audio…** | Gives the book its sound files (see [Giving a book its Audio](#giving-a-book-its-audio)). |
+| **Audio…** | Gives the book its sound files (see [Giving a book its Audio](#giving-a-book-its-audio)). Not on a PDF. |
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
 
@@ -815,7 +819,7 @@ Every book on the Shelf is in one of four **Reading states**:
 | State | When |
 |---|---|
 | **Not started** | You haven't turned a page yet. |
-| **Reading** | You've turned at least one page, in Plain view or the Reader. |
+| **Reading** | You've turned at least one page, in Plain view or the Reader (a PDF: in Obsidian's PDF view). |
 | **Finished** | You set it. |
 | **Abandoned** | You set it. |
 
@@ -874,14 +878,87 @@ A Shelf book's file you delete turns its card grey. Put it back from the trash a
 
 ---
 
+## PDFs on the Shelf
+
+**PDF books can be on the Shelf too.** They open in **Obsidian's own PDF view**, as every PDF does (never in Plain view), and Ob Reader adds what the Shelf gives every book: a Cover, Reading time, your page and a Reading state. **A PDF can't be opened in the Reader (🎓) yet.**
+
+**Only PDFs on the Shelf.** A PDF that isn't on the Shelf (a ticket, an article in your attachments) is never asked anything and records nothing, as before. **Ob Reader never changes a PDF file.**
+
+### Putting a PDF on the Shelf
+
+- **Import** lists your vault's PDFs with the other books, and **From your computer…** takes `.pdf` files (copied into `_Ob Reader/Books/`, as other books are). See [Import](#import-putting-books-on-the-shelf).
+- **Its Cover is page 1**, drawn with Obsidian's own PDF tools. A broken PDF, or one whose page 1 takes over 10 seconds to draw, gets a Title card.
+- **Its title is the file name**, without `.pdf`. (A PDF's own "Title" label is often something like "Microsoft Word - draft3.doc", so it isn't used.)
+- **Its type is PDF:** in the card's corner and in the File type filter.
+- **Its card's menu:** **Open in new tab**, **Change language…**, READING STATE and **Remove from Shelf**. No "Open in Plain view / the Reader" lines, and no **Audio…**: the Player bar lives in Plain view and the Reader, not in Obsidian's PDF view.
+
+### Opening a PDF, and its language
+
+- **Click its card:** the PDF opens in Obsidian's PDF view **at your page**. Ctrl+click opens it in a new tab, also at your page.
+- **From Obsidian's file list or a link,** a PDF opens as Obsidian always opens it. Ob Reader doesn't move the page then: only the Shelf takes you back to your page, and a link such as `[[Book.pdf#page=12]]` still goes to page 12.
+- **The first time a Shelf PDF opens, Ob Reader asks its language**, with the same language box as other books (see [The first time: the book's language](#the-first-time-the-books-language)). Obsidian shows the PDF at once, so the box opens **over** it. The box is filled in from the PDF's own language label, when it has one (many PDFs don't).
+- **Closed without an answer:** the language stays "Not set", and the box comes again the next time the PDF opens. Its Reading log rows have an empty Language cell until then.
+- **Right-click → Change language…** works on a Shelf PDF, on its card and in the file list.
+
+### Reading time and your page
+
+**A Shelf PDF records Reading time in Obsidian's PDF view**, by Plain view's rules: time counts while its tab is in front and Obsidian is the window in front, up to 2 minutes after your last click, wheel roll, key or page turn. 10 minutes with none ends the session (see [The Reading log](#the-reading-log)).
+
+- **Nothing counts until you touch the PDF:** a click, the wheel or a key in its tab. Opening it isn't reading.
+- **Its rows say "Plain view"** in the View column (that means "reading, not learning"), so the Shelf adds them to the card's Reading time like any book's.
+- **Pages read** counts the pages you turned forward from, each once per session. The last page counts when it shows. A jump of more than 2 pages (the page box, the outline, a link, dragging the scroll bar) counts nothing; in a two-page layout a turn counts 2. **Words read stays empty.**
+- **Your page is saved** as the PDF's Bookmark when you turn pages (at most every few seconds). The card shows **Reading progress** from it (page 120 of 480 = 25%) and its bar, and the book is **Reading**. Finished and Abandoned are set by hand in the card's menu: Obsidian's PDF view has no "✓ Mark as finished".
+
+**The page number comes from a hidden part of Obsidian.** Obsidian's PDF view isn't part of what Obsidian offers plugins officially, so a later Obsidian update may stop Ob Reader from reading the page number. Then nothing breaks: **the minutes still count**, the Pages read cell stays empty, your page isn't saved any more (the Shelf opens the PDF at the last page saved), and the Page text tab moves only with its own ‹ › buttons.
+
+### Page text for scanned PDFs
+
+A **scanned PDF** is only pictures of pages, so you can't select or copy its text. **Page text** (页面文字) sends the page on screen to the AI engine you set up for [Comics in the Reader](#setting-up-comics-in-the-reader-optional), and shows the page's text in the **Page text tab**, in the right sidebar (like Outline).
+
+```
+┌ Page text: Some book ──────────┐  ← the tab, in the right sidebar
+│ Some book                      │
+│ ‹  Page 12  ›                  │  ← ‹ › only in a two-page layout
+│ The first paragraph of the     │
+│ page, its lines joined…        │
+│ The second paragraph…          │
+│ [ Copy ]  [ Read this page again ]
+│ Read by gemini-3.5-flash-lite, │
+│ 2026-12-13 20:14               │
+└────────────────────────────────┘
+```
+
+- **To read a page:** in a Shelf PDF's tab, click **Page text** (the icon in the tab's top bar, next to Obsidian's own), or run **"Read this PDF page"** (Ctrl+P). The Page text tab opens in the right sidebar and reads the page on screen: "Reading page 12…", then the page's text as paragraphs, in reading order (two columns one after the other), without the page number and the running header. Footnotes come last.
+- **It's read only when you click.** Nothing is ever sent by itself.
+- **It follows the PDF in front:** turn to page 13, and the tab says "Page 13 has no Page text yet." with **Read this page**. Back on page 12, its text shows at once, with no new request. With another kind of tab in front, it keeps the last Shelf PDF. One Page text tab serves every PDF; close it like any tab, and the button opens it again.
+- **Page numbers are the PDF's own** (the number in Obsidian's page box), not the numbers printed on the pages.
+- **In a two-page layout,** Obsidian gives only the left page's number, so the tab shows **‹ ›** to reach the right-hand page.
+- **Copy** copies the whole page's text; you can also select a part of it. **Read this page again** sends the page once more and replaces its text.
+- **A page that already has text inside** (the PDF isn't scanned there) says "This page already has text inside the PDF. To select or copy it here, click “Read it with AI anyway”." with **Read it with AI anyway**: the page is then read like a scanned one, and its text shows in the tab.
+- **Not set up yet** (no engine, no key): the same message as for comics, pointing to Settings.
+- **Page text doesn't change the PDF.** You select and copy the text in the Page text tab, not in the PDF.
+
+**Engines, languages and cost.** The engine, its model and its key are the ones in Settings → Ob Reader → **Comics in the Reader**: no new settings. The page goes as a picture about 2,000 px tall, with the book's language (or as "a book", when its language is "Not set"). **Each page read is one request**, like a comic page:
+
+| Engine | Languages | Cost |
+|---|---|---|
+| **Gemini (Google)** (the default, 3.5 Flash-Lite) | Checked on English (also two columns), Chinese and Italian pages. | About as much as a comic page (around a fifth of a US cent); a page full of text can cost a little more. |
+| **Ollama (this computer)** (Qwen3-VL-4B) | Good at Chinese; **untested on dense book pages**. | Nothing. Slower: a page takes longer than a comic page. |
+| **Other OpenAI-style service** | Not checked. | The service's own price. |
+
+**Saved once.** Each page read is saved in **`_Ob Reader/Page text/<book name>.json`** and never sent again (only **Read this page again** sends it again). A page with no text is saved as empty, so it isn't sent again either. The file follows the PDF when you rename or move it inside Obsidian, and when a [grey card](#books-not-in-this-vault) comes back; it **keeps its old name**, and its `book` line names the PDF. It stays when you remove the PDF from the Shelf. **To delete a PDF's Page text, delete its file**, as for [a comic's saved text](#deleting-a-comics-saved-text). A file that can't be read is renamed "… (unreadable).json", and a new one is started.
+
+---
+
 ## The files Ob Reader writes
 
 | File | What's in it |
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, and for a grey card its Where-is-it note `away`), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, and for a grey card its Where-is-it note `away`), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
+| `_Ob Reader/Page text/` | **The text of the scanned PDF pages read** for [Page text](#page-text-for-scanned-pdfs): one file per PDF, named after it (`Some book.json`), with each page's paragraphs and which model read it. Made the first time a page is read. |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
@@ -908,6 +985,8 @@ _Ob Reader/.covers/
 - `Audio/`: one sound file, such as an hour-long CD file, can be over that limit too.
 - `.covers/`: the covers are made again anyway, so there's no need to keep them.
 
+`Comic text/` and `Page text/` are small: keep them in Git if you like.
+
 Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload `Books/` and `Audio/`, like any other file.
 
 ### Rename and move files inside Obsidian
@@ -918,7 +997,7 @@ If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader c
 
 **Sound files follow too** (inside Obsidian), in every book's Audio list (see [Audiobooks](#sound-files-that-move-and-deleting-copied-audio)).
 
-**A comic's saved text follows it too** (inside Obsidian): its Comic text file keeps its pages, so nothing is read again. The file **keeps its old name**; only the comic's path inside it changes.
+**A comic's saved text follows it too** (inside Obsidian): its Comic text file keeps its pages, so nothing is read again. The file **keeps its old name**; only the comic's path inside it changes. A PDF's Page text file follows the same way (its `book` line).
 
 ### Deleting a comic's saved text
 
@@ -937,7 +1016,7 @@ If `Files.json` can't be read (for example after a hand edit with a mistake), Ob
 
 ### The Reading log
 
-`Reading log.csv` has one row per reading or listening session. **Plain view writes rows only for books on the Shelf**; the Reader writes rows for every Text; Audio rows are written for books with Audio.
+`Reading log.csv` has one row per reading or listening session. **Plain view writes rows only for books on the Shelf** (a Shelf PDF's rows come from Obsidian's PDF view and say "Plain view" too); the Reader writes rows for every Text; Audio rows are written for books with Audio.
 
 ```
 Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
@@ -963,13 +1042,14 @@ What "Pages read" and "Words read" count depends on the View and the file:
 | Reader | `.cbz` | the comic's pages you moved past | the Words of their Bubbles |
 | Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
 | Plain view | `.cbz` | the comic's pages you turned forward from | empty |
+| Plain view | `.pdf` (a Shelf PDF, in Obsidian's PDF view) | the PDF's pages you turned forward from (empty if the page number can't be read) | empty |
 | Audio | any book with Audio | 0 | empty |
 
 - **An empty cell means "not counted"**; 0 means "counted, and there was nothing".
 - In Plain view, only what you **moved past** counts, each part once per session: turning back, and chapters you skipped with ☰, the bar or a link, don't count. A book's last page counts as soon as it shows.
 - In Plain view, words are counted by the browser's word cutter for every language, so Chinese and Japanese count words, not characters.
 
-**How the minutes count:** only time with the Reader or Plain view in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row. (Audio rows count differently: see [Listening time](#listening-time).)
+**How the minutes count:** only time with the Reader, Plain view or a Shelf PDF in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row. (Audio rows count differently: see [Listening time](#listening-time).)
 
 **Changed in version 1.1.0:** the column **Text** is now called **File**, and **Language code** is new, right after Language. Your old rows got `en`, and your own columns stay. **If you have your own Excel formula that looks for the column "Text", change it to "File".**
 
@@ -988,6 +1068,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.6.1:** **a Shelf book whose file leaves the vault keeps its card**, grey, with everything, and comes back by itself when a file with the same name and size appears in any folder of the vault ([Books not in this vault](#books-not-in-this-vault)). Before, its record was deleted after 30 days; now only books not on the Shelf are. New: **Find the file…**, the **Where-is-it note**, the **Place** filter and **Reset filters**; the Shelf **remembers its filters and sort**. `Files.json` gets each Shelf book's size (`size`) and Where-is-it note (`away`). This file doesn't change.
 
 **Changed in version 1.6.2:** in [Comics in the Reader](#comics-in-the-reader), **the picture's zoom is remembered**: click the picture to zoom in, and the next pages and every comic open zoomed too, until you click it back. Your files don't change.
+
+**Changed in version 1.7.0:** **PDFs can be on the Shelf** ([PDFs on the Shelf](#pdfs-on-the-shelf)): Import takes them, page 1 is the Cover, and they open in Obsidian's own PDF view, at your page. A Shelf PDF asks its language the first time, records Reading time (rows with View "Plain view", Pages read, Words read empty) and saves your page in `Files.json`. **Page text** reads a scanned PDF page with the engine of Comics in the Reader, only when you click, and saves it in the new folder `_Ob Reader/Page text/`. Your other files don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
