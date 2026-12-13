@@ -241,6 +241,22 @@ export function setComicPlace(
 	return true;
 }
 
+// Stage 4.7 (spec §6.3): a Shelf PDF's Bookmark, your page in Obsidian's PDF view, in the comic
+// shape: its page (from 1), page count, fraction and "atEnd". No picture name. Returns true when
+// something changed. Other values are kept.
+export function setPdfPlace(
+	records: FileRecords,
+	path: string,
+	place: { page: number; pages: number; fraction: number; atEnd: boolean },
+): boolean {
+	const record = liveRecord(records, path);
+	const bookmark: PlainViewBookmark = { ...record.plainView, page: place.page, fraction: place.fraction, pages: place.pages };
+	setAtEnd(bookmark, place.atEnd);
+	if (JSON.stringify(bookmark) === JSON.stringify(record.plainView)) return false;
+	record.plainView = bookmark;
+	return true;
+}
+
 // "atEnd": true only on the very last page; otherwise the key isn't there at all (spec §15).
 function setAtEnd(bookmark: PlainViewBookmark, atEnd: boolean): void {
 	if (atEnd) bookmark.atEnd = true;

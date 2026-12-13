@@ -23,6 +23,7 @@ import {
 	setComicPlace,
 	setDirection,
 	setLanguage,
+	setPdfPlace,
 	setPlainViewPlace,
 	setPlainViewStart,
 	setReaderPlace,
@@ -131,6 +132,20 @@ test("a comic's Bookmark: page and picture name; its direction", () => {
 	});
 	setComicPlace(records, "new.cbz", { page: 1, image: "p1.jpg", fraction: 0.1, pages: 20, atEnd: false });
 	assert.deepEqual(records["new.cbz"], { plainView: { page: 1, image: "p1.jpg", fraction: 0.1, pages: 20 } });
+});
+
+test("4.7: a Shelf PDF's Bookmark is its page, page count, fraction and atEnd; other values stay", () => {
+	const records: FileRecords = { "Book.pdf": { language: "zh", shelf: { added: "2026-12-13 20:00", size: 100 } } };
+	assert.equal(setPdfPlace(records, "Book.pdf", { page: 120, pages: 480, fraction: 0.25, atEnd: false }), true);
+	assert.equal(setPdfPlace(records, "Book.pdf", { page: 120, pages: 480, fraction: 0.25, atEnd: false }), false);
+	assert.deepEqual(records["Book.pdf"]?.plainView, { page: 120, fraction: 0.25, pages: 480 });
+	setPdfPlace(records, "Book.pdf", { page: 480, pages: 480, fraction: 1, atEnd: true });
+	assert.deepEqual(records["Book.pdf"]?.plainView, { page: 480, fraction: 1, pages: 480, atEnd: true });
+	setPdfPlace(records, "Book.pdf", { page: 479, pages: 480, fraction: 479 / 480, atEnd: false });
+	assert.equal(records["Book.pdf"]?.plainView?.atEnd, undefined);
+	assert.equal(records["Book.pdf"]?.language, "zh");
+	// It reads back from Files.json as it was written.
+	assert.deepEqual(read(filesJsonText(records))["Book.pdf"]?.plainView, records["Book.pdf"]?.plainView);
 });
 
 test("2b: atEnd is saved on the very last page, and taken away when you move back", () => {

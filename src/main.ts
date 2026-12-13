@@ -52,6 +52,7 @@ import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
 import { PdfCheck } from "./pdf/pdf-check";
 import { PdfOpen, isShelfPdf, pdfLanguageLabel } from "./pdf/pdf-open";
+import { PdfReading } from "./pdf/pdf-reading";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -97,6 +98,8 @@ export default class ObReaderPlugin extends Plugin {
 	readonly player = new BookPlayer(this);
 	// Stage 4.5, step 4 (spec §8): Listening time, fed by the player's "started / stopped playing".
 	private listening = new ListeningTracker();
+	// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDF tabs (pdf/pdf-reading.ts).
+	private pdfReading: PdfReading | null = null;
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -210,6 +213,8 @@ export default class ObReaderPlugin extends Plugin {
 		new PdfCheck(this);
 		// Stage 4.7, step 2 (spec §5): a Shelf PDF with no language gets the language box when it opens.
 		new PdfOpen(this);
+		// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDFs (Obsidian's own PDF view).
+		this.pdfReading = new PdfReading(this);
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
@@ -445,23 +450,28 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The sessions going on now, in every Reader and Plain view, and the listening session (stage 4.5).
 	private openSessions(): SessionSnapshot[] {
-		return [...this.readingViews().map((view) => view.readingSnapshot()), this.listening.snapshot(Date.now())].filter(
-			(snapshot): snapshot is SessionSnapshot => snapshot !== null,
-		);
+		return [
+			...this.readingViews().map((view) => view.readingSnapshot()),
+			...(this.pdfReading?.snapshots() ?? []), // stage 4.7: Shelf PDF tabs
+			this.listening.snapshot(Date.now()),
+		].filter((snapshot): snapshot is SessionSnapshot => snapshot !== null);
 	}
 
 	private readingFrontChanged(): void {
 		for (const view of this.readingViews()) view.frontChanged();
+		this.pdfReading?.frontChanged(); // stage 4.7
 	}
 
 	private readingTick(): void {
 		for (const view of this.readingViews()) view.readingTick();
+		this.pdfReading?.readingTick(); // stage 4.7
 		this.logReading(this.listening.tick(Date.now())); // a 10-minute pause ends a listening session
 		this.readingLogFile.keepOpenSessions(this.openSessions());
 	}
 
 	private endAllReading(): void {
 		for (const view of this.readingViews()) view.endReading();
+		this.pdfReading?.endAll(); // stage 4.7
 		this.logReading(this.listening.end(Date.now())); // stage 4.5: quitting ends listening too
 	}
 
@@ -526,6 +536,8 @@ export default class ObReaderPlugin extends Plugin {
 		});
 		// Step 8: a File record changed, so a note may have one now (its 🎓 shows, spec §14).
 		this.showNoteButtons();
+		// Stage 4.7: a PDF open in a tab may have joined (or left) the Shelf.
+		this.pdfReading?.look();
 	}
 
 	// --- The Dictionary (step 9) ---
@@ -999,6 +1011,7 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
 			if (leaf.view instanceof PlainView) leaf.view.languageSaved(path);
 		});
+		this.pdfReading?.languageSaved(path); // stage 4.7: a Shelf PDF's session, as Plain view's
 	}
 
 	// Right-click → "Change language…": the same box, filled in, with [Cancel] [Save] (spec §9.4).
@@ -1050,6 +1063,7 @@ export default class ObReaderPlugin extends Plugin {
 		if (!isOwnFile && (!(file instanceof TFile) || logged(file))) {
 			this.readingLogFile.renameFile(oldPath, file.path);
 			for (const view of this.readingViews()) view.readingTextRenamed(oldPath, file.path);
+			this.pdfReading?.renamed(oldPath, file.path); // stage 4.7: a Shelf PDF's session
 			this.listening.rename(oldPath, file.path); // stage 4.5: the listening session's book
 		}
 

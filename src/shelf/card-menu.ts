@@ -36,6 +36,7 @@ import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "./remove-modal";
 import { findTheFile, openWhereIsIt } from "./away-modal";
 import { openAudioModal } from "../audio/audio-modal";
+import { shelfOpenState } from "../pdf/pdf-open";
 import { OBSIDIAN_ENDINGS, READER_ENDINGS } from "../books/book-types";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -58,7 +59,7 @@ function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
 			.setSection("open")
 			.setTitle(TEXTS.openInNewTab)
 			.setIcon(ICONS.newTab)
-			.onClick(() => void app.workspace.getLeaf("tab").openFile(file, { active: true })),
+			.onClick(() => void app.workspace.getLeaf("tab").openFile(file, shelfOpenState(plugin, file))), // a PDF: at your page
 	);
 	// Stage 3 (spec §11.2, the human's change in build step 1): both views, each opening the book in a
 	// new tab, with ✓ on the view used last (the one a click on the card opens). The one you pick

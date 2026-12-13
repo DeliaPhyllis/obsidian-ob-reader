@@ -61,6 +61,7 @@ import {
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportModal } from "./import-modal";
 import { openAwayModal } from "./away-modal";
+import { shelfOpenState } from "../pdf/pdf-open";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -484,9 +485,10 @@ export class ShelfView extends ItemView {
 
 	// A click opens the book in this tab; Ctrl+click (or a middle click) in a new one. Stage 3 (spec
 	// §11.2): in the view used last (the patch in last-view-patch.ts chooses it, as for every way of opening).
+	// Stage 4.7 (spec §4): a PDF opens in Obsidian's own PDF view at your page (its Bookmark).
 	private async openBook(file: TFile, event: MouseEvent, newTab = false): Promise<void> {
 		const where = newTab ? "tab" : Keymap.isModEvent(event);
 		const leaf = where === false ? this.leaf : this.app.workspace.getLeaf(where);
-		await leaf.openFile(file, { active: true });
+		await leaf.openFile(file, shelfOpenState(this.plugin, file));
 	}
 }

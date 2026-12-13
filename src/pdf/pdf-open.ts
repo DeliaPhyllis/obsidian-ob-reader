@@ -8,10 +8,11 @@
 //
 // "file-open" is Obsidian's official event: a tab now shows another file.
 
-import type { TFile } from "obsidian";
+import type { OpenViewState, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { OBSIDIAN_ENDINGS } from "../books/book-types";
 import { PdfPages } from "./pdf-pages";
+import { pdfPageSubpath, pdfPageToOpen } from "./pdf-progress";
 
 export class PdfOpen {
 	// The PDFs whose box is open now: opening the same PDF again (another tab) doesn't ask twice.
@@ -57,4 +58,13 @@ export async function pdfLanguageLabel(plugin: Pick<ObReaderPlugin, "app">, file
 	} finally {
 		await pages?.close();
 	}
+}
+
+// How the Shelf opens a book file (a card click, "Open in new tab"; stage 4.7, spec §4): a Shelf PDF
+// at your page, with Obsidian's own link part "#page=N" (what openLinkText("Book.pdf#page=N") does:
+// the page goes in the official OpenViewState's eState, as its "subpath"). Never past the last page.
+// Any other book: just opened, as before.
+export function shelfOpenState(plugin: ObReaderPlugin, file: TFile): OpenViewState {
+	const page = isShelfPdf(plugin, file) ? pdfPageToOpen(plugin.fileRecords.plainViewBookmark(file.path)) : null;
+	return page === null ? { active: true } : { active: true, eState: { subpath: pdfPageSubpath(page) } };
 }

@@ -50,6 +50,7 @@ import {
 	setDirection,
 	setLanguage,
 	setPlainViewPlace,
+	setPdfPlace,
 	setPlainViewStart,
 	setReaderBookmark,
 	setReaderPlace,
@@ -250,6 +251,12 @@ export class FileRecordsFile {
 	// After a real move in a comic (spec §8.6; 2b: also its fraction, page count and atEnd).
 	setComicPlace(path: string, place: { page: number; image: string; fraction: number; pages: number; atEnd: boolean }): void {
 		if (setComicPlace(this.records, path, place)) this.saveSoon();
+	}
+
+	// Stage 4.7 (spec §6.3): a Shelf PDF's page changed in Obsidian's PDF view. Written at most every
+	// few seconds, like every Bookmark (SAVE_EVERY_MS).
+	setPdfPlace(path: string, place: { page: number; pages: number; fraction: number; atEnd: boolean }): void {
+		if (setPdfPlace(this.records, path, place)) this.saveSoon();
 	}
 
 	// A comic's own direction, only once you changed it (spec §8.3); else undefined.
