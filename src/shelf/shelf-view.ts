@@ -85,6 +85,7 @@ export class ShelfView extends ItemView {
 	private top: HTMLElement | null = null;
 	private searchBox: HTMLInputElement | null = null;
 	private dropdowns = new Map<FilterId, HTMLSelectElement>();
+	private resetButton: HTMLButtonElement | null = null;
 	private directionButton: HTMLElement | null = null;
 	private sortSelect: HTMLSelectElement | null = null;
 	private lwtButton: HTMLElement | null = null;
@@ -184,6 +185,11 @@ export class ShelfView extends ItemView {
 			});
 		}
 
+		// Reset filters (stage 4.6, step 3, the human's wish): every filter back to All, in one click.
+		// The sort and the search stay. Greyed out while every filter is on All.
+		this.resetButton = top.createEl("button", { cls: "ob-reader-shelf-reset", text: TEXTS.resetFilters });
+		this.resetButton.addEventListener("click", () => this.resetFilters());
+
 		// Sort, and ⇅ beside it.
 		const sortSelect = top.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
 		for (const key of SORT_KEYS) sortSelect.createEl("option", { value: key });
@@ -273,9 +279,22 @@ export class ShelfView extends ItemView {
 		return this.plugin.languages.find(value)?.ownName ?? value;
 	}
 
-	// A filter that isn't on All gets a coloured border (spec §6.2).
+	// A filter that isn't on All gets a coloured border (spec §6.2). Reset filters is greyed out
+	// while none is chosen.
 	private markChosen(select: HTMLSelectElement): void {
 		select.toggleClass("is-chosen", select.value !== ALL);
+		if (this.resetButton !== null) this.resetButton.disabled = FILTERS.every((filter) => this.chosen[filter.id] === ALL);
+	}
+
+	// Reset filters: every drop-down on All (and saved so).
+	private resetFilters(): void {
+		this.chosen = allChoices();
+		for (const select of this.dropdowns.values()) {
+			select.value = ALL;
+			this.markChosen(select);
+		}
+		this.remember();
+		this.draw();
 	}
 
 	// ⇅'s picture and hint follow the direction: "Newest first", "A → Z"…

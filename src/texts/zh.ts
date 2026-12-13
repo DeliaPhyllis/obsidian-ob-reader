@@ -596,6 +596,8 @@ export const ZH: Texts = {
 	noData: "没有数据",
 	shelfCountOf: (shown: number, all: number) => `${shown} / ${all} 本书`,
 	shelfNoMatch: "没有符合条件的书籍",
+	// Stage 4.6, step 3: the button after the filters, every filter back to All.
+	resetFilters: "重置筛选",
 	clearSearchAndFilters: "清除搜索和筛选",
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.

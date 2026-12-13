@@ -593,6 +593,8 @@ export const EN = {
 	noData: "No data",
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
 	shelfNoMatch: "No books match",
+	// Stage 4.6, step 3: the button after the filters, every filter back to All.
+	resetFilters: "Reset filters",
 	clearSearchAndFilters: "Clear search and filters",
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.

@@ -848,6 +848,15 @@
 .ob-reader-shelf-search {
 	flex: 1 1 180px;
 	min-width: 140px;
+	/* Stage 4.6: no wider than this, so the row has room for Reset filters; the space before
+	   Import takes the rest. */
+	max-width: 260px;
+}
+
+/* Reset filters (stage 4.6): greyed out while every filter is on All. */
+.ob-reader-shelf-reset:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 /* A filter that isn't on All: a coloured border (spec §6.2). */
