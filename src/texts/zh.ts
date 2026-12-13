@@ -635,7 +635,7 @@ export const ZH: Texts = {
 	removeButton: "移除",
 	removed: (title: string) => `已把“${title}”从书架移除`,
 	// Stage 4.6 (spec §8): the Remove box of a grey card, in place of the "kept" line (no trash line).
-	removeAwayKept: "它的文件不在仓库中：书签保留 30 天后删除。阅读时长会保留。",
+	removeAwayKept: "该文件不在仓库中：其书签将保留 30 天，其阅读时长会保留。",
 	couldntTrash: (fileName: string, reason: string) => `Ob Reader 无法把 ${fileName} 移到回收站：${reason}`,
 
 	// Stage 4.6 (spec §3): books Not in this vault (a grey card, its box).

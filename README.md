@@ -728,6 +728,7 @@ Pride and Prejudice   ← the title
 - **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
 - **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it in Plain view. Never read: nothing.
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
+- **Not in this vault:** a paler card with "Not in this vault" in the dark strip: its file isn't in your vault now (see [Books not in this vault](#books-not-in-this-vault)).
 - **Hover** over a card to see its file name, the day you added it and its Reading state.
 - **Click** a card to open the book in this tab, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
 
@@ -738,11 +739,12 @@ The page stays up to date while it's open: a new Reading time, a renamed book, a
 The row at the top of the Shelf:
 
 - **Search:** type words from the title or the folder, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`.
-- **Three filters:** **File type** (EPUB, CBZ, .txt), **Language** ("Not set" for books whose language was never asked) and **Reading state** (Not started, Reading, Abandoned, Finished). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
+- **Four filters:** **File type** (EPUB, CBZ, .txt), **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
+- **Reset filters** (after the filters) puts every filter back to "All" in one click. The search and the sort stay. It's greyed out while every filter is on "All".
 - **Sort** by Title, Reading progress, Last read or Date added. **⇅** turns the order round. Books with no % or never read always stay at the end.
 - When nothing matches, **Clear search and filters** shows every book again.
 
-The Shelf opens sorted by Last read, newest first. Search, filters and sort aren't saved when you close the tab.
+**The Shelf remembers its filters and sort**, also after a restart. The search box isn't saved: it's empty each time the Shelf opens. A Language filter that no book has any more goes back to "All". The first time, the Shelf is sorted by Last read, newest first.
 
 ### Card size: S · M · L
 
@@ -804,6 +806,8 @@ Right-click a card:
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
 
+A grey card's menu is shorter, because its file isn't there: **Where is it?…**, **Find the file…**, READING STATE and Remove from Shelf (see [Books not in this vault](#books-not-in-this-vault)).
+
 ### Reading states
 
 Every book on the Shelf is in one of four **Reading states**:
@@ -821,6 +825,39 @@ Every book on the Shelf is in one of four **Reading states**:
 - The Reader's Finish page ("✓ … New → Known, next page") is about Words: it never sets a Reading state.
 - You can set any state on any Shelf book, for example Finished for a book you read on paper.
 
+### Books not in this vault
+
+Comics are big (a collected volume is often 500 MB to 3 GB), so you may move the ones you've finished off your laptop, for example to an SSD or the cloud. **Do it by hand, in Windows Explorer**: Ob Reader never copies, moves or deletes your book files, and you don't need to tell it first.
+
+**The card stays, grey.** When a Shelf book's file leaves the vault, its card stays on the Shelf, paler, with **"Not in this vault"** in the dark strip:
+
+```
+┌──────────────────┐
+│  (cover, paler)  │
+│Not in this vault │ ← in place of the progress bar
+│   3 h 20 min     │
+└──────────────────┘
+Batman: Year One
+```
+
+- **Everything about the book is kept**, for as long as the card is on the Shelf: its cover, Reading time, Reading state, Bookmarks, language, Audio list, its Reading log rows and a comic's Comic text file.
+- Obsidian can't tell a file moved out from one renamed outside Obsidian or deleted: **all three turn the card grey.** Only [Remove from Shelf](#removing-a-book) takes a grey card away.
+- A grey book can't be opened, so it records no Reading time. Search, filters and sorting treat it like any other card; **Place → Not in this vault** shows only the grey cards.
+- **Click** a grey card (Ctrl+click too) for a small box: "Not in this vault.", **"Was: Comics/Batman - Year One.cbz"** (where the file was), your Where-is-it note, and the buttons **Where is it?…**, **Find the file…** and **OK**.
+- **Right-click** a grey card: **Where is it?…**, **Find the file…**, READING STATE (you can still mark it Finished) and **Remove from Shelf**.
+
+**It comes back by itself.** Put the file back into the vault, **in any folder**, and the card is normal again, with everything. A message says "Batman: Year One is back on the Shelf".
+
+- Ob Reader knows the file by **its name and size**: the same file name with its ending (`Batman - Year One.cbz`; capitals don't count) and the same size, to the byte. The folder doesn't matter.
+- It notices **at once** while Obsidian is open (also a big file you're still copying in with Windows Explorer), or **at the next start** if Obsidian was closed.
+- **Import → [From your computer…](#from-your-computer)** with the file brings it back too (it's then in `_Ob Reader/Books/`).
+- A book that went missing before version 1.6.1 has no saved size, so its name alone is enough.
+- Two grey books with the same name and size: the one that went missing last comes back.
+
+**Find the file…** If you renamed the file while it was away, its name no longer matches. Put it in the vault, then right-click the grey card → **Find the file…**: a list of the files of the same type in your vault that aren't on the Shelf, with a search. Click one, and the book comes back with that file (the file keeps its new name). If its size is different, Ob Reader asks once: "This file isn't the same size as before. Use it anyway?"
+
+**The Where-is-it note.** To remember where you put a file, right-click the grey card (or click it) → **Where is it?…** → "Where did you put this file?" → type, for example, `SSD, Comics 2026` → **Save** (or Enter). The note shows in the grey card's box and on a second line when you hover over the card. It's one line, at most 200 characters. Save with the box empty to delete the note. It goes by itself when the book comes back.
+
 ### Removing a book
 
 **Remove from Shelf** asks first, and tells you what happens:
@@ -829,8 +866,11 @@ Every book on the Shelf is in one of four **Reading states**:
 - **Kept:** the book file, its Bookmarks, its language, its Audio list, and all its Reading log rows. It still opens in Plain view where you left it, but records no new Reading time.
 - **A book you copied in** (it's in `_Ob Reader/Books/`) has one more line: **"☐ Also move Emma.epub to the trash"**. Tick it to delete the copy too (it goes to the trash your Obsidian setting uses). The original on your computer is never touched.
 - **Import a removed book again:** its % and Reading time are all back; its Date added is new; Finished or Abandoned doesn't come back.
+- **A grey card** ([Not in this vault](#books-not-in-this-vault)) has no trash line. Its box says instead: **"Its file isn't in this vault: its Bookmarks are kept 30 days, then deleted. Its Reading time is kept."** After that, the book is forgotten like any other file: if its file comes back later, it doesn't come back to the Shelf (only a file put back at its old place within the 30 days finds its Bookmarks again).
 
-A book file you delete loses its card too. Put it back from the trash within 30 days and its card comes back with everything. Renaming or moving a book inside Obsidian: its card follows.
+**Don't remove a book you may read again: let it go grey.** A grey card waits for its file for as long as you like; a removed one doesn't.
+
+A Shelf book's file you delete turns its card grey. Put it back from the trash and the card is normal again, with everything. Renaming or moving a book inside Obsidian: its card follows.
 
 ---
 
@@ -840,15 +880,15 @@ A book file you delete loses its card too. Put it back from the trash within 30 
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, and for a grey card its Where-is-it note `away`), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
-| `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. |
+| `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
-Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed and whether the Player bar shows), and the Dictionary in `dictionaries/` (only when you click Download).
+Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, and the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`), and the Dictionary in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -874,7 +914,7 @@ Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload
 
 When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Reader follows it: its Bookmarks and language in `Files.json`, the Text next to each Sentence in your Vocabulary, and the File column of the Reading log.
 
-If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed. The same for a file you delete: put it back from the trash within 30 days, and its Bookmark is back too.
+If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed, **except for Shelf books**: their record is kept for good, as a grey card, until the file comes back (see [Books not in this vault](#books-not-in-this-vault)). The same for a file you delete: put it back from the trash within 30 days (a Shelf book: any time), and its Bookmark is back too.
 
 **Sound files follow too** (inside Obsidian), in every book's Audio list (see [Audiobooks](#sound-files-that-move-and-deleting-copied-audio)).
 
@@ -944,6 +984,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.5.1:** the new setting **"When a page is read"** ([When pages are read](#when-pages-are-read)) is **Only when I click** at first: an unread comic page waits for you to click **Read this page** or **Read all pages**, and nothing is sent before. Pick "This page and the next" for 1.5.0's way. New engine: **[Other OpenAI-style service](#another-openai-style-service)**. Your files don't change.
 
 **Changed in version 1.6.0:** **Audiobooks** ([Audiobooks](#audiobooks)): give a Shelf book its sound files with **Audio…** (the card's menu or 🎧) and listen while you read, with the Player bar, the Playlist, Space, three commands and media keys. Listening time goes into this file as rows with the View **Audio**; the Shelf doesn't count them. `Files.json` gets each book's Audio list and Audio place, and copied sound files go into the new folder `_Ob Reader/Audio/` (Git users: see [Git users](#git-users)). Your other files don't change.
+
+**Changed in version 1.6.1:** **a Shelf book whose file leaves the vault keeps its card**, grey, with everything, and comes back by itself when a file with the same name and size appears in any folder of the vault ([Books not in this vault](#books-not-in-this-vault)). Before, its record was deleted after 30 days; now only books not on the Shelf are. New: **Find the file…**, the **Where-is-it note**, the **Place** filter and **Reset filters**; the Shelf **remembers its filters and sort**. `Files.json` gets each Shelf book's size (`size`) and Where-is-it note (`away`). This file doesn't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
