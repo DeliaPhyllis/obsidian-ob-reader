@@ -1151,6 +1151,11 @@
 }
 
 /* A book already on the Shelf: greyed, and it can't be unticked. */
+/* Stage 4.6: one-pick mode ("Find the file…"): a row picked with the keyboard shows like a hover. */
+.ob-reader-import-row.is-pick:focus-visible {
+	background-color: var(--background-modifier-hover);
+}
+
 .ob-reader-import-row.is-on-shelf {
 	cursor: default;
 	opacity: 0.55;

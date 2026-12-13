@@ -9,6 +9,8 @@
 //
 // - added: the Date added, with the time ("2026-12-04T10:31"); the Shelf page shows only the day.
 // - finished / abandoned: when you set Finished or Abandoned by hand (at most one of them).
+// - size (stage 4.6, spec §2.1): the book file's size in bytes, from Obsidian's own file list, so a
+//   book Not in this vault can be matched by name and size when its file comes back (away.ts).
 
 import type { FileRecord, FileRecords } from "../records/file-records";
 
@@ -16,6 +18,7 @@ export interface ShelfGroup {
 	added?: string;
 	finished?: string;
 	abandoned?: string;
+	size?: number;
 	// Values this version of Ob Reader doesn't know yet (tags, later) are kept as they are.
 	[other: string]: unknown;
 }
@@ -95,7 +98,34 @@ export function shelfGroupFrom(raw: unknown): ShelfGroup | null {
 	for (const key of ["added", "finished", "abandoned"] as const) {
 		if (group[key] !== undefined && !isShelfTime(group[key])) delete group[key];
 	}
+	// Stage 4.6: a size that isn't a whole number of bytes is left out (it's written again at start).
+	if (group.size !== undefined && !isFileSize(group.size)) delete group.size;
 	return group;
+}
+
+function isFileSize(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+// Stage 4.6 (spec §2.1): write a Shelf book's size (bytes). Only Shelf books (a grey book has no
+// file to measure). Returns true when the number changed (saved only then).
+export function setShelfSize(records: FileRecords, path: string, size: number): boolean {
+	const record = records[path];
+	if (!isShelfBook(record) || record?.shelf === undefined || !isFileSize(size)) return false;
+	if (record.shelf.size === size) return false;
+	record.shelf.size = size;
+	return true;
+}
+
+// Stage 4.6 (spec §4): a book Not in this vault is back at a new path (its file was found). The
+// record has already moved there (renameRecords); its "deletedOn" day and Where-is-it note
+// ("away", step 3) go, so it's a Shelf book again. Returns true when something changed.
+export function markCameBack(records: FileRecords, path: string): boolean {
+	const record = records[path];
+	if (!isAwayBook(record) || record?.shelf === undefined) return false;
+	delete record.deletedOn;
+	delete record.shelf.away;
+	return true;
 }
 
 // --- Joining the Shelf ---

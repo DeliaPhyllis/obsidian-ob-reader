@@ -10,9 +10,11 @@ import {
 	firstPlainViewTimes,
 	isAwayBook,
 	isShelfBook,
+	markCameBack,
 	readingState,
 	removeFromShelf,
 	setReadingState,
+	setShelfSize,
 	shelfGroupFrom,
 	shelfTime,
 	stateFromBookmarks,
@@ -182,4 +184,33 @@ test("the upgrade: books with a Plain view Bookmark join, the rest don't", () =>
 
 test("the upgrade on a new install: nothing joins", () => {
 	assert.deepEqual(upgradeToShelf({}, new Map(), "2026-12-04T10:31"), []);
+});
+
+test("stage 4.6: shelf.size is read, kept, and written only for Shelf books when it changed", () => {
+	assert.deepEqual(shelfGroupFrom({ added: "2026-12-04T10:31", size: 1477748455 }), { added: "2026-12-04T10:31", size: 1477748455 });
+	assert.deepEqual(shelfGroupFrom({ size: -1 }), {});
+	assert.deepEqual(shelfGroupFrom({ size: "12" }), {});
+	assert.deepEqual(shelfGroupFrom({ size: 1.5, tags: ["x"] }), { tags: ["x"] }); // unknown values kept
+	const records: FileRecords = {
+		"a.cbz": { shelf: { added: "2026-12-04T10:31" } },
+		"grey.cbz": { shelf: { added: "2026-12-04T10:31", size: 3 }, deletedOn: "2026-12-10" },
+		"note.md": { reader: 2 },
+	};
+	assert.equal(setShelfSize(records, "a.cbz", 100), true);
+	assert.equal(setShelfSize(records, "a.cbz", 100), false); // the same: not saved again
+	assert.equal(records["a.cbz"]?.shelf?.size, 100);
+	assert.equal(setShelfSize(records, "grey.cbz", 5), false); // a grey book has no file to measure
+	assert.equal(setShelfSize(records, "note.md", 5), false);
+	assert.equal(setShelfSize(records, "missing.cbz", 5), false);
+});
+
+test("stage 4.6: a book that came back loses its deletedOn and Where-is-it note, nothing else", () => {
+	const records: FileRecords = {
+		"new.cbz": { plainView: { page: 7 } as never, shelf: { added: "2026-12-04T10:31", size: 3, away: "SSD" }, deletedOn: "2026-12-10" },
+		"shelf.cbz": { shelf: { added: "2026-12-04T10:31" } },
+	};
+	assert.equal(markCameBack(records, "new.cbz"), true);
+	assert.deepEqual(records["new.cbz"], { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31", size: 3 } });
+	assert.equal(markCameBack(records, "shelf.cbz"), false);
+	assert.equal(markCameBack(records, "none.cbz"), false);
 });

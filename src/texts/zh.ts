@@ -639,6 +639,15 @@ export const ZH: Texts = {
 	awayWas: (path: string) => `原位置：${path}`,
 	awayHint: "把文件放回仓库中的任意位置，或者导入它，此卡片会自动恢复。",
 
+	// Stage 4.6, step 2 (spec §4, §5): coming back by itself, and "Find the file…".
+	backOnShelf: (title: string) => `《${title}》已回到书架`,
+	findTheFile: "找到文件…", // the grey card's menu and its box
+	findTheFileTitle: (title: string) => `找到《${title}》的文件`,
+	findTheFileNone: (type: string) => `仓库中没有可选的 ${type} 文件。`,
+	findSizeQuestion: "此文件的大小与之前不同。仍然使用？",
+	useIt: "使用",
+	findCancel: "取消",
+
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
 	markAsFinished: "✓ 标为读完",
 	// After the Progress line's words: "Chapter XII · 100% · ✓ 2026年12月4日读完". "day": fullDay.

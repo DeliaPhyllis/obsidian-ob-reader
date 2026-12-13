@@ -256,17 +256,25 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => this.onFileRenamed(file, oldPath)));
 		this.registerEvent(this.app.vault.on("delete", (file) => this.onFileDeleted(file)));
 		//    Stage 2b: a Shelf book's file changed (a new version of the book): the Shelf is drawn
-		//    again, and its cover made again (spec §5.4).
+		//    again, and its cover made again (spec §5.4). Stage 4.6 (spec §2.1, §4): its size is
+		//    written again; another book file may be a grey book's file still being copied in.
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
-				if (this.fileRecords.isShelfBook(file.path)) this.shelfChanged();
+				if (!(file instanceof TFile)) return;
+				if (this.fileRecords.isShelfBook(file.path)) {
+					this.fileRecords.noteSize(file.path);
+					this.shelfChanged();
+				} else this.bringBackIfAway(file);
 			}),
 		);
 		//    A file that appears (put back from the trash) gets its File record back. Only after
 		//    Obsidian has started: while starting, it sends "create" for every file in the vault.
-		this.app.workspace.onLayoutReady(() =>
-			this.registerEvent(this.app.vault.on("create", (file) => this.onFileCreated(file))),
-		);
+		//    Stage 4.6: first, at start, books Not in this vault whose file is back come back. (Here,
+		//    at the end of the start, so the Reading log, covers and Comic texts are ready.)
+		this.app.workspace.onLayoutReady(() => {
+			this.awayAtStart();
+			this.registerEvent(this.app.vault.on("create", (file) => this.onFileCreated(file)));
+		});
 
 		// 6. The Word card follows the tab in front (your choice in step 5):
 		//    a Reader in front → the card is there; anything else → the card closes.
@@ -1019,6 +1027,12 @@ export default class ObReaderPlugin extends Plugin {
 	// - Stage 4, step 7: a comic's Comic text file (the "comic" path inside it; spec §7).
 	// (A deleted Text needs nothing: its Sentences stay in the CSV, because they're saved as text.)
 	private onFileRenamed(file: TAbstractFile, oldPath: string): void {
+		this.followRename(file, oldPath);
+	}
+
+	// Everything that follows a file from "oldPath" to its path now: a rename or move inside Obsidian,
+	// and (stage 4.6, spec §4) a book Not in this vault whose file came back somewhere else.
+	private followRename(file: TAbstractFile, oldPath: string): void {
 		// Only Texts, book files and folders: not Ob Reader's own files (its safe saves rename a
 		// .tmp file). Book files too, for Plain view's rows (stage 2a).
 		const isOwnFile = isOwnPath(oldPath);
@@ -1051,8 +1065,48 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// A file appeared: if it was deleted less than 30 days ago, its File record is back.
+	// Stage 4.6 (spec §4): or a book Not in this vault comes back, found by its name and size.
 	private onFileCreated(file: TAbstractFile): void {
-		if (file instanceof TFile && !isOwnPath(file.path)) this.fileRecords.created(file.path);
+		if (!(file instanceof TFile) || isOwnPath(file.path)) return;
+		this.fileRecords.created(file.path);
+		this.bringBackIfAway(file);
+	}
+
+	// --- Books Not in this vault coming back (stage 4.6, spec §4, §5) ---
+
+	// Is this book file a grey book's file (the same name and size, shelf/away.ts)? Then the book is
+	// back. Returns true when it came back. Used at start, on "create", on "modify" (a big file
+	// still being copied in), and by Import → From your computer….
+	bringBackIfAway(file: TFile): boolean {
+		if (isOwnPath(file.path) || !BOOK_FILE_EXTENSIONS.includes(file.extension)) return false;
+		const oldPath = this.fileRecords.awayMatch(file.path, file.stat.size);
+		if (oldPath === null) return false;
+		this.bringBack(file, oldPath);
+		return true;
+	}
+
+	// The grey book at "oldPath" is back as "file" (found by itself, or picked with "Find the file…"):
+	// handled like a rename (its record, Reading log rows, cover, Comic text, Audio, the player), then
+	// its "deletedOn" and Where-is-it note go. A small record already at the new path (a quick look in
+	// Plain view) is replaced by the grey book's (renameRecords writes over it).
+	bringBack(file: TFile, oldPath: string): void {
+		const name = oldPath.slice(oldPath.lastIndexOf("/") + 1);
+		const dot = name.lastIndexOf(".");
+		const title = this.covers.titleOf(oldPath) ?? (dot > 0 ? name.slice(0, dot) : name);
+		this.followRename(file, oldPath);
+		this.fileRecords.cameBack(file.path);
+		new Notice(TEXTS.backOnShelf(title));
+	}
+
+	// At start, after the 30-day tidy (spec §2.1, §4): every Shelf book's size is written, and every
+	// book file that isn't a Shelf book is matched against the grey books.
+	private awayAtStart(): void {
+		this.fileRecords.noteAllSizes();
+		if (this.fileRecords.awayBooks().length === 0) return;
+		for (const file of this.app.vault.getFiles()) {
+			if (this.fileRecords.awayBooks().length === 0) return;
+			this.bringBackIfAway(file);
+		}
 	}
 
 	// Tell Obsidian: files with these endings open in this view.

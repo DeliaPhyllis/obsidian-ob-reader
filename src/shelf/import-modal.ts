@@ -19,6 +19,8 @@
 //   public browser part); each file is read into memory and written into _Ob Reader/Books/ with
 //   vault.createBinary; its name comes from the name-clash rule (import-names.ts). The book joins
 //   the Shelf at once, and the box stays open with it in the list. The original isn't touched.
+// - Stage 4.6 (spec §5): "Find the file…" opens this box in one-pick mode ("pick"): only the files
+//   it may pick, no ticks or buttons; a click on a row closes the box and picks that file.
 
 import { App, Modal, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -36,6 +38,15 @@ export const BIG_FILE_BYTES = 300 * 1024 * 1024;
 // Rows sorted by path, A → Z, with numbers in their natural order ("Book 2" before "Book 10").
 const paths = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
+// Stage 4.6: the one-pick mode ("Find the file…"): its title, which files are shown, the line when
+// there are none, and what a click on a row does.
+export interface PickMode {
+	title: string;
+	canPick: (file: TFile) => boolean;
+	none: string;
+	onPick: (file: TFile) => void;
+}
+
 export class ImportModal extends Modal {
 	private search = "";
 	// The books you ticked here (not yet on the Shelf). Kept while the search changes.
@@ -49,13 +60,14 @@ export class ImportModal extends Modal {
 	constructor(
 		app: App,
 		private readonly plugin: ObReaderPlugin,
+		private readonly pick: PickMode | null = null,
 	) {
 		super(app);
 	}
 
 	onOpen(): void {
 		const { contentEl } = this;
-		this.setTitle(TEXTS.importBooks);
+		this.setTitle(this.pick?.title ?? TEXTS.importBooks);
 		this.modalEl.addClass("ob-reader-import");
 
 		const search = contentEl.createEl("input", {
@@ -69,6 +81,11 @@ export class ImportModal extends Modal {
 		});
 
 		this.listEl = contentEl.createDiv({ cls: "ob-reader-import-list" });
+		if (this.pick !== null) {
+			this.drawList();
+			window.setTimeout(() => search.focus(), 0);
+			return;
+		}
 
 		const tickAll = contentEl.createEl("button", { cls: "ob-reader-import-tick-all", text: TEXTS.tickAllShown });
 		tickAll.addEventListener("click", () => {
@@ -107,9 +124,10 @@ export class ImportModal extends Modal {
 
 	// Every book file in the vault, by path.
 	private bookFiles(): TFile[] {
+		const pick = this.pick;
 		return this.app.vault
 			.getFiles()
-			.filter((file) => BOOK_FILE_EXTENSIONS.includes(file.extension))
+			.filter((file) => BOOK_FILE_EXTENSIONS.includes(file.extension) && (pick === null || pick.canPick(file)))
 			.sort((a, b) => paths.compare(a.path, b.path));
 	}
 
@@ -124,9 +142,13 @@ export class ImportModal extends Modal {
 		const words = searchWords(this.search);
 		this.shown = all.filter((file) => matchesSearch(words, [file.path]));
 		if (this.shown.length === 0) {
-			list.createDiv({ cls: "ob-reader-import-none", text: all.length === 0 ? TEXTS.importNoFiles(BOOK_TYPE_NAMES) : TEXTS.importNoMatch });
+			const none = all.length > 0 ? TEXTS.importNoMatch : (this.pick?.none ?? TEXTS.importNoFiles(BOOK_TYPE_NAMES));
+			list.createDiv({ cls: "ob-reader-import-none", text: none });
 		}
-		for (const file of this.shown) this.drawRow(list, file);
+		for (const file of this.shown) {
+			if (this.pick === null) this.drawRow(list, file);
+			else this.drawPickRow(list, file, this.pick);
+		}
 		list.scrollTop = scrollTop;
 		this.drawImportButton();
 	}
@@ -150,6 +172,25 @@ export class ImportModal extends Modal {
 		if (folder !== "") names.createDiv({ cls: "ob-reader-import-folder", text: folder });
 		if (onShelf) row.createSpan({ cls: "ob-reader-import-on-shelf", text: TEXTS.onTheShelf });
 		row.createSpan({ cls: "ob-reader-import-type", text: TEXTS.bookType(file.extension) });
+	}
+
+	// One-pick mode (stage 4.6): the file name, its folder in grey under it, the type tag; a click
+	// (or Enter on it) picks it.
+	private drawPickRow(list: HTMLElement, file: TFile, pick: PickMode): void {
+		const row = list.createDiv({ cls: "ob-reader-import-row is-pick", attr: { tabindex: "0" } });
+		const names = row.createDiv({ cls: "ob-reader-import-names" });
+		names.createDiv({ cls: "ob-reader-import-name", text: file.name });
+		const folder = file.parent?.isRoot() === false ? file.parent.path : "";
+		if (folder !== "") names.createDiv({ cls: "ob-reader-import-folder", text: folder });
+		row.createSpan({ cls: "ob-reader-import-type", text: TEXTS.bookType(file.extension) });
+		const choose = () => {
+			this.close();
+			pick.onPick(file);
+		};
+		row.addEventListener("click", choose);
+		row.addEventListener("keydown", (event) => {
+			if (event.key === "Enter") choose();
+		});
 	}
 
 	// The books ticked here that aren't on the Shelf yet (a book copied in meanwhile already is).
@@ -218,7 +259,7 @@ export class ImportModal extends Modal {
 					new Notice(TEXTS.alreadyOnShelf(plan.name));
 					return "nothing";
 				}
-				this.plugin.fileRecords.addToShelf([path], now);
+				if (!this.cameBack(path)) this.plugin.fileRecords.addToShelf([path], now);
 				return "added";
 			}
 			if (file.size > BIG_FILE_BYTES) new Notice(TEXTS.copyingBigFile(file.name));
@@ -228,13 +269,21 @@ export class ImportModal extends Modal {
 			await vault.createBinary(path, data);
 			// eslint-disable-next-line no-console -- how long a copy takes (step 5's check)
 			console.log(TEXTS.copiedLog(plan.name, file.size, (Date.now() - started) / 1000));
-			this.plugin.fileRecords.addToShelf([path], now);
+			if (!this.cameBack(path)) this.plugin.fileRecords.addToShelf([path], now);
 			return "copied";
 		} catch (error) {
 			new Notice(TEXTS.couldntCopy(file.name, error instanceof Error ? error.message : String(error)));
 			console.error(error);
 			return "nothing";
 		}
+	}
+
+	// Stage 4.6 (spec §4): is this book a grey book's file (the same name and size)? Then that book
+	// comes back here, with all its record, instead of joining the Shelf as a new book. (Obsidian's
+	// "create" may have done it already: then it's a Shelf book and nothing more happens.)
+	private cameBack(path: string): boolean {
+		const file = this.app.vault.getFileByPath(path);
+		return file !== null && this.plugin.bringBackIfAway(file);
 	}
 
 	// The files in _Ob Reader/Books/ now, with their sizes (no sub-folders).

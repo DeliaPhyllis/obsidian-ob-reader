@@ -55,7 +55,9 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { type ReadingState, addToShelf, isAwayBook, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "../shelf/shelf";
+import { type ReadingState, addToShelf, isAwayBook, isShelfBook, markCameBack, removeFromShelf, setReadingState, setShelfSize, upgradeToShelf } from "../shelf/shelf";
+import { awayMatch, sizeDiffers } from "../shelf/away";
+import { BOOK_ENDINGS } from "../books/book-types";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "../reader/reader-bookmark";
 import { type AudioGroup, renameAudio, setLength, withFiles } from "../audio/audio-list";
@@ -317,11 +319,54 @@ export class FileRecordsFile {
 	// the Shelf keep their group and aren't counted).
 	addToShelf(paths: string[], added: string): number {
 		const joined = paths.filter((path) => addToShelf(this.records, path, added)).length;
+		for (const path of paths) this.noteSize(path, false);
 		if (joined > 0) {
 			this.saveSoon();
 			this.flush();
 		}
 		return joined;
+	}
+
+	// --- Books Not in this vault coming back (stage 4.6, spec §2.1, §4, §5) ---
+
+	// Write a Shelf book's size from Obsidian's own file list (no file is read). Saved a moment later,
+	// only when the number changed. At start (noteAllSizes), on joining, on "modify", on coming back.
+	noteSize(path: string, save = true): boolean {
+		const file = this.plugin.app.vault.getFileByPath(path);
+		if (file === null || !setShelfSize(this.records, path, file.stat.size)) return false;
+		if (save) this.saveSoon(false);
+		return true;
+	}
+
+	// At start: every Shelf book's size (spec §2.1).
+	noteAllSizes(): void {
+		let changed = false;
+		for (const [path] of this.shelfBooks()) if (this.noteSize(path, false)) changed = true;
+		if (changed) this.saveSoon(false);
+	}
+
+	// Which book Not in this vault is the file at "path" with "size" bytes (away.ts)? Its old path, or null.
+	awayMatch(path: string, size: number): string | null {
+		return awayMatch(this.records, path, size, BOOK_ENDINGS);
+	}
+
+	// "Find the file…": is the picked file another size than the one saved? (No size saved: no.)
+	awaySizeDiffers(oldPath: string, size: number): boolean {
+		return sizeDiffers(this.records, oldPath, size);
+	}
+
+	// Read only, for "Find the file…" (away.ts's canPick).
+	allRecords(): Readonly<FileRecords> {
+		return this.records;
+	}
+
+	// The grey book is back at "path" (its record has moved there with the rename chain): it loses
+	// its "deletedOn" and Where-is-it note, gets its size, and is saved at once.
+	cameBack(path: string): void {
+		if (!markCameBack(this.records, path)) return;
+		this.noteSize(path, false);
+		this.saveSoon();
+		this.flush();
 	}
 
 	// Take a book off the Shelf (spec §9): only its "shelf" group goes; Bookmarks and language stay.

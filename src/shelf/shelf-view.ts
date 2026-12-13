@@ -351,9 +351,9 @@ export class ShelfView extends ItemView {
 			const file = book.file;
 			if (file === null) {
 				// A grey card (stage 4.6): every click opens its box; nothing opens a tab.
-				card.addEventListener("click", () => openAwayModal(this.app, book.title, book.path));
+				card.addEventListener("click", () => openAwayModal(this.plugin, book.title, book.path));
 				card.addEventListener("auxclick", (event) => {
-					if (event.button === 1) openAwayModal(this.app, book.title, book.path);
+					if (event.button === 1) openAwayModal(this.plugin, book.title, book.path);
 				});
 			} else {
 				card.addEventListener("click", (event) => void this.openBook(file, event));

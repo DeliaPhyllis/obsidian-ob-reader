@@ -637,6 +637,15 @@ export const EN = {
 	awayWas: (path: string) => `Was: ${path}`,
 	awayHint: "Put the file back anywhere in the vault, or Import it, and this card comes back by itself.",
 
+	// Stage 4.6, step 2 (spec §4, §5): coming back by itself, and "Find the file…".
+	backOnShelf: (title: string) => `${title} is back on the Shelf`,
+	findTheFile: "Find the file…", // the grey card's menu and its box
+	findTheFileTitle: (title: string) => `Find the file of ${title}`,
+	findTheFileNone: (type: string) => `No ${type} files in this vault to choose from.`,
+	findSizeQuestion: "This file isn't the same size as before. Use it anyway?",
+	useIt: "Use it",
+	findCancel: "Cancel",
+
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
 	markAsFinished: "✓ Mark as finished",
 	// After the Progress line's words: "Chapter XII · 100% · ✓ Finished 4 Dec 2026". "day": fullDay.
