@@ -70,11 +70,14 @@ export type ComicFit = "page" | "width";
 // Stage 4 (spec §4, §13): "reader" = Settings → Comics in the Reader (the engine that reads pages).
 // "pictureWidth" = how wide the picture side of a comic page in the Reader is, as a share of the tab
 // (spec §8.1: where you left the drag line, one value for all comics; 0.5 at first).
+// "pictureZoomed" = the picture was clicked to its side's full width: the next page (and the next
+// comic) opens zoomed too, until you click it back. Not zoomed at first.
 export interface ComicSettings {
 	pages: BookPagesSetting;
 	fit: ComicFit;
 	reader: ComicReaderSettings;
 	pictureWidth: number;
+	pictureZoomed: boolean;
 }
 
 function comicSettingsFrom(saved: unknown): ComicSettings {
@@ -84,6 +87,7 @@ function comicSettingsFrom(saved: unknown): ComicSettings {
 		fit: data.fit === "width" ? "width" : "page",
 		reader: comicReaderFrom(data.reader),
 		pictureWidth: pictureShareFrom(data.pictureWidth),
+		pictureZoomed: data.pictureZoomed === true,
 	};
 }
 

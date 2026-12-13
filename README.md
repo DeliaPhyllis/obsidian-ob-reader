@@ -535,7 +535,7 @@ It asks first:
 The comic first needs **Comics in the Reader set up** in Settings (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Without it, the Reader shows the picture and the line "Tip: set up Comics in the Reader in Settings to read this page's text."
 
 - **The drag line** (┃) between the picture and the text: drag it to make the picture wider or narrower. It stays where you left it, for every comic.
-- **Click the picture** to zoom in: it fills the tab's width, and you scroll down it. Click again to go back.
+- **Click the picture** to zoom in: it fills the tab's width, and you scroll down it. Click again to go back. Your choice stays for the next pages and every comic.
 - **With the mouse on a Bubble**, an outline shows where it is on the picture. The outline is approximate: sometimes a little loose, or a little above the text.
 - **One comic page is one Text:** the Count bar counts this page's Bubbles. A page has no Pages inside it.
 - **Only English comics.** A comic in another language stays in Plain view, as other books do.

@@ -416,7 +416,11 @@ export class ReaderView extends FileView {
 			this.useBlocks([], 0);
 			return;
 		}
-		const side = new ComicSide(this.contentEl, this.plugin.settings.comics.pictureWidth, (share) => void this.saveComicShare(share));
+		const comics = this.plugin.settings.comics;
+		const side = new ComicSide(this.contentEl, comics.pictureWidth, comics.pictureZoomed, {
+			saveShare: (share) => void this.saveComicShare(share),
+			saveZoomed: (zoomed) => void this.saveComicZoomed(zoomed),
+		});
 		// The text side scrolls on its own (not the whole tab): scrolling it shows you're reading.
 		side.textPane.addEventListener("scroll", () => this.noteActivity(), { passive: true });
 		this.comic = {
@@ -475,6 +479,12 @@ export class ReaderView extends FileView {
 	// The drag line was let go (spec §8.1): one width for all comics, in data.json.
 	private async saveComicShare(share: number): Promise<void> {
 		this.plugin.settings.comics.pictureWidth = share;
+		await this.plugin.saveSettings();
+	}
+
+	// The picture was clicked in or out: the next page, and the next comic, open the same way.
+	private async saveComicZoomed(zoomed: boolean): Promise<void> {
+		this.plugin.settings.comics.pictureZoomed = zoomed;
 		await this.plugin.saveSettings();
 	}
 

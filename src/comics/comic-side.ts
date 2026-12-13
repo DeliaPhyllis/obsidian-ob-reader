@@ -27,7 +27,13 @@ export class ComicSide {
 	private shown = 0; // counts pictures asked for, so an old one that arrives late isn't shown
 
 	// "share": the picture side's width (0.2–0.8 of the tab). "saveShare": the drag line was let go.
-	constructor(root: HTMLElement, share: number, saveShare: (share: number) => void) {
+	// "zoomed": the picture starts zoomed (the last choice). "saveZoomed": the picture was clicked.
+	constructor(
+		root: HTMLElement,
+		share: number,
+		zoomed: boolean,
+		save: { saveShare: (share: number) => void; saveZoomed: (zoomed: boolean) => void },
+	) {
 		this.root = root;
 		root.empty();
 		root.addClass("ob-reader-comic-mode");
@@ -37,19 +43,20 @@ export class ComicSide {
 		this.image.alt = "";
 		this.outline = this.pictureSide.createDiv({ cls: "ob-reader-comic-outline" });
 		this.outline.hide();
+		this.pictureSide.toggleClass("is-zoomed", zoomed);
 		setTooltip(this.pictureSide, TEXTS.comicPictureHelp, { placement: "top" });
-		this.pictureSide.addEventListener("click", () => this.toggleZoom());
+		this.pictureSide.addEventListener("click", () => save.saveZoomed(this.toggleZoom()));
 		const handle = this.split.createDiv({ cls: "ob-reader-comic-handle" });
 		setTooltip(handle, TEXTS.comicDragHelp);
 		this.textPane = this.split.createDiv({ cls: "ob-reader-comic-text" });
 		this.setShare(share);
-		this.listenToDrag(handle, saveShare);
+		this.listenToDrag(handle, save.saveShare);
 	}
 
-	// Show a page's picture (a new page: not zoomed, at its top). "picture" is read from the CBZ.
+	// Show a page's picture (a new page: zoomed as the last one was, at its top). "picture" is read
+	// from the CBZ.
 	async showPicture(picture: Promise<Blob>): Promise<void> {
 		const ask = ++this.shown;
-		this.pictureSide.removeClass("is-zoomed");
 		this.pictureSide.scrollTop = 0;
 		this.hideOutline();
 		let blob: Blob;
@@ -97,10 +104,13 @@ export class ComicSide {
 		this.address = null;
 	}
 
-	private toggleZoom(): void {
+	// Returns whether the picture is zoomed now.
+	private toggleZoom(): boolean {
 		this.hideOutline();
-		this.pictureSide.toggleClass("is-zoomed", !this.pictureSide.hasClass("is-zoomed"));
+		const zoomed = !this.pictureSide.hasClass("is-zoomed");
+		this.pictureSide.toggleClass("is-zoomed", zoomed);
 		this.pictureSide.scrollTop = 0;
+		return zoomed;
 	}
 
 	// Where the picture shows inside the picture side, in pixels from the side's top-left corner
