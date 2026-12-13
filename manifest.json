@@ -1,7 +1,7 @@
 {
 	"id": "ob-reader",
 	"name": "Ob Reader",
-	"version": "1.6.1",
+	"version": "1.6.2",
 	"minAppVersion": "1.14.4",
 	"description": "Read English Texts, look up Words in Chinese, and save them to your Vocabulary. Read EPUB books, comics and .txt files in any language, and listen to their audiobooks.",
 	"author": "Delia",

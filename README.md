@@ -987,6 +987,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.6.1:** **a Shelf book whose file leaves the vault keeps its card**, grey, with everything, and comes back by itself when a file with the same name and size appears in any folder of the vault ([Books not in this vault](#books-not-in-this-vault)). Before, its record was deleted after 30 days; now only books not on the Shelf are. New: **Find the file…**, the **Where-is-it note**, the **Place** filter and **Reset filters**; the Shelf **remembers its filters and sort**. `Files.json` gets each Shelf book's size (`size`) and Where-is-it note (`away`). This file doesn't change.
 
+**Changed in version 1.6.2:** in [Comics in the Reader](#comics-in-the-reader), **the picture's zoom is remembered**: click the picture to zoom in, and the next pages and every comic open zoomed too, until you click it back. Your files don't change.
+
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
 ### If you deleted the `_Ob Reader` folder
