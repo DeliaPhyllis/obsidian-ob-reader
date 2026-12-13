@@ -19,8 +19,8 @@
 // sections (分组): Obsidian draws a line between two sections. The section names are ones Obsidian's
 // own file menu uses, so they come in this order: "open", then "action", then "danger" last.
 //
-// Stage 4.6 (spec §3.2): a grey card (a book Not in this vault) has "Find the file…" (step 2), the
-// READING STATE group and Remove: the other lines need the file.
+// Stage 4.6 (spec §3.2): a grey card (a book Not in this vault) has "Where is it?…" (step 3),
+// "Find the file…" (step 2), the READING STATE group and Remove: the other lines need the file.
 //
 // The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
 // the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
@@ -31,7 +31,7 @@ import type { ShelfBook } from "./book-card";
 import { readingState, shelfTime, stateFromBookmarks } from "./shelf";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { askRemove } from "./remove-modal";
-import { findTheFile } from "./away-modal";
+import { findTheFile, openWhereIsIt } from "./away-modal";
 import { openAudioModal } from "../audio/audio-modal";
 import { READER_ENDINGS } from "../books/book-types";
 import { ICONS } from "../icons";
@@ -99,8 +99,16 @@ function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
 	);
 }
 
-// Stage 4.6, step 2 (spec §3.2, §5): a grey card's "open" section: "Find the file…".
+// Stage 4.6 (spec §3.2, §5, §6): a grey card's "open" section: "Where is it?…" (step 3) and
+// "Find the file…" (step 2).
 function addFindLine(plugin: ObReaderPlugin, menu: Menu, book: ShelfBook): void {
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.whereIsIt)
+			.setIcon(ICONS.whereIsIt)
+			.onClick(() => openWhereIsIt(plugin, book.title, book.path)),
+	);
 	menu.addItem((item) =>
 		item
 			.setSection("open")

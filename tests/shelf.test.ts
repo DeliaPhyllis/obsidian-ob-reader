@@ -6,13 +6,16 @@ import assert from "node:assert/strict";
 import type { FileRecords } from "../src/records/file-records.ts";
 import {
 	type LoggedRow,
+	AWAY_NOTE_MAX,
 	addToShelf,
+	awayNoteFrom,
 	firstPlainViewTimes,
 	isAwayBook,
 	isShelfBook,
 	markCameBack,
 	readingState,
 	removeFromShelf,
+	setAwayNote,
 	setReadingState,
 	setShelfSize,
 	shelfGroupFrom,
@@ -213,4 +216,33 @@ test("stage 4.6: a book that came back loses its deletedOn and Where-is-it note,
 	assert.deepEqual(records["new.cbz"], { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31", size: 3 } });
 	assert.equal(markCameBack(records, "shelf.cbz"), false);
 	assert.equal(markCameBack(records, "none.cbz"), false);
+});
+
+test("stage 4.6: shelf.away (the Where-is-it note) is read and kept; a bad one is left out", () => {
+	assert.deepEqual(shelfGroupFrom({ added: "2026-12-04T10:31", away: "SSD, Comics 2026" }), { added: "2026-12-04T10:31", away: "SSD, Comics 2026" });
+	assert.deepEqual(shelfGroupFrom({ away: 12 }), {});
+	assert.deepEqual(shelfGroupFrom({ away: "   " }), {});
+	assert.deepEqual(shelfGroupFrom({ away: "  two\nlines " }), { away: "two lines" });
+	assert.equal((shelfGroupFrom({ away: "x".repeat(300) })?.away as string).length, AWAY_NOTE_MAX);
+});
+
+test("stage 4.6: the note as saved: one line, trimmed, at most 200 characters (not cut inside an emoji)", () => {
+	assert.equal(awayNoteFrom("  SSD,   Comics 2026 "), "SSD, Comics 2026");
+	assert.equal(awayNoteFrom(""), "");
+	assert.equal(Array.from(awayNoteFrom("😀".repeat(250))).length, AWAY_NOTE_MAX);
+});
+
+test("stage 4.6: setAwayNote writes and clears the note, only on a grey book", () => {
+	const records: FileRecords = {
+		"grey.cbz": { shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-10" },
+		"shelf.cbz": { shelf: { added: "2026-12-04T10:31" } },
+	};
+	assert.equal(setAwayNote(records, "grey.cbz", " SSD "), true);
+	assert.equal(records["grey.cbz"]?.shelf?.away, "SSD");
+	assert.equal(setAwayNote(records, "grey.cbz", "SSD"), false); // the same: not saved again
+	assert.equal(setAwayNote(records, "grey.cbz", "   "), true); // an empty Save clears it
+	assert.deepEqual(records["grey.cbz"], { shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-10" });
+	assert.equal(setAwayNote(records, "grey.cbz", ""), false);
+	assert.equal(setAwayNote(records, "shelf.cbz", "SSD"), false); // a book in the vault has no note
+	assert.equal(setAwayNote(records, "none.cbz", "SSD"), false);
 });

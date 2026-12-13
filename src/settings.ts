@@ -13,7 +13,7 @@ import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
-import { type CardSize, cardSizeFrom } from "./shelf/shelf-list";
+import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
@@ -89,14 +89,22 @@ function comicSettingsFrom(saved: unknown): ComicSettings {
 
 // Stage 3 (spec §11.1): the Shelf's "Show LWT progress" button, remembered.
 // Stage 3.5 (spec §10, §14): the card size S · M · L, Medium at first.
+// Stage 4.6 (spec §7): the filters and the sort, as you left them (not the search box).
 export interface ShelfSettings {
 	showLwtProgress: boolean;
 	cardSize: CardSize;
+	filters: FilterChoices;
+	sort: Sort;
 }
 
 function shelfSettingsFrom(saved: unknown): ShelfSettings {
-	const data = (saved ?? {}) as Partial<ShelfSettings>;
-	return { showLwtProgress: data.showLwtProgress === true, cardSize: cardSizeFrom(data.cardSize) };
+	const data = (saved ?? {}) as Partial<Record<keyof ShelfSettings, unknown>>;
+	return {
+		showLwtProgress: data.showLwtProgress === true,
+		cardSize: cardSizeFrom(data.cardSize),
+		filters: filtersFrom(data.filters),
+		sort: sortFrom(data.sort),
+	};
 }
 
 // Everything in data.json.

@@ -341,11 +341,18 @@ export function markDeleted(records: FileRecords, deletedPath: string, today: st
 }
 
 // A file came back at the same path (put back from the trash): its record is back too.
+// Stage 4.6 (spec §6): a book Not in this vault put back where it was loses its Where-is-it note.
 export function markBack(records: FileRecords, path: string): boolean {
 	const record = records[path];
 	if (record?.deletedOn === undefined) return false;
-	delete record.deletedOn;
+	comeBack(record);
 	return true;
+}
+
+// A "deleted" record is back: no "deletedOn", and (stage 4.6) no Where-is-it note.
+function comeBack(record: FileRecord): void {
+	delete record.deletedOn;
+	delete record.shelf?.away;
 }
 
 // When Ob Reader starts (spec §11.4): a record whose file is missing (moved or deleted outside
@@ -362,7 +369,7 @@ export function tidyRecords(records: FileRecords, exists: (path: string) => bool
 			record.deletedOn = today;
 			changed = true;
 		} else if (there) {
-			delete record.deletedOn;
+			comeBack(record);
 			changed = true;
 		} else if (record.shelf === undefined && daysBetween(record.deletedOn, today) > DAYS_KEPT_AFTER_DELETE) {
 			delete records[path];

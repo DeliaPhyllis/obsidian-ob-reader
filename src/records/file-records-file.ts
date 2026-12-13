@@ -55,7 +55,7 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { type ReadingState, addToShelf, isAwayBook, isShelfBook, markCameBack, removeFromShelf, setReadingState, setShelfSize, upgradeToShelf } from "../shelf/shelf";
+import { type ReadingState, addToShelf, isAwayBook, isShelfBook, markCameBack, removeFromShelf, setAwayNote, setReadingState, setShelfSize, upgradeToShelf } from "../shelf/shelf";
 import { awayMatch, sizeDiffers } from "../shelf/away";
 import { BOOK_ENDINGS } from "../books/book-types";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
@@ -365,6 +365,19 @@ export class FileRecordsFile {
 	cameBack(path: string): void {
 		if (!markCameBack(this.records, path)) return;
 		this.noteSize(path, false);
+		this.saveSoon();
+		this.flush();
+	}
+
+	// Stage 4.6 (spec §6): a grey book's Where-is-it note, or null (none).
+	awayNote(path: string): string | null {
+		const record = this.records[path];
+		return isAwayBook(record) ? (record?.shelf?.away ?? null) : null;
+	}
+
+	// Write (an empty text: clear) a grey book's Where-is-it note. Saved at once, like addToShelf.
+	setAwayNote(path: string, typed: string): void {
+		if (!setAwayNote(this.records, path, typed)) return;
 		this.saveSoon();
 		this.flush();
 	}

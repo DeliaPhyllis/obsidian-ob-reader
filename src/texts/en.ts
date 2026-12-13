@@ -17,7 +17,7 @@ import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
-import type { FilterId, SortKey } from "../shelf/shelf-list";
+import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -565,7 +565,9 @@ export const EN = {
 	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
 	shelfSearch: "Search title or folder…",
 	importButton: "Import",
-	filterNames: { type: "File type", language: "Language", state: "Reading state" } satisfies Record<FilterId, string>,
+	filterNames: { type: "File type", language: "Language", state: "Reading state", place: "Place" } satisfies Record<FilterId, string>,
+	// Stage 4.6 (spec §7): the Place filter's choices.
+	places: { here: "In this vault", away: "Not in this vault" } satisfies Record<Place, string>,
 	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
 	languageNotSet: "Not set",
 	sortKeys: { title: "Title", progress: "Reading progress", lastRead: "Last read", added: "Date added" } satisfies Record<
@@ -645,6 +647,14 @@ export const EN = {
 	findSizeQuestion: "This file isn't the same size as before. Use it anyway?",
 	useIt: "Use it",
 	findCancel: "Cancel",
+
+	// Stage 4.6, step 3 (spec §6): the Where-is-it note of a book Not in this vault.
+	whereIsIt: "Where is it?…", // the grey card's menu and its box
+	whereIsItQuestion: "Where did you put this file?",
+	whereIsItExample: "For example: SSD, Comics 2026",
+	whereIsItCancel: "Cancel",
+	whereIsItSave: "Save",
+	awayNote: (note: string) => `Where is it? ${note}`, // in the box, and on hover over the grey card
 
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
 	markAsFinished: "✓ Mark as finished",

@@ -4,7 +4,7 @@
 // 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one.
 //
 // What it draws, top to bottom:
-// - the top row (step 4, spec §3, §6): the search box, the three filter drop-downs (下拉菜单), Sort
+// - the top row (step 4, spec §3, §6): the search box, the filter drop-downs (下拉菜单; four since stage 4.6), Sort
 //   with ⇅, and Import on the right. It's drawn ONCE, when the tab opens, so typing in the search
 //   box never loses its place when the books below are drawn again. It stays at the top while
 //   you scroll. (The Language drop-down's choices are brought up to date at each drawing.)
@@ -13,8 +13,9 @@
 // - or "No books match" with Clear search and filters;
 // - or, with no Shelf books at all, the empty Shelf (no top row): "Your Shelf is empty", a tip
 //   and Import books.
-// Which books show and in which order: shelf-list.ts (the rules, tested). Search, filters and
-// sorting stay while the tab is open; they aren't saved (spec §3).
+// Which books show and in which order: shelf-list.ts (the rules, tested). The search stays while the
+// tab is open and isn't saved. Stage 4.6 (spec §7): the filters and the sort ARE saved, in data.json
+// ("shelf.filters", "shelf.sort"), so the Shelf opens as you left it.
 // Stage 3 (spec §11.1): "Show LWT progress", a button after Sort, switches every card (and the
 // Reading progress / Last read sorts) to the Reader's numbers. It IS saved, in data.json.
 // Stage 3.5 (spec §10): S · M · L after it, the card size (110 / 150 / 200 px), saved in data.json too.
@@ -45,7 +46,6 @@ import {
 	CARD_WIDTHS,
 	type CardSize,
 	FILTERS,
-	FIRST_SORT,
 	type FilterChoices,
 	type FilterId,
 	NOT_SET,
@@ -75,10 +75,11 @@ export class ShelfView extends ItemView {
 	// The cards drawn now, by book path, so a cover that arrives finds its card.
 	private cards = new Map<string, HTMLElement>();
 
-	// What you chose in the top row (not saved: the Shelf opens with these each time).
+	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
+	// read from data.json when the tab opens, saved at each change, remember()).
 	private search = "";
 	private chosen: FilterChoices = allChoices();
-	private sort: Sort = FIRST_SORT;
+	private sort: Sort;
 
 	// The top row's parts, drawn once; and the part below it, drawn again and again.
 	private top: HTMLElement | null = null;
@@ -93,6 +94,8 @@ export class ShelfView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
 		this.plugin = plugin;
+		this.chosen = { ...plugin.settings.shelf.filters };
+		this.sort = { ...plugin.settings.shelf.sort };
 		// The Shelf takes part in the tab's history, so Obsidian's ← comes back here from a book.
 		this.navigation = true;
 	}
@@ -176,6 +179,7 @@ export class ShelfView extends ItemView {
 			select.addEventListener("change", () => {
 				this.chosen[filter.id] = select.value;
 				this.markChosen(select);
+				this.remember();
 				this.draw();
 			});
 		}
@@ -188,12 +192,14 @@ export class ShelfView extends ItemView {
 		sortSelect.addEventListener("change", () => {
 			// Another sort starts in its own natural direction (spec §6.3).
 			this.sort = naturalSort(sortSelect.value as SortKey);
+			this.remember();
 			this.drawDirection();
 			this.draw();
 		});
 		this.directionButton = top.createEl("button", { cls: "clickable-icon ob-reader-shelf-direction" });
 		this.directionButton.addEventListener("click", () => {
 			this.sort = { ...this.sort, descending: !this.sort.descending };
+			this.remember();
 			this.drawDirection();
 			this.draw();
 		});
@@ -247,8 +253,11 @@ export class ShelfView extends ItemView {
 				const text = value === ALL ? TEXTS.filterAll(TEXTS.filterNames[filter.id]) : name(value);
 				select.createEl("option", { value, text });
 			}
-			// The language you chose has gone from the Shelf: back to All.
-			if (!values.includes(this.chosen[filter.id])) this.chosen[filter.id] = ALL;
+			// The language you chose has gone from the Shelf: back to All (and saved so).
+			if (!values.includes(this.chosen[filter.id])) {
+				this.chosen[filter.id] = ALL;
+				this.remember();
+			}
 			select.value = this.chosen[filter.id];
 			this.markChosen(select);
 		}
@@ -258,6 +267,7 @@ export class ShelfView extends ItemView {
 	private choiceName(id: FilterId, value: string): string {
 		if (id === "type") return bookTypeName(value);
 		if (id === "state") return TEXTS.readingStates[value as keyof typeof TEXTS.readingStates] ?? value;
+		if (id === "place") return TEXTS.places[value as keyof typeof TEXTS.places] ?? value;
 		if (value === NOT_SET) return TEXTS.languageNotSet;
 		// Its own name (Deutsch, 日本語), as everywhere in Ob Reader; a name typed by hand as typed.
 		return this.plugin.languages.find(value)?.ownName ?? value;
@@ -303,6 +313,14 @@ export class ShelfView extends ItemView {
 		this.contentEl.setCssProps({ "--ob-reader-card-width": `${CARD_WIDTHS[chosen]}px` });
 	}
 
+	// Stage 4.6 (spec §7): the filters and the sort go into data.json.
+	private remember(): void {
+		const shelf = this.plugin.settings.shelf;
+		shelf.filters = { ...this.chosen };
+		shelf.sort = { ...this.sort };
+		void this.plugin.saveSettings();
+	}
+
 	private lwtOn(): boolean {
 		return this.plugin.settings.shelf.showLwtProgress;
 	}
@@ -316,6 +334,7 @@ export class ShelfView extends ItemView {
 			select.value = ALL;
 			this.markChosen(select);
 		}
+		this.remember();
 		this.draw();
 	}
 

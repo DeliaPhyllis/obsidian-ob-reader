@@ -7,6 +7,8 @@ import {
 	ALL,
 	FILTERS,
 	FIRST_SORT,
+	filtersFrom,
+	sortFrom,
 	type ListBook,
 	NOT_SET,
 	CARD_WIDTHS,
@@ -65,9 +67,9 @@ test("the filters: file type, language, Reading state", () => {
 	assert.deepEqual(only("state", "finished"), ["Notes"]);
 	assert.deepEqual(only("state", "abandoned"), ["Old"]);
 	// Two together, and with the search.
-	assert.deepEqual(titles(shelfList(shelf, "", { type: "epub", language: "en", state: ALL }, naturalSort("title"))), ["Emma", "Old"]);
-	assert.deepEqual(titles(shelfList(shelf, "old", { type: "epub", language: "en", state: ALL }, naturalSort("title"))), ["Old"]);
-	assert.deepEqual(titles(shelfList(shelf, "", { type: "cbz", language: "en", state: ALL }, naturalSort("title"))), []);
+	assert.deepEqual(titles(shelfList(shelf, "", { type: "epub", language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Emma", "Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "old", { type: "epub", language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "", { type: "cbz", language: "en", state: ALL, place: ALL }, naturalSort("title"))), []);
 });
 
 test("the Language choices: each language on the Shelf, A–Z by name, Not set last only when needed", () => {
@@ -180,4 +182,46 @@ test("card size: S, M, L are kept; missing or unknown is Medium", () => {
 	assert.equal(cardSizeFrom("xl"), "m");
 	assert.equal(cardSizeFrom(150), "m");
 	assert.deepEqual(CARD_WIDTHS, { s: 110, m: 150, l: 200 });
+});
+
+// --- Stage 4.6: the Place filter, and the filters and sort remembered (spec §7) ---
+
+test("stage 4.6: the Place filter: In this vault / Not in this vault, with other filters too", () => {
+	const books: ListBook[] = [
+		book("A/Here.cbz", "Here"),
+		book("A/Away.cbz", "Away", { deletedOn: "2026-12-10" }),
+		book("A/Away done.epub", "Away done", { deletedOn: "2026-12-10", shelf: { finished: "2026-12-01T10:00" } }),
+	];
+	const list = (chosen: Partial<Record<string, string>>) => titles(shelfList(books, "", { ...allChoices(), ...chosen }, naturalSort("title")));
+	assert.deepEqual(list({}), ["Away", "Away done", "Here"]);
+	assert.deepEqual(list({ place: "here" }), ["Here"]);
+	assert.deepEqual(list({ place: "away" }), ["Away", "Away done"]);
+	assert.deepEqual(list({ place: "away", type: "cbz" }), ["Away"]);
+	assert.deepEqual(list({ place: "away", state: "finished" }), ["Away done"]);
+	assert.equal(isNarrowed("", { ...allChoices(), place: "away" }), true);
+	const place = FILTERS.find((filter) => filter.id === "place");
+	assert.deepEqual(place?.choices([], (value) => value), ["here", "away"]);
+});
+
+test("stage 4.6: saved filters: kept when they fit, wrong ones → All", () => {
+	assert.deepEqual(filtersFrom(undefined), allChoices());
+	assert.deepEqual(filtersFrom("epub"), allChoices());
+	assert.deepEqual(filtersFrom({ type: "cbz", language: "de", state: "finished", place: "away" }), {
+		type: "cbz",
+		language: "de",
+		state: "finished",
+		place: "away",
+	});
+	assert.deepEqual(filtersFrom({ type: "pdf", language: 3, state: "lost", place: "moon", other: "x" }), allChoices());
+	// A language is kept here; the Shelf page puts it back to All if no book has it now.
+	assert.equal(filtersFrom({ language: "xx" }).language, "xx");
+});
+
+test("stage 4.6: saved sort: kept when it fits, else Last read newest first", () => {
+	assert.deepEqual(sortFrom({ key: "title", descending: false }), { key: "title", descending: false });
+	assert.deepEqual(sortFrom({ key: "added", descending: true }), { key: "added", descending: true });
+	assert.deepEqual(sortFrom(undefined), FIRST_SORT);
+	assert.deepEqual(sortFrom({ key: "pages", descending: true }), FIRST_SORT);
+	assert.deepEqual(sortFrom({ key: "title" }), FIRST_SORT);
+	assert.deepEqual(sortFrom("title"), FIRST_SORT);
 });

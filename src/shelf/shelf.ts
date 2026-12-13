@@ -11,6 +11,8 @@
 // - finished / abandoned: when you set Finished or Abandoned by hand (at most one of them).
 // - size (stage 4.6, spec §2.1): the book file's size in bytes, from Obsidian's own file list, so a
 //   book Not in this vault can be matched by name and size when its file comes back (away.ts).
+// - away (stage 4.6, spec §6): the Where-is-it note of a book Not in this vault ("SSD, Comics 2026"),
+//   one line of at most 200 characters; taken off when the book comes back.
 
 import type { FileRecord, FileRecords } from "../records/file-records";
 
@@ -19,6 +21,7 @@ export interface ShelfGroup {
 	finished?: string;
 	abandoned?: string;
 	size?: number;
+	away?: string;
 	// Values this version of Ob Reader doesn't know yet (tags, later) are kept as they are.
 	[other: string]: unknown;
 }
@@ -100,7 +103,34 @@ export function shelfGroupFrom(raw: unknown): ShelfGroup | null {
 	}
 	// Stage 4.6: a size that isn't a whole number of bytes is left out (it's written again at start).
 	if (group.size !== undefined && !isFileSize(group.size)) delete group.size;
+	// Stage 4.6 (spec §6): a note that isn't text is left out; a long one is cut to 200 characters.
+	if (group.away !== undefined) {
+		const note = typeof group.away === "string" ? awayNoteFrom(group.away) : "";
+		if (note === "") delete group.away;
+		else group.away = note;
+	}
 	return group;
+}
+
+// --- The Where-is-it note (stage 4.6, spec §6) ---
+
+export const AWAY_NOTE_MAX = 200;
+
+// A note as it's saved: one line, no spaces at the ends, at most 200 characters. "" = no note.
+export function awayNoteFrom(typed: string): string {
+	return Array.from(typed.replace(/\s+/g, " ").trim()).slice(0, AWAY_NOTE_MAX).join("").trim();
+}
+
+// Write (or, with an empty text, clear) the Where-is-it note of a book Not in this vault. Only grey
+// books have one. Returns true when it changed.
+export function setAwayNote(records: FileRecords, path: string, typed: string): boolean {
+	const record = records[path];
+	if (!isAwayBook(record) || record?.shelf === undefined) return false;
+	const note = awayNoteFrom(typed);
+	const before = record.shelf.away;
+	if (note === "") delete record.shelf.away;
+	else record.shelf.away = note;
+	return record.shelf.away !== before;
 }
 
 function isFileSize(value: unknown): value is number {

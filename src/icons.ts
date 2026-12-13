@@ -26,5 +26,6 @@ export const ICONS = {
 	audioPause: "pause", // ⏸ on the Player bar
 	playlist: "list-music", // ♫ on the Player bar (stage 4.5 step 3): opens the Playlist
 	findFile: "file-search", // the grey card's menu: "Find the file…" (stage 4.6, spec §5)
+	whereIsIt: "map-pin", // the grey card's menu: "Where is it?…" (stage 4.6, spec §6)
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

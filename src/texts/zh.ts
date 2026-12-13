@@ -19,7 +19,7 @@ import type { BookProblem } from "../books/foliate";
 import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
-import type { FilterId, SortKey } from "../shelf/shelf-list";
+import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -565,7 +565,10 @@ export const ZH: Texts = {
 		type: "文件类型",
 		language: "语言",
 		state: "阅读状态",
+		place: "位置",
 	} satisfies Record<FilterId, string>,
+	// Stage 4.6 (spec §7): the Place filter's choices.
+	places: { here: "在仓库中", away: "不在仓库中" } satisfies Record<Place, string>,
 	filterAll: (filterName: string) => `${filterName}：全部`, // a drop-down's first choice
 	languageNotSet: "未设置",
 	sortKeys: {
@@ -647,6 +650,14 @@ export const ZH: Texts = {
 	findSizeQuestion: "此文件的大小与之前不同。仍然使用？",
 	useIt: "使用",
 	findCancel: "取消",
+
+	// Stage 4.6, step 3 (spec §6): the Where-is-it note of a book Not in this vault.
+	whereIsIt: "在哪里？…", // the grey card's menu and its box
+	whereIsItQuestion: "此文件存放在哪里？",
+	whereIsItExample: "例如：SSD，Comics 2026",
+	whereIsItCancel: "取消",
+	whereIsItSave: "保存",
+	awayNote: (note: string) => `位置备注：${note}`, // in the box, and on hover over the grey card
 
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
 	markAsFinished: "✓ 标为读完",

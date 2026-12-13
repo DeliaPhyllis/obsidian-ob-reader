@@ -1690,3 +1690,14 @@
 .ob-reader-away-hint {
 	margin-top: var(--size-4-3);
 }
+
+/* Stage 4.6, step 3: the Where-is-it note in the grey card's box (it can be long: it wraps anywhere),
+   and the note box's one-line text box, the box's full width. */
+.ob-reader-away-note {
+	overflow-wrap: anywhere;
+}
+
+.ob-reader-away-note-input {
+	width: 100%;
+	margin-top: var(--size-4-2);
+}

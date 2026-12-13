@@ -116,12 +116,15 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 	const ago = lastDay === null ? null : dayAgo(lastDay, todayString());
 	if (ago !== null) card.createDiv({ cls: "ob-reader-shelf-day", text: TEXTS.lastRead(ago) });
 
-	// Hover (悬停): the full file name, the Date added and the Reading state. Above the card (your
+	// Hover (悬停): the full file name, the Date added and the Reading state (stage 4.6: and a grey
+	// card's Where-is-it note on a second line). Above the card (your
 	// choice: you look at the upper part of the screen), after 0.3 seconds like the Count bar.
 	const added = book.record.shelf?.added;
 	const hoverDay = added === undefined ? null : TEXTS.fullDay(added.slice(0, 10));
 	const fileName = book.path.slice(book.path.lastIndexOf("/") + 1);
-	setTooltip(card, TEXTS.cardHover(fileName, hoverDay, TEXTS.readingStates[state]), {
+	const note = book.file === null ? book.record.shelf?.away : undefined;
+	const hover = TEXTS.cardHover(fileName, hoverDay, TEXTS.readingStates[state]);
+	setTooltip(card, note === undefined ? hover : `${hover}\n${TEXTS.awayNote(note)}`, {
 		placement: "top",
 		delay: TOOLTIP_DELAY_MS,
 	});

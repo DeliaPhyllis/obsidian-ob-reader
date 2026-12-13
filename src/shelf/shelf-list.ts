@@ -5,7 +5,8 @@
 //   path; capitals (and accents) don't matter. The Import box (step 5) uses the same matcher.
 // - Filters (筛选, §6.2): a LIST of filters. Each one says how to read its value from a book and
 //   which choices it has; the Shelf page draws them all the same way. One more filter later (tags)
-//   is one more entry in FILTERS.
+//   is one more entry in FILTERS. Stage 4.6 (spec §7): Place (位置), In this vault / Not in this vault.
+//   Stage 4.6: the filters and the sort are remembered in data.json (filtersFrom, sortFrom; not the search).
 // - Sorting (排序, §6.3): Title, Reading progress, Last read, Date added, both ways. A book with no
 //   value goes last whichever way; equal values are ordered by title. Stage 3 (spec §11.1): with
 //   "Show LWT progress" on, Reading progress and Last read sort by the Reader's numbers (LWT
@@ -14,7 +15,7 @@
 import type { FileRecord } from "../records/file-records";
 import type { BookReading } from "./shelf-numbers";
 import { cardNumbers } from "./shelf-numbers.ts";
-import { type ReadingState, readingState } from "./shelf.ts";
+import { type ReadingState, isAwayBook, readingState } from "./shelf.ts";
 import { simple } from "../languages.ts";
 import { BOOK_ENDINGS } from "../books/book-types.ts";
 
@@ -50,7 +51,7 @@ export const ALL = "all";
 // The Language filter's value for a book whose language was never asked (未设置).
 export const NOT_SET = "";
 
-export type FilterId = "type" | "language" | "state";
+export type FilterId = "type" | "language" | "state" | "place";
 
 export interface ShelfFilter {
 	id: FilterId;
@@ -66,6 +67,14 @@ export interface ShelfFilter {
 export const FILE_TYPES: readonly string[] = BOOK_ENDINGS;
 // The Reading states, in the drop-down's order (§6.2).
 export const STATE_ORDER: readonly ReadingState[] = ["not-started", "reading", "abandoned", "finished"];
+
+// Stage 4.6 (spec §7): the Place filter's choices, in the drop-down's order.
+export type Place = "here" | "away";
+export const PLACE_ORDER: readonly Place[] = ["here", "away"];
+
+export function placeOf(record: Readonly<FileRecord>): Place {
+	return isAwayBook(record) ? "away" : "here";
+}
 
 export function fileType(path: string): string {
 	const dot = path.lastIndexOf(".");
@@ -91,13 +100,33 @@ export const FILTERS: readonly ShelfFilter[] = [
 		},
 	},
 	{ id: "state", valueOf: (book) => readingState(book.record), choices: () => [...STATE_ORDER] },
+	// Stage 4.6 (spec §7): In this vault / Not in this vault (a grey card).
+	{ id: "place", valueOf: (book) => placeOf(book.record), choices: () => [...PLACE_ORDER] },
 ];
 
 // What's chosen in each filter: its value, or ALL.
 export type FilterChoices = Record<FilterId, string>;
 
 export function allChoices(): FilterChoices {
-	return { type: ALL, language: ALL, state: ALL };
+	return { type: ALL, language: ALL, state: ALL, place: ALL };
+}
+
+// Stage 4.6 (spec §7): the filters as saved in data.json ("shelf.filters"). Anything that isn't
+// text → All. A value no book has now (a language gone) is checked later, when the Shelf knows its
+// books: it falls back to All there (shelf-view.ts, drawChoices).
+export function filtersFrom(saved: unknown): FilterChoices {
+	const chosen = allChoices();
+	if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return chosen;
+	const data = saved as Record<string, unknown>;
+	for (const filter of FILTERS) {
+		const value = data[filter.id];
+		if (typeof value === "string") chosen[filter.id] = value;
+	}
+	// The filters with a fixed list of choices can be checked now.
+	if (chosen.type !== ALL && !FILE_TYPES.includes(chosen.type)) chosen.type = ALL;
+	if (chosen.state !== ALL && !(STATE_ORDER as readonly string[]).includes(chosen.state)) chosen.state = ALL;
+	if (chosen.place !== ALL && !(PLACE_ORDER as readonly string[]).includes(chosen.place)) chosen.place = ALL;
+	return chosen;
 }
 
 // --- Sorting (§6.3) ---
@@ -115,8 +144,17 @@ export function naturalSort(key: SortKey): Sort {
 	return { key, descending: key !== "title" };
 }
 
-// The Shelf opens sorted by Last read, newest first (spec §3).
+// The Shelf opens sorted by Last read, newest first (spec §3), until you choose another sort.
 export const FIRST_SORT: Sort = naturalSort("lastRead");
+
+// Stage 4.6 (spec §7): the sort as saved in data.json ("shelf.sort"). Missing or wrong → FIRST_SORT.
+export function sortFrom(saved: unknown): Sort {
+	if (typeof saved !== "object" || saved === null) return { ...FIRST_SORT };
+	const data = saved as Record<string, unknown>;
+	const key = SORT_KEYS.find((one) => one === data.key);
+	if (key === undefined || typeof data.descending !== "boolean") return { ...FIRST_SORT };
+	return { key, descending: data.descending };
+}
 
 // Natural title order: "Vol 2" before "Vol 10"; capitals don't matter.
 const titles = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });

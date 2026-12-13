@@ -435,3 +435,16 @@ test("an href that isn't text is dropped when Files.json is read", () => {
 	assert.ok("records" in read);
 	assert.deepEqual(read.records["a.epub"]?.plainView, { fraction: 0.2 });
 });
+
+test("stage 4.6: a grey book put back at its old path loses its Where-is-it note (create and at start)", () => {
+	const records: FileRecords = {
+		"a.cbz": { shelf: { added: "2026-12-04T10:31", away: "SSD" }, deletedOn: "2026-12-10" },
+		"b.cbz": { shelf: { added: "2026-12-04T10:31", away: "Cloud" }, deletedOn: "2026-12-10" },
+		"c.cbz": { shelf: { added: "2026-12-04T10:31", away: "Still away" }, deletedOn: "2026-12-10" },
+	};
+	assert.equal(markBack(records, "a.cbz"), true);
+	assert.deepEqual(records["a.cbz"], { shelf: { added: "2026-12-04T10:31" } });
+	assert.equal(tidyRecords(records, (path) => path !== "c.cbz", "2026-12-13"), true);
+	assert.deepEqual(records["b.cbz"], { shelf: { added: "2026-12-04T10:31" } });
+	assert.equal(records["c.cbz"]?.shelf?.away, "Still away"); // still away: the note stays
+});
