@@ -50,6 +50,7 @@ import { type PageResult, readPicture, testPicture } from "./comics/page-request
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
+import { PdfCheck } from "./pdf/pdf-check";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -203,6 +204,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.addCommand({ id: "audio-play-pause", name: TEXTS.audioCommandPlayPause, callback: () => this.audioCommand((book) => this.player.toggle(book)) });
 		this.addCommand({ id: "audio-back", name: TEXTS.audioCommandBack, callback: () => this.audioCommand((book) => this.player.back(book)) });
 		this.addCommand({ id: "audio-forward", name: TEXTS.audioCommandForward, callback: () => this.audioCommand((book) => this.player.forward(book)) });
+
+		// Stage 4.7, step 1 (TEMPORARY, removed in step 5): the developer command "PDF check" (spec §11).
+		new PdfCheck(this);
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".
