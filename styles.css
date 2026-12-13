@@ -1654,3 +1654,34 @@
 	flex: 0 0 auto;
 	color: var(--text-muted);
 }
+
+/* Stage 4.6 (spec §3): a grey card, a book Not in this vault. The cover and title are paler (only
+   opacity, so dark mode needs nothing special). The dark strip, the Finished flag and the Abandoned
+   tag aren't pale (the human's wish), so "Not in this vault" and the Reading state stay easy to
+   read (no bar). */
+.ob-reader-shelf-card.is-away .ob-reader-shelf-title-card,
+.ob-reader-shelf-card.is-away .ob-reader-shelf-cover-picture,
+.ob-reader-shelf-card.is-away .ob-reader-shelf-type,
+.ob-reader-shelf-card.is-away .ob-reader-shelf-title,
+.ob-reader-shelf-card.is-away .ob-reader-shelf-day {
+	opacity: 0.5;
+}
+
+/* With a real cover, the Title card under the pale picture is hidden (as for Abandoned). */
+.ob-reader-shelf-card.is-away .ob-reader-shelf-title-card:has(+ .ob-reader-shelf-cover-picture) {
+	visibility: hidden;
+}
+
+.ob-reader-shelf-away-label {
+	font-weight: var(--font-semibold);
+}
+
+/* The grey card's box: the old path can be long, so it wraps anywhere. */
+.ob-reader-away-was {
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.ob-reader-away-hint {
+	margin-top: var(--size-4-3);
+}

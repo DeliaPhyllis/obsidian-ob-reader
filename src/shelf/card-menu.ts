@@ -19,6 +19,9 @@
 // sections (分组): Obsidian draws a line between two sections. The section names are ones Obsidian's
 // own file menu uses, so they come in this order: "open", then "action", then "danger" last.
 //
+// Stage 4.6 (spec §3.2): a grey card (a book Not in this vault) has only the READING STATE group
+// and Remove: the other lines need the file.
+//
 // The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
 // the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
 
@@ -34,12 +37,17 @@ import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
 export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent, redraw: () => void): void {
-	const { app } = plugin;
-	const { file } = book;
 	const menu = new Menu();
 	// Obsidian's own menu, not the computer's: only it can draw the grey label and the red line.
 	menu.setUseNativeMenu(false);
+	if (book.file !== null) addOpenLines(plugin, menu, book.file);
+	addStateAndRemove(plugin, menu, book, redraw);
+	menu.showAtMouseEvent(event);
+}
 
+// The "open" section: lines that need the book's file.
+function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
+	const { app } = plugin;
 	menu.addItem((item) =>
 		item
 			.setSection("open")
@@ -87,6 +95,10 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 			.setIcon(ICONS.audio)
 			.onClick(() => openAudioModal(plugin, file)),
 	);
+}
+
+// The READING STATE group and Remove: on every card, grey ones too.
+function addStateAndRemove(plugin: ObReaderPlugin, menu: Menu, book: ShelfBook, redraw: () => void): void {
 
 	// The READING STATE group (spec §10.2): "Not started" or "Reading" (whichever the Bookmarks give),
 	// Finished, Abandoned, with ✓ on the current one.
@@ -99,7 +111,7 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 				.setTitle(TEXTS.readingStates[state])
 				.setChecked(state === current)
 				.onClick(() => {
-					plugin.fileRecords.setReadingState(file.path, state, shelfTime(new Date()));
+					plugin.fileRecords.setReadingState(book.path, state, shelfTime(new Date()));
 					redraw();
 				}),
 		);
@@ -113,12 +125,11 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 			.setWarning(true)
 			.onClick(() => void removeBook(plugin, book)),
 	);
-
-	menu.showAtMouseEvent(event);
 }
 
 // "Remove from Shelf" (spec §9): ask first; then only the shelf group goes, and the file goes to
 // the trash only if you ticked it (a copied-in book). The card goes by itself (shelfChanged).
+// Stage 4.6: a grey card has no file: no trash line, and its record counts 30 days from today.
 async function removeBook(plugin: ObReaderPlugin, book: ShelfBook): Promise<void> {
 	const { app } = plugin;
 	const { file, record } = book;
@@ -126,14 +137,15 @@ async function removeBook(plugin: ObReaderPlugin, book: ShelfBook): Promise<void
 	const markTime = state === "finished" ? record.shelf?.finished : state === "abandoned" ? record.shelf?.abandoned : undefined;
 	const answer = await askRemove(app, {
 		title: book.title,
-		fileName: file.name,
+		fileName: file?.name ?? "",
 		mark: markTime === undefined ? null : { state: TEXTS.readingStates[state], day: TEXTS.fullDay(markTime.slice(0, 10)) },
-		copiedIn: file.path.startsWith(SHELF_BOOKS_FOLDER + "/"),
+		copiedIn: file !== null && file.path.startsWith(SHELF_BOOKS_FOLDER + "/"),
+		away: file === null,
 	});
 	if (answer === null) return;
-	plugin.fileRecords.removeFromShelf(file.path);
+	plugin.fileRecords.removeFromShelf(book.path);
 	new Notice(TEXTS.removed(book.title));
-	if (answer.trash) await moveToTrash(app, file);
+	if (answer.trash && file !== null) await moveToTrash(app, file);
 }
 
 // Your trash setting in Obsidian decides where it goes (the computer's trash or the vault's .trash).

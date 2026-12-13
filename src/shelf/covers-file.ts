@@ -107,6 +107,28 @@ export class CoversFile {
 		return null;
 	}
 
+	// Stage 4.6 (spec §3): a grey card's cover (a book Not in this vault), if it's in memory. There's
+	// no file to compare it with, so it's shown as it was made.
+	awayCoverNow(path: string): string | null {
+		return this.shown.get(path)?.url ?? null;
+	}
+
+	// Stage 4.6: read a grey card's saved cover from .covers/. A cover can't be made without the file,
+	// so a book whose cover is gone (or never made) gets null: its Title card stays.
+	async awayCover(path: string): Promise<string | null> {
+		await this.load();
+		const now = this.awayCoverNow(path);
+		if (now !== null) return now;
+		const line = this.list.get(path);
+		if (line?.picture === undefined) return null;
+		const url = await this.readPicture(line.picture);
+		if (url !== null) {
+			this.free(path);
+			this.shown.set(path, { url, size: line.size, modified: line.modified });
+		}
+		return url;
+	}
+
 	// The Shelf asks for these books' covers (in its order). Each one that comes is told to "arrived".
 	// Asking again replaces the list (a new drawing of the Shelf).
 	want(files: TFile[], arrived: CoverArrived): void {
@@ -123,7 +145,8 @@ export class CoversFile {
 	}
 
 	// Tidy the folder when the Shelf opens (spec §5.3): lines and pictures of books no longer on the
-	// Shelf (or no longer in the vault) go, and any picture no line names.
+	// Shelf (or no longer in the vault) go, and any picture no line names. Stage 4.6: the keep list
+	// has the books Not in this vault too (the Shelf page passes them), so their covers stay.
 	async tidy(shelfPaths: ReadonlySet<string>): Promise<void> {
 		await this.load();
 		const before = this.list.size;

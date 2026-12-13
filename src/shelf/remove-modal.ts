@@ -8,6 +8,10 @@
 //   │                                   [Cancel]  [Remove]   │
 //   └────────────────────────────────────────────────────────┘
 //
+// Stage 4.6 (spec §8): for a grey card (a book Not in this vault) the "kept" line says instead
+// "Its file isn't in this vault: its Bookmarks are kept 30 days, then deleted. Its Reading time is
+// kept." There's no trash line (there's no file).
+//
 // The box only asks. What Remove does (the shelf group, the trash) is in card-menu.ts.
 
 import { App, Modal, Setting } from "obsidian";
@@ -18,6 +22,7 @@ export interface RemoveQuestion {
 	fileName: string; // "Emma.epub", for the trash line
 	mark: { state: string; day: string } | null; // a Finished or Abandoned mark, with its day ("20 Dec 2026")
 	copiedIn: boolean; // the file is in _Ob Reader/Books/: show the trash line
+	away: boolean; // stage 4.6: a grey card (Not in this vault): the grey line instead
 }
 
 // Your answer: null = Cancel (or closed); else Remove, and whether the trash line was ticked.
@@ -44,11 +49,11 @@ class RemoveModal extends Modal {
 		this.setTitle(TEXTS.removeBoxTitle);
 		contentEl.addClass("ob-reader-remove-box");
 		contentEl.createDiv({ text: TEXTS.removeQuestion(question.title) });
-		contentEl.createDiv({ text: TEXTS.removeKept });
+		contentEl.createDiv({ text: question.away ? TEXTS.removeAwayKept : TEXTS.removeKept });
 		if (question.mark !== null) {
 			contentEl.createDiv({ cls: "ob-reader-remove-mark", text: TEXTS.removeStateMark(question.mark.state, question.mark.day) });
 		}
-		if (question.copiedIn) {
+		if (question.copiedIn && !question.away) {
 			const line = contentEl.createEl("label", { cls: "ob-reader-remove-trash" });
 			const tick = line.createEl("input", { type: "checkbox" });
 			line.appendText(TEXTS.removeTrash(question.fileName));

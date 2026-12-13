@@ -65,7 +65,7 @@ export interface FileRecord {
 	// its Chapter, Part, block, fraction and stamps (reader-bookmark.ts). A comic (stage 4): its page,
 	// picture name and fraction. One of the three kinds: readerBookmarkKind says which.
 	reader?: AnyReaderBookmark;
-	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29"
+	deletedOn?: string; // the day the file was deleted or went missing, "2026-11-29" (stage 4.6: with a shelf group, kept for good)
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
 	audio?: AudioGroup; // stage 4.5: the book's Audio (its sound files, the Audio place; audio/audio-list.ts)
@@ -75,7 +75,8 @@ export interface FileRecord {
 // Every File record, by the file's path in the vault ("Books/Alice.epub").
 export type FileRecords = Record<string, FileRecord>;
 
-// A deleted file's record is kept this many days, then removed (spec §11.4).
+// A deleted file's record is kept this many days, then removed (spec §11.4). Stage 4.6: not a
+// record with a "shelf" group (a book Not in this vault), which is kept for good.
 export const DAYS_KEPT_AFTER_DELETE = 30;
 
 // --- Reading and writing the file's text ---
@@ -349,7 +350,9 @@ export function markBack(records: FileRecords, path: string): boolean {
 
 // When Ob Reader starts (spec §11.4): a record whose file is missing (moved or deleted outside
 // Obsidian) gets today's date; a "deleted" file that is there again loses its date; a record
-// deleted more than 30 days ago is removed. Returns true when anything changed.
+// deleted more than 30 days ago is removed. Stage 4.6 (spec §2): except a record with a "shelf"
+// group: a Shelf book whose file is missing is Not in this vault (a grey card) and is kept for
+// good, with its "deletedOn" day. Returns true when anything changed.
 export function tidyRecords(records: FileRecords, exists: (path: string) => boolean, today: string): boolean {
 	let changed = false;
 	for (const [path, record] of Object.entries(records)) {
@@ -361,7 +364,7 @@ export function tidyRecords(records: FileRecords, exists: (path: string) => bool
 		} else if (there) {
 			delete record.deletedOn;
 			changed = true;
-		} else if (daysBetween(record.deletedOn, today) > DAYS_KEPT_AFTER_DELETE) {
+		} else if (record.shelf === undefined && daysBetween(record.deletedOn, today) > DAYS_KEPT_AFTER_DELETE) {
 			delete records[path];
 			changed = true;
 		}

@@ -28,6 +28,10 @@
 // back to its tab, so the minutes you just read in another tab are there.
 //
 // A click on a card opens the book; a right-click shows the card's menu (step 6, card-menu.ts).
+//
+// Stage 4.6 (spec §3): books Not in this vault (their file is missing) show too, as grey cards.
+// Nothing here touches their file: a click (Ctrl+click, a middle click) opens their box
+// (away-modal.ts), their covers are read from .covers/ only, and the cover tidy keeps them.
 
 import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -49,12 +53,14 @@ import {
 	type Sort,
 	type SortKey,
 	allChoices,
+	fileType,
 	isNarrowed,
 	naturalSort,
 	shelfList,
 } from "./shelf-list";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportModal } from "./import-modal";
+import { openAwayModal } from "./away-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -110,8 +116,8 @@ export class ShelfView extends ItemView {
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		this.draw();
-		// Covers of books no longer on the Shelf go (spec §5.3).
-		void this.plugin.covers.tidy(new Set(this.books().map((book) => book.file.path)));
+		// Covers of books no longer on the Shelf go (spec §5.3). Stage 4.6: grey books keep theirs.
+		void this.plugin.covers.tidy(new Set(this.books().map((book) => book.path)));
 		// You came back to the Shelf's tab: draw it at once. (A moment later, so the book you left
 		// has counted its last minutes first.)
 		this.registerEvent(
@@ -341,12 +347,21 @@ export class ShelfView extends ItemView {
 		const grid = body.createDiv({ cls: "ob-reader-shelf-grid" });
 		for (const book of books) {
 			const card = drawBookCard(grid, book, lwt);
-			this.cards.set(book.file.path, card);
-			card.addEventListener("click", (event) => void this.openBook(book.file, event));
-			// A middle click opens it in a new tab, as in Obsidian's file list.
-			card.addEventListener("auxclick", (event) => {
-				if (event.button === 1) void this.openBook(book.file, event, true);
-			});
+			this.cards.set(book.path, card);
+			const file = book.file;
+			if (file === null) {
+				// A grey card (stage 4.6): every click opens its box; nothing opens a tab.
+				card.addEventListener("click", () => openAwayModal(this.app, book.title, book.path));
+				card.addEventListener("auxclick", (event) => {
+					if (event.button === 1) openAwayModal(this.app, book.title, book.path);
+				});
+			} else {
+				card.addEventListener("click", (event) => void this.openBook(file, event));
+				// A middle click opens it in a new tab, as in Obsidian's file list.
+				card.addEventListener("auxclick", (event) => {
+					if (event.button === 1) void this.openBook(file, event, true);
+				});
+			}
 			// Right-click: the card's menu (spec §8).
 			card.addEventListener("contextmenu", (event) => {
 				event.preventDefault();
@@ -355,7 +370,13 @@ export class ShelfView extends ItemView {
 		}
 		el.scrollTop = scrollTop;
 		// Covers not in memory yet: made or read one by one, in the order of the cards.
-		const missing = books.filter((book) => book.cover === null).map((book) => book.file);
+		const missing: TFile[] = [];
+		for (const book of books) {
+			if (book.cover !== null) continue;
+			if (book.file !== null) missing.push(book.file);
+			// A grey card's cover is only read from .covers/ (it can't be made: no file).
+			else void this.plugin.covers.awayCover(book.path).then((url) => this.coverArrived(book.path, url, false));
+		}
 		this.plugin.covers.want(missing, (path, url, titleChanged) => this.coverArrived(path, url, titleChanged));
 	}
 
@@ -391,6 +412,7 @@ export class ShelfView extends ItemView {
 	}
 
 	// Every Shelf book that's in the vault, with its numbers (in no special order: shelfList sorts).
+	// Stage 4.6: and every book Not in this vault, with file: null (a grey card).
 	private books(): ShelfBook[] {
 		const reading = this.plugin.shelfReading();
 		const books: ShelfBook[] = [];
@@ -404,6 +426,19 @@ export class ShelfView extends ItemView {
 				reading: reading.get(path) ?? null,
 				title: this.plugin.covers.titleOf(path) ?? file.basename,
 				cover: this.plugin.covers.coverNow(file),
+			});
+		}
+		for (const [path, record] of this.plugin.fileRecords.awayBooks()) {
+			if (!BOOK_FILE_EXTENSIONS.includes(fileType(path))) continue;
+			const name = path.slice(path.lastIndexOf("/") + 1);
+			const dot = name.lastIndexOf(".");
+			books.push({
+				file: null,
+				path,
+				record,
+				reading: reading.get(path) ?? null,
+				title: this.plugin.covers.titleOf(path) ?? (dot > 0 ? name.slice(0, dot) : name),
+				cover: this.plugin.covers.awayCoverNow(path),
 			});
 		}
 		return books;

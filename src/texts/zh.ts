@@ -629,7 +629,15 @@ export const ZH: Texts = {
 	removeTrash: (fileName: string) => `同时把 ${fileName} 移到回收站`,
 	removeButton: "移除",
 	removed: (title: string) => `已把“${title}”从书架移除`,
+	// Stage 4.6 (spec §8): the Remove box of a grey card, in place of the "kept" line (no trash line).
+	removeAwayKept: "它的文件不在仓库中：书签保留 30 天后删除。阅读时长会保留。",
 	couldntTrash: (fileName: string, reason: string) => `Ob Reader 无法把 ${fileName} 移到回收站：${reason}`,
+
+	// Stage 4.6 (spec §3): books Not in this vault (a grey card, its box).
+	notInThisVault: "不在仓库中", // the grey card's dark strip
+	awayGone: "不在仓库中。", // the box's first line; the box's title is the card's title
+	awayWas: (path: string) => `原位置：${path}`,
+	awayHint: "把文件放回仓库中的任意位置，或者导入它，此卡片会自动恢复。",
 
 	// Stage 2b, step 7: Reading states (spec §10.3). At the very end of a Shelf book in Plain view.
 	markAsFinished: "✓ 标为读完",

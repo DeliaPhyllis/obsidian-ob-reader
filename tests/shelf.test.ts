@@ -1,5 +1,5 @@
 // Automatic tests for shelf.ts: "is this a Shelf book?", the Reading state, the shelf group's
-// times, and the upgrade, once (stage 2b spec §10.1, §13, §15).
+// times, and the upgrade, once (stage 2b spec §10.1, §13, §15). Stage 4.6: books Not in this vault.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import {
 	type LoggedRow,
 	addToShelf,
 	firstPlainViewTimes,
+	isAwayBook,
 	isShelfBook,
 	readingState,
 	removeFromShelf,
@@ -19,6 +20,27 @@ import {
 } from "../src/shelf/shelf.ts";
 
 const PLAIN = "Plain view";
+
+test("stage 4.6: Not in this vault = a shelf group and a deletedOn", () => {
+	assert.equal(isAwayBook({ shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-05" }), true);
+	assert.equal(isAwayBook({ shelf: {}, deletedOn: "2026-12-05" }), true);
+	assert.equal(isAwayBook({ shelf: { added: "2026-12-04T10:31" } }), false); // a normal Shelf book
+	assert.equal(isAwayBook({ reader: 3, deletedOn: "2026-12-05" }), false); // a deleted note
+	assert.equal(isAwayBook(undefined), false);
+});
+
+test("stage 4.6: removing a book Not in this vault counts its 30 days from today", () => {
+	const records: FileRecords = {
+		"gone.cbz": { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-11-01" },
+		"only-shelf.cbz": { shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-11-01" },
+	};
+	assert.equal(removeFromShelf(records, "gone.cbz", "2026-12-13"), true);
+	assert.deepEqual(records["gone.cbz"], { plainView: { page: 7 }, deletedOn: "2026-12-13" });
+	// Nothing but the day left: still kept (its 30 days count from today), not on the Shelf.
+	assert.equal(removeFromShelf(records, "only-shelf.cbz", "2026-12-13"), true);
+	assert.deepEqual(records["only-shelf.cbz"], { deletedOn: "2026-12-13" });
+	assert.equal(isAwayBook(records["only-shelf.cbz"]), false);
+});
 
 test("a Shelf book: a shelf group and no deletedOn", () => {
 	assert.equal(isShelfBook({ shelf: { added: "2026-12-04T10:31" } }), true);
@@ -62,18 +84,18 @@ test("removing a book takes only its shelf group", () => {
 		"never-opened.cbz": { shelf: { added: "2026-12-04T10:40" } },
 		"not-on-shelf.txt": { language: "en" },
 	};
-	assert.equal(removeFromShelf(records, "a.epub"), true);
+	assert.equal(removeFromShelf(records, "a.epub", "2026-12-13"), true);
 	assert.deepEqual(records["a.epub"], { language: "en", plainView: { fraction: 0.4 } });
 	assert.equal(isShelfBook(records["a.epub"]), false);
 	// Imported again: its Bookmark is still there, the date added is new, Finished doesn't come back.
 	addToShelf(records, "a.epub", "2026-12-06T09:00");
 	assert.equal(readingState(records["a.epub"]), "reading");
 	// Nothing left in the record: the record goes.
-	assert.equal(removeFromShelf(records, "never-opened.cbz"), true);
+	assert.equal(removeFromShelf(records, "never-opened.cbz", "2026-12-13"), true);
 	assert.equal("never-opened.cbz" in records, false);
 	// Not on the Shelf, or no record: nothing changes.
-	assert.equal(removeFromShelf(records, "not-on-shelf.txt"), false);
-	assert.equal(removeFromShelf(records, "missing.epub"), false);
+	assert.equal(removeFromShelf(records, "not-on-shelf.txt", "2026-12-13"), false);
+	assert.equal(removeFromShelf(records, "missing.epub", "2026-12-13"), false);
 });
 
 test("the state the Bookmarks give, without Finished or Abandoned", () => {
@@ -105,10 +127,13 @@ test("choosing a Reading state by hand: one at a time, Bookmarks stay", () => {
 	// A book never opened (read on paper) can be Finished.
 	assert.equal(setReadingState(records, "paper.epub", "finished", "2026-12-20T21:05"), true);
 	assert.equal(readingState(records["paper.epub"] ?? {}), "finished");
-	// Not on the Shelf, deleted, or no record: nothing changes.
+	// Stage 4.6: a book Not in this vault (its file went missing) can still be marked Finished.
+	assert.equal(setReadingState(records, "deleted.epub", "finished", "2026-12-20T21:05"), true);
+	assert.equal(readingState(records["deleted.epub"] ?? {}), "finished");
+	assert.equal(records["deleted.epub"]?.deletedOn, "2026-12-05");
+	// Not on the Shelf, or no record: nothing changes.
 	assert.equal(setReadingState(records, "not-on-shelf.txt", "finished", "2026-12-20T21:05"), false);
 	assert.deepEqual(records["not-on-shelf.txt"], { language: "en" });
-	assert.equal(setReadingState(records, "deleted.epub", "finished", "2026-12-20T21:05"), false);
 	assert.equal(setReadingState(records, "missing.epub", "finished", "2026-12-20T21:05"), false);
 	assert.equal("missing.epub" in records, false);
 });

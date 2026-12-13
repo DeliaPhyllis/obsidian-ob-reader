@@ -307,6 +307,25 @@ test("at start: missing files are marked, files that came back are unmarked, old
 	assert.equal(tidyRecords(records, (path) => there.has(path), "2026-11-30"), false);
 });
 
+test("stage 4.6: at start, a Shelf book's record is never removed by the 30-day rule", () => {
+	const records: FileRecords = {
+		"gone.cbz": { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-01-01" },
+		"just-gone.epub": { shelf: { added: "2026-12-04T10:31", finished: "2026-12-10T21:00" } },
+		"old note.md": { reader: 5, deletedOn: "2026-10-30" },
+	};
+	assert.equal(tidyRecords(records, () => false, "2026-11-30"), true);
+	assert.deepEqual(records, {
+		// Kept for good, with the day it went missing.
+		"gone.cbz": { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-01-01" },
+		// Missing now: gets today, like any record, and keeps its shelf group.
+		"just-gone.epub": { shelf: { added: "2026-12-04T10:31", finished: "2026-12-10T21:00" }, deletedOn: "2026-11-30" },
+		// Not a Shelf book: removed after 30 days, as before.
+	});
+	// Put back at the same path: a normal Shelf book again.
+	assert.equal(tidyRecords(records, (path) => path === "gone.cbz", "2026-11-30"), true);
+	assert.deepEqual(records["gone.cbz"], { plainView: { page: 7 }, shelf: { added: "2026-12-04T10:31" } });
+});
+
 test("days between two dates", () => {
 	assert.equal(daysBetween("2026-11-01", "2026-11-30"), 29);
 	assert.equal(daysBetween("2026-12-31", "2027-01-01"), 1);

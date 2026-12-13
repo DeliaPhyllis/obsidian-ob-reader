@@ -55,7 +55,7 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { type ReadingState, addToShelf, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "../shelf/shelf";
+import { type ReadingState, addToShelf, isAwayBook, isShelfBook, removeFromShelf, setReadingState, upgradeToShelf } from "../shelf/shelf";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "../reader/reader-bookmark";
 import { type AudioGroup, renameAudio, setLength, withFiles } from "../audio/audio-list";
@@ -307,6 +307,11 @@ export class FileRecordsFile {
 		return Object.entries(this.records).filter(([, record]) => isShelfBook(record));
 	}
 
+	// Stage 4.6 (spec §3): every book Not in this vault (a grey card), read only, like shelfBooks.
+	awayBooks(): [string, Readonly<FileRecord>][] {
+		return Object.entries(this.records).filter(([, record]) => isAwayBook(record));
+	}
+
 	// Put books on the Shelf (Import, spec §7; the "Add to the Shelf" line, §7.6), with the Date
 	// added. Saved at once: it's something you asked for. Returns how many joined (books already on
 	// the Shelf keep their group and aren't counted).
@@ -320,9 +325,10 @@ export class FileRecordsFile {
 	}
 
 	// Take a book off the Shelf (spec §9): only its "shelf" group goes; Bookmarks and language stay.
-	// Saved at once, like addToShelf. Returns true when it was on the Shelf.
+	// Saved at once, like addToShelf. Returns true when it was on the Shelf. Stage 4.6: a book Not in
+	// this vault gets today as its "deletedOn" (spec §8).
 	removeFromShelf(path: string): boolean {
-		if (!removeFromShelf(this.records, path)) return false;
+		if (!removeFromShelf(this.records, path, todayString())) return false;
 		this.saveSoon();
 		this.flush();
 		return true;

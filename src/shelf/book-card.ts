@@ -12,6 +12,11 @@
 //   Prejudice
 //   3 days ago     ← Last read day, grey (nothing when never read)
 //
+// Stage 4.6 (spec §3): a book Not in this vault (file: null) gets a grey card: paler, with
+// "Not in this vault" in the dark strip instead of the progress (no %), and its Reading time under
+// it. It never touches a file: everything it shows comes from the record, the Reading log and the
+// saved cover.
+//
 // Stage 3 (spec §11.1): with "Show LWT progress" on, the same strip and day line show the Reader's
 // numbers (LWT progress · Learning time, Last studied day); a book with none says "No data".
 //
@@ -19,7 +24,7 @@
 
 import { setIcon, setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
-import type { ListBook } from "./shelf-list";
+import { type ListBook, fileType } from "./shelf-list";
 import { cardNumbers, dayAgo } from "./shelf-numbers";
 import { readingState } from "./shelf";
 import { todayString } from "../words/vocabulary";
@@ -30,8 +35,9 @@ import { TEXTS } from "../texts";
 // What one card shows. From ListBook (the list rules in shelf-list.ts use these): path, record,
 // reading (null: never read), and title, the title shown (an EPUB's own title once read, else the
 // file name without its ending).
+// Stage 4.6: "file" is null for a book Not in this vault (its file is missing): a grey card.
 export interface ShelfBook extends ListBook {
-	file: TFile;
+	file: TFile | null;
 	cover: string | null; // the cover's "blob:" address, if it's ready now (else it comes later: showCover)
 }
 
@@ -65,13 +71,13 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 	const cover = card.createDiv({ cls: "ob-reader-shelf-cover" });
 
 	// The Title card (标题卡): only the whole title, from the top, up to 6 lines.
-	const [from, to] = titleCardColours(book.file.path);
+	const [from, to] = titleCardColours(book.path);
 	const titleCard = cover.createDiv({ cls: "ob-reader-shelf-title-card" });
 	titleCard.setCssProps({ "--ob-reader-title-card-from": from, "--ob-reader-title-card-to": to });
 	titleCard.createDiv({ cls: "ob-reader-shelf-title-card-text", text: book.title });
 	if (book.cover !== null) showCover(card, book.cover, false);
 
-	cover.createDiv({ cls: "ob-reader-shelf-type", text: TEXTS.bookType(book.file.extension) });
+	cover.createDiv({ cls: "ob-reader-shelf-type", text: TEXTS.bookType(book.file?.extension ?? fileType(book.path)) });
 
 	// The Reading state's look (spec §4): Finished = a green ribbon flag (书签角标) with a white ✓,
 	// hanging from the cover's top edge; Abandoned = a pale cover with a small "Abandoned" tag.
@@ -86,7 +92,13 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 	// The dark strip: "55% · 3 h 20 min" and the bar. No Bookmark and no Reading time: no strip
 	// (with "Show LWT progress" on: "No data", so it doesn't look like a bug).
 	const { progress, minutes, day: lastDay } = cardNumbers(book.record, book.reading, lwt);
-	if (progress !== null || minutes !== null || lwt) {
+	if (book.file === null) {
+		// A grey card (stage 4.6): "Not in this vault", then its Reading time; no % and no bar.
+		card.addClass("is-away");
+		const strip = cover.createDiv({ cls: "ob-reader-shelf-strip" });
+		strip.createDiv({ cls: "ob-reader-shelf-strip-text ob-reader-shelf-away-label", text: TEXTS.notInThisVault });
+		if (minutes !== null) strip.createDiv({ cls: "ob-reader-shelf-strip-text", text: TEXTS.readingTime(minutes) });
+	} else if (progress !== null || minutes !== null || lwt) {
 		const strip = cover.createDiv({ cls: "ob-reader-shelf-strip" });
 		const parts: string[] = [];
 		if (progress !== null) parts.push(`${progress.percent}%`);
@@ -108,7 +120,8 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 	// choice: you look at the upper part of the screen), after 0.3 seconds like the Count bar.
 	const added = book.record.shelf?.added;
 	const hoverDay = added === undefined ? null : TEXTS.fullDay(added.slice(0, 10));
-	setTooltip(card, TEXTS.cardHover(book.file.name, hoverDay, TEXTS.readingStates[state]), {
+	const fileName = book.path.slice(book.path.lastIndexOf("/") + 1);
+	setTooltip(card, TEXTS.cardHover(fileName, hoverDay, TEXTS.readingStates[state]), {
 		placement: "top",
 		delay: TOOLTIP_DELAY_MS,
 	});

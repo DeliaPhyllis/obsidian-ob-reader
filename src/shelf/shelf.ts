@@ -2,7 +2,8 @@
 // tests can check them (tests/shelf.test.ts).
 //
 // A book is on the Shelf when its File record (Files.json) has a "shelf" group and no "deletedOn"
-// (spec §15). Everything the Shelf knows about one book lives in that one group:
+// (spec §15). Stage 4.6: a "shelf" group WITH a "deletedOn" is a book Not in this vault (isAwayBook):
+// its file is missing, the Shelf shows a grey card, and the record is kept for good. Everything the Shelf knows about one book lives in that one group:
 //
 //   "shelf": { "added": "2026-12-04T10:31", "finished": "2026-12-20T21:05" }
 //
@@ -28,6 +29,13 @@ export function isShelfBook(record: FileRecord | undefined): boolean {
 	return record?.shelf !== undefined && record.deletedOn === undefined;
 }
 
+// Stage 4.6 (spec §2): is this book Not in this vault (不在仓库中)? A "shelf" group AND a
+// "deletedOn" day: its file went missing (moved off the laptop, renamed outside Obsidian, deleted).
+// The Shelf shows it as a grey card; it isn't a Shelf book for anything else (isShelfBook says no).
+export function isAwayBook(record: FileRecord | undefined): boolean {
+	return record?.shelf !== undefined && record.deletedOn !== undefined;
+}
+
 // A Shelf book's Reading state (spec §10.1): Finished or Abandoned only when you set it; else
 // Reading when it has a Bookmark (Plain view's or the Reader's), else Not started.
 export function readingState(record: FileRecord): ReadingState {
@@ -46,12 +54,12 @@ export function stateFromBookmarks(record: FileRecord): "not-started" | "reading
 // Choose a Reading state by hand (the card's menu, spec §10.2; "✓ Mark as finished", §10.3).
 // One hand-set state at a time (spec §10.1): Finished deletes "abandoned", Abandoned deletes
 // "finished", and "Not started"/"Reading" delete both. Bookmarks always stay. "now" is the time to
-// save (shelfTime). A book already in the chosen state keeps its first date. Only Shelf books.
-// Returns true when something changed.
+// save (shelfTime). A book already in the chosen state keeps its first date. Only books with a
+// shelf group: Shelf books, and (stage 4.6) books Not in this vault, so a book can still be marked
+// Finished after its file was moved away. Returns true when something changed.
 export function setReadingState(records: FileRecords, path: string, state: ReadingState, now: string): boolean {
-	const record = records[path];
-	const group = record?.shelf;
-	if (group === undefined || !isShelfBook(record)) return false;
+	const group = records[path]?.shelf;
+	if (group === undefined) return false;
 	const before = JSON.stringify(group);
 	if (state === "finished") {
 		group.finished ??= now;
@@ -106,11 +114,14 @@ export function addToShelf(records: FileRecords, path: string, added: string): b
 
 // Take a book off the Shelf: only its "shelf" group goes (Date added, Finished, Abandoned).
 // Its Bookmarks, language and a comic's direction stay. A record left with nothing in it (a book
-// imported and never opened) goes too. Returns true when something changed.
-export function removeFromShelf(records: FileRecords, path: string): boolean {
+// imported and never opened) goes too. Stage 4.6 (spec §8): a book Not in this vault gets "today"
+// as its "deletedOn", so the normal 30 days count from the day you removed it.
+// Returns true when something changed.
+export function removeFromShelf(records: FileRecords, path: string, today: string): boolean {
 	const record = records[path];
 	if (record?.shelf === undefined) return false;
 	delete record.shelf;
+	if (record.deletedOn !== undefined) record.deletedOn = today;
 	if (Object.keys(record).length === 0) delete records[path];
 	return true;
 }
