@@ -104,6 +104,22 @@ export interface BookContents {
 	done?: ReadonlySet<ContentsItem>;
 }
 
+// Stage 4.8 (spec §2.2, §3.1): words selected in a book's page.
+export interface BookSelection {
+	text: string; // the words, as the browser gives them (line breaks kept)
+	cfi: string; // their exact place (a CFI, foliate's own)
+	chapter: string | null; // the deepest contents entry holding them (☰), if any
+	fraction: number; // how far into the whole book the page on screen is (0–1): "near the words"
+	// Where they are on screen, in the Obsidian window's own numbers (for step 2's 📝). null: unknown.
+	rect: ScreenRect | null;
+}
+export interface ScreenRect {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
 // Pages (spec §6): 1 = One page, 2 = Two pages side by side (only when the tab is wider than tall).
 export type BookPages = 1 | 2;
 
@@ -550,6 +566,64 @@ export class OpenBook {
 	contents(): BookContents {
 		const tocItem = this.view.lastLocation?.tocItem;
 		return { items: this.contentsItems, current: (tocItem && this.contentsOf.get(tocItem)) ?? null };
+	}
+
+	// Stage 4.8 (spec §2.2, §3.1): the words you selected in the book's page, or null (nothing
+	// selected, or a comic). The page is inside foliate's iframe, its own document, so the selection
+	// is looked for in each loaded section.
+	selection(): BookSelection | null {
+		if (this.comic || this.closed) return null;
+		try {
+			for (const { doc, index } of this.view.renderer?.getContents?.() ?? []) {
+				const selected = doc.getSelection();
+				if (!selected || selected.rangeCount === 0 || selected.isCollapsed) continue;
+				const text = selected.toString().trim();
+				if (text === "") continue;
+				const range = selected.getRangeAt(0);
+				const tocItem = this.view.getProgressOf(index, range)?.tocItem;
+				const fraction = this.view.lastLocation?.fraction;
+				return {
+					text,
+					cfi: this.view.getCFI(index, range),
+					chapter: chapterName(tocItem?.label),
+					fraction: typeof fraction === "number" ? fraction : 0,
+					rect: rectOnScreen(doc, range),
+				};
+			}
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the selection in the book", error);
+		}
+		return null;
+	}
+
+	// Stage 4.8 (spec §2.2): go to a CFI and select the words there (an ordinary selection, not
+	// paint). A jump, with the time limit. Gives back what is selected after it, or null when the
+	// place couldn't be found (a CFI from another book, or from a .txt that changed): then the book
+	// may have moved to the start of the CFI's section, or not at all.
+	async selectPlace(cfi: string): Promise<BookSelection | null> {
+		if (this.comic || this.closed) return null;
+		let index: number | undefined;
+		try {
+			index = this.view.resolveNavigation(cfi)?.index;
+		} catch {
+			index = undefined;
+		}
+		const sections = this.view.book?.sections.length ?? 0;
+		if (typeof index !== "number" || index < 0 || index >= sections) return null;
+		this.deselect();
+		await this.jump(() => this.view.select(cfi));
+		// foliate selects the words when it says where it is now ("relocate"); give it a frame.
+		await new Promise((resolve) => window.requestAnimationFrame(resolve));
+		return this.selection();
+	}
+
+	// No words selected in the book any more.
+	deselect(): void {
+		try {
+			this.view.deselect();
+		} catch {
+			// no section loaded yet
+		}
 	}
 
 	// A chapter picked in ☰: a jump there (spec §5), with the time limit.
@@ -1184,6 +1258,23 @@ async function putStylesInPage(doc: Document): Promise<void> {
 	for (const style of Array.from(doc.querySelectorAll("style"))) {
 		if (style.textContent?.includes("@import")) style.textContent = await putImportsInCss(style.textContent, 0);
 	}
+}
+
+// Stage 4.8: where a range in a book's page is on screen, in the Obsidian window's numbers. The
+// page is an iframe: the range's place inside it, plus where the iframe itself is. A range on a
+// part of the page that's scrolled away still gets numbers (outside the tab).
+function rectOnScreen(doc: Document, range: Range): ScreenRect | null {
+	const frame = doc.defaultView?.frameElement;
+	if (!frame) return null;
+	const inside = range.getBoundingClientRect();
+	const outside = frame.getBoundingClientRect();
+	if (inside.width === 0 && inside.height === 0) return null;
+	return {
+		left: outside.left + inside.left,
+		top: outside.top + inside.top,
+		right: outside.left + inside.right,
+		bottom: outside.top + inside.bottom,
+	};
 }
 
 // The text of one of the book's own CSS files (a blob: address inside Ob Reader).

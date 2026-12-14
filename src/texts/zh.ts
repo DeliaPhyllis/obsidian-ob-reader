@@ -376,6 +376,9 @@ export const ZH: Texts = {
 		problem.kind === "time-limit"
 			? `Ob Reader 无法跳转到所指定的位置：书的一部分在 ${problem.seconds} 秒后仍未加载完成。`
 			: `Ob Reader 无法跳转到所指定的位置：${problem.kind === "other" ? problem.message : problem.kind}`,
+	// Stage 4.8 (spec §2.2): an `#obr=` link whose words aren't there any more.
+	exactPlaceNear: "未找到原文的确切位置，已打开到其附近。",
+	exactPlaceNotFound: "未找到原文的确切位置。",
 	settingsBooks: "书籍",
 	settingsBooksHelp: "每本书在阅读视图中的样子（EPUB 和 .txt 文件）。和书的标签页里的 Aa 面板功能相同。",
 	settingsMove: "翻页方式",

@@ -378,6 +378,9 @@ export const EN = {
 		problem.kind === "time-limit"
 			? `Ob Reader couldn't go there: a part of the book still hadn't loaded after ${problem.seconds} seconds.`
 			: `Ob Reader couldn't go there: ${problem.kind === "other" ? problem.message : problem.kind}`,
+	// Stage 4.8 (spec §2.2): an `#obr=` link whose words aren't there any more.
+	exactPlaceNear: "Couldn't find the exact words; opened near them.",
+	exactPlaceNotFound: "Couldn't find the exact words.",
 	settingsBooks: "Books",
 	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files). The same as the Aa panel in a book's tab.",
 	settingsMove: "Move",

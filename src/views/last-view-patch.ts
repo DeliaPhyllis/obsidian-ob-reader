@@ -16,10 +16,14 @@
 //
 // Notes (.md) and every other view type pass through unchanged: the Reader also shows notes, and
 // they don't follow the view used last (spec §17).
+//
+// Stage 4.8 (spec §2.2): a link to an exact place in a book (`[[Book.epub#obr=…]]`) always opens
+// Plain view, whatever the view used last: Obsidian hands the `#obr=…` part along as "subpath".
 
 import { type ViewState, WorkspaceLeaf } from "obsidian";
 import { around } from "monkey-around";
 import { type BookView, isBookPath } from "../records/last-view";
+import { isBookPlaceSubpath } from "../notes/exact-place";
 
 // Our two view types for book files, by view.
 export interface BookViewTypes {
@@ -33,17 +37,24 @@ export function patchOpening(types: BookViewTypes, viewFor: (path: string) => Bo
 	return around(WorkspaceLeaf.prototype, {
 		setViewState(next) {
 			return function (this: WorkspaceLeaf, viewState: ViewState, eState?: unknown) {
-				return next.call(this, withViewUsedLast(viewState, types, viewFor), eState);
+				return next.call(this, withViewUsedLast(viewState, types, viewFor, eState), eState);
 			};
 		},
 	});
 }
 
 // The view state Obsidian asked for, with the type changed if it's a book file in one of our views.
-function withViewUsedLast(viewState: ViewState, types: BookViewTypes, viewFor: (path: string) => BookView): ViewState {
+// An `#obr=` link (eState's subpath): Plain view.
+function withViewUsedLast(
+	viewState: ViewState,
+	types: BookViewTypes,
+	viewFor: (path: string) => BookView,
+	eState: unknown,
+): ViewState {
 	const path = viewState.state?.file;
 	const ours = viewState.type === types.reader || viewState.type === types.plain;
 	if (!ours || typeof path !== "string" || !isBookPath(path)) return viewState;
-	const type = types[viewFor(path)];
+	const exactPlace = isBookPlaceSubpath((eState as { subpath?: unknown } | null | undefined)?.subpath);
+	const type = exactPlace ? types.plain : types[viewFor(path)];
 	return type === viewState.type ? viewState : { ...viewState, type };
 }

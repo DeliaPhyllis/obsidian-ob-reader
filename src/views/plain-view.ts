@@ -14,6 +14,8 @@
 // (spec §8.3, §8.5).
 // Step 12: the Reading log (spec §12.3–§12.5): one reading session per tab, fed only by what you
 // do; Pages read and Words read from what you moved past (plain-reading.ts).
+// Stage 4.8 step 1: the words you selected (bookSelection), and an `#obr=` link opening the book at
+// some words (setEphemeralState, spec §2.2).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -21,6 +23,7 @@ import {
 	type BookOptions,
 	type BookPages,
 	type BookPlace,
+	type BookSelection,
 	type ContentsItem,
 	type OpenBook,
 	type StartPlace,
@@ -50,6 +53,7 @@ import { PLAIN_ENDINGS } from "../books/book-types";
 import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
+import { type BookExactPlace, readBookPlaceSubpath, wordsCheck } from "../notes/exact-place";
 
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
@@ -110,6 +114,9 @@ export class PlainView extends FileView {
 	// You opened this file yourself (not Obsidian putting its tabs back when it starts): showing the
 	// book starts a session (spec §12.3).
 	private openedByYou = false;
+	// Stage 4.8 (spec §2.2): an `#obr=` link's place, waiting for the book to show (it was still
+	// opening, or waiting for its language).
+	private placeToGo: BookExactPlace | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -381,6 +388,9 @@ export class PlainView extends FileView {
 			}
 			this.book = book;
 			this.startReading(file);
+			const place = this.placeToGo;
+			this.placeToGo = null;
+			if (place) void this.goToExactPlace(place);
 		} catch (error) {
 			if (opening !== this.opening) return;
 			console.error(`Ob Reader couldn't open ${file.path}`, error);
@@ -443,6 +453,45 @@ export class PlainView extends FileView {
 		void this.showBook(file, opening);
 	}
 
+	// Stage 4.8 (spec §2.2): Obsidian hands a view the `#…` part of a link that opened it ("subpath",
+	// official), after the file is in the tab, and also when the book is already open here. An
+	// `#obr=` part: go to those words. Any other part is ignored.
+	setEphemeralState(state: unknown): void {
+		super.setEphemeralState(state);
+		const subpath = (state as { subpath?: unknown } | null)?.subpath;
+		const place = typeof subpath === "string" ? readBookPlaceSubpath(subpath) : null;
+		if (!place) return;
+		if (this.book) void this.goToExactPlace(place);
+		else this.placeToGo = place; // still opening, or waiting for its language: when it shows
+	}
+
+	// Go to an exact place and select its words: a jump (no reading counted, spec §2.2). When the
+	// words there aren't the link's words any more (their fingerprint), or the CFI can't be found:
+	// the place as a fraction, with a Notice.
+	private async goToExactPlace(place: BookExactPlace): Promise<void> {
+		const book = this.book;
+		if (!book || book.isComic) return;
+		try {
+			const found = await book.selectPlace(place.cfi);
+			if (book !== this.book) return;
+			if (found && (place.words === null || wordsCheck(found.text) === place.words)) return;
+			book.deselect();
+			if (place.at === null) {
+				new Notice(TEXTS.exactPlaceNotFound);
+				return;
+			}
+			await book.goToFraction(place.at);
+			new Notice(TEXTS.exactPlaceNear);
+		} catch (error) {
+			this.moveFailed(error);
+		}
+	}
+
+	// Stage 4.8: the words selected in the book on screen, or null (none, no book, a comic).
+	bookSelection(): BookSelection | null {
+		return this.book?.selection() ?? null;
+	}
+
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
 	async onUnloadFile(file: TFile): Promise<void> {
 		// Step 12: its reading session ends, and its row is written (also for 🎓: the Reader starts
@@ -450,6 +499,7 @@ export class PlainView extends FileView {
 		this.endReading();
 		this.tracker = null;
 		this.openedByYou = false;
+		this.placeToGo = null;
 		this.viewAudio?.detach(); // stage 4.5: the bar goes; the sound doesn't stop here
 		this.closeBook();
 		// The book closes: its Bookmark (if one is waiting) is saved now (spec §11.3, §14.4).

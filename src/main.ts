@@ -55,6 +55,7 @@ import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
 import { PdfOpen, isShelfPdf, pdfLanguageLabel } from "./pdf/pdf-open";
 import { PdfReading } from "./pdf/pdf-reading";
+import { ExactPlaceCheck } from "./notes/exact-place-check";
 
 // The Reading log's timer (计时器, step 14): every 15 seconds, each Reader checks for a
 // 10-minute break, and the sessions going on are kept in data.json (in case of a crash).
@@ -221,6 +222,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.pdfReading = new PdfReading(this);
 		// Stage 4.7, step 4 (spec §7): Page text for scanned pages: the button, the command, the split tab.
 		this.pageTextDoor = new PageTextDoor(this);
+		// Stage 4.8, step 1 (TEMPORARY, removed in step 7): the developer command "Exact place check".
+		new ExactPlaceCheck(this);
 
 		// 1. Tell Obsidian about our view: "when someone asks for an ob-reader-view,
 		//    build a new ReaderView".

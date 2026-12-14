@@ -78,6 +78,8 @@ export interface FoliateRenderer extends HTMLElement {
 	readonly size?: number; // the screen's height (scrolling) or width (turning pages)
 	// Books, turning pages: one header per page (book) side by side (1 or 2). null while scrolling.
 	readonly heads?: unknown[] | null;
+	// Stage 4.8: the sections loaded now, each its own document (paginator.js: one).
+	getContents?(): { doc: Document; index: number }[];
 }
 
 // The renderer's "relocate": why the place changed. "page" (next/prev, turning pages),
@@ -127,6 +129,13 @@ export interface FoliateView extends HTMLElement {
 	// nothing (and writes the error in the console) when the place can't be found.
 	resolveNavigation(target: unknown): { index?: number } | null | undefined;
 	goToFraction(fraction: number): Promise<void>;
+	// Stage 4.8 (the exact place): the CFI of a range in a section; the contents list entry a range
+	// is in; going to a place and selecting it there (errors are caught and written in the console);
+	// removing the selection from every loaded section.
+	getCFI(index: number, range?: Range): string;
+	getProgressOf(index: number, range?: Range): { tocItem?: FoliateTocItem | null };
+	select(target: unknown): Promise<void>;
+	deselect(): void;
 }
 
 // Opens a book file. Throws when the file is empty, isn't a zip, or is a broken book.
