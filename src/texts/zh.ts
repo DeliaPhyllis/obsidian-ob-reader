@@ -864,4 +864,22 @@ export const ZH: Texts = {
 	pageTextNoFile: "这个 PDF 已不在仓库中。",
 	pageTextUnreadable: (name: string, aside: string) =>
 		`Ob Reader 无法读取 _Ob Reader/Page text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,
+	// Stage 4.8 step 2 (spec §3.1, §4, §5): Excerpt notes and Book notes.
+	newExcerptNoteCommand: "从所选文字新建摘录笔记",
+	selectWordsFirst: "请先选择文字。",
+	excerptButton: "新建摘录笔记",
+	newBookNote: "新建读书笔记…",
+	// A note's name when the book's Shown name has no letters a file name can have.
+	noteNameNoBook: "书籍",
+	noteBoxPlaceholder: "输入你的想法…",
+	noteBoxSend: "创建笔记（Ctrl+Enter）",
+	noteBoxOpenFull: "创建笔记并在右侧分屏中打开",
+	noteBoxClose: "关闭（Esc）",
+	noteDiscardQuestion: "放弃这条笔记？",
+	noteDiscard: "放弃",
+	noteKeepWriting: "继续编辑",
+	excerptNoteMade: (name: string) => `已创建摘录笔记：${name}`,
+	bookNoteMade: (name: string) => `已创建读书笔记：${name}`,
+	noteQuoteCut: "摘录内容过长，只保留了前 2,000 个字符。",
+	noteMakeFailed: (problem: string) => `Ob Reader 无法创建笔记：${problem}`,
 };

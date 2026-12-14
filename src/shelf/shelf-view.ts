@@ -62,6 +62,7 @@ import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportModal } from "./import-modal";
 import { openAwayModal } from "./away-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
+import { closeNoteBox } from "../notes/note-box";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -134,6 +135,8 @@ export class ShelfView extends ItemView {
 
 	async onClose(): Promise<void> {
 		this.stopTimer();
+		closeNoteBox(this.containerEl); // stage 4.8: a Book note's box over the Shelf
+
 		// Stop making covers, and free the pictures kept in memory.
 		this.plugin.covers.forget();
 		this.cards.clear();
@@ -404,7 +407,7 @@ export class ShelfView extends ItemView {
 			// Right-click: the card's menu (spec §8).
 			card.addEventListener("contextmenu", (event) => {
 				event.preventDefault();
-				showCardMenu(this.plugin, book, event, () => this.drawIn(0));
+				showCardMenu(this.plugin, book, event, this.containerEl, () => this.drawIn(0));
 			});
 		}
 		el.scrollTop = scrollTop;

@@ -222,6 +222,18 @@ export default class ObReaderPlugin extends Plugin {
 		this.pdfReading = new PdfReading(this);
 		// Stage 4.7, step 4 (spec §7): Page text for scanned pages: the button, the command, the split tab.
 		this.pageTextDoor = new PageTextDoor(this);
+		// Stage 4.8, step 2 (spec §3.1): "New excerpt note from the selection", while Plain view with a
+		// book that has text (not a comic) is the tab you used last. Not in the Reader (spec §1).
+		this.addCommand({
+			id: "new-excerpt-note",
+			name: TEXTS.newExcerptNoteCommand,
+			checkCallback: (checking) => {
+				const view = this.app.workspace.getMostRecentLeaf()?.view;
+				if (!(view instanceof PlainView) || !view.canMakeExcerpt()) return false;
+				if (!checking) view.newExcerptNote();
+				return true;
+			},
+		});
 		// Stage 4.8, step 1 (TEMPORARY, removed in step 7): the developer command "Exact place check".
 		new ExactPlaceCheck(this);
 

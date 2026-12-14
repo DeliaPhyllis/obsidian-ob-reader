@@ -869,6 +869,24 @@ export const EN = {
 	pageTextNoFile: "This PDF isn't in the vault any more.",
 	pageTextUnreadable: (name: string, aside: string) =>
 		`Ob Reader couldn't read _Ob Reader/Page text/${name}. It was renamed “${aside}”, and a new file was started: pages are read again.`,
+	// Stage 4.8 step 2 (spec §3.1, §4, §5): Excerpt notes and Book notes.
+	newExcerptNoteCommand: "New excerpt note from the selection",
+	selectWordsFirst: "Select some words first.",
+	excerptButton: "New excerpt note",
+	newBookNote: "New book note…",
+	// A note's name when the book's Shown name has no letters a file name can have.
+	noteNameNoBook: "Book",
+	noteBoxPlaceholder: "Your thought…",
+	noteBoxSend: "Make the note (Ctrl+Enter)",
+	noteBoxOpenFull: "Make the note and open it in the right split",
+	noteBoxClose: "Close (Esc)",
+	noteDiscardQuestion: "Discard your note?",
+	noteDiscard: "Discard",
+	noteKeepWriting: "Keep writing",
+	excerptNoteMade: (name: string) => `Excerpt note made: ${name}`,
+	bookNoteMade: (name: string) => `Book note made: ${name}`,
+	noteQuoteCut: "The quote was cut to its first 2,000 characters.",
+	noteMakeFailed: (problem: string) => `Ob Reader couldn't make the note: ${problem}`,
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

@@ -5,6 +5,7 @@
 //   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
 //   │ Open in the Reader 🎓      │    EPUB, .txt and (stage 4) CBZ
 //   │ Change language…           │
+//   │ New book note…             │  ← stage 4.8: the floating box for a Book note, over the Shelf
 //   │ Audio…                     │  ← stage 4.5: the book's sound files (the Audio… box); not PDF
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label
@@ -23,7 +24,8 @@
 // "Find the file…" (step 2), the READING STATE group and Remove: the other lines need the file.
 //
 // Stage 4.7 (spec §3): a PDF has Open in new tab (Obsidian's own PDF view), Change language…,
-// READING STATE and Remove: no view lines (it isn't in the Reader) and no Audio….
+// READING STATE and Remove: no view lines (it isn't in the Reader) and no Audio…. Stage 4.8: and
+// New book note….
 //
 // The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
 // the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
@@ -38,21 +40,23 @@ import { findTheFile, openWhereIsIt } from "./away-modal";
 import { openAudioModal } from "../audio/audio-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
 import { OBSIDIAN_ENDINGS, READER_ENDINGS } from "../books/book-types";
+import { startBookNote } from "../notes/note-file";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
-export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent, redraw: () => void): void {
+// "shelfEl": the Shelf tab, where a Book note's box floats (stage 4.8 spec §4.4).
+export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent, shelfEl: HTMLElement, redraw: () => void): void {
 	const menu = new Menu();
 	// Obsidian's own menu, not the computer's: only it can draw the grey label and the red line.
 	menu.setUseNativeMenu(false);
-	if (book.file !== null) addOpenLines(plugin, menu, book.file);
+	if (book.file !== null) addOpenLines(plugin, menu, book.file, shelfEl);
 	else addFindLine(plugin, menu, book);
 	addStateAndRemove(plugin, menu, book, redraw);
 	menu.showAtMouseEvent(event);
 }
 
 // The "open" section: lines that need the book's file.
-function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
+function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile, shelfEl: HTMLElement): void {
 	const { app } = plugin;
 	menu.addItem((item) =>
 		item
@@ -92,6 +96,15 @@ function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile): void {
 			.setTitle(TEXTS.changeLanguage)
 			.setIcon(ICONS.language)
 			.onClick(() => void plugin.changeLanguage(file)),
+	);
+	// Stage 4.8 (spec §4.4): a Book note, every Shelf book with its file (PDF too). The box floats
+	// over the Shelf: there's no book tab.
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.newBookNote)
+			.setIcon(ICONS.bookNote)
+			.onClick(() => void startBookNote(plugin, shelfEl, file)),
 	);
 	// Stage 4.5 (spec §3): the book's Audio, its sound files in order (the Audio… box). Stage 4.7
 	// (spec §3): not on a PDF: the Player bar lives in Plain view and the Reader, never in Obsidian's

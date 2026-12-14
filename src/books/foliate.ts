@@ -112,6 +112,9 @@ export interface BookSelection {
 	fraction: number; // how far into the whole book the page on screen is (0–1): "near the words"
 	// Where they are on screen, in the Obsidian window's own numbers (for step 2's 📝). null: unknown.
 	rect: ScreenRect | null;
+	// Step 2: are some of the words on the page on screen now? (A page you turned past keeps its
+	// selection, just beside the tab: hidden, but inside the tab's width.)
+	onScreen: boolean;
 }
 export interface ScreenRect {
 	left: number;
@@ -151,6 +154,8 @@ export interface BookOptions {
 	onPageKey(event: KeyboardEvent): void;
 	onPageWheel(event: WheelEvent): void;
 	onPagePointerDown(event: PointerEvent): void;
+	// Stage 4.8 (spec §3.1): the words selected in a page changed (for 📝).
+	onPageSelectionChange(): void;
 }
 
 // Open a book file (its bytes, read by Obsidian) inside "parent", at its Bookmark (options.startAt).
@@ -386,6 +391,8 @@ export class OpenBook {
 	private jumps = 0;
 	// How many places foliate has shown (each "relocate"): did a try at opening show a page?
 	private placesShown = 0;
+	// Stage 4.8 step 2: the text on screen, as foliate said with its last "relocate".
+	private textOnScreen: Range | null = null;
 	// The book's contents list (☰), made once. "contentsOf" finds our entry for foliate's own entry
 	// (foliate says which of its entries you're in: view.lastLocation.tocItem).
 	private contentsItems: ContentsItem[] = [];
@@ -440,6 +447,7 @@ export class OpenBook {
 			this.placesShown++;
 			const detail = (event as CustomEvent<FoliateRendererRelocateDetail>).detail;
 			if (typeof detail.index === "number") this.comicPage = detail.index;
+			this.textOnScreen = detail.range ?? null; // stage 4.8: is a selection on screen?
 			// A new page (comic) on screen starts at its top (Page width; with Whole page it fits anyway).
 			if (this.comic) this.scrollPageTo(this.showPageEnd ? "bottom" : "top");
 			this.options.onPlace(this.place(detail.reason, detail));
@@ -588,6 +596,7 @@ export class OpenBook {
 					chapter: chapterName(tocItem?.label),
 					fraction: typeof fraction === "number" ? fraction : 0,
 					rect: rectOnScreen(doc, range),
+					onScreen: rangesMeet(range, this.textOnScreen),
 				};
 			}
 		} catch (error) {
@@ -835,6 +844,7 @@ export class OpenBook {
 		// "passive: false": the wheel listener may stop the browser's own scrolling.
 		add("wheel", (event) => this.options.onPageWheel(event as WheelEvent), { passive: false });
 		add("pointerdown", (event) => this.options.onPagePointerDown(event as PointerEvent));
+		add("selectionchange", () => this.options.onPageSelectionChange());
 	}
 
 	// Close the book (spec §14.4). Safe to call more than once.
@@ -1257,6 +1267,18 @@ async function putStylesInPage(doc: Document): Promise<void> {
 	// CSS written in the page can also pull in a file with @import.
 	for (const style of Array.from(doc.querySelectorAll("style"))) {
 		if (style.textContent?.includes("@import")) style.textContent = await putImportsInCss(style.textContent, 0);
+	}
+}
+
+// Stage 4.8 step 2: do two ranges share some text? (Ranges in two pages of the book, two documents,
+// never do.) "A starts before B ends, and ends after B starts."
+function rangesMeet(a: Range, b: Range | null): boolean {
+	if (!b || a.startContainer.ownerDocument !== b.startContainer.ownerDocument) return false;
+	try {
+		// (DOM rule: END_TO_START compares a's start with b's end; START_TO_END a's end with b's start.)
+		return a.compareBoundaryPoints(Range.END_TO_START, b) < 0 && a.compareBoundaryPoints(Range.START_TO_END, b) > 0;
+	} catch {
+		return false;
 	}
 }
 

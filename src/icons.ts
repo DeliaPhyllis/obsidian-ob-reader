@@ -30,5 +30,10 @@ export const ICONS = {
 	pageText: "scan-text", // the Page text button in a Shelf PDF tab's top bar, and its tab (stage 4.7, spec §7.1)
 	pageTextPrevious: "chevron-left", // ← in the Page text tab, when the PDF's page can't be followed (spec §7.4)
 	pageTextNext: "chevron-right", // → in the Page text tab
+	excerptNote: "notebook-pen", // 📝 by words you selected (stage 4.8, spec §3.1): a new Excerpt note
+	bookNote: "notebook-pen", // the card's menu: "New book note…" (stage 4.8, spec §4.4)
+	noteOpenFull: "maximize-2", // ⤢ in the floating box: make the note and open it in the right split
+	noteClose: "x", // ✕ in the floating box
+	noteSend: "send", // ✈ in the floating box: make the note, stay in the book
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

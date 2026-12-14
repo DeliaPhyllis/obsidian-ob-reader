@@ -16,6 +16,8 @@
 // do; Pages read and Words read from what you moved past (plain-reading.ts).
 // Stage 4.8 step 1: the words you selected (bookSelection), and an `#obr=` link opening the book at
 // some words (setEphemeralState, spec §2.2).
+// Stage 4.8 step 2: 📝 by the words you select (EPUB, .txt; not comics), and the floating box for an
+// Excerpt note (spec §3.1, §4); the command "New excerpt note from the selection" (main.ts).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -53,7 +55,10 @@ import { PLAIN_ENDINGS } from "../books/book-types";
 import type { LanguageBox } from "../modals/language-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
-import { type BookExactPlace, readBookPlaceSubpath, wordsCheck } from "../notes/exact-place";
+import { type BookExactPlace, bookPlaceSubpath, readBookPlaceSubpath, wordsCheck } from "../notes/exact-place";
+import { SelectButton } from "../notes/select-button";
+import { closeNoteBox } from "../notes/note-box";
+import { startExcerptNote } from "../notes/note-file";
 
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
@@ -117,6 +122,10 @@ export class PlainView extends FileView {
 	// Stage 4.8 (spec §2.2): an `#obr=` link's place, waiting for the book to show (it was still
 	// opening, or waiting for its language).
 	private placeToGo: BookExactPlace | null = null;
+	// Stage 4.8 step 2 (spec §3.1): 📝 by the selected words, and the wait after the selection changes
+	// (it changes with every letter while you drag: 📝 shows when you stop).
+	private readonly selectButton = new SelectButton();
+	private selectionTimer: number | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -217,6 +226,8 @@ export class PlainView extends FileView {
 
 	onunload(): void {
 		this.closePanels();
+		this.hideSelectButton();
+		closeNoteBox(this.containerEl);
 		super.onunload();
 	}
 
@@ -325,6 +336,11 @@ export class PlainView extends FileView {
 				pages: this.pages(),
 				startAt: [], // filled in below
 				onPlace: (place: BookPlace) => {
+					// 📝 (spec §3.1): a real move (a turn, a jump) takes it away at once. foliate also says
+					// where it is without moving (the page took the focus, a new layout, ~0.7 s after you
+					// select): then 📝 is only placed again by the words (it went away just as you clicked).
+					if (place.move !== null) this.selectButton.hide();
+					else if (this.selectButton.isShown()) this.selectionChangedSoon();
 					this.countReading(place);
 					this.lastPlace = place;
 					line.show(place);
@@ -341,6 +357,7 @@ export class PlainView extends FileView {
 					this.closePanels();
 					this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
 				},
+				onPageSelectionChange: () => this.selectionChangedSoon(),
 			};
 			// Obsidian hands a plugin the whole file, so the whole book is in memory while it's open.
 			// Its Bookmark (Files.json): the exact place, then the fraction, then the start (spec §11.3).
@@ -492,6 +509,62 @@ export class PlainView extends FileView {
 		return this.book?.selection() ?? null;
 	}
 
+	// Stage 4.8 step 2: can this tab make an Excerpt note? A book with text (EPUB, .txt), not a comic.
+	canMakeExcerpt(): boolean {
+		return this.file !== null && this.file.extension !== "cbz" && this.book !== null && !this.book.isComic;
+	}
+
+	// The command "New excerpt note from the selection" (spec §3.1): the box for the selected words;
+	// none selected: "Select some words first."
+	newExcerptNote(): void {
+		const file = this.file;
+		const selected = this.bookSelection();
+		if (!file || !selected) {
+			new Notice(TEXTS.selectWordsFirst);
+			return;
+		}
+		this.excerptFrom(file, selected);
+	}
+
+	// 📝 or the command: the floating box with these words (notes/note-file.ts), over this tab. The
+	// link goes to the exact place: the CFI, how far into the book, the words' fingerprint.
+	private excerptFrom(file: TFile, selected: BookSelection): void {
+		this.hideSelectButton();
+		void startExcerptNote(this.plugin, this.containerEl, file, {
+			text: selected.text,
+			place: selected.chapter ?? "",
+			subpath: bookPlaceSubpath({ cfi: selected.cfi, at: selected.fraction, words: wordsCheck(selected.text) }),
+		});
+	}
+
+	// The selection in the book changed: 📝 is placed again (or goes) when you stop changing it.
+	private selectionChangedSoon(): void {
+		if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
+		this.selectionTimer = window.setTimeout(() => {
+			this.selectionTimer = null;
+			this.showSelectButton();
+		}, 250);
+	}
+
+	// 📝 by the selected words, inside this tab (a comic has no selection: no 📝).
+	private showSelectButton(): void {
+		const file = this.file;
+		const selected = this.bookSelection();
+		if (!file || !selected?.rect || !selected.onScreen || !this.canMakeExcerpt()) {
+			this.selectButton.hide();
+			return;
+		}
+		const tab = this.contentEl.getBoundingClientRect();
+		const area = { left: tab.left, top: tab.top, right: tab.right, bottom: tab.bottom };
+		this.selectButton.show(this.contentEl.ownerDocument, selected.rect, area, () => this.excerptFrom(file, selected));
+	}
+
+	private hideSelectButton(): void {
+		if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
+		this.selectionTimer = null;
+		this.selectButton.hide();
+	}
+
 	// The file leaves this tab: the tab closes, another file opens in it, or Ob Reader stops.
 	async onUnloadFile(file: TFile): Promise<void> {
 		// Step 12: its reading session ends, and its row is written (also for 🎓: the Reader starts
@@ -500,6 +573,9 @@ export class PlainView extends FileView {
 		this.tracker = null;
 		this.openedByYou = false;
 		this.placeToGo = null;
+		// Stage 4.8: 📝 and the floating box go with the book (spec §4.2: closing a tab doesn't ask).
+		this.hideSelectButton();
+		closeNoteBox(this.containerEl);
 		this.viewAudio?.detach(); // stage 4.5: the bar goes; the sound doesn't stop here
 		this.closeBook();
 		// The book closes: its Bookmark (if one is waiting) is saved now (spec §11.3, §14.4).
@@ -667,6 +743,11 @@ export class PlainView extends FileView {
 		this.noteActivity(); // the keys come here through the scope, not as an event in this tab
 		const book = this.book;
 		if (!book) return;
+		// Stage 4.8 step 2 (the human's choice, as Weave and bz-reader do): a page you turn yourself
+		// clears the selection, so 📝 doesn't come back for words left behind. foliate's own turn while
+		// you drag a selection past the page edge, and an #obr= jump, don't come here: they keep it.
+		book.deselect();
+		this.selectButton.hide();
 		const rightToLeft = book.rightToLeft;
 		const direction =
 			keyMove === "left" ? (rightToLeft ? "next" : "prev") : keyMove === "right" ? (rightToLeft ? "prev" : "next") : keyMove;
@@ -736,6 +817,7 @@ export class PlainView extends FileView {
 	// it alike).
 	private onWheel(event: WheelEvent): void {
 		this.noteActivity();
+		if (this.bookSelection()) this.selectionChangedSoon(); // scrolled: 📝 follows the words
 		const book = this.book;
 		// Ctrl + wheel is the browser's zoom, and a sideways roll isn't ours.
 		if (!book || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
