@@ -115,6 +115,7 @@ const SAME_IN_BOTH = [
 	"spacingLess",
 	"spacingMore",
 	"percent",
+	"noNumber", // stage 4.8: "—", a number Book details has none of
 	"lineSpacing",
 	"bookType",
 	"joined",

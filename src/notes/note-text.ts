@@ -7,7 +7,7 @@
 //   ResourceName: Alice's Adventures in Wonderland
 //   ResourceLink: "[[Alice.epub]]"
 //   ResourcePlace: "Chapter III. A Caucus-Race and a Long Tale"   ← not in a Book note
-//   tags:                                                           ← the book's tags (step 5)
+//   tags:                                                           ← the book's tags, copied when it's made
 //   DateCreated: 2026-12-14T20:14
 //   ---
 //   > the quote, its line breaks kept                               ← not in a Book note
@@ -25,7 +25,7 @@ const SHOWN_NAME_MAX = 100;
 
 // What a new note holds. The two links are made by Obsidian (fileManager.generateMarkdownLink).
 export interface NoteParts {
-	shownName: string; // the book's Shown name (until step 5: the card's title)
+	shownName: string; // the book's Shown name (Book details; by default the card's title)
 	bookLink: string; // the [[link]] to the whole book
 	date: string; // "2026-12-14T20:14" (shelf.ts shelfTime)
 	tags: readonly string[];

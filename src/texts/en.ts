@@ -18,6 +18,7 @@ import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
+import type { TagProblem } from "../shelf/tags";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -904,6 +905,34 @@ export const EN = {
 	pageBookmarkRename: "Rename",
 	pageBookmarkRemoveOne: "Remove",
 	pageBookmarkNoPage: "Ob Reader can't tell which page is on screen yet.",
+	// Stage 4.8 step 5 (spec §7, §8): the Book details window, the Shown name and tags.
+	bookDetails: "Book details…",
+	bookDetailsTitle: "Book details",
+	shownNameLabel: "Shown name",
+	bookLanguageLabel: "Language",
+	bookLanguageChange: "Change…",
+	tagsLabel: "Tags",
+	tagPlaceholder: "Add a tag…",
+	tagRemove: "Remove this tag",
+	tagProblem: (problem: TagProblem, typed: string): string => {
+		if (problem.kind === "digits") return `“${typed}” isn't a tag: a tag can't be only digits.`;
+		if (problem.kind === "bad") return `A tag can have letters, digits, _, - and / only, not: ${problem.letters}`;
+		return "";
+	},
+	readingTimeLabel: "Reading time",
+	readingProgressLabel: "Reading progress",
+	learningTimeLabel: "Learning time",
+	learningProgressLabel: "Reader progress",
+	noNumber: "—",
+	tagSync: (notes: number) => `Add this book's tags to its ${notes === 1 ? "note" : `${notes} notes`} (made by Ob Reader). Nothing is taken away.`,
+	tagSyncNoNotes: "This book has no Excerpt notes or Book notes yet.",
+	tagSyncNoTags: "This book has no tags yet.",
+	tagSyncDone: (changed: number, notes: number) =>
+		changed === 0 ? `All ${notes === 1 ? "the note has" : `${notes} notes have`} this book's tags already.` : `Tags added to ${changed === 1 ? "1 note" : `${changed} notes`}.`,
+	tagSyncFailed: (note: string, problem: string) => `Ob Reader couldn't change the tags of “${note}”: ${problem}`,
+	bookNotesLabel: "Notes",
+	bookNotesCount: (notes: number) => `This book links with ${notes === 1 ? "1 note" : `${notes} notes`}`,
+	noBookNotes: "No notes link to this book yet.",
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

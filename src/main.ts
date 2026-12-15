@@ -580,6 +580,20 @@ export default class ObReaderPlugin extends Plugin {
 		return addUpReading(this.readingLogFile.rows(), this.openSessions());
 	}
 
+	// Stage 4.8 (spec §8.2): a book's default name, what the card always showed: an EPUB's own title
+	// (read with its cover), else the file name without its ending.
+	bookDefaultName(path: string): string {
+		const name = path.slice(path.lastIndexOf("/") + 1);
+		const dot = name.lastIndexOf(".");
+		return this.covers.titleOf(path) ?? (dot > 0 ? name.slice(0, dot) : name);
+	}
+
+	// Stage 4.8 (spec §8.2): the name a book shows on its card, in the Title sort and search, and in
+	// new notes: the Shown name you typed in Book details, else the default.
+	shownNameOf(path: string): string {
+		return this.fileRecords.shownName(path, this.bookDefaultName(path));
+	}
+
 	// Something the Shelf shows changed (a File record, a Reading log row): every Shelf tab is
 	// drawn again, at most about once a second (shelf-view.ts).
 	shelfChanged(): void {
@@ -1191,9 +1205,7 @@ export default class ObReaderPlugin extends Plugin {
 	// its "deletedOn" and Where-is-it note go. A small record already at the new path (a quick look in
 	// Plain view) is replaced by the grey book's (renameRecords writes over it).
 	bringBack(file: TFile, oldPath: string): void {
-		const name = oldPath.slice(oldPath.lastIndexOf("/") + 1);
-		const dot = name.lastIndexOf(".");
-		const title = this.covers.titleOf(oldPath) ?? (dot > 0 ? name.slice(0, dot) : name);
+		const title = this.shownNameOf(oldPath);
 		this.followRename(file, oldPath);
 		this.fileRecords.cameBack(file.path);
 		new Notice(TEXTS.backOnShelf(title));

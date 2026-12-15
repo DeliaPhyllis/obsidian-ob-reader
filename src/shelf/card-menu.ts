@@ -1,6 +1,7 @@
 // The card's menu (右键菜单, stage 2b, spec §8): right-click a Book card on the Shelf.
 //
 //   ┌────────────────────────────┐
+//   │ Book details…              │  ← stage 4.8: the Book details window (book-details-modal.ts)
 //   │ Open in new tab            │
 //   │ Open in Plain view       ✓ │  ← stage 3: both views, ✓ on the view used last;
 //   │ Open in the Reader 🎓      │    EPUB, .txt and (stage 4) CBZ
@@ -41,6 +42,7 @@ import { openAudioModal } from "../audio/audio-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
 import { OBSIDIAN_ENDINGS, READER_ENDINGS } from "../books/book-types";
 import { startBookNote } from "../notes/note-file";
+import { openBookDetails } from "./book-details-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -58,6 +60,14 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 // The "open" section: lines that need the book's file.
 function addOpenLines(plugin: ObReaderPlugin, menu: Menu, file: TFile, shelfEl: HTMLElement): void {
 	const { app } = plugin;
+	// Stage 4.8 (spec §8.1): Book details… at the top. Not on a grey card (it needs the file).
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.bookDetails)
+			.setIcon(ICONS.bookDetails)
+			.onClick(() => openBookDetails(plugin, file, shelfEl)),
+	);
 	menu.addItem((item) =>
 		item
 			.setSection("open")

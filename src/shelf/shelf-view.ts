@@ -466,20 +466,18 @@ export class ShelfView extends ItemView {
 				path,
 				record,
 				reading: reading.get(path) ?? null,
-				title: this.plugin.covers.titleOf(path) ?? file.basename,
+				title: this.plugin.shownNameOf(path), // stage 4.8: the Shown name (card, Title sort, search)
 				cover: this.plugin.covers.coverNow(file),
 			});
 		}
 		for (const [path, record] of this.plugin.fileRecords.awayBooks()) {
 			if (!BOOK_FILE_EXTENSIONS.includes(fileType(path))) continue;
-			const name = path.slice(path.lastIndexOf("/") + 1);
-			const dot = name.lastIndexOf(".");
 			books.push({
 				file: null,
 				path,
 				record,
 				reading: reading.get(path) ?? null,
-				title: this.plugin.covers.titleOf(path) ?? (dot > 0 ? name.slice(0, dot) : name),
+				title: this.plugin.shownNameOf(path),
 				cover: this.plugin.covers.awayCoverNow(path),
 			});
 		}

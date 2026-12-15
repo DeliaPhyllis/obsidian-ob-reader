@@ -25,10 +25,10 @@ export interface Excerpt {
 	subpath: string; // the exact place's `#…` part (notes/exact-place.ts)
 }
 
-// The book's Shown name (spec §8.2). Until step 5: what the Shelf card shows (an EPUB's own title,
-// else the file name).
+// The book's Shown name (spec §8.2): the one you typed in Book details, else what the card always
+// showed (an EPUB's own title, else the file name).
 export function shownNameOf(plugin: ObReaderPlugin, book: TFile): string {
-	return plugin.covers.titleOf(book.path) ?? book.basename;
+	return plugin.shownNameOf(book.path);
 }
 
 // 📝: the box for an Excerpt note, over "host" (the tab). Gives back false when you chose "Keep
@@ -48,7 +48,7 @@ export function startExcerptNote(plugin: ObReaderPlugin, host: HTMLElement, book
 					shownName,
 					bookLink: plugin.app.fileManager.generateMarkdownLink(book, notePath),
 					date,
-					tags: [], // the book's tags: step 5
+					tags: plugin.fileRecords.tags(book.path), // the book's tags, copied now (spec §5.2)
 					thought,
 					excerpt: {
 						quote,
@@ -80,7 +80,7 @@ export function startBookNote(plugin: ObReaderPlugin, host: HTMLElement, book: T
 					shownName,
 					bookLink: plugin.app.fileManager.generateMarkdownLink(book, notePath),
 					date,
-					tags: [],
+					tags: plugin.fileRecords.tags(book.path),
 					thought,
 					excerpt: null,
 				}),

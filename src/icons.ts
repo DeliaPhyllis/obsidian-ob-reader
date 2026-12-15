@@ -38,5 +38,10 @@ export const ICONS = {
 	pageBookmark: "bookmark", // 🔖 in Plain view's and a Shelf PDF's top bar (stage 4.8, spec §6): filled when this page has one
 	pageBookmarkRename: "pen-line", // ✎ on a page bookmark's row: rename it in place
 	pageBookmarkRemove: "x", // ✕ on a page bookmark's row
+	bookDetails: "info", // the card's menu: "Book details…" (stage 4.8, spec §8)
+	tagRemove: "x", // ✕ on a tag chip in Book details
+	notesUnfold: "chevron-right", // › at the end of Book details' Notes line: unfold the list
+	notesFold: "chevron-down", // ⌄ the list is open: fold it back
+	tagSync: "refresh-cw", // ↻ at the end of Book details' tag field: the book's tags into its notes (the Reader's ⟳ picture)
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

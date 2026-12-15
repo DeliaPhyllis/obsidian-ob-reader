@@ -13,8 +13,14 @@
 //   book Not in this vault can be matched by name and size when its file comes back (away.ts).
 // - away (stage 4.6, spec §6): the Where-is-it note of a book Not in this vault ("SSD, Comics 2026"),
 //   one line of at most 200 characters; taken off when the book comes back.
+// - tags (stage 4.8, spec §7.1): Ob Reader's own words for the book, ["History", "2026-learning"]
+//   (tags.ts: Obsidian's tag rules). No tags: no key.
+// - shownName (stage 4.8, spec §8.2): the Shown name you typed in the Book details window. No key:
+//   the default, what the card always showed (an EPUB's own title, else the file name).
+// Removing a book from the Shelf drops the whole group, so its tags and Shown name go too.
 
 import type { FileRecord, FileRecords } from "../records/file-records";
+import { tagsFrom } from "./tags.ts";
 
 export interface ShelfGroup {
 	added?: string;
@@ -22,7 +28,9 @@ export interface ShelfGroup {
 	abandoned?: string;
 	size?: number;
 	away?: string;
-	// Values this version of Ob Reader doesn't know yet (tags, later) are kept as they are.
+	tags?: string[];
+	shownName?: string;
+	// Values this version of Ob Reader doesn't know yet are kept as they are.
 	[other: string]: unknown;
 }
 
@@ -109,7 +117,62 @@ export function shelfGroupFrom(raw: unknown): ShelfGroup | null {
 		if (note === "") delete group.away;
 		else group.away = note;
 	}
+	// Stage 4.8: only real tags, each once; none → no key. A Shown name that isn't text → the default.
+	if (group.tags !== undefined) {
+		const tags = tagsFrom(group.tags);
+		if (tags.length === 0) delete group.tags;
+		else group.tags = tags;
+	}
+	if (group.shownName !== undefined) {
+		const name = typeof group.shownName === "string" ? shownNameFrom(group.shownName) : "";
+		if (name === "") delete group.shownName;
+		else group.shownName = name;
+	}
 	return group;
+}
+
+// --- The Shown name and tags (stage 4.8, spec §7.1, §8.2) ---
+
+export const SHOWN_NAME_MAX = 200;
+
+// A Shown name as it's saved: one line, no spaces at the ends, at most 200 characters. "" = the default.
+export function shownNameFrom(typed: string): string {
+	return Array.from(typed.replace(/\s+/g, " ").trim()).slice(0, SHOWN_NAME_MAX).join("").trim();
+}
+
+// The name a book shows: the Shown name you typed, else "byDefault" (an EPUB's own title, else the
+// file name). For Shelf books and books Not in this vault (their grey card keeps it).
+export function shownName(record: Readonly<FileRecord> | undefined, byDefault: string): string {
+	return record?.shelf?.shownName ?? byDefault;
+}
+
+// The Book details window's Shown name field. Empty, or the same as the default → back to the default
+// (no key). Only Shelf books. Returns true when it changed.
+export function setShownName(records: FileRecords, path: string, typed: string, byDefault: string): boolean {
+	const record = records[path];
+	if (!isShelfBook(record) || record?.shelf === undefined) return false;
+	const name = shownNameFrom(typed);
+	const before = record.shelf.shownName;
+	if (name === "" || name === byDefault) delete record.shelf.shownName;
+	else record.shelf.shownName = name;
+	return record.shelf.shownName !== before;
+}
+
+// A book's tags ([] = none). Only books with a shelf group have tags.
+export function tagsOf(record: Readonly<FileRecord> | undefined): string[] {
+	return [...(record?.shelf?.tags ?? [])];
+}
+
+// The Book details window's tags: the new list (already by tags.ts's rules). None → no key. Only
+// Shelf books. Returns true when it changed.
+export function setTags(records: FileRecords, path: string, tags: readonly string[]): boolean {
+	const record = records[path];
+	if (!isShelfBook(record) || record?.shelf === undefined) return false;
+	const before = JSON.stringify(record.shelf.tags ?? []);
+	const clean = tagsFrom(tags);
+	if (clean.length === 0) delete record.shelf.tags;
+	else record.shelf.tags = clean;
+	return JSON.stringify(clean) !== before;
 }
 
 // --- The Where-is-it note (stage 4.6, spec §6) ---

@@ -7,6 +7,7 @@ import type { FileRecords } from "../src/records/file-records.ts";
 import {
 	type LoggedRow,
 	AWAY_NOTE_MAX,
+	SHOWN_NAME_MAX,
 	addToShelf,
 	awayNoteFrom,
 	firstPlainViewTimes,
@@ -18,9 +19,14 @@ import {
 	setAwayNote,
 	setReadingState,
 	setShelfSize,
+	setShownName,
+	setTags,
 	shelfGroupFrom,
 	shelfTime,
+	shownName,
+	shownNameFrom,
 	stateFromBookmarks,
+	tagsOf,
 	upgradeToShelf,
 } from "../src/shelf/shelf.ts";
 
@@ -245,4 +251,46 @@ test("stage 4.6: setAwayNote writes and clears the note, only on a grey book", (
 	assert.equal(setAwayNote(records, "grey.cbz", ""), false);
 	assert.equal(setAwayNote(records, "shelf.cbz", "SSD"), false); // a book in the vault has no note
 	assert.equal(setAwayNote(records, "none.cbz", "SSD"), false);
+});
+
+test("stage 4.8: shelf.tags and shelf.shownName are read; bad ones are left out", () => {
+	assert.deepEqual(shelfGroupFrom({ added: "2026-12-04T09:05", tags: ["History", "history", "2026"], shownName: "  Alice  " }), {
+		added: "2026-12-04T09:05",
+		tags: ["History"],
+		shownName: "Alice",
+	});
+	assert.deepEqual(shelfGroupFrom({ tags: ["2026"], shownName: 5 }), {});
+	assert.deepEqual(shelfGroupFrom({ tags: "History", shownName: "   " }), {});
+});
+
+test("stage 4.8: the Shown name: the default until you type one; empty or the default typed again → back", () => {
+	const records: FileRecords = { "a.epub": { shelf: { added: "2026-12-04T10:31" } }, "off.epub": {} };
+	assert.equal(shownName(records["a.epub"], "Alice's Adventures"), "Alice's Adventures");
+	assert.equal(setShownName(records, "a.epub", "  Alice \n in  Wonderland ", "Alice's Adventures"), true);
+	assert.equal(shownName(records["a.epub"], "Alice's Adventures"), "Alice in Wonderland");
+	assert.equal(setShownName(records, "a.epub", "Alice in Wonderland", "Alice's Adventures"), false);
+	assert.equal(setShownName(records, "a.epub", "Alice's Adventures", "Alice's Adventures"), true);
+	assert.equal(records["a.epub"]?.shelf?.shownName, undefined);
+	assert.equal(setShownName(records, "a.epub", "Alice", "x"), true);
+	assert.equal(setShownName(records, "a.epub", "", "x"), true);
+	assert.equal(records["a.epub"]?.shelf?.shownName, undefined);
+	assert.equal(shownNameFrom("x".repeat(SHOWN_NAME_MAX + 10)).length, SHOWN_NAME_MAX);
+	// Not a Shelf book: nothing.
+	assert.equal(setShownName(records, "off.epub", "Off", "x"), false);
+	assert.equal(shownName(undefined, "File"), "File");
+});
+
+test("stage 4.8: tags are set only on Shelf books; none → no key; removing from the Shelf drops them", () => {
+	const records: FileRecords = { "a.epub": { shelf: { added: "2026-12-04T10:31" } }, "off.epub": {} };
+	assert.equal(setTags(records, "a.epub", ["Fiction", "2026-learning"]), true);
+	assert.deepEqual(tagsOf(records["a.epub"]), ["Fiction", "2026-learning"]);
+	assert.equal(setTags(records, "a.epub", ["Fiction", "2026-learning"]), false);
+	assert.equal(setTags(records, "a.epub", []), true);
+	assert.equal(records["a.epub"]?.shelf?.tags, undefined);
+	assert.equal(setTags(records, "off.epub", ["X"]), false);
+	assert.deepEqual(tagsOf(records["off.epub"]), []);
+	setTags(records, "a.epub", ["History"]);
+	setShownName(records, "a.epub", "Alice", "x");
+	removeFromShelf(records, "a.epub", "2026-12-15");
+	assert.deepEqual(records["a.epub"], undefined);
 });

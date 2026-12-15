@@ -20,6 +20,7 @@ import type { ShownPages } from "../books/comic-pages";
 import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
+import type { TagProblem } from "../shelf/tags";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -897,4 +898,31 @@ export const ZH: Texts = {
 	pageBookmarkRename: "重命名",
 	pageBookmarkRemoveOne: "移除",
 	pageBookmarkNoPage: "Ob Reader 暂时无法确定当前显示的页面。",
+	// Stage 4.8 step 5 (spec §7, §8): the Book details window, the Shown name and tags.
+	bookDetails: "书籍详情…",
+	bookDetailsTitle: "书籍详情",
+	shownNameLabel: "显示名称",
+	bookLanguageLabel: "语言",
+	bookLanguageChange: "更改…",
+	tagsLabel: "标签",
+	tagPlaceholder: "添加标签…",
+	tagRemove: "移除此标签",
+	tagProblem: (problem: TagProblem, typed: string): string => {
+		if (problem.kind === "digits") return `“${typed}” 不是有效的标签：标签不能只包含数字。`;
+		if (problem.kind === "bad") return `标签只能包含字母、数字、_、- 和 /，不能包含：${problem.letters}`;
+		return "";
+	},
+	readingTimeLabel: "阅读时长",
+	readingProgressLabel: "阅读进度",
+	learningTimeLabel: "学习时长",
+	learningProgressLabel: "学习进度",
+	noNumber: "—",
+	tagSync: (notes: number) => `将这本书的标签添加到它的 ${notes} 条笔记中（由 Ob Reader 创建的笔记）。不会移除任何标签。`,
+	tagSyncNoNotes: "这本书还没有摘录笔记或读书笔记。",
+	tagSyncNoTags: "这本书还没有标签。",
+	tagSyncDone: (changed: number, notes: number) => (changed === 0 ? `${notes} 条笔记都已包含这本书的标签。` : `已为 ${changed} 条笔记添加标签。`),
+	tagSyncFailed: (note: string, problem: string) => `Ob Reader 无法更改“${note}”的标签：${problem}`,
+	bookNotesLabel: "笔记",
+	bookNotesCount: (notes: number) => `这本书关联了 ${notes} 条笔记`,
+	noBookNotes: "还没有笔记链接到这本书。",
 };

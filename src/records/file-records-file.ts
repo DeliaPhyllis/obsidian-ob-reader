@@ -58,7 +58,23 @@ import {
 	setReaderPlace,
 	tidyRecords,
 } from "./file-records";
-import { type ReadingState, addToShelf, isAwayBook, isShelfBook, markCameBack, removeFromShelf, setAwayNote, setReadingState, setShelfSize, upgradeToShelf } from "../shelf/shelf";
+import {
+	type ReadingState,
+	addToShelf,
+	isAwayBook,
+	isShelfBook,
+	markCameBack,
+	removeFromShelf,
+	setAwayNote,
+	setReadingState,
+	setShelfSize,
+	setShownName,
+	setTags,
+	shownName,
+	tagsOf,
+	upgradeToShelf,
+} from "../shelf/shelf";
+import { allTags } from "../shelf/tags";
 import { awayMatch, sizeDiffers } from "../shelf/away";
 import { BOOK_ENDINGS } from "../books/book-types";
 import { type BookView, setLastView, viewToOpen } from "./last-view";
@@ -422,6 +438,38 @@ export class FileRecordsFile {
 	finishedOn(path: string): string | null {
 		const record = this.records[path];
 		return isShelfBook(record) ? (record?.shelf?.finished ?? null) : null;
+	}
+
+	// --- The Shown name and tags (stage 4.8, spec §7, §8.2; shelf.ts, tags.ts) ---
+
+	// The name this book shows: the Shown name you typed, else "byDefault" (an EPUB's own title, else
+	// the file name).
+	shownName(path: string, byDefault: string): string {
+		return shownName(this.records[path], byDefault);
+	}
+
+	// The Book details window's Shown name field. Saved at once, like the language.
+	setShownName(path: string, typed: string, byDefault: string): void {
+		if (!setShownName(this.records, path, typed, byDefault)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// A Shelf book's tags ([] = none, or not a Shelf book: a book off the Shelf has no tags).
+	tags(path: string): string[] {
+		return isShelfBook(this.records[path]) ? tagsOf(this.records[path]) : [];
+	}
+
+	// The Book details window's tags. Saved at once, like the language.
+	setTags(path: string, tags: readonly string[]): void {
+		if (!setTags(this.records, path, tags)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// Every tag on the Shelf (books Not in this vault too), each once, A–Z.
+	shelfTags(): string[] {
+		return allTags(Object.values(this.records).map((record) => (record.shelf === undefined ? [] : tagsOf(record))));
 	}
 
 	// Choose a Reading state by hand (spec §10.2, §10.3): one hand-set state at a time, the date is
