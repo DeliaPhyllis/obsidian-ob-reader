@@ -10,16 +10,20 @@
 //
 // Nothing is sent unless you click: the button, the command, [Read this page], [Read this page
 // again] or [Read it with AI anyway].
+//
+// Stage 4.8 step 3 (spec §3.3): select words in the Page text → 📝 → an Excerpt note, place "Page N",
+// link `#page=N` (pdf-notes.ts).
 
 import { ItemView, Notice, type FileView, TFile, type View, type ViewStateResult, type WorkspaceLeaf, setIcon } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 import { renamedPath } from "../words/sentence-list";
-import { PDF_VIEW_TYPE, onPdfPageChange, pdfViewIn, readPdfPage, whenPdfReady } from "./pdf-tab";
+import { PDF_VIEW_TYPE, onPdfPageChange, pdfViewIn, readPdfPage, whenPdfPageKnown } from "./pdf-tab";
 import { isShelfPdf } from "./pdf-open";
 import { type PageTextAsk, type PageTextReading, isPageTextBeingRead, readPdfPageText, savedPageTextOf } from "./page-text-reading";
 import { pageTextForCopy } from "./page-text";
+import { PageTextNotes } from "./pdf-notes";
 
 export const VIEW_TYPE_PAGE_TEXT = "ob-reader-page-text";
 
@@ -42,6 +46,9 @@ export class PageTextView extends ItemView {
 	private pdfView: View | null = null;
 	private stopFollowing: (() => void) | null = null;
 	private notes = new Map<number, PageNote>();
+	// Stage 4.8: 📝 by words selected in the Page text, and the paragraphs' element it looks in.
+	private excerpts: PageTextNotes | null = null;
+	private textEl: HTMLElement | null = null;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -78,11 +85,25 @@ export class PageTextView extends ItemView {
 				this.draw();
 			}),
 		);
+		this.excerpts = new PageTextNotes(this.plugin, this, () => {
+			const file = this.pdfFile();
+			return file ? { file, page: this.page, textEl: this.textEl } : null;
+		});
 		this.draw();
 	}
 
 	async onClose(): Promise<void> {
 		this.unfollow();
+		this.excerpts?.hide(true);
+	}
+
+	// Stage 4.8: the command "New excerpt note from the selection" while this tab is the active one.
+	canMakeExcerpt(): boolean {
+		return this.excerpts?.canMakeExcerpt() ?? false;
+	}
+
+	newExcerptNote(): void {
+		this.excerpts?.newExcerptNote();
 	}
 
 	getState(): Record<string, unknown> {
@@ -157,8 +178,10 @@ export class PageTextView extends ItemView {
 	}
 
 	private async listen(view: View): Promise<void> {
-		if (!(await whenPdfReady(view)) || this.pdfView !== view) return;
-		const now = readPdfPage(view);
+		// Stage 4.8 step 3: wait until the page number can be read (a PDF opened by a link loads after
+		// it's "ready"; listening before that missed its page changes).
+		const now = await whenPdfPageKnown(view);
+		if (this.pdfView !== view) return;
 		const stop = onPdfPageChange(view, (page) => this.pageTurned(page));
 		this.stopFollowing = stop;
 		this.following = now !== null && stop !== null;
@@ -223,6 +246,8 @@ export class PageTextView extends ItemView {
 	private draw(): void {
 		const root = this.contentEl;
 		root.empty();
+		this.textEl = null;
+		this.excerpts?.hide();
 		root.addClass("ob-reader-page-text");
 		const file = this.pdfFile();
 
@@ -253,6 +278,7 @@ export class PageTextView extends ItemView {
 			if (saved.paragraphs) {
 				const text = body.createDiv({ cls: "ob-reader-page-text-paragraphs" });
 				for (const paragraph of saved.paragraphs) text.createEl("p", { text: paragraph });
+				this.textEl = text;
 			} else body.createDiv({ cls: "ob-reader-page-text-message", text: TEXTS.pageTextEmpty(page) });
 			const buttons = body.createDiv({ cls: "ob-reader-page-text-buttons" });
 			if (saved.paragraphs) {

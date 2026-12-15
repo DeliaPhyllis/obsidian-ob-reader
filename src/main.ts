@@ -47,7 +47,8 @@ import { ICONS } from "./icons";
 import { ComicTextFiles } from "./comics/comic-text-file";
 import { PageTextFiles } from "./pdf/page-text-file";
 import { OBSIDIAN_ENDINGS } from "./books/book-types";
-import { PageTextDoor } from "./pdf/page-text-view";
+import { PageTextDoor, PageTextView } from "./pdf/page-text-view";
+import { PdfNotes } from "./pdf/pdf-notes";
 import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
@@ -107,6 +108,7 @@ export default class ObReaderPlugin extends Plugin {
 	private pdfReading: PdfReading | null = null;
 	// Stage 4.7, step 4 (spec §7.1): the Page text button on Shelf PDF tabs, its command and its tab.
 	private pageTextDoor: PageTextDoor | null = null;
+	private pdfNotes: PdfNotes | null = null; // stage 4.8 step 3: 📝 in Shelf PDF tabs
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -222,16 +224,32 @@ export default class ObReaderPlugin extends Plugin {
 		this.pdfReading = new PdfReading(this);
 		// Stage 4.7, step 4 (spec §7): Page text for scanned pages: the button, the command, the split tab.
 		this.pageTextDoor = new PageTextDoor(this);
-		// Stage 4.8, step 2 (spec §3.1): "New excerpt note from the selection", while Plain view with a
-		// book that has text (not a comic) is the tab you used last. Not in the Reader (spec §1).
+		// Stage 4.8, step 3 (spec §3.2): 📝 in Shelf PDF tabs.
+		this.pdfNotes = new PdfNotes(this);
+		// Stage 4.8, steps 2 and 3 (spec §3): "New excerpt note from the selection", while the tab you
+		// used last is Plain view with a book that has text (not a comic) or a Shelf PDF, or while the
+		// Page text tab is the active one. Not in the Reader (spec §1).
 		this.addCommand({
 			id: "new-excerpt-note",
 			name: TEXTS.newExcerptNoteCommand,
 			checkCallback: (checking) => {
-				const view = this.app.workspace.getMostRecentLeaf()?.view;
-				if (!(view instanceof PlainView) || !view.canMakeExcerpt()) return false;
-				if (!checking) view.newExcerptNote();
-				return true;
+				const { workspace } = this.app;
+				const pageText = workspace.getActiveViewOfType(PageTextView);
+				if (pageText?.canMakeExcerpt()) {
+					if (!checking) pageText.newExcerptNote();
+					return true;
+				}
+				const leaf = workspace.getMostRecentLeaf();
+				const view = leaf?.view;
+				if (view instanceof PlainView && view.canMakeExcerpt()) {
+					if (!checking) view.newExcerptNote();
+					return true;
+				}
+				if (leaf && this.pdfNotes?.canMakeExcerpt(leaf)) {
+					if (!checking) this.pdfNotes.newExcerptNote(leaf);
+					return true;
+				}
+				return false;
 			},
 		});
 		// Stage 4.8, step 1 (TEMPORARY, removed in step 7): the developer command "Exact place check".
@@ -560,6 +578,7 @@ export default class ObReaderPlugin extends Plugin {
 		// Stage 4.7: a PDF open in a tab may have joined (or left) the Shelf.
 		this.pdfReading?.look();
 		this.pageTextDoor?.addButtons(); // stage 4.7 step 4: a PDF imported or removed
+		this.pdfNotes?.look(); // stage 4.8 step 3
 	}
 
 	// --- The Dictionary (step 9) ---

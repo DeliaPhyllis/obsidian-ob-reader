@@ -76,6 +76,19 @@ export function whenPdfReady(view: View, milliseconds = 10_000): Promise<boolean
 	});
 }
 
+// Waits until the page number can be read (stage 4.8 step 3): the PDF part is ready AND its file has
+// loaded. A PDF opened by a link is "ready" before its pages are there (no page count yet), and
+// Obsidian's viewer parts may still change then; asked every 200 ms. null: it never could be read.
+export async function whenPdfPageKnown(view: View, milliseconds = 10_000): Promise<PdfTabPage | null> {
+	const end = Date.now() + milliseconds;
+	if (!(await whenPdfReady(view, milliseconds))) return null;
+	for (;;) {
+		const page = readPdfPage(view);
+		if (page || Date.now() > end) return page;
+		await new Promise((resolve) => window.setTimeout(resolve, 200));
+	}
+}
+
 // pdf.js's PDFViewer inside the view, or null.
 function pdfJsViewer(view: View): PdfJsViewer | null {
 	try {
