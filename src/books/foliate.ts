@@ -16,6 +16,7 @@ import {
 	type FoliateView,
 	makeBook,
 } from "../vendor/foliate-js/view.js";
+import * as CFI from "../vendor/foliate-js/epubcfi.js";
 import { scaleFontSizes } from "./book-css";
 import { chapterName } from "./plain-moving";
 import { type TxtBook, sectionHtml } from "./txt-book";
@@ -116,6 +117,15 @@ export interface BookSelection {
 	// selection, just beside the tab: hidden, but inside the tab's width.)
 	onScreen: boolean;
 }
+// Stage 4.8 step 4 (spec §6.1): the page of a book on screen, for page bookmarks (not a comic).
+export interface BookPageOnScreen {
+	start: string; // the CFI where the text on screen starts
+	end: string; // … and where it ends
+	chapter: string | null; // the deepest contents entry you're in (☰), if any
+	text: string; // the text on screen, its start (for a page bookmark's first words)
+	fraction: number; // how far into the whole book (0–1)
+}
+
 export interface ScreenRect {
 	left: number;
 	top: number;
@@ -603,6 +613,34 @@ export class OpenBook {
 			console.warn("Ob Reader couldn't read the selection in the book", error);
 		}
 		return null;
+	}
+
+	// Stage 4.8 step 4 (spec §6.1): the page on screen, for page bookmarks: where its text starts and
+	// ends (foliate's visible range as a CFI, cut in two), its Chapter and first words. null: a comic,
+	// or no place shown yet.
+	pageOnScreen(): BookPageOnScreen | null {
+		if (this.comic || this.closed) return null;
+		const location = this.view.lastLocation;
+		const cfi = location?.cfi;
+		if (typeof cfi !== "string") return null;
+		try {
+			return {
+				start: CFI.collapse(cfi),
+				end: CFI.collapse(cfi, true),
+				chapter: chapterName(location?.tocItem?.label),
+				text: this.textOnScreen?.toString().slice(0, 400) ?? "",
+				fraction: typeof location?.fraction === "number" ? location.fraction : 0,
+			};
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the page on screen", error);
+			return null;
+		}
+	}
+
+	// Stage 4.8 step 4: a page bookmark clicked: a jump to its CFI, with the time limit.
+	goToCfi(cfi: string): Promise<void> {
+		if (this.comic) return Promise.resolve();
+		return this.jump(() => this.view.goTo(cfi));
 	}
 
 	// Stage 4.8 (spec §2.2): go to a CFI and select the words there (an ordinary selection, not
@@ -1267,6 +1305,16 @@ async function putStylesInPage(doc: Document): Promise<void> {
 	// CSS written in the page can also pull in a file with @import.
 	for (const style of Array.from(doc.querySelectorAll("style"))) {
 		if (style.textContent?.includes("@import")) style.textContent = await putImportsInCss(style.textContent, 0);
+	}
+}
+
+// Stage 4.8 step 4: compares two CFIs with foliate's own code (for page bookmarks): below 0, a is
+// before b; 0, the same place; above 0, after. NaN: a CFI it can't read.
+export function compareCfi(a: string, b: string): number {
+	try {
+		return CFI.compare(a, b);
+	} catch {
+		return Number.NaN;
 	}
 }
 

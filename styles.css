@@ -1846,3 +1846,50 @@
 .ob-reader-note-notice {
 	cursor: pointer;
 }
+
+/* Stage 4.8 step 4 (spec §6): page bookmarks. 🔖 filled (its inside colored) when the page on
+   screen has one, in Plain view's and a Shelf PDF's top bar. */
+.ob-reader-bookmark-icon.is-filled svg {
+	fill: currentColor;
+}
+.ob-reader-bookmark-icon.is-filled {
+	color: var(--text-accent);
+}
+/* ☰'s two tabs, Contents | Bookmarks, side by side at its top. */
+.ob-reader-contents-tabs {
+	display: flex;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+.ob-reader-contents-tab {
+	flex: 1;
+}
+.ob-reader-contents-tab.is-chosen {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+/* A page bookmark's row: its label, then ✎ and ✕ (shown when the row is hovered, or renamed). */
+.ob-reader-bookmark-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+.ob-reader-bookmark-label {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ob-reader-bookmark-input {
+	flex: 1;
+	min-width: 0;
+}
+.ob-reader-bookmark-button {
+	flex: none;
+	padding: var(--size-2-1);
+	opacity: 0;
+}
+.ob-reader-bookmark-row:hover .ob-reader-bookmark-button,
+.ob-reader-bookmark-row.is-renaming .ob-reader-bookmark-button,
+.ob-reader-bookmark-button:focus-visible {
+	opacity: 1;
+}

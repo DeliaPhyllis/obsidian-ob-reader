@@ -887,6 +887,23 @@ export const EN = {
 	bookNoteMade: (name: string) => `Book note made: ${name}`,
 	noteQuoteCut: "The quote was cut to its first 2,000 characters.",
 	noteMakeFailed: (problem: string) => `Ob Reader couldn't make the note: ${problem}`,
+	// Stage 4.8 step 4 (spec §6): page bookmarks, 🔖.
+	pageBookmarkAdd: "Add a page bookmark",
+	pageBookmarkRemove: "Remove this page's bookmark",
+	pageBookmarkCommand: "Add or remove a page bookmark",
+	showPageBookmarksCommand: "Show page bookmarks",
+	// ☰'s tooltip and its two tabs (a comic's ☰ has only Bookmarks).
+	contentsAndBookmarksPanel: "Contents and page bookmarks",
+	bookmarksPanel: "Page bookmarks",
+	contentsTab: "Contents",
+	bookmarksTab: "Bookmarks",
+	noPageBookmarks: "No page bookmarks yet. Click 🔖 to add one.",
+	// A book's page bookmark: the Chapter and the page's first words.
+	pageBookmarkLabel: (chapter: string | null, words: string) =>
+		chapter && words ? `${chapter} · '${words}'` : chapter || (words ? `'${words}'` : "Page bookmark"),
+	pageBookmarkRename: "Rename",
+	pageBookmarkRemoveOne: "Remove",
+	pageBookmarkNoPage: "Ob Reader can't tell which page is on screen yet.",
 };
 
 // The shape every text set must have: the same names, and the same inputs for each small function.

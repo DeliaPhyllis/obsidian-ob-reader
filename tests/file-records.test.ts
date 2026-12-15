@@ -15,6 +15,7 @@ import {
 	markDeleted,
 	mergeRecords,
 	moveReadingPlaces,
+	pageBookmarksOf,
 	placesMissing,
 	placesToTry,
 	readFilesJson,
@@ -23,6 +24,7 @@ import {
 	setComicPlace,
 	setDirection,
 	setLanguage,
+	setPageBookmarks,
 	setPdfPlace,
 	setPlainViewPlace,
 	setPlainViewStart,
@@ -462,4 +464,42 @@ test("stage 4.6: a grey book put back at its old path loses its Where-is-it note
 	assert.equal(tidyRecords(records, (path) => path !== "c.cbz", "2026-12-13"), true);
 	assert.deepEqual(records["b.cbz"], { shelf: { added: "2026-12-04T10:31" } });
 	assert.equal(records["c.cbz"]?.shelf?.away, "Still away"); // still away: the note stays
+});
+
+// --- Stage 4.8: page bookmarks ---
+
+test("page bookmarks are read from Files.json, kept, and follow a rename", () => {
+	const text = JSON.stringify({
+		files: {
+			"Books/Alice.epub": {
+				pageBookmarks: [
+					{ cfi: "epubcfi(/6/14!/4/2/1:0)", fraction: 0.231, label: "Chapter 3 · 'What IS a…'", added: "2026-12-14T20:14" },
+					{ page: "x", label: "broken" },
+				],
+			},
+			"Old.cbz": { pageBookmarks: "not a list" },
+		},
+	});
+	const records = read(text);
+	assert.deepEqual(pageBookmarksOf(records, "Books/Alice.epub"), [
+		{ cfi: "epubcfi(/6/14!/4/2/1:0)", fraction: 0.231, label: "Chapter 3 · 'What IS a…'", added: "2026-12-14T20:14" },
+	]);
+	assert.equal(records["Old.cbz"]?.pageBookmarks, undefined);
+	assert.deepEqual(pageBookmarksOf(records, "Nothing.epub"), []);
+	renameRecords(records, "Books", "Library");
+	assert.equal(pageBookmarksOf(records, "Library/Alice.epub").length, 1);
+	assert.deepEqual(read(filesJsonText(records)), records);
+});
+
+test("setPageBookmarks saves a list, says when nothing changed, and an empty list takes the key away", () => {
+	const records: FileRecords = { "Comic.cbz": { language: "en" } };
+	const list = [{ page: 12, fraction: 0.025, label: "Page 12", added: "2026-12-14T20:20" }];
+	assert.equal(setPageBookmarks(records, "Comic.cbz", list), true);
+	assert.equal(setPageBookmarks(records, "Comic.cbz", list), false);
+	list[0]!.label = "changed outside";
+	assert.equal(pageBookmarksOf(records, "Comic.cbz")[0]?.label, "Page 12", "the record keeps its own copy");
+	assert.equal(setPageBookmarks(records, "Comic.cbz", []), true);
+	assert.deepEqual(records["Comic.cbz"], { language: "en" });
+	assert.equal(setPageBookmarks(records, "New.pdf", []), false);
+	assert.equal(records["New.pdf"], undefined, "no record is made for nothing");
 });

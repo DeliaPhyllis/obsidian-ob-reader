@@ -20,6 +20,8 @@ installed with npm, because foliate-js has no release and no official npm packag
 - `FOLIATE-CHANGES.md`: this note.
 - `view.d.ts`: TypeScript types for the parts of `view.js` that Ob Reader uses. They are our
   own, not foliate's. Only `src/books/foliate.ts` (the facade, 门面) imports foliate.
+- `epubcfi.d.ts` (stage 4.8): TypeScript types for `collapse` and `compare` in `epubcfi.js`, which
+  `src/books/foliate.ts` uses for page bookmarks. Our own, not foliate's.
 - `vendor/zip.d.ts`: TypeScript types for the few parts of zip.js that Ob Reader's own CBZ loader
   (`src/books/cbz-loader.ts`, stage 2a step 9) uses. Our own, not zip.js's. That loader is the one other
   file that imports from this folder: it reads the zip, and hands foliate.ts the pages.

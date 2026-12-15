@@ -41,6 +41,7 @@ import {
 	markDeleted,
 	mergeRecords,
 	moveReadingPlaces,
+	pageBookmarksOf,
 	placesMissing,
 	placesToTry,
 	readFilesJson,
@@ -49,6 +50,7 @@ import {
 	setComicPlace,
 	setDirection,
 	setLanguage,
+	setPageBookmarks,
 	setPlainViewPlace,
 	setPdfPlace,
 	setPlainViewStart,
@@ -63,6 +65,7 @@ import { type BookView, setLastView, viewToOpen } from "./last-view";
 import type { ComicReaderBookmark, ReaderBookmark } from "../reader/reader-bookmark";
 import { type AudioGroup, renameAudio, setLength, withFiles } from "../audio/audio-list";
 import { todayString } from "../words/vocabulary";
+import type { PageBookmark } from "./page-bookmarks";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 
@@ -286,6 +289,21 @@ export class FileRecordsFile {
 	// answer you gave, not a page you turned.
 	setLanguage(path: string, language: string): void {
 		if (!setLanguage(this.records, path, language)) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// --- Page bookmarks (stage 4.8, spec §6; records/page-bookmarks.ts) ---
+
+	// A book's page bookmarks, in book order ([] = none). A copy: changing it changes nothing here.
+	pageBookmarks(path: string): PageBookmark[] {
+		return pageBookmarksOf(this.records, path).map((bookmark) => ({ ...bookmark }));
+	}
+
+	// 🔖, ✎ or ✕: the new list. Saved at once, like the language (something you did, not a page you
+	// turned); every Plain view and PDF tab shows it (shelfChanged).
+	setPageBookmarks(path: string, list: readonly PageBookmark[]): void {
+		if (!setPageBookmarks(this.records, path, list)) return;
 		this.saveSoon();
 		this.flush();
 	}

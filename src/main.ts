@@ -49,6 +49,7 @@ import { PageTextFiles } from "./pdf/page-text-file";
 import { OBSIDIAN_ENDINGS } from "./books/book-types";
 import { PageTextDoor, PageTextView } from "./pdf/page-text-view";
 import { PdfNotes } from "./pdf/pdf-notes";
+import { PdfBookmarks } from "./pdf/pdf-bookmarks";
 import { ReadAllPages } from "./comics/read-all-pages";
 import { type PageResult, readPicture, testPicture } from "./comics/page-request";
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
@@ -109,6 +110,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Stage 4.7, step 4 (spec §7.1): the Page text button on Shelf PDF tabs, its command and its tab.
 	private pageTextDoor: PageTextDoor | null = null;
 	private pdfNotes: PdfNotes | null = null; // stage 4.8 step 3: 📝 in Shelf PDF tabs
+	private pdfBookmarks: PdfBookmarks | null = null; // stage 4.8 step 4: 🔖 in Shelf PDF tabs
 	// Stage 3.5 (spec §2): the interface language Ob Reader started with ("en" or "zh"): the text set
 	// TEXTS points at. Chosen once in onload, right after data.json is read.
 	interfaceLanguage: InterfaceLanguage = "en";
@@ -251,6 +253,21 @@ export default class ObReaderPlugin extends Plugin {
 				}
 				return false;
 			},
+		});
+		// Stage 4.8, step 4 (spec §6.2): 🔖 in Shelf PDF tabs (made after the Page text button, so it sits
+		// left of it).
+		this.pdfBookmarks = new PdfBookmarks(this);
+		// Stage 4.8, step 4 (spec §6): "Add or remove a page bookmark" and "Show page bookmarks", while the
+		// tab you used last is Plain view with a book shown, or a Shelf PDF. Not in the Reader (spec §1).
+		this.addCommand({
+			id: "page-bookmark",
+			name: TEXTS.pageBookmarkCommand,
+			checkCallback: (checking) => this.pageBookmarkCommand(checking, (plain) => plain.togglePageBookmark(), (leaf) => this.pdfBookmarks?.toggle(leaf)),
+		});
+		this.addCommand({
+			id: "show-page-bookmarks",
+			name: TEXTS.showPageBookmarksCommand,
+			checkCallback: (checking) => this.pageBookmarkCommand(checking, (plain) => plain.showPageBookmarks(), (leaf) => this.pdfBookmarks?.showList(leaf)),
 		});
 		// Stage 4.8, step 1 (TEMPORARY, removed in step 7): the developer command "Exact place check".
 		new ExactPlaceCheck(this);
@@ -579,6 +596,23 @@ export default class ObReaderPlugin extends Plugin {
 		this.pdfReading?.look();
 		this.pageTextDoor?.addButtons(); // stage 4.7 step 4: a PDF imported or removed
 		this.pdfNotes?.look(); // stage 4.8 step 3
+		this.pdfBookmarks?.look(); // stage 4.8 step 4: a PDF joined or left the Shelf, or its page bookmarks changed
+	}
+
+	// Stage 4.8 step 4: the two page bookmark commands act on the tab you used last: Plain view with a
+	// book shown, or a Shelf PDF.
+	private pageBookmarkCommand(checking: boolean, inPlain: (view: PlainView) => void, inPdf: (leaf: WorkspaceLeaf) => void): boolean {
+		const leaf = this.app.workspace.getMostRecentLeaf();
+		const view = leaf?.view;
+		if (view instanceof PlainView && view.hasBookShown()) {
+			if (!checking) inPlain(view);
+			return true;
+		}
+		if (leaf && this.pdfBookmarks?.hasPdf(leaf)) {
+			if (!checking) inPdf(leaf);
+			return true;
+		}
+		return false;
 	}
 
 	// --- The Dictionary (step 9) ---

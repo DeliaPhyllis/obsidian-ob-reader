@@ -35,5 +35,8 @@ export const ICONS = {
 	noteOpenFull: "maximize-2", // ⤢ in the floating box: make the note and open it in the right split
 	noteClose: "x", // ✕ in the floating box
 	noteSend: "send", // ✈ in the floating box: make the note, stay in the book
+	pageBookmark: "bookmark", // 🔖 in Plain view's and a Shelf PDF's top bar (stage 4.8, spec §6): filled when this page has one
+	pageBookmarkRename: "pen-line", // ✎ on a page bookmark's row: rename it in place
+	pageBookmarkRemove: "x", // ✕ on a page bookmark's row
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

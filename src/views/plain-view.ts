@@ -18,6 +18,8 @@
 // some words (setEphemeralState, spec §2.2).
 // Stage 4.8 step 2: 📝 by the words you select (EPUB, .txt; not comics), and the floating box for an
 // Excerpt note (spec §3.1, §4); the command "New excerpt note from the selection" (main.ts).
+// Stage 4.8 step 4: 🔖 page bookmarks (spec §6.1): 🔖 in the top bar, filled when the page on screen
+// has one; ☰ with two tabs, Contents | Bookmarks (a comic gets ☰ back, with Bookmarks only).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -29,6 +31,7 @@ import {
 	type ContentsItem,
 	type OpenBook,
 	type StartPlace,
+	compareCfi,
 	openBook,
 	openComic,
 	openTxtBook,
@@ -40,7 +43,18 @@ import type { TxtStamps } from "../records/file-records";
 import { type TxtBook, makeTxtBook, txtRule } from "../books/txt-book";
 import { LANGUAGE_CODES } from "../languages";
 import { bookCss } from "../books/book-css";
-import { HeaderPanel, drawComicLook, drawContents, drawLook } from "./plain-panels";
+import { type BookmarkRow, type ContentsTab, HeaderPanel, drawComicLook, drawContentsPanel, drawLook } from "./plain-panels";
+import {
+	type PageBookmark,
+	type PageOnScreen,
+	bookmarkKey,
+	bookmarkTarget,
+	bookmarksOnPage,
+	firstWords,
+	removePageBookmark,
+	renamePageBookmark,
+	togglePageBookmark,
+} from "../records/page-bookmarks";
 import type { BookSettings, ComicSettings } from "../settings";
 import { WheelRolls } from "../books/plain-moving";
 import { type Shown, movedPast } from "../records/plain-reading";
@@ -126,6 +140,11 @@ export class PlainView extends FileView {
 	// (it changes with every letter while you drag: 📝 shows when you stop).
 	private readonly selectButton = new SelectButton();
 	private selectionTimer: number | null = null;
+	// Stage 4.8 step 4 (spec §6.1): 🔖 in the tab header, ☰'s tab shown (Contents or Bookmarks), and
+	// the Bookmarks rows ☰ shows now (drawn again only when they change, so a name being typed stays).
+	private bookmarkIcon: HTMLElement | null = null;
+	private contentsTab: ContentsTab = "contents";
+	private drawnBookmarkRows = "";
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -217,11 +236,12 @@ export class PlainView extends FileView {
 				drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed));
 			}
 		});
-		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) =>
-			drawContents(panelEl, this.book?.contents() ?? null, (item) => this.goToChapter(item)),
-		);
-		// Stage 4.5 (spec §4.1): 🎧, added last so it sits left of ☰: "🎧 ☰ Aa 🎓".
+		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
+		// Stage 4.5 (spec §4.1): 🎧, added after ☰ so it sits left of it: "🎧 ☰ Aa 🎓".
 		this.viewAudio = new ViewAudio(this, this.plugin);
+		// Stage 4.8 step 4 (spec §6.1): 🔖, added last: "🔖 🎧 ☰ Aa 🎓".
+		this.bookmarkIcon = this.addAction(ICONS.pageBookmark, TEXTS.pageBookmarkAdd, () => this.togglePageBookmark());
+		this.bookmarkIcon.addClass("ob-reader-bookmark-icon");
 	}
 
 	onunload(): void {
@@ -236,9 +256,12 @@ export class PlainView extends FileView {
 		await super.onLoadFile(file);
 		// 🎓 on a .txt, (since stage 3, spec §2) an EPUB and (since stage 4) a comic.
 		this.readerIcon?.toggle(READER_BOOK_EXTENSIONS.includes(file.extension));
-		// A comic has no ☰ (spec §8); its Aa has its own panel and tooltip (spec §8.3).
+		// Its Aa has its own panel and tooltip (spec §8.3). Stage 4.8: a comic's ☰ is back, with its page
+		// bookmarks only.
 		const comic = file.extension === "cbz";
-		this.contentsIcon?.toggle(!comic);
+		this.contentsIcon?.setAttr("aria-label", comic ? TEXTS.bookmarksPanel : TEXTS.contentsAndBookmarksPanel);
+		this.contentsPanel?.close(); // it may show a book's contents, and this may be a comic now
+		this.showBookmarkState();
 		this.lookIcon?.setAttr("aria-label", comic ? TEXTS.comicLookPanel : TEXTS.lookPanel);
 		this.lookPanel?.close(); // it may show a book's choices, and this may be a comic now
 		this.viewAudio?.attach(file); // stage 4.5: 🎧 and the Player bar
@@ -345,6 +368,7 @@ export class PlainView extends FileView {
 					this.lastPlace = place;
 					line.show(place);
 					this.keepBookmark(place);
+					this.showBookmarkState(); // 🔖 filled or not, for the page on screen now
 				},
 				onMoveFailed: (error) => this.moveFailed(error),
 				// Inside the book's pages (spec §4.1, §14.4).
@@ -674,6 +698,7 @@ export class PlainView extends FileView {
 	// the Shelf, or taken off it, so the Progress line is drawn again (spec §10.3).
 	shelfChanged(): void {
 		this.progressLine?.refresh();
+		this.showBookmarkState(); // stage 4.8: page bookmarks changed (here, or in another tab of this book)
 	}
 
 	// Is the book in this tab on the Shelf? (It may have been renamed: the file's path now.)
@@ -703,6 +728,135 @@ export class PlainView extends FileView {
 		Object.assign(this.plugin.settings.books, changed);
 		await this.plugin.saveSettings();
 		this.plugin.applyBookSettings();
+	}
+
+	// --- Page bookmarks (stage 4.8 step 4, spec §6.1; records/page-bookmarks.ts) ---
+
+	// ☰: a book's Contents | Bookmarks; a comic's Bookmarks only.
+	private drawContentsPanel(panelEl: HTMLElement): void {
+		const rows = this.bookmarkRows();
+		this.drawnBookmarkRows = JSON.stringify(rows);
+		drawContentsPanel(panelEl, {
+			tab: this.contentsTab,
+			chooseTab: this.isComicFile()
+				? null
+				: (tab) => {
+						this.contentsTab = tab;
+						this.contentsPanel?.redraw();
+					},
+			contents: this.book?.contents() ?? null,
+			pickChapter: (item) => this.goToChapter(item),
+			bookmarks: rows,
+			actions: {
+				go: (key) => this.goToPageBookmark(key),
+				rename: (key, label) => this.savePageBookmarks(renamePageBookmark(this.pageBookmarks(), key, label)),
+				remove: (key) => this.savePageBookmarks(removePageBookmark(this.pageBookmarks(), key)),
+			},
+		});
+	}
+
+	private isComicFile(): boolean {
+		return this.file?.extension === "cbz";
+	}
+
+	// This book's page bookmarks (a copy), in book order.
+	private pageBookmarks(): PageBookmark[] {
+		return this.file ? this.plugin.fileRecords.pageBookmarks(this.file.path) : [];
+	}
+
+	private savePageBookmarks(list: PageBookmark[]): void {
+		if (this.file) this.plugin.fileRecords.setPageBookmarks(this.file.path, list);
+	}
+
+	// What's on screen, for "does this page have one?": a book's text from start to end (a .txt with
+	// its stamps), a comic's page or pair (from 1). null: nothing shown yet.
+	private pageOnScreen(): PageOnScreen | null {
+		const book = this.book;
+		if (!book) return null;
+		if (book.isComic) {
+			const comic = this.lastPlace?.comic;
+			return comic ? { kind: "pages", first: comic.shown.first + 1, last: comic.shown.last + 1 } : null;
+		}
+		const page = book.pageOnScreen();
+		if (!page) return null;
+		return { kind: "book", start: page.start, end: page.end, ...(this.txtStamps ? { stamps: this.txtStamps } : {}) };
+	}
+
+	// A new page bookmark for the page on screen: a book's start CFI, the Chapter and first words; a
+	// comic's first page of the pair, "Page 12". null: nothing shown yet.
+	private newPageBookmark(): PageBookmark | null {
+		const book = this.book;
+		if (!book) return null;
+		const added = shelfTime(new Date());
+		if (book.isComic) {
+			const place = this.lastPlace;
+			if (!place?.comic) return null;
+			const page = place.comic.shown.first + 1;
+			return { page, fraction: rounded(place.fraction), label: TEXTS.pageTextPageName(page), added };
+		}
+		const page = book.pageOnScreen();
+		if (!page) return null;
+		return {
+			cfi: page.start,
+			fraction: rounded(page.fraction),
+			label: TEXTS.pageBookmarkLabel(page.chapter, firstWords(page.text)),
+			added,
+			...(this.txtStamps ?? {}),
+		};
+	}
+
+	// 🔖 or the command "Add or remove a page bookmark": the page on screen gets one, or loses its own.
+	togglePageBookmark(): void {
+		const screen = this.pageOnScreen();
+		const bookmark = this.newPageBookmark();
+		if (!this.file || !screen || !bookmark) return;
+		this.savePageBookmarks(togglePageBookmark(this.pageBookmarks(), screen, bookmark, compareCfi).list);
+	}
+
+	// Can this tab add a page bookmark now? (A book is shown.)
+	hasBookShown(): boolean {
+		return this.book !== null;
+	}
+
+	// The command "Show page bookmarks" (spec §6.2): ☰, at its Bookmarks part.
+	showPageBookmarks(): void {
+		this.contentsTab = "bookmarks";
+		if (this.contentsPanel?.isOpen) this.contentsPanel.redraw();
+		else this.contentsPanel?.open();
+	}
+
+	// The rows of ☰'s Bookmarks part: those on the page on screen are marked.
+	private bookmarkRows(): BookmarkRow[] {
+		const list = this.pageBookmarks();
+		const screen = this.pageOnScreen();
+		const onPage = screen ? bookmarksOnPage(list, screen, compareCfi) : [];
+		return list.map((bookmark) => ({ key: bookmarkKey(bookmark), label: bookmark.label, current: onPage.includes(bookmark) }));
+	}
+
+	// 🔖 filled when the page on screen has a page bookmark (after every move, and when the list
+	// changes); ☰'s Bookmarks part drawn again if its rows changed.
+	private showBookmarkState(): void {
+		const icon = this.bookmarkIcon;
+		if (!icon) return;
+		const rows = this.bookmarkRows();
+		const filled = rows.some((row) => row.current);
+		icon.toggleClass("is-filled", filled);
+		icon.setAttr("aria-label", filled ? TEXTS.pageBookmarkRemove : TEXTS.pageBookmarkAdd);
+		const showsBookmarks = this.contentsTab === "bookmarks" || this.isComicFile();
+		if (this.contentsPanel?.isOpen && showsBookmarks && JSON.stringify(rows) !== this.drawnBookmarkRows) this.contentsPanel.redraw();
+	}
+
+	// A row clicked: the panel closes, and the book jumps there (no reading counted, like ☰'s Chapters).
+	// A .txt whose stamps changed goes to the fraction.
+	private goToPageBookmark(key: string): void {
+		const book = this.book;
+		const bookmark = this.pageBookmarks().find((entry) => bookmarkKey(entry) === key);
+		const target = bookmark ? bookmarkTarget(bookmark, this.txtStamps ?? undefined) : null;
+		if (!book || !target) return;
+		this.contentsPanel?.close();
+		book.deselect();
+		const going = "page" in target ? book.goToPage(target.page - 1) : "cfi" in target ? book.goToCfi(target.cfi) : book.goToFraction(target.fraction);
+		going.catch((error) => this.moveFailed(error));
 	}
 
 	// A chapter picked in ☰: the panel closes, and the book jumps there (spec §5).
@@ -913,6 +1067,11 @@ export class PlainView extends FileView {
 			{ fontSize: books.fontSize, lineSpacing: books.lineSpacing },
 		);
 	}
+}
+
+// A fraction kept to 4 places in Files.json (0.2312…  → 0.2312).
+function rounded(fraction: number): number {
+	return Math.round(fraction * 10000) / 10000;
 }
 
 // How far a wheel event moves, in pixels. Most wheels say it in pixels; some in lines or pages.

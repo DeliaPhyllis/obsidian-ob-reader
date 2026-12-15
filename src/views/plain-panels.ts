@@ -6,11 +6,15 @@
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
 // Stage 4.5 step 3: the Player bar's ♫ Playlist uses it too, opening ABOVE its icon (the bar is at
 // the tab's bottom).
+// Stage 4.8 step 4 (spec §6.1): ☰ gets two tabs, Contents | Bookmarks (a comic: Bookmarks only), and
+// the page bookmarks' rows (drawBookmarkRows), which a Shelf PDF's ☰ panel uses too (pdf/pdf-bookmarks.ts).
 
 import type { BookContents, ContentsItem } from "../books/foliate";
 import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "../books/book-css";
 import type { BookSettings, ComicSettings } from "../settings";
 import { TEXTS } from "../texts";
+import { ICONS } from "../icons";
+import { setIcon } from "obsidian";
 
 export class HeaderPanel {
 	private readonly host: HTMLElement; // the tab's own box (the panel is placed inside it)
@@ -27,6 +31,9 @@ export class HeaderPanel {
 	};
 	private readonly onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
+		// Stage 4.8: Esc while renaming a page bookmark is for its text box (it stops renaming).
+		const target = event.target as Node | null;
+		if (target && this.panelEl?.contains(target) && (target as HTMLElement).tagName === "INPUT") return;
 		event.preventDefault();
 		event.stopPropagation(); // Esc closes only the panel, nothing else in Obsidian
 		this.close();
@@ -63,6 +70,10 @@ export class HeaderPanel {
 	}
 
 	close(): void {
+		if (!this.panelEl) return;
+		// Stage 4.8: a page bookmark's name being typed is saved first (its box saves when it loses the focus).
+		const typing = this.host.doc.activeElement;
+		if (typing && this.panelEl.contains(typing)) (typing as HTMLElement).blur(); // (not instanceof: a popout window has its own HTMLElement)
 		if (!this.panelEl) return;
 		this.panelEl.remove();
 		this.panelEl = null;
@@ -134,6 +145,121 @@ export function drawContents(panelEl: HTMLElement, contents: BookContents | null
 	// The chapter you're in, in the middle of the list (scrolled into view, spec §5).
 	const shown = listEl.querySelector<HTMLElement>(".is-current");
 	if (shown) listEl.scrollTop = Math.max(0, shown.offsetTop - (listEl.clientHeight - shown.offsetHeight) / 2);
+}
+
+// --- ☰ with page bookmarks (stage 4.8 step 4, spec §6.1) ---
+//   [Contents] [Bookmarks]
+//   the chosen tab's list
+// A comic has no contents list: its ☰ shows the Bookmarks part only, with no tabs.
+
+export type ContentsTab = "contents" | "bookmarks";
+
+// One row of the page bookmarks' list: its key (its place, page-bookmarks.ts), its label, and
+// whether it's on the page on screen (marked, like the chapter you're in).
+export interface BookmarkRow {
+	key: string;
+	label: string;
+	current: boolean;
+}
+
+// What a row's click, ✎ and ✕ do.
+export interface BookmarkActions {
+	go(key: string): void;
+	rename(key: string, label: string): void;
+	remove(key: string): void;
+}
+
+export function drawContentsPanel(
+	panelEl: HTMLElement,
+	options: {
+		tab: ContentsTab;
+		chooseTab: ((tab: ContentsTab) => void) | null; // null: no tabs (a comic: Bookmarks only)
+		contents: BookContents | null;
+		pickChapter: (item: ContentsItem) => void;
+		bookmarks: BookmarkRow[];
+		actions: BookmarkActions;
+	},
+): void {
+	const { chooseTab } = options;
+	const tab = chooseTab ? options.tab : "bookmarks";
+	if (chooseTab) {
+		const tabsEl = panelEl.createDiv({ cls: "ob-reader-contents-tabs" });
+		for (const [value, label] of [["contents", TEXTS.contentsTab], ["bookmarks", TEXTS.bookmarksTab]] as const) {
+			const button = tabsEl.createEl("button", { text: label, cls: "ob-reader-contents-tab" });
+			if (value === tab) button.addClass("is-chosen");
+			button.addEventListener("click", () => {
+				if (value !== tab) chooseTab(value);
+			});
+		}
+	}
+	const partEl = panelEl.createDiv();
+	if (tab === "contents") drawContents(partEl, options.contents, options.pickChapter);
+	else {
+		panelEl.addClass("ob-reader-contents-panel");
+		drawBookmarkRows(partEl, options.bookmarks, options.actions);
+	}
+}
+
+// The page bookmarks' list (☰'s Bookmarks part in Plain view and in a Shelf PDF): each row is
+// its label, ✎ (rename here: Enter or a click elsewhere saves, Esc doesn't) and ✕. A click on the row
+// jumps there. None: "No page bookmarks yet. Click 🔖 to add one."
+export function drawBookmarkRows(parentEl: HTMLElement, rows: BookmarkRow[], actions: BookmarkActions): void {
+	if (rows.length === 0) {
+		parentEl.createDiv({ cls: "ob-reader-panel-empty", text: TEXTS.noPageBookmarks });
+		return;
+	}
+	const listEl = parentEl.createDiv({ cls: "ob-reader-contents-list ob-reader-bookmark-list" });
+	for (const row of rows) {
+		const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item ob-reader-bookmark-row" });
+		if (row.current) rowEl.addClass("is-current");
+		const labelEl = rowEl.createSpan({ cls: "ob-reader-bookmark-label", text: row.label });
+		rowEl.addEventListener("click", () => actions.go(row.key));
+		const button = (icon: string, help: string, click: () => void) => {
+			const el = rowEl.createEl("button", { cls: "clickable-icon ob-reader-bookmark-button", attr: { "aria-label": help } });
+			setIcon(el, icon);
+			el.addEventListener("click", (event) => {
+				event.stopPropagation(); // not a click on the row (no jump)
+				click();
+			});
+		};
+		button(ICONS.pageBookmarkRename, TEXTS.pageBookmarkRename, () => renameInPlace(rowEl, labelEl, row, actions));
+		button(ICONS.pageBookmarkRemove, TEXTS.pageBookmarkRemoveOne, () => actions.remove(row.key));
+	}
+	const shown = listEl.querySelector<HTMLElement>(".is-current");
+	if (shown) listEl.scrollTop = Math.max(0, shown.offsetTop - (listEl.clientHeight - shown.offsetHeight) / 2);
+}
+
+// ✎: the label becomes a text box with the name selected. Enter or leaving the box saves; Esc puts
+// the old name back. (Saving draws the list again.)
+function renameInPlace(rowEl: HTMLElement, labelEl: HTMLElement, row: BookmarkRow, actions: BookmarkActions): void {
+	if (rowEl.querySelector("input")) return;
+	const input = rowEl.createEl("input", { type: "text", cls: "ob-reader-bookmark-input", value: row.label }); // made at the row's end …
+	labelEl.replaceWith(input); // … and moved to where the label was
+	rowEl.addClass("is-renaming");
+	let done = false;
+	const finish = (save: boolean) => {
+		if (done) return;
+		done = true;
+		if (save && input.value.trim() !== "" && input.value !== row.label) actions.rename(row.key, input.value);
+		else {
+			input.replaceWith(labelEl);
+			rowEl.removeClass("is-renaming");
+		}
+	};
+	input.addEventListener("click", (event) => event.stopPropagation());
+	input.addEventListener("keydown", (event) => {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			finish(true);
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation(); // Esc stops renaming only (not the panel, not the box)
+			finish(false);
+		}
+	});
+	input.addEventListener("blur", () => finish(true));
+	input.focus();
+	input.select();
 }
 
 // --- Aa The look panel (spec §6) ---

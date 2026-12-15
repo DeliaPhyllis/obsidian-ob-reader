@@ -882,4 +882,19 @@ export const ZH: Texts = {
 	bookNoteMade: (name: string) => `已创建读书笔记：${name}`,
 	noteQuoteCut: "摘录内容过长，只保留了前 2,000 个字符。",
 	noteMakeFailed: (problem: string) => `Ob Reader 无法创建笔记：${problem}`,
+	// Stage 4.8 step 4 (spec §6): page bookmarks, 🔖.
+	pageBookmarkAdd: "添加页面书签",
+	pageBookmarkRemove: "移除本页的书签",
+	pageBookmarkCommand: "添加或移除页面书签",
+	showPageBookmarksCommand: "显示页面书签",
+	contentsAndBookmarksPanel: "目录和页面书签",
+	bookmarksPanel: "页面书签",
+	contentsTab: "目录",
+	bookmarksTab: "书签",
+	noPageBookmarks: "还没有页面书签。点击 🔖 添加。",
+	pageBookmarkLabel: (chapter: string | null, words: string) =>
+		chapter && words ? `${chapter} · “${words}”` : chapter || (words ? `“${words}”` : "页面书签"),
+	pageBookmarkRename: "重命名",
+	pageBookmarkRemoveOne: "移除",
+	pageBookmarkNoPage: "Ob Reader 暂时无法确定当前显示的页面。",
 };

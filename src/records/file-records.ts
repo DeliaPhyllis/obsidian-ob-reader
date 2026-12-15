@@ -18,12 +18,16 @@
 //
 // Stage 4.5 adds "audio": a book's Audio list, its Audio place and its files' lengths (audio/audio-list.ts).
 //
+// Stage 4.8 adds "pageBookmarks": a book's page bookmarks, 🔖 (records/page-bookmarks.ts). They
+// belong to the file, like the Bookmark: renames follow, and removing the book from the Shelf keeps them.
+//
 // This file only works with the records in memory, never with the real file, so the tests can
 // check it (tests/file-records.test.ts). file-records-file.ts reads and writes the file.
 
 import { type ShelfGroup, shelfGroupFrom } from "../shelf/shelf.ts";
 import { type AnyReaderBookmark, type ComicReaderBookmark, type ReaderBookmark, isComicBookmark, isReaderBookmark } from "../reader/reader-bookmark.ts";
 import { type AudioGroup, audioGroupFrom } from "../audio/audio-list.ts";
+import { type PageBookmark, pageBookmarksFrom } from "./page-bookmarks.ts";
 
 // --- What a File record holds (spec §11.1) ---
 
@@ -69,6 +73,7 @@ export interface FileRecord {
 	shelf?: ShelfGroup; // stage 2b: the book is on the Shelf (with no deletedOn, shelf.ts)
 	lastView?: "reader"; // stage 3: a book file whose view used last is the Reader; missing = Plain view (last-view.ts)
 	audio?: AudioGroup; // stage 4.5: the book's Audio (its sound files, the Audio place; audio/audio-list.ts)
+	pageBookmarks?: PageBookmark[]; // stage 4.8: 🔖 page bookmarks, in book order (records/page-bookmarks.ts)
 	[other: string]: unknown;
 }
 
@@ -144,6 +149,11 @@ function recordFrom(raw: unknown): FileRecord | null {
 		const audio = audioGroupFrom(record.audio);
 		if (audio) record.audio = audio;
 		else delete record.audio;
+	}
+	if (record.pageBookmarks !== undefined) {
+		const list = pageBookmarksFrom(record.pageBookmarks);
+		if (list && list.length > 0) record.pageBookmarks = list;
+		else delete record.pageBookmarks;
 	}
 	return record;
 }
@@ -261,6 +271,21 @@ export function setPdfPlace(
 function setAtEnd(bookmark: PlainViewBookmark, atEnd: boolean): void {
 	if (atEnd) bookmark.atEnd = true;
 	else delete bookmark.atEnd;
+}
+
+// Stage 4.8 (spec §6.3): a book's page bookmarks, in book order ([] = none). Not a copy: don't change it.
+export function pageBookmarksOf(records: FileRecords, path: string): readonly PageBookmark[] {
+	return records[path]?.pageBookmarks ?? [];
+}
+
+// Save a book's page bookmarks (an empty list: the key goes). Returns true when something changed.
+export function setPageBookmarks(records: FileRecords, path: string, list: readonly PageBookmark[]): boolean {
+	const before = JSON.stringify(records[path]?.pageBookmarks ?? []);
+	if (JSON.stringify(list) === before) return false;
+	const record = liveRecord(records, path);
+	if (list.length === 0) delete record.pageBookmarks;
+	else record.pageBookmarks = list.map((bookmark) => ({ ...bookmark }));
+	return true;
 }
 
 // A comic's direction saved in its record (only after you changed it, spec §8.3), or undefined:
