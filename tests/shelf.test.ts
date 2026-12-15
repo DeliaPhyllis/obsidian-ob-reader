@@ -11,12 +11,16 @@ import {
 	addToShelf,
 	awayNoteFrom,
 	firstPlainViewTimes,
+	groupNameFrom,
+	groupOf,
 	isAwayBook,
 	isShelfBook,
 	markCameBack,
 	readingState,
 	removeFromShelf,
+	renameGroup,
 	setAwayNote,
+	setGroup,
 	setReadingState,
 	setShelfSize,
 	setShownName,
@@ -293,4 +297,32 @@ test("stage 4.8: tags are set only on Shelf books; none → no key; removing fro
 	setShownName(records, "a.epub", "Alice", "x");
 	removeFromShelf(records, "a.epub", "2026-12-15");
 	assert.deepEqual(records["a.epub"], undefined);
+});
+
+test("stage 4.8 step 6: Groups: one per book, the known spelling wins, rename joins, empty leaves", () => {
+	const records: FileRecords = {
+		"a.epub": { shelf: { added: "2026-12-04T10:31" } },
+		"b.epub": { shelf: { added: "2026-12-04T10:31" } },
+		"grey.epub": { shelf: { added: "2026-12-04T10:31" }, deletedOn: "2026-12-10" },
+		"off.epub": {},
+	};
+	assert.equal(setGroup(records, "a.epub", "  Writing   tips "), true);
+	assert.equal(groupOf(records["a.epub"]), "Writing tips");
+	assert.equal(setGroup(records, "b.epub", "writing TIPS", ["Writing tips"]), true);
+	assert.equal(groupOf(records["b.epub"]), "Writing tips"); // the known spelling
+	assert.equal(setGroup(records, "grey.epub", "History"), true); // a grey book can be in a group
+	assert.equal(setGroup(records, "off.epub", "History"), false); // not on the Shelf
+	assert.equal(setGroup(records, "b.epub", "Writing tips"), false); // no change
+	// Rename: every book in it; to a group that's there: they join it.
+	assert.equal(renameGroup(records, "writing tips", "Craft"), 2);
+	assert.deepEqual([groupOf(records["a.epub"]), groupOf(records["b.epub"])], ["Craft", "Craft"]);
+	assert.equal(renameGroup(records, "Craft", "history", ["Craft", "History"]), 2);
+	assert.equal(groupOf(records["a.epub"]), "History");
+	// Empty: Ungroup.
+	assert.equal(renameGroup(records, "History", ""), 3);
+	assert.equal(records["a.epub"]?.shelf?.group, undefined);
+	assert.equal(groupNameFrom("x".repeat(100)).length, 60);
+	// Read from Files.json: not text or empty → no group.
+	assert.equal(shelfGroupFrom({ added: "2026-12-04T09:05", group: 3 })?.group, undefined);
+	assert.equal(shelfGroupFrom({ added: "2026-12-04T09:05", group: " Craft " })?.group, "Craft");
 });

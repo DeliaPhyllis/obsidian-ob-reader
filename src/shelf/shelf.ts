@@ -17,7 +17,10 @@
 //   (tags.ts: Obsidian's tag rules). No tags: no key.
 // - shownName (stage 4.8, spec §8.2): the Shown name you typed in the Book details window. No key:
 //   the default, what the card always showed (an EPUB's own title, else the file name).
-// Removing a book from the Shelf drops the whole group, so its tags and Shown name go too.
+// - group (stage 4.8 step 6, the human's change): the Group (分组) the book is in, one name
+//   ("Writing"), like a folder in WeChat Read: a book is in one group or none. Not copied into notes
+//   (tags are). No key: in no group. A group is only its books: it goes when its last book leaves.
+// Removing a book from the Shelf drops the whole group, so its tags, Shown name and Group go too.
 
 import type { FileRecord, FileRecords } from "../records/file-records";
 import { tagsFrom } from "./tags.ts";
@@ -30,6 +33,7 @@ export interface ShelfGroup {
 	away?: string;
 	tags?: string[];
 	shownName?: string;
+	group?: string;
 	// Values this version of Ob Reader doesn't know yet are kept as they are.
 	[other: string]: unknown;
 }
@@ -128,6 +132,12 @@ export function shelfGroupFrom(raw: unknown): ShelfGroup | null {
 		if (name === "") delete group.shownName;
 		else group.shownName = name;
 	}
+	// Stage 4.8 step 6: a Group name that isn't text, or is empty → in no group.
+	if (group.group !== undefined) {
+		const name = typeof group.group === "string" ? groupNameFrom(group.group) : "";
+		if (name === "") delete group.group;
+		else group.group = name;
+	}
 	return group;
 }
 
@@ -173,6 +183,49 @@ export function setTags(records: FileRecords, path: string, tags: readonly strin
 	if (clean.length === 0) delete record.shelf.tags;
 	else record.shelf.tags = clean;
 	return JSON.stringify(clean) !== before;
+}
+
+// --- Groups (stage 4.8 step 6, the human's change: WeChat Read's folders) ---
+
+export const GROUP_NAME_MAX = 60;
+
+// A Group name as it's saved: one line, no spaces at the ends, at most 60 characters. "" = no group.
+export function groupNameFrom(typed: string): string {
+	return Array.from(typed.replace(/\s+/g, " ").trim()).slice(0, GROUP_NAME_MAX).join("").trim();
+}
+
+// Two spellings of one group? (Capitals don't matter, as for tags.)
+export function sameGroup(a: string, b: string): boolean {
+	return a.toLowerCase() === b.toLowerCase();
+}
+
+// The group a book is in, or null.
+export function groupOf(record: Readonly<FileRecord> | undefined): string | null {
+	return record?.shelf?.group ?? null;
+}
+
+// Put a book in a group ("known": the groups there are now; their spelling wins), or in none
+// (null or an empty name). Shelf books and books Not in this vault. Returns true when it changed.
+export function setGroup(records: FileRecords, path: string, typed: string | null, known: readonly string[] = []): boolean {
+	const shelf = records[path]?.shelf;
+	if (shelf === undefined) return false;
+	const name = groupNameFrom(typed ?? "");
+	const before = shelf.group;
+	if (name === "") delete shelf.group;
+	else shelf.group = known.find((one) => sameGroup(one, name)) ?? name;
+	return shelf.group !== before;
+}
+
+// Rename a group: every book in "from" goes to "to" (a group that's there already: they join it;
+// empty: they leave their group, as Ungroup). Returns how many books changed.
+export function renameGroup(records: FileRecords, from: string, to: string, known: readonly string[] = []): number {
+	let changed = 0;
+	for (const path of Object.keys(records)) {
+		const group = groupOf(records[path]);
+		if (group === null || !sameGroup(group, from)) continue;
+		if (setGroup(records, path, to, known.filter((one) => !sameGroup(one, from)))) changed++;
+	}
+	return changed;
 }
 
 // --- The Where-is-it note (stage 4.6, spec §6) ---

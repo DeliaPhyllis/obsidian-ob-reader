@@ -43,5 +43,12 @@ export const ICONS = {
 	notesUnfold: "chevron-right", // › at the end of Book details' Notes line: unfold the list
 	notesFold: "chevron-down", // ⌄ the list is open: fold it back
 	tagSync: "refresh-cw", // ↻ at the end of Book details' tag field: the book's tags into its notes (the Reader's ⟳ picture)
+	backToShelf: "arrow-left", // ← before an opened group's name on the Shelf (stage 4.8 step 6)
+	moveToGroup: "folder-input", // the card's menu: "Move to group…"
+	renameGroup: "pencil", // a Group card's menu: "Rename group…"
+	ungroup: "folder-x", // a Group card's menu: "Ungroup"
+	groupNew: "folder-plus", // the Move to group box: a new group
+	groupLeave: "folder-minus", // the Move to group box: take the book out of its group
+	group: "folder", // the Move to group box: a group there is now
 	finished: "check", // ✓ on a Finished book's green ribbon flag (stage 2b, spec §4)
 };

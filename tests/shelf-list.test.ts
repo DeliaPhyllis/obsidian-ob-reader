@@ -20,6 +20,8 @@ import {
 	searchWords,
 	shelfList,
 	sortBooks,
+	booksInGroup,
+	groupCards,
 } from "../src/shelf/shelf-list.ts";
 
 function book(path: string, title: string, record: FileRecord = {}, lastDay: string | null = null): ListBook {
@@ -55,11 +57,8 @@ const shelf: ListBook[] = [
 	book("A/Old.epub", "Old", { language: "en", shelf: { abandoned: "2026-11-01T10:00" }, reader: 3 }),
 ];
 
-test("the filters: file type, language, Reading state", () => {
+test("the filters: language, Reading state (stage 4.8: no File type filter)", () => {
 	const only = (id: string, value: string) => titles(shelfList(shelf, "", { ...allChoices(), [id]: value }, naturalSort("title")));
-	assert.deepEqual(only("type", "epub"), ["Emma", "New", "Old"]);
-	assert.deepEqual(only("type", "cbz"), ["Manga v2"]);
-	assert.deepEqual(only("type", "txt"), ["Notes"]);
 	assert.deepEqual(only("language", "en"), ["Emma", "Old"]);
 	assert.deepEqual(only("language", NOT_SET), ["New"]);
 	assert.deepEqual(only("state", "not-started"), ["Manga v2", "New"]);
@@ -67,9 +66,11 @@ test("the filters: file type, language, Reading state", () => {
 	assert.deepEqual(only("state", "finished"), ["Notes"]);
 	assert.deepEqual(only("state", "abandoned"), ["Old"]);
 	// Two together, and with the search.
-	assert.deepEqual(titles(shelfList(shelf, "", { type: "epub", language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Emma", "Old"]);
-	assert.deepEqual(titles(shelfList(shelf, "old", { type: "epub", language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Old"]);
-	assert.deepEqual(titles(shelfList(shelf, "", { type: "cbz", language: "en", state: ALL, place: ALL }, naturalSort("title"))), []);
+	assert.deepEqual(titles(shelfList(shelf, "epub", { language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Emma", "Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "old", { language: "en", state: ALL, place: ALL }, naturalSort("title"))), ["Old"]);
+	assert.deepEqual(titles(shelfList(shelf, "cbz", { language: "en", state: ALL, place: ALL }, naturalSort("title"))), []);
+	// The file type through the search (the path).
+	assert.deepEqual(titles(shelfList(shelf, "txt", allChoices(), naturalSort("title"))), ["Notes"]);
 });
 
 test("the Language choices: each language on the Shelf, A–Z by name, Not set last only when needed", () => {
@@ -196,7 +197,6 @@ test("stage 4.6: the Place filter: In this vault / Not in this vault, with other
 	assert.deepEqual(list({}), ["Away", "Away done", "Here"]);
 	assert.deepEqual(list({ place: "here" }), ["Here"]);
 	assert.deepEqual(list({ place: "away" }), ["Away", "Away done"]);
-	assert.deepEqual(list({ place: "away", type: "cbz" }), ["Away"]);
 	assert.deepEqual(list({ place: "away", state: "finished" }), ["Away done"]);
 	assert.equal(isNarrowed("", { ...allChoices(), place: "away" }), true);
 	const place = FILTERS.find((filter) => filter.id === "place");
@@ -207,7 +207,6 @@ test("stage 4.6: saved filters: kept when they fit, wrong ones → All", () => {
 	assert.deepEqual(filtersFrom(undefined), allChoices());
 	assert.deepEqual(filtersFrom("epub"), allChoices());
 	assert.deepEqual(filtersFrom({ type: "cbz", language: "de", state: "finished", place: "away" }), {
-		type: "cbz",
 		language: "de",
 		state: "finished",
 		place: "away",
@@ -224,4 +223,38 @@ test("stage 4.6: saved sort: kept when it fits, else Last read newest first", ()
 	assert.deepEqual(sortFrom({ key: "pages", descending: true }), FIRST_SORT);
 	assert.deepEqual(sortFrom({ key: "title" }), FIRST_SORT);
 	assert.deepEqual(sortFrom("title"), FIRST_SORT);
+});
+
+// --- Stage 4.8 step 6: tags in the search, and Groups ---
+
+const tidy: ListBook[] = [
+	book("T/Rome.epub", "Rome", { shelf: { tags: ["History", "Fiction"], group: "Reading list" } }),
+	book("T/Europe.epub", "Europe", { shelf: { tags: ["History/Europe"], group: "reading LIST" } }),
+	book("T/Plain.txt", "Plain"),
+	book("T/Alice.epub", "Alice", { shelf: { tags: ["Fiction"], group: "Classics" } }),
+	book("T/Old history.epub", "Old history"),
+];
+
+test("search: a book's tags count, and #tag finds only the tag (and its nested tags)", () => {
+	const found = (typed: string) => titles(shelfList(tidy, typed, allChoices(), naturalSort("title")));
+	assert.deepEqual(found("fiction"), ["Alice", "Rome"]);
+	assert.deepEqual(found("#history"), ["Europe", "Rome"]); // not "Old history"
+	assert.deepEqual(found("#History/Europe"), ["Europe"]);
+	assert.deepEqual(found("history"), ["Europe", "Old history", "Rome"]);
+});
+
+test("groups: a card per group A–Z (capitals don't matter, the first spelling), the rest loose, order kept", () => {
+	const sorted = sortBooks(tidy, { key: "title", descending: true }); // Z → A
+	const { groups, loose } = groupCards(sorted);
+	assert.deepEqual(
+		groups.map((group) => [group.name, titles(group.books)]),
+		[
+			["Classics", ["Alice"]],
+			["Reading list", ["Rome", "Europe"]],
+		],
+	);
+	assert.deepEqual(titles(loose), ["Plain", "Old history"]);
+	assert.deepEqual(titles(booksInGroup(sorted, "READING LIST")), ["Rome", "Europe"]);
+	assert.deepEqual(booksInGroup(sorted, "Gone"), []);
+	assert.deepEqual(groupCards([]), { groups: [], loose: [] });
 });

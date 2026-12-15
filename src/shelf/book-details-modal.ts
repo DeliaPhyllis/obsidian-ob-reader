@@ -7,6 +7,7 @@
 //   │ [Alice's Adventures in Wonderland            ] │ ← empty it: back to the book's own name
 //   │ Books/Alice.epub                               │ ← the file's path, small
 //   │ LANGUAGE   English              [Change…]      │
+//   │ GROUP      Writing              [Change…]      │ ← stage 4.8 step 6: the Move to group box
 //   │ TAGS       (Fiction ✕) (2026-learning ✕)       │
 //   │            [Add a tag…                      ↻] │ ← suggestions under it as you type; ↻: the
 //   │                                                │   book's tags into its notes (only on a click)
@@ -28,6 +29,7 @@ import type ObReaderPlugin from "../main";
 import { cardNumbers } from "./shelf-numbers";
 import { addTag, allTags, removeTag, suggestTags, withBookTags } from "./tags";
 import { startBookNote } from "../notes/note-file";
+import { openMoveToGroup } from "./group-modal";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -60,6 +62,7 @@ class BookDetailsModal extends Modal {
 		contentEl.addClass("ob-reader-book-details");
 		this.drawShownName(contentEl.createDiv({ cls: "ob-reader-details-part" }));
 		this.drawLanguage(contentEl.createDiv({ cls: "ob-reader-details-part ob-reader-details-row" }));
+		this.drawGroup(contentEl.createDiv({ cls: "ob-reader-details-part ob-reader-details-row" }));
 		this.drawTags(contentEl.createDiv({ cls: "ob-reader-details-part" }));
 		this.drawNumbers(contentEl.createDiv({ cls: "ob-reader-details-part ob-reader-details-numbers" }));
 		this.drawNotes(contentEl.createDiv({ cls: "ob-reader-details-part" }));
@@ -116,6 +119,16 @@ class BookDetailsModal extends Modal {
 		drawName();
 		const change = part.createEl("button", { text: TEXTS.bookLanguageChange });
 		change.addEventListener("click", () => void this.plugin.changeLanguage(this.file).then(drawName));
+	}
+
+	// Stage 4.8 step 6: the Group the book is in, and Change… (the Move to group box).
+	private drawGroup(part: HTMLElement): void {
+		part.createDiv({ cls: "ob-reader-details-label", text: TEXTS.groupLabel });
+		const name = part.createDiv({ cls: "ob-reader-details-value" });
+		const drawName = () => name.setText(this.plugin.fileRecords.groupOf(this.path) ?? TEXTS.noGroup);
+		drawName();
+		const change = part.createEl("button", { text: TEXTS.bookLanguageChange });
+		change.addEventListener("click", () => openMoveToGroup(this.plugin, this.path, drawName));
 	}
 
 	// 3. Tags (spec §7.2): chips with ✕, and a field that suggests the Shelf's and the vault's tags.

@@ -10,6 +10,7 @@
 //   └────────┘
 //   Pride and      ← the title, up to 2 lines
 //   Prejudice
+//   History Fiction +2 ← stage 4.8 (spec §7.3): the book's tags as chips, 3 at most, then "+2"
 //   3 days ago     ← Last read day, grey (nothing when never read)
 //
 // Stage 4.6 (spec §3): a book Not in this vault (file: null) gets a grey card: paler, with
@@ -21,12 +22,21 @@
 // numbers (LWT progress · Learning time, Last studied day); a book with none says "No data".
 //
 // The card only draws; the Shelf page (shelf-view.ts) says what to do when you click it.
+//
+// Stage 4.8 step 6 (the human's change, WeChat Read's folders): a Group card, drawn the same size:
+//
+//   ┌────────┐
+//   │ ▢ ▢    │ ← the covers of its first 4 books (in the Shelf's sort), small, 2 × 2
+//   │ ▢ ▢    │
+//   └────────┘
+//   Writing   ← the group's name
+//   12 books
 
 import { setIcon, setTooltip } from "obsidian";
 import type { TFile } from "obsidian";
 import { type ListBook, fileType } from "./shelf-list";
 import { cardNumbers, dayAgo } from "./shelf-numbers";
-import { readingState } from "./shelf";
+import { readingState, tagsOf } from "./shelf";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
@@ -64,9 +74,12 @@ function titleCardColours(path: string): [string, string] {
 	return TITLE_CARD_COLOURS[Math.abs(hash) % TITLE_CARD_COLOURS.length] ?? ["#3b4a5a", "#26313d"];
 }
 
+// Stage 4.8 (spec §7.3): the tag chips a card shows; the rest is "+2".
+export const CHIPS_SHOWN = 3;
+
 // Draw one card into "parent", and return it (the Shelf page adds the clicks). "lwt": "Show LWT
-// progress" is on.
-export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false): HTMLElement {
+// progress" is on. "onTag": a click on a tag chip (the Shelf searches for it).
+export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false, onTag?: (tag: string) => void): HTMLElement {
 	const card = parent.createDiv({ cls: "ob-reader-shelf-card" });
 	const cover = card.createDiv({ cls: "ob-reader-shelf-cover" });
 
@@ -113,6 +126,7 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 	}
 
 	card.createDiv({ cls: "ob-reader-shelf-title", text: book.title });
+	drawTagChips(card, tagsOf(book.record), onTag);
 	const ago = lastDay === null ? null : dayAgo(lastDay, todayString());
 	if (ago !== null) card.createDiv({ cls: "ob-reader-shelf-day", text: TEXTS.lastRead(ago) });
 
@@ -129,6 +143,55 @@ export function drawBookCard(parent: HTMLElement, book: ShelfBook, lwt = false):
 		delay: TOOLTIP_DELAY_MS,
 	});
 	return card;
+}
+
+// The tag chips under the title (stage 4.8, spec §7.3): 3 at most, then "+2" (its hover lists the
+// rest). A click on a chip is the chip's own (the Shelf searches for "#tag"): the card doesn't open.
+function drawTagChips(card: HTMLElement, tags: string[], onTag?: (tag: string) => void): void {
+	if (tags.length === 0) return;
+	const row = card.createDiv({ cls: "ob-reader-shelf-tags" });
+	for (const tag of tags.slice(0, CHIPS_SHOWN)) {
+		const chip = row.createSpan({ cls: "ob-reader-shelf-tag", text: tag });
+		setTooltip(chip, TEXTS.tagChipHint(tag), { delay: TOOLTIP_DELAY_MS });
+		chip.addEventListener("click", (event) => {
+			event.stopPropagation();
+			onTag?.(tag);
+		});
+		chip.addEventListener("auxclick", (event) => event.stopPropagation()); // a middle click opens no tab
+	}
+	const rest = tags.slice(CHIPS_SHOWN);
+	if (rest.length > 0) {
+		const more = row.createSpan({ cls: "ob-reader-shelf-tag-more", text: TEXTS.moreTags(rest.length) });
+		setTooltip(more, rest.join(", "), { delay: TOOLTIP_DELAY_MS });
+	}
+}
+
+// A Group card (stage 4.8 step 6). Returns the card and, by book path, its small cover places, so a
+// cover that arrives later finds them (showSmallCover).
+export const GROUP_CARD_COVERS = 4;
+
+export function drawGroupCard(parent: HTMLElement, name: string, books: ShelfBook[]): { card: HTMLElement; places: Map<string, HTMLElement> } {
+	const card = parent.createDiv({ cls: "ob-reader-shelf-card ob-reader-shelf-group-card" });
+	const cover = card.createDiv({ cls: "ob-reader-shelf-cover ob-reader-shelf-group-cover" });
+	const places = new Map<string, HTMLElement>();
+	for (const book of books.slice(0, GROUP_CARD_COVERS)) {
+		const place = cover.createDiv({ cls: "ob-reader-shelf-group-place" });
+		const [from, to] = titleCardColours(book.path);
+		place.setCssProps({ "--ob-reader-title-card-from": from, "--ob-reader-title-card-to": to });
+		if (book.cover !== null) showSmallCover(place, book.cover, false);
+		places.set(book.path, place);
+	}
+	card.createDiv({ cls: "ob-reader-shelf-title", text: name });
+	card.createDiv({ cls: "ob-reader-shelf-day", text: TEXTS.shelfCount(books.length) });
+	return { card, places };
+}
+
+// A cover in a Group card's small place (no picture: the book's Title card colours show).
+export function showSmallCover(place: HTMLElement, url: string, fadeIn = true): void {
+	place.empty();
+	const picture = place.createEl("img", { cls: "ob-reader-shelf-cover-picture", attr: { src: url, alt: "" } });
+	if (fadeIn) picture.addClass("ob-reader-shelf-cover-fade");
+	picture.addEventListener("error", () => picture.remove());
 }
 
 // Put a real cover on a card, over its Title card (spec §5.4): under the type label and the strip,

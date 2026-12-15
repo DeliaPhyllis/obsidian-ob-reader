@@ -119,6 +119,7 @@ const SAME_IN_BOTH = [
 	"lineSpacing",
 	"bookType",
 	"joined",
+	"moreTags", // stage 4.8: "+2", the tags a card doesn't show
 	"cardSizes.s", // S · M · L on the Shelf (spec §10)
 	"cardSizes.m",
 	"cardSizes.l",

@@ -1070,6 +1070,93 @@
 	text-overflow: ellipsis;
 }
 
+/* Stage 4.8 (spec §7.3): the tag chips under the title, in Obsidian's own tag colours; 3 at most,
+   then "+2". A click on a chip searches for "#tag". */
+.ob-reader-shelf-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	margin-top: 3px;
+	max-height: calc(2 * (1.4em + 3px));
+	overflow: hidden;
+}
+.ob-reader-shelf-tag,
+.ob-reader-shelf-tag-more {
+	font-size: var(--font-ui-smaller);
+	line-height: 1.4;
+	padding: 0 6px;
+	border-radius: var(--radius-l);
+	max-width: 100%;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ob-reader-shelf-tag {
+	background-color: var(--tag-background);
+	color: var(--tag-color);
+}
+.ob-reader-shelf-tag:hover {
+	background-color: var(--tag-background-hover);
+}
+.ob-reader-shelf-tag-more {
+	color: var(--text-faint);
+	cursor: default;
+}
+
+/* Groups (stage 4.8 step 6, WeChat Read's folders). A Group card: the cover box holds its first 4
+   books' covers, 2 × 2, on a light background (a book with no cover shows its Title card colours). */
+.ob-reader-shelf-group-cover {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	gap: 5%;
+	padding: 8%;
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+}
+.ob-reader-shelf-group-place {
+	position: relative;
+	overflow: hidden;
+	border-radius: 2px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+	background: linear-gradient(150deg, var(--ob-reader-title-card-from), var(--ob-reader-title-card-to));
+}
+
+/* An opened group: "← Writing 12" above its books. */
+.ob-reader-shelf-group-heading {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 10px -6px;
+}
+.ob-reader-shelf-group-name {
+	font-size: var(--font-ui-large);
+	font-weight: var(--font-semibold);
+}
+.ob-reader-shelf-group-count {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+
+/* The Move to group box's lines: a folder picture, the name, ✓ on the book's own group. */
+.ob-reader-group-choice {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ob-reader-group-choice-icon,
+.ob-reader-group-choice-check {
+	display: flex;
+	color: var(--text-muted);
+}
+.ob-reader-group-choice-name {
+	flex: 1 1 auto;
+}
+.ob-reader-group-rename {
+	width: 100%;
+}
+
 /* Stage 3.5 (spec §10): what scales with the card size. Medium is the look above. The cover, the
    Finished ribbon and the bar scale by themselves (they're sized in % of the card). */
 .ob-reader-shelf-size-s .ob-reader-shelf-grid {

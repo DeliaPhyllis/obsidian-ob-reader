@@ -569,7 +569,7 @@ export const EN = {
 	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
 	shelfSearch: "Search title or folder…",
 	importButton: "Import",
-	filterNames: { type: "File type", language: "Language", state: "Reading state", place: "Place" } satisfies Record<FilterId, string>,
+	filterNames: { language: "Language", state: "Reading state", place: "Place" } satisfies Record<FilterId, string>,
 	// Stage 4.6 (spec §7): the Place filter's choices.
 	places: { here: "In this vault", away: "Not in this vault" } satisfies Record<Place, string>,
 	filterAll: (filterName: string) => `${filterName}: All`, // a drop-down's first choice
@@ -597,9 +597,24 @@ export const EN = {
 	noData: "No data",
 	shelfCountOf: (shown: number, all: number) => `${shown} of ${all} ${all === 1 ? "book" : "books"}`,
 	shelfNoMatch: "No books match",
-	// Stage 4.6, step 3: the button after the filters, every filter back to All.
-	resetFilters: "Reset filters",
+	// Stage 4.6, step 3: the button after the filters, every filter back to All. Stage 4.8 step 6: and
+	// the search box emptied, so it's "Reset".
+	resetFilters: "Reset",
 	clearSearchAndFilters: "Clear search and filters",
+	// Stage 4.8 step 6: the card's tag chips ("+2": the tags not shown; a click searches for the tag).
+	moreTags: (count: number) => `+${count}`,
+	tagChipHint: (tag: string) => `Search for #${tag}`,
+	// Stage 4.8 step 6 (the human's change): Groups, like WeChat Read's folders. A Group card, the
+	// group opened ("← Writing"), its menu, and the Move to group box.
+	backToShelf: "Back to the Shelf",
+	renameGroup: "Rename group…",
+	ungroup: "Ungroup",
+	ungrouped: (name: string) => `Group “${name}” ungrouped. Its books are still on the Shelf.`,
+	renameGroupTitle: "Rename group",
+	moveToGroup: "Move to group…",
+	groupPlaceholder: "Type a new group name, or pick one…",
+	newGroup: (name: string) => `New group “${name}”`,
+	leaveGroup: "Take out of its group",
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
 	importSearch: "Search file name or folder…",
@@ -912,6 +927,8 @@ export const EN = {
 	bookLanguageLabel: "Language",
 	bookLanguageChange: "Change…",
 	tagsLabel: "Tags",
+	groupLabel: "Group", // stage 4.8 step 6
+	noGroup: "None",
 	tagPlaceholder: "Add a tag…",
 	tagRemove: "Remove this tag",
 	tagProblem: (problem: TagProblem, typed: string): string => {

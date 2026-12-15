@@ -3,10 +3,14 @@
 //
 // - Search (搜索, §6.1): every word you type must appear, in any order, in the title shown or the
 //   path; capitals (and accents) don't matter. The Import box (step 5) uses the same matcher.
+//   Stage 4.8 step 6: and in the book's tags, each as "#History", so "#history" finds only the tag
+//   (and its nested tags, "#History/Europe"); a click on a card's tag chip types it for you.
 // - Filters (筛选, §6.2): a LIST of filters. Each one says how to read its value from a book and
 //   which choices it has; the Shelf page draws them all the same way. One more filter later (tags)
 //   is one more entry in FILTERS. Stage 4.6 (spec §7): Place (位置), In this vault / Not in this vault.
 //   Stage 4.6: the filters and the sort are remembered in data.json (filtersFrom, sortFrom; not the search).
+//   Stage 4.8 step 6 (the human's change): no File type filter any more: the search finds "epub",
+//   "pdf"… in the path, and the card shows its type. A saved "type" is ignored.
 // - Sorting (排序, §6.3): Title, Reading progress, Last read, Date added, both ways. A book with no
 //   value goes last whichever way; equal values are ordered by title. Stage 3 (spec §11.1): with
 //   "Show LWT progress" on, Reading progress and Last read sort by the Reader's numbers (LWT
@@ -15,9 +19,9 @@
 import type { FileRecord } from "../records/file-records";
 import type { BookReading } from "./shelf-numbers";
 import { cardNumbers } from "./shelf-numbers.ts";
-import { type ReadingState, isAwayBook, readingState } from "./shelf.ts";
+import { type ReadingState, groupOf, isAwayBook, readingState, sameGroup, tagsOf } from "./shelf.ts";
+import { compareTags } from "./tags.ts";
 import { simple } from "../languages.ts";
-import { BOOK_ENDINGS } from "../books/book-types.ts";
 
 // What the list rules need to know about one Shelf book.
 export interface ListBook {
@@ -51,20 +55,17 @@ export const ALL = "all";
 // The Language filter's value for a book whose language was never asked (未设置).
 export const NOT_SET = "";
 
-export type FilterId = "type" | "language" | "state" | "place";
+export type FilterId = "language" | "state" | "place";
 
 export interface ShelfFilter {
 	id: FilterId;
-	// This book's value: "epub", "de", "reading"…
+	// This book's value: "de", "reading"…
 	valueOf: (book: ListBook) => string;
 	// The choices after All, in their order. "nameOf" gives a value's name as the page shows it
 	// (used to sort the languages A–Z by their own name).
 	choices: (books: ListBook[], nameOf: (value: string) => string) => string[];
 }
 
-// The file types on the Shelf, in the drop-down's order.
-// Made from the one list of book file types (book-types.ts).
-export const FILE_TYPES: readonly string[] = BOOK_ENDINGS;
 // The Reading states, in the drop-down's order (§6.2).
 export const STATE_ORDER: readonly ReadingState[] = ["not-started", "reading", "abandoned", "finished"];
 
@@ -86,7 +87,6 @@ export function languageValue(record: Readonly<FileRecord>): string {
 }
 
 export const FILTERS: readonly ShelfFilter[] = [
-	{ id: "type", valueOf: (book) => fileType(book.path), choices: () => [...FILE_TYPES] },
 	{
 		id: "language",
 		valueOf: (book) => languageValue(book.record),
@@ -108,7 +108,7 @@ export const FILTERS: readonly ShelfFilter[] = [
 export type FilterChoices = Record<FilterId, string>;
 
 export function allChoices(): FilterChoices {
-	return { type: ALL, language: ALL, state: ALL, place: ALL };
+	return { language: ALL, state: ALL, place: ALL };
 }
 
 // Stage 4.6 (spec §7): the filters as saved in data.json ("shelf.filters"). Anything that isn't
@@ -123,7 +123,6 @@ export function filtersFrom(saved: unknown): FilterChoices {
 		if (typeof value === "string") chosen[filter.id] = value;
 	}
 	// The filters with a fixed list of choices can be checked now.
-	if (chosen.type !== ALL && !FILE_TYPES.includes(chosen.type)) chosen.type = ALL;
 	if (chosen.state !== ALL && !(STATE_ORDER as readonly string[]).includes(chosen.state)) chosen.state = ALL;
 	if (chosen.place !== ALL && !(PLACE_ORDER as readonly string[]).includes(chosen.place)) chosen.place = ALL;
 	return chosen;
@@ -186,6 +185,41 @@ export function sortBooks<B extends ListBook>(books: B[], sort: Sort, lwt = fals
 	});
 }
 
+// --- Groups (stage 4.8 step 6, the human's change: WeChat Read's folders) ---
+
+// One Group card: its name (the first spelling) and its books, in the order they came (sorted).
+export interface GroupCard<B> {
+	name: string;
+	books: B[];
+}
+
+// The Shelf with groups: a Group card per group, A–Z, and the books in no group (loose), both in
+// the order the books came.
+export function groupCards<B extends ListBook>(books: B[]): { groups: GroupCard<B>[]; loose: B[] } {
+	const groups: GroupCard<B>[] = [];
+	const loose: B[] = [];
+	for (const book of books) {
+		const name = groupOf(book.record);
+		if (name === null) {
+			loose.push(book);
+			continue;
+		}
+		const group = groups.find((one) => sameGroup(one.name, name));
+		if (group === undefined) groups.push({ name, books: [book] });
+		else group.books.push(book);
+	}
+	groups.sort((a, b) => compareTags(a.name, b.name));
+	return { groups, loose };
+}
+
+// The books of one group (capitals don't matter), in the order they came.
+export function booksInGroup<B extends ListBook>(books: B[], name: string): B[] {
+	return books.filter((book) => {
+		const group = groupOf(book.record);
+		return group !== null && sameGroup(group, name);
+	});
+}
+
 // --- All together ---
 
 // The books to show: those matching the search and every filter, in the chosen order.
@@ -193,7 +227,7 @@ export function shelfList<B extends ListBook>(books: B[], typed: string, chosen:
 	const words = searchWords(typed);
 	const shown = books.filter(
 		(book) =>
-			matchesSearch(words, [book.title, book.path]) &&
+			matchesSearch(words, [book.title, book.path, ...tagsOf(book.record).map((tag) => `#${tag}`)]) &&
 			FILTERS.every((filter) => chosen[filter.id] === ALL || filter.valueOf(book) === chosen[filter.id]),
 	);
 	return sortBooks(shown, sort, lwt);

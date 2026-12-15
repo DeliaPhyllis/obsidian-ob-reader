@@ -4,7 +4,7 @@
 // 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one.
 //
 // What it draws, top to bottom:
-// - the top row (step 4, spec §3, §6): the search box, the filter drop-downs (下拉菜单; four since stage 4.6), Sort
+// - the top row (step 4, spec §3, §6): the search box, the filter drop-downs (下拉菜单; four since stage 4.6, three since 4.8: no File type), Sort
 //   with ⇅, and Import on the right. It's drawn ONCE, when the tab opens, so typing in the search
 //   box never loses its place when the books below are drawn again. It stays at the top while
 //   you scroll. (The Language drop-down's choices are brought up to date at each drawing.)
@@ -19,6 +19,12 @@
 // Stage 3 (spec §11.1): "Show LWT progress", a button after Sort, switches every card (and the
 // Reading progress / Last read sorts) to the Reader's numbers. It IS saved, in data.json.
 // Stage 3.5 (spec §10): S · M · L after it, the card size (110 / 150 / 200 px), saved in data.json too.
+// Stage 4.8 step 6 (the human's change, WeChat Read's folders): Groups. Books in a group show as one
+// Group card (its first 4 covers, its name, its number of books), A–Z, before the books in no
+// group. A click opens it: "← Writing · 12" and its books; ← goes back to where you were. While you
+// search or filter, every matching book shows in one list (groups or not): you're looking for one.
+// The group you opened isn't saved: the Shelf opens with its Group cards. A card's tag chip puts
+// "#tag" in the search box.
 //
 // Covers (step 3, spec §5.4): every card is drawn at once with its Title card; real covers fill in
 // one by one as plugin.covers makes or reads them (covers-file.ts). Covers already in memory show at
@@ -34,11 +40,12 @@
 // Nothing here touches their file: a click (Ctrl+click, a middle click) opens their box
 // (away-modal.ts), their covers are read from .covers/ only, and the cover tidy keeps them.
 
-import { ItemView, Keymap, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
+import { ItemView, Keymap, Menu, Notice, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
-import { BOOK_TYPE_NAMES, bookTypeName } from "../books/book-types";
-import { type ShelfBook, drawBookCard, showCover } from "./book-card";
+import { BOOK_TYPE_NAMES } from "../books/book-types";
+import { type ShelfBook, drawBookCard, drawGroupCard, showCover, showSmallCover } from "./book-card";
+import { openRenameGroup } from "./group-modal";
 import { showCardMenu } from "./card-menu";
 import {
 	ALL,
@@ -53,7 +60,9 @@ import {
 	type Sort,
 	type SortKey,
 	allChoices,
+	booksInGroup,
 	fileType,
+	groupCards,
 	isNarrowed,
 	naturalSort,
 	shelfList,
@@ -74,8 +83,14 @@ const DRAW_EVERY_MS = 1000;
 export class ShelfView extends ItemView {
 	private plugin: ObReaderPlugin;
 	private drawTimer: number | null = null;
-	// The cards drawn now, by book path, so a cover that arrives finds its card.
+	// The cards drawn now, by book path, so a cover that arrives finds its card (stage 4.8: and the
+	// small cover places in Group cards).
 	private cards = new Map<string, HTMLElement>();
+	private smallCovers = new Map<string, HTMLElement>();
+	// Stage 4.8 step 6: the group opened (null: the Shelf with its Group cards), and where the Shelf
+	// was scrolled to before it opened.
+	private openGroup: string | null = null;
+	private shelfScroll = 0;
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -140,6 +155,7 @@ export class ShelfView extends ItemView {
 		// Stop making covers, and free the pictures kept in memory.
 		this.plugin.covers.forget();
 		this.cards.clear();
+		this.smallCovers.clear();
 	}
 
 	// Something changed: draw again in about a second (many changes at once → one drawing).
@@ -173,6 +189,7 @@ export class ShelfView extends ItemView {
 		});
 		search.addEventListener("input", () => {
 			this.search = search.value;
+			this.drawReset();
 			this.draw();
 		});
 		this.searchBox = search;
@@ -189,10 +206,11 @@ export class ShelfView extends ItemView {
 			});
 		}
 
-		// Reset filters (stage 4.6, step 3, the human's wish): every filter back to All, in one click.
-		// The sort and the search stay. Greyed out while every filter is on All.
+		// Reset (stage 4.6, step 3, the human's wish): every filter back to All, in one click. Stage 4.8
+		// step 6 (the human's change): and the search box emptied. The sort (and a group you opened)
+		// stay. Greyed out while there's nothing to reset.
 		this.resetButton = top.createEl("button", { cls: "ob-reader-shelf-reset", text: TEXTS.resetFilters });
-		this.resetButton.addEventListener("click", () => this.resetFilters());
+		this.resetButton.addEventListener("click", () => this.clearSearchAndFilters());
 
 		// Sort, and ⇅ beside it.
 		const sortSelect = top.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
@@ -248,7 +266,7 @@ export class ShelfView extends ItemView {
 		importButton.addEventListener("click", () => this.openImport());
 	}
 
-	// The drop-downs' choices: "File type: All", then the filter's own choices. Only the Language
+	// The drop-downs' choices: "Language: All", then the filter's own choices. Only the Language
 	// drop-down's choices can change (books with a new language); it's drawn again only then.
 	private drawChoices(books: ShelfBook[]): void {
 		for (const filter of FILTERS) {
@@ -275,7 +293,6 @@ export class ShelfView extends ItemView {
 
 	// A choice as the drop-down shows it: "EPUB", "Deutsch", "Not set", "Reading".
 	private choiceName(id: FilterId, value: string): string {
-		if (id === "type") return bookTypeName(value);
 		if (id === "state") return TEXTS.readingStates[value as keyof typeof TEXTS.readingStates] ?? value;
 		if (id === "place") return TEXTS.places[value as keyof typeof TEXTS.places] ?? value;
 		if (value === NOT_SET) return TEXTS.languageNotSet;
@@ -283,22 +300,15 @@ export class ShelfView extends ItemView {
 		return this.plugin.languages.find(value)?.ownName ?? value;
 	}
 
-	// A filter that isn't on All gets a coloured border (spec §6.2). Reset filters is greyed out
-	// while none is chosen.
+	// A filter that isn't on All gets a coloured border (spec §6.2).
 	private markChosen(select: HTMLSelectElement): void {
 		select.toggleClass("is-chosen", select.value !== ALL);
-		if (this.resetButton !== null) this.resetButton.disabled = FILTERS.every((filter) => this.chosen[filter.id] === ALL);
+		this.drawReset();
 	}
 
-	// Reset filters: every drop-down on All (and saved so).
-	private resetFilters(): void {
-		this.chosen = allChoices();
-		for (const select of this.dropdowns.values()) {
-			select.value = ALL;
-			this.markChosen(select);
-		}
-		this.remember();
-		this.draw();
+	// Reset is greyed out while the search box is empty and every filter is on All.
+	private drawReset(): void {
+		if (this.resetButton !== null) this.resetButton.disabled = !isNarrowed(this.search, this.chosen);
 	}
 
 	// ⇅'s picture and hint follow the direction: "Newest first", "A → Z"…
@@ -348,7 +358,8 @@ export class ShelfView extends ItemView {
 		return this.plugin.settings.shelf.showLwtProgress;
 	}
 
-	// "Clear search and filters": the search box empty and every filter on All (the sort stays).
+	// "Clear search and filters" (and Reset, stage 4.8): the search box empty and every filter on All
+	// (the sort stays).
 	private clearSearchAndFilters(): void {
 		this.search = "";
 		if (this.searchBox !== null) this.searchBox.value = "";
@@ -361,6 +372,44 @@ export class ShelfView extends ItemView {
 		this.draw();
 	}
 
+	// A click on a card's tag chip (stage 4.8 step 6): the search box gets "#tag".
+	private searchTag(tag: string): void {
+		this.search = `#${tag}`;
+		if (this.searchBox !== null) this.searchBox.value = this.search;
+		this.drawReset();
+		this.draw();
+	}
+
+	// Open a group (a click on its card), or go back to the Shelf (null), where you were.
+	private showGroup(name: string | null): void {
+		if (name !== null && this.openGroup === null) this.shelfScroll = this.contentEl.scrollTop;
+		this.openGroup = name;
+		this.draw();
+		this.contentEl.scrollTop = name === null ? this.shelfScroll : 0;
+	}
+
+	// A Group card's menu: Rename group…, Ungroup.
+	private showGroupMenu(name: string, event: MouseEvent): void {
+		const menu = new Menu();
+		menu.setUseNativeMenu(false);
+		menu.addItem((item) =>
+			item
+				.setTitle(TEXTS.renameGroup)
+				.setIcon(ICONS.renameGroup)
+				.onClick(() => openRenameGroup(this.app, this.plugin, name)),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle(TEXTS.ungroup)
+				.setIcon(ICONS.ungroup)
+				.onClick(() => {
+					this.plugin.fileRecords.renameGroup(name, "");
+					new Notice(TEXTS.ungrouped(name));
+				}),
+		);
+		menu.showAtMouseEvent(event);
+	}
+
 	// --- Drawing the books ---
 
 	private draw(): void {
@@ -370,6 +419,7 @@ export class ShelfView extends ItemView {
 		const scrollTop = el.scrollTop; // kept, so a new drawing doesn't jump to the top
 		body.empty();
 		this.cards.clear();
+		this.smallCovers.clear();
 		const all = this.books();
 		this.top?.toggleClass("is-hidden", all.length === 0);
 		body.toggleClass("is-empty-shelf", all.length === 0);
@@ -386,9 +436,34 @@ export class ShelfView extends ItemView {
 			this.drawNoMatch(body);
 			return;
 		}
+		// Stage 4.8 step 6: searching or filtering → one list; a group opened → its books; else the
+		// Group cards, then the books in no group.
+		let shown = books;
+		let groups: { name: string; books: ShelfBook[] }[] = [];
+		if (!isNarrowed(this.search, this.chosen)) {
+			const inGroup = this.openGroup === null ? [] : booksInGroup(books, this.openGroup);
+			if (inGroup.length === 0) this.openGroup = null; // its last book left it (or it was renamed)
+			if (this.openGroup !== null) {
+				shown = inGroup;
+				this.drawGroupHeading(body, this.openGroup, inGroup.length);
+			} else {
+				const parts = groupCards(books);
+				groups = parts.groups;
+				shown = parts.loose;
+			}
+		}
 		const grid = body.createDiv({ cls: "ob-reader-shelf-grid" });
-		for (const book of books) {
-			const card = drawBookCard(grid, book, lwt);
+		for (const group of groups) {
+			const { card, places } = drawGroupCard(grid, group.name, group.books);
+			for (const [path, place] of places) this.smallCovers.set(path, place);
+			card.addEventListener("click", () => this.showGroup(group.name));
+			card.addEventListener("contextmenu", (event) => {
+				event.preventDefault();
+				this.showGroupMenu(group.name, event);
+			});
+		}
+		for (const book of shown) {
+			const card = drawBookCard(grid, book, lwt, (tag) => this.searchTag(tag));
 			this.cards.set(book.path, card);
 			const file = book.file;
 			if (file === null) {
@@ -411,9 +486,11 @@ export class ShelfView extends ItemView {
 			});
 		}
 		el.scrollTop = scrollTop;
-		// Covers not in memory yet: made or read one by one, in the order of the cards.
+		// Covers not in memory yet: made or read one by one, in the order of the cards (a Group card's
+		// first 4 books first).
 		const missing: TFile[] = [];
-		for (const book of books) {
+		const wanted = [...groups.flatMap((group) => group.books.filter((book) => this.smallCovers.has(book.path))), ...shown];
+		for (const book of wanted) {
 			if (book.cover !== null) continue;
 			if (book.file !== null) missing.push(book.file);
 			// A grey card's cover is only read from .covers/ (it can't be made: no file).
@@ -427,7 +504,20 @@ export class ShelfView extends ItemView {
 	private coverArrived(path: string, url: string | null, titleChanged: boolean): void {
 		const card = this.cards.get(path);
 		if (url !== null && card?.isConnected === true) showCover(card, url);
+		const place = this.smallCovers.get(path);
+		if (url !== null && place?.isConnected === true) showSmallCover(place, url);
 		if (titleChanged) this.drawSoon();
+	}
+
+	// An opened group's heading: ← and its name, and its number of books.
+	private drawGroupHeading(body: HTMLElement, name: string, count: number): void {
+		const heading = body.createDiv({ cls: "ob-reader-shelf-group-heading" });
+		const back = heading.createEl("button", { cls: "clickable-icon ob-reader-shelf-back" });
+		setIcon(back, ICONS.backToShelf);
+		setTooltip(back, TEXTS.backToShelf, { delay: TOOLTIP_DELAY_MS });
+		back.addEventListener("click", () => this.showGroup(null));
+		heading.createSpan({ cls: "ob-reader-shelf-group-name", text: name });
+		heading.createSpan({ cls: "ob-reader-shelf-group-count", text: String(count) });
 	}
 
 	// Search or filters hide every book (spec §2).

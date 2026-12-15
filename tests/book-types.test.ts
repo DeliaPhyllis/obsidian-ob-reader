@@ -14,14 +14,12 @@ import {
 	bookTypeName,
 } from "../src/books/book-types.ts";
 import { BOOK_FILE_EXTENSIONS, READER_BOOK_EXTENSIONS, isBookPath } from "../src/records/last-view.ts";
-import { FILE_TYPES } from "../src/shelf/shelf-list.ts";
 import { bookFileName } from "../src/shelf/import-names.ts";
 import { TEXTS } from "../src/texts.ts";
 
 test("every book ending, in the Shelf's order (stage 4.7: PDF last)", () => {
 	assert.deepEqual(BOOK_ENDINGS, ["epub", "cbz", "txt", "pdf"]);
 	assert.deepEqual(BOOK_FILE_EXTENSIONS, ["epub", "cbz", "txt", "pdf"]);
-	assert.deepEqual(FILE_TYPES, ["epub", "cbz", "txt", "pdf"]);
 });
 
 test("stage 4.7: Plain view never gets PDF (the PDF warning); Obsidian's own view opens it", () => {

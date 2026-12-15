@@ -8,6 +8,7 @@
 //   │ Change language…           │
 //   │ New book note…             │  ← stage 4.8: the floating box for a Book note, over the Shelf
 //   │ Audio…                     │  ← stage 4.5: the book's sound files (the Audio… box); not PDF
+//   │ Move to group…             │  ← stage 4.8 step 6: every card, grey ones too (group-modal.ts)
 //   ├────────────────────────────┤
 //   │ READING STATE              │  ← grey label
 //   │ ✓ Reading                  │
@@ -43,6 +44,7 @@ import { shelfOpenState } from "../pdf/pdf-open";
 import { OBSIDIAN_ENDINGS, READER_ENDINGS } from "../books/book-types";
 import { startBookNote } from "../notes/note-file";
 import { openBookDetails } from "./book-details-modal";
+import { openMoveToGroup } from "./group-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -53,6 +55,14 @@ export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: Mou
 	menu.setUseNativeMenu(false);
 	if (book.file !== null) addOpenLines(plugin, menu, book.file, shelfEl);
 	else addFindLine(plugin, menu, book);
+	// Stage 4.8 step 6: Groups (WeChat Read's folders), on every card.
+	menu.addItem((item) =>
+		item
+			.setSection("open")
+			.setTitle(TEXTS.moveToGroup)
+			.setIcon(ICONS.moveToGroup)
+			.onClick(() => openMoveToGroup(plugin, book.path)),
+	);
 	addStateAndRemove(plugin, menu, book, redraw);
 	menu.showAtMouseEvent(event);
 }

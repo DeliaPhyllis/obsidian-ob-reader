@@ -566,7 +566,6 @@ export const ZH: Texts = {
 	shelfSearch: "搜索书名或文件夹…",
 	importButton: "导入",
 	filterNames: {
-		type: "文件类型",
 		language: "语言",
 		state: "阅读状态",
 		place: "位置",
@@ -600,9 +599,24 @@ export const ZH: Texts = {
 	noData: "没有数据",
 	shelfCountOf: (shown: number, all: number) => `${shown} / ${all} 本书`,
 	shelfNoMatch: "没有符合条件的书籍",
-	// Stage 4.6, step 3: the button after the filters, every filter back to All.
-	resetFilters: "重置筛选",
+	// Stage 4.6, step 3: the button after the filters, every filter back to All. Stage 4.8 step 6: and
+	// the search box emptied, so it's "Reset".
+	resetFilters: "重置",
 	clearSearchAndFilters: "清除搜索和筛选",
+	// Stage 4.8 step 6: the card's tag chips ("+2": the tags not shown; a click searches for the tag).
+	moreTags: (count: number) => `+${count}`,
+	tagChipHint: (tag: string) => `搜索 #${tag}`,
+	// Stage 4.8 step 6 (the human's change): Groups, like WeChat Read's folders. A Group card, the
+	// group opened ("← Writing"), its menu, and the Move to group box.
+	backToShelf: "返回书架",
+	renameGroup: "重命名分组…",
+	ungroup: "解散分组",
+	ungrouped: (name: string) => `已解散分组“${name}”。其中的书籍仍在书架上。`,
+	renameGroupTitle: "重命名分组",
+	moveToGroup: "移动到分组…",
+	groupPlaceholder: "输入新分组名称，或选择已有分组…",
+	newGroup: (name: string) => `新建分组“${name}”`,
+	leaveGroup: "移出分组",
 
 	// Stage 2b, step 5: the Import box and copying books in (spec §7). Its title is importBooks.
 	importSearch: "搜索文件名或文件夹…",
@@ -905,6 +919,8 @@ export const ZH: Texts = {
 	bookLanguageLabel: "语言",
 	bookLanguageChange: "更改…",
 	tagsLabel: "标签",
+	groupLabel: "分组", // stage 4.8 step 6
+	noGroup: "无",
 	tagPlaceholder: "添加标签…",
 	tagRemove: "移除此标签",
 	tagProblem: (problem: TagProblem, typed: string): string => {

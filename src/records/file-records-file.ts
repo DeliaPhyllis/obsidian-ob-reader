@@ -61,11 +61,14 @@ import {
 import {
 	type ReadingState,
 	addToShelf,
+	groupOf,
 	isAwayBook,
 	isShelfBook,
 	markCameBack,
 	removeFromShelf,
+	renameGroup,
 	setAwayNote,
+	setGroup,
 	setReadingState,
 	setShelfSize,
 	setShownName,
@@ -470,6 +473,38 @@ export class FileRecordsFile {
 	// Every tag on the Shelf (books Not in this vault too), each once, A–Z.
 	shelfTags(): string[] {
 		return allTags(Object.values(this.records).map((record) => (record.shelf === undefined ? [] : tagsOf(record))));
+	}
+
+	// --- Groups (stage 4.8 step 6, shelf.ts) ---
+
+	// The group a Shelf book (or a book Not in this vault) is in, or null.
+	groupOf(path: string): string | null {
+		return this.records[path]?.shelf === undefined ? null : groupOf(this.records[path]);
+	}
+
+	// Every group on the Shelf (books Not in this vault too), each once, A–Z (allTags does just that
+	// for any list of names).
+	shelfGroups(): string[] {
+		const names: string[][] = [];
+		for (const record of Object.values(this.records)) {
+			const group = record.shelf === undefined ? null : groupOf(record);
+			if (group !== null) names.push([group]);
+		}
+		return allTags(names);
+	}
+
+	// "Move to group…": a group's name, or null for no group. Saved at once.
+	setGroup(path: string, name: string | null): void {
+		if (!setGroup(this.records, path, name, this.shelfGroups())) return;
+		this.saveSoon();
+		this.flush();
+	}
+
+	// "Rename group…" ("to" empty: Ungroup, every book leaves it). Saved at once.
+	renameGroup(from: string, to: string): void {
+		if (renameGroup(this.records, from, to, this.shelfGroups()) === 0) return;
+		this.saveSoon();
+		this.flush();
 	}
 
 	// Choose a Reading state by hand (spec §10.2, §10.3): one hand-set state at a time, the date is
