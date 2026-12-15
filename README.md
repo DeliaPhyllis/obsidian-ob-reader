@@ -12,6 +12,8 @@ Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` fil
 
 The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
+While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place; mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
+
 > **The Reader (🎓, LWT mode) supports English only for now. Every language can be read in Plain view.**
 
 <p align="center"><img src="docs/images/reader-en.png" alt="The Reader: an English book page with colored Words, and the Word card for one Word on the right" width="100%"></p>
@@ -35,7 +37,7 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.
 - **It needs Obsidian 1.14.4 or newer.**
-- **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).)
+- **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).) **It makes a note only when you ask**, and never changes a note afterwards, except when you click ↻ to add a book's tags (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
 - **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader and Page text for scanned PDFs (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
@@ -104,6 +106,8 @@ Your words are saved by themselves; there's no Save button.
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it (PDFs too). Reading time is recorded only for books on the Shelf.
 
 **To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
+
+**To keep a thought:** in Plain view or a Shelf PDF, select some words → **📝** → type your thought → **✈** (see [Excerpt notes](#excerpt-notes)).
 
 ---
 
@@ -374,7 +378,7 @@ Ob Reader uses the language for a `.txt`'s chapter headings and old encoding, fo
 - **The keys:** ← →, Page Up and Page Down, while the book's tab is in front (click the page first).
 - **The mouse wheel:** one roll turns one page.
 - **The Progress line** between ← and → names the chapter and how far you are: "Chapter III. A Caucus-Race · 31%". **Click or drag its bar** to go to any place in the book.
-- **☰ (Contents)** at the top right lists the book's chapters. Click one to go there.
+- **☰** at the top right has two tabs: **Contents** lists the book's chapters (click one to go there), and **Bookmarks** lists your [page bookmarks](#page-bookmarks).
 - **Links** inside the book jump to their place.
 - **Scrolling:** with **Move: Scroll** (in the Aa panel), you scroll down through each chapter. At a chapter's end, one more roll of the wheel goes on to the next chapter.
 
@@ -394,7 +398,7 @@ The same four settings are in **Settings → Ob Reader → Books**.
 ### Comics
 
 - **The cover shows alone**, then two pages side by side: "Pages 2–3 of 12" on the Progress line.
-- ← →, the keys, the wheel and the bar move through a comic as through a book. A comic has no ☰.
+- ← →, the keys, the wheel and the bar move through a comic as through a book. A comic's ☰ has no Contents, only its [page bookmarks](#page-bookmarks).
 - **Go to page:** click "Page 7 of 30" on the Progress line, type a page number and press **Enter**. Esc, or a click somewhere else, cancels.
 - **A comic's Aa panel** has:
   - **Pages:** One page or Two pages (the default).
@@ -723,12 +727,14 @@ The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`
 │55%·3 h │ ← how far you are · Reading time
 │▬▬▬▬────│ ← the progress bar
 └────────┘
-Pride and Prejudice   ← the title
+Pride and Prejudice   ← the title (its Shown name)
+[Fiction] [Classic] +2 ← its tags
 3 days ago            ← the Last read day
 ```
 
 - **The cover:** an EPUB's own cover, or the first page of a comic or a PDF. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
-- **The title:** an EPUB's own title from inside the book, else the file name (always the file name for a PDF).
+- **The title** is the book's **Shown name**: at first an EPUB's own title from inside the book, else the file name (always the file name for a PDF). You can change it in [Book details](#the-book-details-window); the file isn't renamed.
+- **Its tags** show as small chips under the title: the first 3, then "+2" for the rest. **Click a chip** to search the Shelf for that tag (see [Tags](#tags)).
 - **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
 - **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it in Plain view. Never read: nothing.
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
@@ -738,13 +744,16 @@ Pride and Prejudice   ← the title
 
 The page stays up to date while it's open: a new Reading time, a renamed book, a book you added, all show by themselves.
 
+**Group cards:** books you put in a [Group](#groups) show as one **Group card** (four small covers, the Group's name and how many books), before the books in no Group. Click it to see its books. See [Groups](#groups).
+
 ### Search, filters and sorting
 
 The row at the top of the Shelf:
 
-- **Search:** type words from the title or the folder, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`.
-- **Four filters:** **File type** (EPUB, CBZ, .txt, PDF), **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
-- **Reset filters** (after the filters) puts every filter back to "All" in one click. The search and the sort stay. It's greyed out while every filter is on "All".
+- **Search:** type words from the title, the file's path or its tags, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`. To see one kind of file, type its ending: `pdf`, `cbz`… `#history` finds only the books with a tag that starts with `history` (such as `history` or `history/europe`), not a book with "history" in its title.
+- **Three filters:** **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
+- **Reset** (after the filters) empties the search box and puts every filter back to "All" in one click. The sort stays. It's greyed out while there's nothing to reset.
+- **While you search or filter, the Shelf shows one list of books**, with no Group cards, so a book in a Group is found too.
 - **Sort** by Title, Reading progress, Last read or Date added. **⇅** turns the order round. Books with no % or never read always stay at the end.
 - When nothing matches, **Clear search and filters** shows every book again.
 
@@ -803,14 +812,17 @@ Right-click a card:
 
 | Line | What it does |
 |---|---|
+| **Book details…** | Opens the [Book details window](#the-book-details-window): the Shown name, language, Group, tags, numbers and notes. |
 | **Open in new tab** | Opens the book in a new tab, in the view you used last. |
 | **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt` (not a PDF). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
+| **New book note…** | A note about the whole book (see [Book notes](#book-notes)). |
 | **Audio…** | Gives the book its sound files (see [Giving a book its Audio](#giving-a-book-its-audio)). Not on a PDF. |
+| **Move to group…** | Puts the book in a [Group](#groups), or takes it out. |
 | **READING STATE** | Not started or Reading, Finished, Abandoned, with ✓ on the current one (see [Reading states](#reading-states)). |
 | **Remove from Shelf** (red) | Takes the book off the Shelf (see below). |
 
-A grey card's menu is shorter, because its file isn't there: **Where is it?…**, **Find the file…**, READING STATE and Remove from Shelf (see [Books not in this vault](#books-not-in-this-vault)).
+A grey card's menu is shorter, because its file isn't there: **Where is it?…**, **Find the file…**, **Move to group…**, READING STATE and Remove from Shelf (see [Books not in this vault](#books-not-in-this-vault)).
 
 ### Reading states
 
@@ -888,9 +900,9 @@ A Shelf book's file you delete turns its card grey. Put it back from the trash a
 
 - **Import** lists your vault's PDFs with the other books, and **From your computer…** takes `.pdf` files (copied into `_Ob Reader/Books/`, as other books are). See [Import](#import-putting-books-on-the-shelf).
 - **Its Cover is page 1**, drawn with Obsidian's own PDF tools. A broken PDF, or one whose page 1 takes over 10 seconds to draw, gets a Title card.
-- **Its title is the file name**, without `.pdf`. (A PDF's own "Title" label is often something like "Microsoft Word - draft3.doc", so it isn't used.)
-- **Its type is PDF:** in the card's corner and in the File type filter.
-- **Its card's menu:** **Open in new tab**, **Change language…**, READING STATE and **Remove from Shelf**. No "Open in Plain view / the Reader" lines, and no **Audio…**: the Player bar lives in Plain view and the Reader, not in Obsidian's PDF view.
+- **Its title is the file name**, without `.pdf`. (A PDF's own "Title" label is often something like "Microsoft Word - draft3.doc", so it isn't used.) Change it with the Shown name in [Book details](#the-book-details-window).
+- **Its type is PDF:** in the card's corner. Type `pdf` in the Shelf's search to see only PDFs.
+- **Its card's menu:** **Book details…**, **Open in new tab**, **Change language…**, **New book note…**, **Move to group…**, READING STATE and **Remove from Shelf**. No "Open in Plain view / the Reader" lines, and no **Audio…**: the Player bar lives in Plain view and the Reader, not in Obsidian's PDF view.
 
 ### Opening a PDF, and its language
 
@@ -950,22 +962,159 @@ A **scanned PDF** is only pictures of pages, so you can't select or copy its tex
 
 ---
 
+## Notes, bookmarks and tags
+
+Ob Reader can keep what you think while you read, and help you sort your books:
+
+- **Excerpt notes** (摘录笔记): select words → **📝** → your thought → a new note with the quote and a link back to the exact place.
+- **Book notes** (读书笔记): a note about the whole book, with no quote.
+- **Page bookmarks** (页面书签): **🔖** marks the page you're on, and a list takes you back.
+- **Tags** (标签) describe a book; **Groups** (分组) tidy the Shelf, like folders.
+- **The Book details window** (书籍详情) holds a book's own settings and lists its notes.
+
+**Not in the Reader.** The Reader (🎓) stays a page for learning words, so it has no 📝 and no 🔖. Use them in Plain view or in a Shelf PDF.
+
+| | 📝 Excerpt note | 🔖 Page bookmark | Book note, tags, Group, Book details |
+|---|---|---|---|
+| EPUB, `.txt` (Plain view) | yes | yes | Shelf books |
+| CBZ comic (Plain view) | no (a picture has no text to select) | yes | Shelf books |
+| PDF (Obsidian's PDF view) | Shelf PDFs; a scanned PDF from its [Page text tab](#page-text-for-scanned-pdfs) | Shelf PDFs | Shelf books |
+
+📝 and 🔖 work on every book open in Plain view, on the Shelf or not. A PDF gets them only when it's on the Shelf.
+
+### Excerpt notes
+
+1. **Select some words** in a book in Plain view (an EPUB or a `.txt`), or on a page of a Shelf PDF.
+2. **A small 📝 shows by the words.** Click it (or press Ctrl+P and run **"New excerpt note from the selection"**).
+3. **A floating box** opens at the bottom of the tab, over the book: the quote at the top, and a place to type **your thought** under it. You can still turn pages and read while it's open.
+4. **Click ✈** (or press **Ctrl+Enter**). The note is made, and you stay in the book. A message says "Excerpt note made: …"; click the message to open the note.
+
+The box's other buttons:
+
+- **⤢** makes the note and opens it in the right split, with the cursor at the end of your thought, to write more.
+- **✕** (or **Esc**) closes the box. If you typed something, it asks "Discard your note?" first: **Keep writing** or **Discard**. Selecting other words and clicking 📝 asks the same. Closing the tab closes the box without asking.
+
+**A scanned PDF:** its pages are pictures, so you can't select words in the PDF. Read the page with [Page text](#page-text-for-scanned-pdfs) first, then select the words in the **Page text tab** → 📝. The note's place is "Page 12", and its link opens the PDF at that page.
+
+**A PDF quote's line ends are joined**, as Obsidian's own "Copy as quote" does: a PDF has lines, not paragraphs. Between two lines comes a space (nothing between two Chinese characters). A quote from an EPUB, a `.txt` or the Page text tab keeps its paragraphs. A long quote is cut to its first 2,000 characters.
+
+### The note
+
+**Where it goes:** into Obsidian's own folder for new notes (**Settings → Files and links → Default location for new notes**). Ob Reader has no setting of its own for it.
+
+**Its name:** the book's Shown name and the date and time: `Alice's Adventures in Wonderland – 2026-12-14 20.14` (a dot, because a file name can't have `:`). Two notes in the same minute: the second gets ` (2)`. Ob Reader never writes over a note.
+
+**What's inside:**
+
+```
+---
+ResourceName: Alice's Adventures in Wonderland
+ResourceLink: "[[Alice.epub]]"
+ResourcePlace: "Chapter III. A Caucus-Race and a Long Tale"
+tags:
+  - Fiction
+DateCreated: 2026-12-14T20:14
+---
+> "What IS a Caucus-race?" said Alice;
+> but the Dodo had paused…
+>
+> [[Alice.epub#obr=…|Alice's Adventures in Wonderland, Chapter III]]
+
+The Dodo wants to talk.
+```
+
+| Property | What it is |
+|---|---|
+| `ResourceName` | The book's Shown name |
+| `ResourceLink` | A link to the book file |
+| `ResourcePlace` | The Chapter the words are in, or "Page 40" in a PDF |
+| `tags` | The book's tags when the note is made (see [Tags](#tags)) |
+| `DateCreated` | When the note was made |
+
+Under the properties come the quote, its link to the exact place, and your thought. **The note is yours:** change, move or rename it as you like. Ob Reader never changes it afterwards, except when you click ↻ in [Book details](#the-book-details-window) (it only adds tags).
+
+### Links to the exact place
+
+The link under the quote opens the book at those words:
+
+- **A PDF:** the link is Obsidian's own, `[[Book.pdf#page=40&selection=…]]`. It opens the PDF at page 40 and Obsidian marks the words. It's the same link as Obsidian's "Copy link to selection", so it also works without Ob Reader. (Words over two pages: only the first page's part is marked.)
+- **An EPUB or a `.txt`:** the link is Ob Reader's own, `[[Alice.epub#obr=…]]`. A click opens the book **in Plain view, at the words, selected**, also when the Reader is the view you used last. Without Ob Reader, the link only opens the file.
+- **A `.txt` you've changed since** (a line added at the top): the words may not be at the same place any more. The link opens near them, with the message "Couldn't find the exact words; opened near them."
+- **The note's `ResourceLink`** opens the book file, as any link to it does.
+
+**PDF links and hidden parts of Obsidian.** To make a PDF's `selection=` link, Ob Reader reads the page's text pieces in Obsidian's PDF view. That isn't part of what Obsidian offers plugins officially, so a later Obsidian update may stop it. Then nothing breaks: **the notes are still made**, and their links go to the page only (`#page=40`).
+
+### Book notes
+
+A **Book note** is a note about the whole book. Right-click a Book card → **New book note…** (or **New book note…** in [Book details](#the-book-details-window)). The same box opens over the Shelf, with the book's Shown name in place of a quote; ✈ is greyed until you type (⤢ works with nothing typed). The note is like an Excerpt note, without `ResourcePlace`, the quote and its link.
+
+### Page bookmarks
+
+A **page bookmark** marks a page, to find it again. (It isn't the Bookmark that keeps where you left a book, see [Where you were](#where-you-were-bookmarks).)
+
+- **🔖** is at the top right of a book's tab in Plain view (EPUB, `.txt`, comic), and in the top bar of a Shelf PDF's tab. Click it: it's **filled**, and this page has a bookmark. Click it again to remove it. It shows filled whenever you're on a page that has one. Or press Ctrl+P and run **"Add or remove a page bookmark"**.
+- **The list:** in Plain view, **☰ → Bookmarks** (a comic's ☰ has only Bookmarks). In a Shelf PDF, **☰ beside 🔖** (or the command **"Show page bookmarks"**). The bookmarks are in book order.
+- **Each line** is named after its place: the Chapter and the page's first words, such as "Chapter III · 'There was a table…'", or "Page 12" in a comic or a PDF. **Click** a line to go there. Hover over it for **✎** (rename it: type, then Enter; Esc keeps the old name) and **✕** (remove it).
+- **A `.txt` you've changed since:** its bookmarks go to about the same place in the book.
+- They're kept in `Files.json` (`pageBookmarks`), so they stay after a restart, and they follow the book when you rename or move it inside Obsidian.
+- **Not in the Reader.**
+
+### Tags
+
+**Tags** are your own words for a Shelf book: `Fiction`, `History`, `2026-learning`. Give them in [Book details](#the-book-details-window).
+
+- **Obsidian's tag rules:** a space becomes `-` ("2026 learning" → `2026-learning`); a `#` at the start is dropped; letters of any language, digits, `_`, `-` and `/` (nested tags, such as `history/europe`). A tag can't be only digits: "2026" isn't a tag.
+- **Capitals:** if the Shelf already has `History`, typing "history" gives `History`.
+- **Suggestions:** while you type, a list shows the tags already on the Shelf and in your vault's notes. ↑ ↓ pick one, Enter adds it (or what you typed). **✕** on a chip removes the tag.
+- **On the Shelf:** the chips under the card's title. Click one to search for `#tag` (see [Search, filters and sorting](#search-filters-and-sorting)).
+- **In notes:** a new Excerpt note or Book note gets the book's tags in its `tags` property. A tag you add later doesn't change older notes by itself: click **↻** at the end of the tag field to **add the book's tags to its notes**. ↻ changes only the notes Ob Reader made for this book (their `ResourceLink` leads to it), **only adds** (a note's own tags stay; a tag you removed from the book stays in the notes), and says "Tags added to 3 notes."
+
+### Groups
+
+**Groups** tidy the Shelf like folders: a book is in **one Group or none**. A Group belongs to the Shelf only: it isn't written in notes.
+
+- **Put a book in a Group:** right-click its card → **Move to group…** (or **Change…** next to Group in Book details). Type a new name → **New group "…"**, or pick a Group (✓ marks the book's Group now). **Take out of its group** takes it out. Grey cards can be in Groups too.
+- **On the Shelf**, a Group shows as one **Group card**: four small covers, its name and how many books, before the books in no Group. Group cards are sorted A–Z.
+- **Click a Group card** to see its books, sorted like the Shelf. The top line says "← Name 5": **←** takes you back to the same place on the Shelf.
+- **Right-click a Group card:** **Rename group…** (renaming to a Group that exists puts the books together) or **Ungroup** (the books stay on the Shelf, in no Group).
+- A Group's name is one line, at most 60 characters; capitals don't matter. A Group goes by itself when its last book leaves it.
+- **While you search or filter,** there are no Group cards: one list shows every book that matches.
+
+### The Book details window
+
+Right-click a Book card → **Book details…** (not on a grey card).
+
+| Part | What it does |
+|---|---|
+| **Shown name** | The name the card, the Title sort, the search and new notes use. Type a new one; the file isn't renamed. Empty the field to go back to the book's own name (shown greyed). The file's path is under it. |
+| **Language** | The book's language, with **Change…** |
+| **Group** | Its Group or "None", with **Change…** (see [Groups](#groups)) |
+| **Tags** | Chips with ✕, the field to add one, and ↻ (see [Tags](#tags)) |
+| **Reading time, Reading progress, Learning time, Reader progress** | The same numbers as the card, with Show Reader progress off and on ("—" for none) |
+| **Notes** | "This book links with 3 notes": click the line to open the list (and again to fold it). Every note that links to the book: your Excerpt notes and Book notes, and any note where you linked the book yourself, newest first. Click one to open it (Ctrl+click: a new tab). |
+| **New book note…** | Closes the window and opens the box for a [Book note](#book-notes). |
+
+Changes are saved at once; the Shelf shows them by itself.
+
+---
+
 ## The files Ob Reader writes
 
 | File | What's in it |
 |---|---|
 | `_Ob Reader/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
-| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, and for a grey card its Where-is-it note `away`), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), and for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths). |
+| `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, for a grey card its Where-is-it note `away`, and its Shown name `shownName`, tags `tags` and Group `group` if you gave them), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths), and its [page bookmarks](#page-bookmarks) (`pageBookmarks`). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
 | `_Ob Reader/Page text/` | **The text of the scanned PDF pages read** for [Page text](#page-text-for-scanned-pdfs): one file per PDF, named after it (`Some book.json`), with each page's paragraphs and which model read it. Made the first time a page is read. |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
 | `_Ob Reader/Backups/` | **Daily backups** of all three files, such as `English Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json`. The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
+| Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). |
 | `Anki export.csv` in your **Downloads** folder | Written **only when you click Export for Anki**. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. |
 
-Ob Reader writes nothing else among your notes. In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, and the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`), and the Dictionary in `dictionaries/` (only when you click Download).
+Ob Reader writes nothing else among your notes, and changes a note only when you click ↻ in [Book details](#the-book-details-window). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, and the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`), and the Dictionary in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese shows correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -994,6 +1143,8 @@ Obsidian Sync never uploads `.covers/` (it skips hidden folders). It does upload
 When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Reader follows it: its Bookmarks and language in `Files.json`, the Text next to each Sentence in your Vocabulary, and the File column of the Reading log.
 
 If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed, **except for Shelf books**: their record is kept for good, as a grey card, until the file comes back (see [Books not in this vault](#books-not-in-this-vault)). The same for a file you delete: put it back from the trash within 30 days (a Shelf book: any time), and its Bookmark is back too.
+
+**Page bookmarks, tags and Groups follow too** (they're in `Files.json`). Links in your notes, Excerpt notes too, are updated by Obsidian itself when **Settings → Files and links → Automatically update internal links** is on.
 
 **Sound files follow too** (inside Obsidian), in every book's Audio list (see [Audiobooks](#sound-files-that-move-and-deleting-copied-audio)).
 
@@ -1070,6 +1221,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.6.2:** in [Comics in the Reader](#comics-in-the-reader), **the picture's zoom is remembered**: click the picture to zoom in, and the next pages and every comic open zoomed too, until you click it back. Your files don't change.
 
 **Changed in version 1.7.0:** **PDFs can be on the Shelf** ([PDFs on the Shelf](#pdfs-on-the-shelf)): Import takes them, page 1 is the Cover, and they open in Obsidian's own PDF view, at your page. A Shelf PDF asks its language the first time, records Reading time (rows with View "Plain view", Pages read, Words read empty) and saves your page in `Files.json`. **Page text** reads a scanned PDF page with the engine of Comics in the Reader, only when you click, and saves it in the new folder `_Ob Reader/Page text/`. Your other files don't change.
+
+**Changed in version 1.8.0:** **[Notes, bookmarks and tags](#notes-bookmarks-and-tags)**: select words in Plain view or a Shelf PDF → **📝** → an **Excerpt note** with the quote, a link to the exact place and your thought, in Obsidian's folder for new notes; **Book notes**; **🔖 page bookmarks** (☰ → Bookmarks; a comic now has ☰ too, with Bookmarks only); **tags** as chips on the cards, found by the search with `#tag`; **Groups** on the Shelf; the **Book details window**, with the **Shown name**. The Shelf's **File type filter is gone** (type `pdf`, `epub`… in the search), and **Reset filters is now Reset**: it empties the search too. `Files.json` gets `pageBookmarks` and, in a Shelf book's `shelf` group, `shownName`, `tags` and `group`. This file doesn't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
