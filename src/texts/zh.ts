@@ -236,7 +236,7 @@ export const ZH: Texts = {
 	},
 	settingsAskAi: "✨ 问 AI",
 	settingsAskAiHelp:
-		"“✨ 问 AI”和“🌐 翻译”会把词、它所在的句子及其所在段落（漫画中为整页的气泡）发给你在这里设置的 AI 服务商（如果你在下面打开了，还会发送书名）。其他内容都不会联网。三个框都填好之前，✨ 和 🌐 按钮是灰色的。",
+		"“🌐 翻译”会把句子及其所在段落（漫画中为整页的气泡）发给你在这里设置的 AI 服务商；“✨ 问 AI”发送词和它所在的句子，如果提示词中使用了 {context}，还会发送段落。只有在下面打开了发送书名，才会发送书名。其他内容都不会联网。三个框都填好之前，✨ 和 🌐 按钮是灰色的。",
 	settingsApiAddress: "API 地址",
 	settingsApiAddressHelp: "AI 服务商的 API 地址。大多数服务商接受同一种请求，所以你可以在这里换服务商。",
 	settingsApiAddressExample: "https://api.deepseek.com",
@@ -262,6 +262,15 @@ export const ZH: Texts = {
 	} as Record<AskAiButton, string>,
 	settingsSendBookName: "问 AI 时发送书名",
 	settingsSendBookNameHelp: "对于 EPUB 格式的文件发送其书名；其他文件格式和笔记则发送文件名。",
+	// Stage 7 (spec §5, §7): the two editable prompts
+	settingsWordPrompt: "释义提示词",
+	settingsWordPromptHelp:
+		"“✨ 问 AI”发送的提问。可以使用 {word} {sentence} {context} {book} {language}。不发送书名时，含 {book} 的那一行会被省略。",
+	settingsPromptJsonNote: "要求以 JSON 格式回复的那一行会自动加在末尾。",
+	settingsSentencePrompt: "句子翻译提示词",
+	settingsSentencePromptHelp:
+		"“🌐 翻译”发送的提问。可以使用 {word} {sentence} {context} {book} {language}。不发送书名时，含 {book} 的那一行会被省略。",
+	settingsPromptReset: "恢复默认",
 
 	// Step 17: Export for Anki (spec §10, §12)
 	settingsVocabulary: "生词本",

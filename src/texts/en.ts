@@ -239,7 +239,7 @@ export const EN = {
 	},
 	settingsAskAi: "✨ Ask AI",
 	settingsAskAiHelp:
-		"✨ Ask AI and 🌐 Translate send the Word, its sentence and the paragraph around it (in a comic, the page's Bubbles) to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ and 🌐 buttons are grey.",
+		"🌐 Translate sends the sentence and the paragraph around it (in a comic, the page's Bubbles) to the AI company you set here; ✨ Ask AI sends the Word and its sentence, and the paragraph too if its prompt uses {context}. The book name goes with them only if you turn that on below. Nothing else goes online. Until all three boxes are filled in, the ✨ and 🌐 buttons are grey.",
 	settingsApiAddress: "API address",
 	settingsApiAddressHelp:
 		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",
@@ -262,6 +262,15 @@ export const EN = {
 	askAiButtonNames: { hide: "Hide", click: "Ask when I click", newWords: "Ask by itself for New Words" } as Record<AskAiButton, string>,
 	settingsSendBookName: "Send the book name to Ask AI",
 	settingsSendBookNameHelp: "For an EPUB, its title; for other files and notes, the file name.",
+	// Stage 7 (spec §5, §7): the two editable prompts
+	settingsWordPrompt: "Word meaning prompt",
+	settingsWordPromptHelp:
+		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language}. A line with {book} is left out when the book name isn't sent.",
+	settingsPromptJsonNote: "The line asking for a JSON reply is added at the end by itself.",
+	settingsSentencePrompt: "Sentence translation prompt",
+	settingsSentencePromptHelp:
+		"What 🌐 Translate asks. You can use {word} {sentence} {context} {book} {language}. A line with {book} is left out when the book name isn't sent.",
+	settingsPromptReset: "Reset to default",
 
 	// Step 17: Export for Anki (spec §10, §12)
 	settingsVocabulary: "Vocabulary",

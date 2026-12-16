@@ -698,9 +698,10 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Ask for the one meaning of this Word that fits this sentence. Never throws.
-	// The Test button in Settings comes here directly: it never sends a book name (spec §13.1).
-	askAi(word: string, sentence: string, bookName: string | null = null): Promise<AskResult> {
-		return askAi(this.app, this.settings.askAi, word, sentence, bookName);
+	// The Test button in Settings comes here directly: it never sends a book name (spec §13.1), and
+	// it uses your Word-meaning prompt too (stage 7 spec §5.4). "context": for {context}; none = the sentence.
+	askAi(word: string, sentence: string, bookName: string | null = null, context: string = sentence): Promise<AskResult> {
+		return askAi(this.app, this.settings.askAi, word, sentence, bookName, context);
 	}
 
 	// Stage 4 (spec §4): Settings → Comics in the Reader → Test. Reads the small built-in picture.
@@ -724,7 +725,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.askAnswers.set(key, { kind: "asking" });
 		this.askChanged(key);
 		const bookName = this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
-		const result = await this.askAi(clicked.word, clicked.sentence, bookName);
+		// Stage 7 (spec §5.4): {context} is the Reader's paragraph (a comic: the page's Bubbles), or the sentence.
+		const context = clicked.translate?.context ?? clicked.sentence;
+		const result = await this.askAi(clicked.word, clicked.sentence, bookName, context);
 		this.askAnswers.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
 		this.askChanged(key);
 	}

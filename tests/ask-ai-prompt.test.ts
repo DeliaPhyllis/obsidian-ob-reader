@@ -3,6 +3,11 @@
 // These two prompts were copied from Ob Reader 1.3.0's output BEFORE the Chinese Meaning language
 // record was made. The prompt is what the AI company reads, so moving its lines into the record
 // must not change a single letter. If this test fails, the prompt changed.
+//
+// Stage 7 (spec §5.3, §9): the prompt became an editable template with a default. WITHOUT a book
+// name, the default filled in is still 1.3.0's prompt letter for letter. WITH a book name, the two
+// book lines became one on purpose ("Book: … (it may be the real title; …)"), because only a line
+// with {book} can be left out when the name isn't sent.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,8 +33,7 @@ const WITH_BOOK = [
 	"",
 	"Word: Toad",
 	"Sentence: Toad was rich.",
-	"Book: The Wind in the Willows",
-	"The book name may be the real title; ignore it if it looks random or wrong.",
+	"Book: The Wind in the Willows (it may be the real title; ignore it if it looks random or wrong)",
 	"",
 	"Give the one meaning of the word that fits this sentence, in Simplified Chinese.",
 	"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
@@ -39,10 +43,13 @@ const WITH_BOOK = [
 	'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
 ].join("\n");
 
+const FACTS = { word: "Toad", sentence: "Toad was rich.", context: "Toad was rich.", bookName: null };
+
 test("golden: the Ask AI prompt for one Word, without the book name", () => {
-	assert.equal(buildPrompt("Toad", "Toad was rich.", CHINESE_MEANINGS), WITHOUT_BOOK);
+	assert.equal(buildPrompt(FACTS, CHINESE_MEANINGS), WITHOUT_BOOK);
+	assert.equal(buildPrompt(FACTS, CHINESE_MEANINGS, ""), WITHOUT_BOOK, "an empty saved prompt = the default");
 });
 
-test("golden: the Ask AI prompt for one Word, with the book name", () => {
-	assert.equal(buildPrompt("Toad", "Toad was rich.", CHINESE_MEANINGS, "The Wind in the Willows"), WITH_BOOK);
+test("golden: the Ask AI prompt for one Word, with the book name (one line since stage 7)", () => {
+	assert.equal(buildPrompt({ ...FACTS, bookName: "The Wind in the Willows" }, CHINESE_MEANINGS), WITH_BOOK);
 });

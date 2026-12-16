@@ -5,13 +5,23 @@
 // saveData() writes that file and loadData() reads it. It's plain text (JSON),
 // so you can open it in a text editor and look.
 
-import { App, type ButtonComponent, PluginSettingTab, SecretComponent, Setting, type TextComponent, getLanguage } from "obsidian";
+import {
+	App,
+	type ButtonComponent,
+	PluginSettingTab,
+	SecretComponent,
+	Setting,
+	TextAreaComponent,
+	type TextComponent,
+	getLanguage,
+} from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
 import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
 import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
+import { defaultSentencePrompt, defaultWordPrompt, promptToSave } from "./tools/ai-prompts";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
@@ -660,5 +670,52 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					await changed();
 				}),
 			);
+
+		// Stage 7 (spec §5): the two editable prompts, after "Send the book name". The JSON line isn't
+		// in the Word-meaning box: Ob Reader adds it at the end by itself.
+		this.addPromptSetting(containerEl, {
+			name: TEXTS.settingsWordPrompt,
+			help: [TEXTS.settingsWordPromptHelp, TEXTS.settingsPromptJsonNote],
+			defaultText: defaultWordPrompt(MEANING_LANGUAGE),
+			saved: () => askAi.wordPrompt,
+			save: (text) => (askAi.wordPrompt = text),
+		});
+		this.addPromptSetting(containerEl, {
+			name: TEXTS.settingsSentencePrompt,
+			help: [TEXTS.settingsSentencePromptHelp],
+			defaultText: defaultSentencePrompt(MEANING_LANGUAGE),
+			saved: () => askAi.sentencePrompt,
+			save: (text) => (askAi.sentencePrompt = text),
+		});
+	}
+
+	// Stage 7 (spec §5.1, §5.4): one prompt: its name, help lines and "Reset to default" (恢复默认), then
+	// a big box under them, the full width. The box shows your prompt, or the default when you saved
+	// none. It's saved as you type; the default text, or an empty box, saves "" (empty = default), so
+	// a better default in a later release reaches you. A change counts from the next ✨ or 🌐 click.
+	private addPromptSetting(
+		containerEl: HTMLElement,
+		prompt: { name: string; help: string[]; defaultText: string; saved: () => string; save: (text: string) => void },
+	): void {
+		const shown = () => (prompt.saved() === "" ? prompt.defaultText : prompt.saved());
+		const setting = new Setting(containerEl).setName(prompt.name);
+		for (const line of prompt.help) setting.descEl.createDiv({ text: line });
+		setting.settingEl.addClass("ob-reader-prompt-setting");
+		const box = new TextAreaComponent(containerEl.createDiv({ cls: "ob-reader-prompt-box" }));
+		box.inputEl.rows = 10;
+		box.inputEl.spellcheck = false;
+		box.setValue(shown()).onChange(async (value) => {
+			prompt.save(promptToSave(value, prompt.defaultText));
+			await this.plugin.saveSettings();
+		});
+		setting.addButton((button) =>
+			button
+				.setButtonText(TEXTS.settingsPromptReset)
+				.onClick(async () => {
+					prompt.save("");
+					box.setValue(prompt.defaultText);
+					await this.plugin.saveSettings();
+				}),
+		);
 	}
 }

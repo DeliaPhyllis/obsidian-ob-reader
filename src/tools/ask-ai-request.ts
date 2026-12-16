@@ -38,26 +38,30 @@ export function askAiReady(app: App, settings: AskAiSettings): boolean {
 // Ask about one Word in one sentence. Never throws: every failure comes back as a problem,
 // so the card can show a short message, and the Dictionary buttons keep working.
 // "bookName": the book's name for the prompt (stage 3 spec §13.1), or null = none (the switch is
-// off, or the Test button).
+// off, or the Test button). "context" (stage 7): the paragraph or the page's Bubbles, for {context}
+// in your Word-meaning prompt; none → the sentence. The prompt is yours from Settings, or the default.
 export async function askAi(
 	app: App,
 	settings: AskAiSettings,
 	word: string,
 	sentence: string,
 	bookName: string | null = null,
+	context: string = sentence,
 ): Promise<AskResult> {
 	if (!askAiReady(app, settings)) return { ok: false, problem: { kind: "not-set-up" } };
 	const key = readKey(app, settings.secretName);
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
-	const prompt = buildPrompt(wordAsWritten(word, sentence), sentence, MEANING_LANGUAGE, bookName);
+	const facts = { word: wordAsWritten(word, sentence), sentence, context, bookName };
+	const prompt = buildPrompt(facts, MEANING_LANGUAGE, settings.wordPrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readReply(sent.status, sent.body);
 }
 
 // Stage 7 (spec §4.1): 🌐 Translate. The same service, key, model and 30 s as ✨; the question is the
-// Sentence-translation prompt (tools/translate.ts), and the reply is plain text. Never throws.
+// Sentence-translation prompt (yours from Settings, or the default: tools/translate.ts), and the
+// reply is plain text. Never throws.
 // "sentence": the sentence or the whole Bubble; "context": its paragraph, or the page's Bubbles.
 export async function translateSentence(
 	app: App,
@@ -71,7 +75,8 @@ export async function translateSentence(
 	const key = readKey(app, settings.secretName);
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
-	const prompt = buildTranslatePrompt({ sentence, context, word: wordAsWritten(word, sentence), bookName }, MEANING_LANGUAGE);
+	const facts = { sentence, context, word: wordAsWritten(word, sentence), bookName };
+	const prompt = buildTranslatePrompt(facts, MEANING_LANGUAGE, settings.sentencePrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readTranslation(sent.status, sent.body);

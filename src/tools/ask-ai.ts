@@ -19,6 +19,7 @@
 
 import { meaningText } from "../words/meanings.ts";
 import type { MeaningLanguageRecord } from "../language-records.ts";
+import { type PromptFacts, WORD_JSON_LINE, defaultWordPrompt, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
 
 // The "✨ Ask AI button" drop-down (stage 3, spec §13.2), saved as a short code:
 //   "hide"     → Hide: no ✨ button on any card
@@ -35,9 +36,19 @@ export interface AskAiSettings {
 	apiAddress: string; // "https://api.deepseek.com"
 	secretName: string; // the name of the secret in Obsidian's secret storage, "deepseek"
 	model: string; // "deepseek-chat"
+	wordPrompt: string; // stage 7 (spec §5.4): the Word-meaning prompt you edited; "" = the default
+	sentencePrompt: string; // stage 7: the Sentence-translation prompt you edited; "" = the default
 }
 
-export const DEFAULT_ASK_AI: AskAiSettings = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "" };
+export const DEFAULT_ASK_AI: AskAiSettings = {
+	button: "click",
+	sendBookName: false,
+	apiAddress: "",
+	secretName: "",
+	model: "",
+	wordPrompt: "",
+	sentencePrompt: "",
+};
 
 // The Word and sentence the Test button in Settings asks about (spec §12).
 export const TEST_WORD = "run";
@@ -54,12 +65,16 @@ export function askAiSettingsFrom(saved: unknown): AskAiSettings {
 		Record<keyof AskAiSettings | "show", unknown>
 	>;
 	const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+	// A prompt keeps its own spaces and lines; only one with nothing in it is "" (the default).
+	const prompt = (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value : "");
 	return {
 		button: buttonFrom(data.button, data.show),
 		sendBookName: data.sendBookName === true,
 		apiAddress: text(data.apiAddress),
 		secretName: text(data.secretName),
 		model: text(data.model),
+		wordPrompt: prompt(data.wordPrompt),
+		sentencePrompt: prompt(data.sentencePrompt),
 	};
 }
 
@@ -97,37 +112,18 @@ export function chatAddress(apiAddress: string): string {
 	return /\/chat\/completions$/i.test(address) ? address : `${address}/chat/completions`;
 }
 
-// The built-in prompt (spec §6, the approved draft). {word}, {sentence} and the Meaning language's
-// lines are put in. The Meaning language comes from its record (language-records.ts, stage 3.5
-// spec §7: today Chinese, "Simplified Chinese"), so a later stage can make it a setting. A test
-// checks the prompt letter for letter (tests/ask-ai-prompt.test.ts).
+// The ✨ prompt (spec §6; stage 7 spec §5): your Word-meaning prompt from Settings, or the default
+// made from the Meaning language record (tools/ai-prompts.ts), with its placeholders filled in, then
+// a blank line and the fixed JSON line. A golden test checks the default letter for letter
+// (tests/ask-ai-prompt.test.ts).
 //
 // Stage 3 (spec §13.1): with "Send the book name to Ask AI" on, "bookName" is the name the Reader
-// shows (the book's title, or the file's or note's name) and two lines come after the sentence.
-// null → no book lines (the switch is off, and always for the Test button).
-export function buildPrompt(
-	word: string,
-	sentence: string,
-	meaning: MeaningLanguageRecord,
-	bookName: string | null = null,
-): string {
-	const book = bookName?.trim() ?? "";
-	const bookLines =
-		book === "" ? [] : [`Book: ${book}`, "The book name may be the real title; ignore it if it looks random or wrong."];
-	return [
-		`You help ${meaning.askAi.reader} read English.`,
-		"",
-		`Word: ${word}`,
-		`Sentence: ${sentence}`,
-		...bookLines,
-		"",
-		`Give the one meaning of the word that fits this sentence, in ${meaning.askAiName}.`,
-		`- Keep it short, like a dictionary entry: usually ${meaning.askAi.meaningSize}.`,
-		"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
-		meaning.askAi.nameLine,
-		"",
-		'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
-	].join("\n");
+// shows (the book's title, or the file's or note's name). null → the Book line is left out (the
+// switch is off, and always for the Test button).
+// "template": the saved Word-meaning prompt; "" = the default.
+export function buildPrompt(facts: PromptFacts, meaning: MeaningLanguageRecord, template: string = ""): string {
+	const prompt = promptOrDefault(template, defaultWordPrompt(meaning));
+	return `${fillPrompt(prompt, facts, meaning)}\n\n${WORD_JSON_LINE}`;
 }
 
 // The Word as it's written in the sentence. The card's Word is saved in small letters ("peter",
@@ -152,8 +148,9 @@ export interface AskRequest {
 }
 
 // Build the request. The key goes into the "Authorization" header, the way these companies ask:
-// "Bearer <key>". The body holds only the model name and the prompt (the Word and its sentence,
-// and the book's name only when you turned that on: stage 3 spec §13.1).
+// "Bearer <key>". The body holds only the model name and the prompt (the Word, its sentence, the
+// paragraph if the prompt uses {context}, and the book's name only when you turned that on: stage 3
+// spec §13.1).
 // Nothing else is sent: no folder paths, no Vocabulary (spec §6).
 // (No "temperature" or "max_tokens": some companies' models refuse them, and the reply is short anyway.)
 export function buildRequest(settings: AskAiSettings, key: string, prompt: string): AskRequest {

@@ -487,6 +487,24 @@
 .ob-reader-ask-test-result.is-ok {
 	color: var(--text-success);
 }
+/* Stage 7 (spec §5.1): an editable prompt. Its name, help and "Reset to default" have no line under
+   them; the big box comes right below, the full width, about 10 lines, in the code font so the
+   {placeholders} and lines are easy to see. */
+.ob-reader-prompt-setting {
+	border-bottom: none;
+	padding-bottom: var(--size-4-1);
+}
+.ob-reader-prompt-box {
+	padding-bottom: var(--size-4-3);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.ob-reader-prompt-box textarea {
+	width: 100%;
+	min-height: 12em;
+	resize: vertical;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}
 /* Stage 4 (spec §4): the help text under "Comics in the Reader", a few short paragraphs. */
 .ob-reader-setting-paragraph + .ob-reader-setting-paragraph {
 	margin-top: var(--size-4-1);

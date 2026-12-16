@@ -5,12 +5,14 @@
 // sentence, or the comic page's Bubbles. The context is only there to help the AI understand
 // (who "he" is, what "it" means); only the sentence is translated.
 //
-// This file: how much context is sent (contextAround), the question (the prompt, buildTranslatePrompt),
+// This file: how much context is sent (contextAround), the question (the prompt, buildTranslatePrompt;
+// its default text and the placeholders are in ai-prompts.ts),
 // reading the reply (readTranslation), and the key the kept translations are found by (translateKey).
 // The request itself is sent by ask-ai-request.ts (translateSentence). Tests: tests/translate.test.ts.
 
 import { type AskProblem, replyProblem, replyText } from "./ask-ai.ts";
 import type { MeaningLanguageRecord } from "../language-records.ts";
+import { type PromptFacts, defaultSentencePrompt, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
 
 // About how many characters of context are sent at most (spec §4.2). Some .txt books have a whole
 // chapter as one paragraph; the AI doesn't need all of it to understand one sentence.
@@ -48,35 +50,15 @@ export function contextAround(text: string, sentence: string, limit: number = CO
 	return `${start > 0 ? "… " : ""}${middle}${end < whole.length ? " …" : ""}`;
 }
 
-// What the prompt is made from. "word" isn't used by the fixed prompt yet; step 2's editable prompt
-// can put it in with {word}.
-export interface TranslateFacts {
-	sentence: string; // the sentence, or the whole Bubble
-	context: string; // the paragraph, or the page's Bubbles, one per line
-	word: string; // the Word as written in the sentence ("Peter")
-	bookName: string | null; // null: the book name isn't sent (the switch is off)
-}
+// What the prompt is made from: the sentence (or the whole Bubble), its context, the Word as written
+// ("Peter", for {word}) and the book name (null: not sent). The same facts as ✨'s prompt.
+export type TranslateFacts = PromptFacts;
 
-// The question sent to the AI (spec §5.3, the first draft; step 2 makes it editable). Its first line,
-// the language's name and the name line come from the Meaning language record, so a later Meaning
-// language gets its own prompt. No book name → no Book line.
-export function buildTranslatePrompt(facts: TranslateFacts, meaning: MeaningLanguageRecord): string {
-	const book = facts.bookName?.trim() ?? "";
-	const bookLines = book === "" ? [] : [`Book: ${book} (it may be the real title; ignore it if it looks random or wrong)`, ""];
-	return [
-		`You help ${meaning.askAi.reader} read English.`,
-		"",
-		"Context:",
-		facts.context,
-		"",
-		...bookLines,
-		`Translate only this sentence into ${meaning.askAiName}, so that it fits the context:`,
-		facts.sentence,
-		"",
-		"- Translate the meaning naturally, not word by word.",
-		meaning.askAi.translateNameLine,
-		"- Reply with the translation only: no quote marks, no notes, no English.",
-	].join("\n");
+// The question sent to the AI (spec §5): your Sentence-translation prompt from Settings, or the
+// default (tools/ai-prompts.ts, step 1's draft made from the Meaning language record), with its
+// placeholders filled in. No book name → no Book line. "template": the saved prompt; "" = the default.
+export function buildTranslatePrompt(facts: TranslateFacts, meaning: MeaningLanguageRecord, template: string = ""): string {
+	return fillPrompt(promptOrDefault(template, defaultSentencePrompt(meaning)), facts, meaning);
 }
 
 // The translation, or why there's none. Problems are ✨'s kinds, with ✨'s messages.

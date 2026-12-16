@@ -21,12 +21,19 @@ import { CHINESE_MEANINGS } from "../src/language-records.ts";
 // A made-up Meaning language record, to show the language is not fixed in the code.
 const ENGLISH_MEANINGS = { ...CHINESE_MEANINGS, askAiName: "English" };
 
+// The default ✨ prompt for a Word in a sentence (stage 7: buildPrompt takes the facts in one object).
+function prompt(word: string, sentence: string, meaning = CHINESE_MEANINGS, bookName: string | null = null): string {
+	return buildPrompt({ word, sentence, context: sentence, bookName }, meaning);
+}
+
 const SETTINGS: AskAiSettings = {
 	button: "click",
 	sendBookName: false,
 	apiAddress: "https://api.deepseek.com",
 	secretName: "deepseek",
 	model: "deepseek-chat",
+	wordPrompt: "",
+	sentencePrompt: "",
 };
 
 // A fake reply in the "chat completions" shape, with this text as the AI's answer.
@@ -43,21 +50,30 @@ function reply(content: string): string {
 // --- Settings ---
 
 test("settings: missing or broken values get the default, Ask when I click, book name off", () => {
-	const empty = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "" };
+	const empty = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "", wordPrompt: "", sentencePrompt: "" };
 	assert.deepEqual(askAiSettingsFrom(undefined), empty);
 	assert.deepEqual(askAiSettingsFrom(null), empty);
 	assert.deepEqual(askAiSettingsFrom({ button: "always", sendBookName: "yes", apiAddress: 5, model: null }), empty);
 	assert.deepEqual(
 		askAiSettingsFrom({ button: "newWords", sendBookName: true, apiAddress: " https://api.deepseek.com ", secretName: "deepseek", model: "deepseek-chat" }),
-		{ button: "newWords", sendBookName: true, apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat" },
+		{ button: "newWords", sendBookName: true, apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat", wordPrompt: "", sentencePrompt: "" },
 	);
+});
+
+test("settings: the two prompts (stage 7 §5.4): missing, not text or blank = \"\" (the default); yours kept as typed", () => {
+	assert.equal(askAiSettingsFrom({}).wordPrompt, "");
+	assert.equal(askAiSettingsFrom({ wordPrompt: 5, sentencePrompt: null }).sentencePrompt, "");
+	assert.equal(askAiSettingsFrom({ sentencePrompt: " \n  " }).sentencePrompt, "");
+	const mine = "Translate {sentence}\ninto {language}.\n";
+	assert.equal(askAiSettingsFrom({ sentencePrompt: mine }).sentencePrompt, mine);
+	assert.equal(askAiSettingsFrom({ wordPrompt: mine }).wordPrompt, mine);
 });
 
 test("settings upgrade: v1's Show Ask AI becomes the ✨ Ask AI button, once", () => {
 	const v1 = { apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat" };
 	// "Show Ask AI" on → Ask when I click; off → Hide. The address, key name and model stay.
-	assert.deepEqual(askAiSettingsFrom({ show: true, ...v1 }), { button: "click", sendBookName: false, ...v1 });
-	assert.deepEqual(askAiSettingsFrom({ show: false, ...v1 }), { button: "hide", sendBookName: false, ...v1 });
+	assert.deepEqual(askAiSettingsFrom({ show: true, ...v1 }), { button: "click", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "" });
+	assert.deepEqual(askAiSettingsFrom({ show: false, ...v1 }), { button: "hide", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "" });
 	// A broken old value → the default.
 	assert.equal(askAiSettingsFrom({ show: "no" }).button, "click");
 	// "show" is gone from the result, so after the next save the upgrade can't run again …
@@ -74,9 +90,9 @@ test("settings upgrade: v1's Show Ask AI becomes the ✨ Ask AI button, once", (
 });
 
 test("settings: only the secret's name is kept, never a key", () => {
-	// Whatever else is in data.json, only these five fields come out.
+	// Whatever else is in data.json, only these fields come out.
 	const settings = askAiSettingsFrom({ ...SETTINGS, key: "sk-should-not-be-here" });
-	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "button", "model", "secretName", "sendBookName"]);
+	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "button", "model", "secretName", "sendBookName", "sentencePrompt", "wordPrompt"]);
 });
 
 test("set up: all three settings and an existing secret are needed", () => {
@@ -97,9 +113,8 @@ test("address: chat/completions is added once", () => {
 });
 
 test("prompt: the approved draft, with the Word, the sentence and the Meaning language", () => {
-	const prompt = buildPrompt("run", "They run a small shop.", CHINESE_MEANINGS);
 	assert.equal(
-		prompt,
+		prompt("run", "They run a small shop."),
 		[
 			"You help a Chinese speaker read English.",
 			"",
@@ -115,28 +130,37 @@ test("prompt: the approved draft, with the Word, the sentence and the Meaning la
 		].join("\n"),
 	);
 	// The language isn't fixed in the code.
-	assert.match(buildPrompt("run", "They run.", ENGLISH_MEANINGS), /fits this sentence, in English\./);
+	assert.match(prompt("run", "They run.", ENGLISH_MEANINGS), /fits this sentence, in English\./);
 });
 
-test("prompt: the book name adds two lines after the sentence (stage 3 §13.1)", () => {
-	const lines = buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, "The Wind in the Willows").split("\n");
-	assert.deepEqual(lines.slice(2, 7), [
+test("prompt: the book name adds one line after the sentence (stage 3 §13.1; one line since stage 7 §5.3)", () => {
+	const lines = prompt("toad", "Toad was rich.", CHINESE_MEANINGS, "The Wind in the Willows").split("\n");
+	assert.deepEqual(lines.slice(2, 6), [
 		"Word: toad",
 		"Sentence: Toad was rich.",
-		"Book: The Wind in the Willows",
-		"The book name may be the real title; ignore it if it looks random or wrong.",
+		"Book: The Wind in the Willows (it may be the real title; ignore it if it looks random or wrong)",
 		"",
 	]);
 	// No name (the switch is off, or the Test button), or an empty one → the v1 prompt, no book lines.
-	const v1 = buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS);
-	assert.equal(buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, null), v1);
-	assert.equal(buildPrompt("toad", "Toad was rich.", CHINESE_MEANINGS, "  "), v1);
+	const v1 = prompt("toad", "Toad was rich.");
+	assert.equal(prompt("toad", "Toad was rich.", CHINESE_MEANINGS, null), v1);
+	assert.equal(prompt("toad", "Toad was rich.", CHINESE_MEANINGS, "  "), v1);
 	assert.doesNotMatch(v1, /Book:/);
 	// The name goes into the request's body, and nothing more.
-	const body = JSON.parse(buildRequest(SETTINGS, "sk-test", buildPrompt("toad", "Toad was rich.", ENGLISH_MEANINGS, "Short story")).body) as {
+	const body = JSON.parse(buildRequest(SETTINGS, "sk-test", prompt("toad", "Toad was rich.", ENGLISH_MEANINGS, "Short story")).body) as {
 		messages: { content: string }[];
 	};
-	assert.match(body.messages[0]?.content ?? "", /\nBook: Short story\n/);
+	assert.match(body.messages[0]?.content ?? "", /\nBook: Short story \(it may/);
+});
+
+test("prompt: your Word-meaning prompt is used, with the JSON line added after a blank line (stage 7 §5.3)", () => {
+	const facts = { word: "Toad", sentence: "Toad was rich.", context: "Toad Hall. Toad was rich.", bookName: null };
+	assert.equal(
+		buildPrompt(facts, CHINESE_MEANINGS, "Meaning of {word} here: {context}\n"),
+		'Meaning of Toad here: Toad Hall. Toad was rich.\n\nReply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+	);
+	// "" or only spaces = the default.
+	assert.equal(buildPrompt(facts, CHINESE_MEANINGS, "  "), buildPrompt(facts, CHINESE_MEANINGS));
 });
 
 test("the Word is sent as written in the sentence", () => {
