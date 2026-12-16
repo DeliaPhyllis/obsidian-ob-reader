@@ -34,6 +34,15 @@ gets its own folder. If no folder fits, a file can stay in `src/`.
 | `tools/` | Extra tools that send your words somewhere else | `anki-export.ts`, `anki-export-file.ts`, `ask-ai.ts`, `ask-ai-request.ts`, `ask-ai-memory.ts` (kept ✨ answers, asking by itself, the 0.5 s wait; stage 7: `KeptAnswers<State>` keeps 🌐's translations too), `translate.ts` (stage 7, no Obsidian: 🌐 Translate's context, prompt, reading the reply, and the kept translations' key; the request is `translateSentence` in `ask-ai-request.ts`), `ai-prompts.ts` (stage 7, no Obsidian: the two editable prompts' defaults, made from the Meaning language record, `fillPrompt` for the `{word}` `{sentence}` `{context}` `{book}` `{language}` placeholders, and ✨'s fixed JSON line) |
 | `vendor/` | Other people's code, copied in. We don't change its style | `foliate-js/` (see its `FOLIATE-CHANGES.md`) |
 
+## Next to `src/`: making the Dictionary files
+
+Not part of the plugin (Obsidian never runs them); you run them by hand with `npm run dictionary`.
+
+| Folder | What's in it | Files |
+|---|---|---|
+| `scripts/` | The Dictionary script and its trimming rules, one rules file per source | `make-dictionary.ts` (takes the Dictionary pair, `en-zh` or `de-en`, and the source's path; reads a big source line by line; writes `dictionaries/dictionary-<pair>.tsv`), `ecdict-trim.ts` (ECDICT's rules, for `en-zh`), `wiktionary-trim.ts` (stage 11: kaikki.org Wiktionary's rules for any language, `de-en` first; the 7 columns, the article, the Word forms' letters and `w:`) |
+| `dictionaries/` | The Dictionary files (left out of Git: the script makes them again) and their sources' licenses (in Git) | `dictionary-en-zh.tsv` + `ECDICT-LICENSE.txt`; `dictionary-de-en.tsv` + `WIKTIONARY-LICENSE.txt` (stage 11, CC BY-SA 4.0) |
+
 ## Two patterns in the names
 
 - **`xxx.ts` and `xxx-file.ts`**: `xxx.ts` holds the rules, with no Obsidian, so it can be

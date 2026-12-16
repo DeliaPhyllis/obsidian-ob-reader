@@ -1,0 +1,26 @@
+Ob Reader's German Dictionary (dictionary-de-en.tsv) is made from Wiktionary
+(https://en.wiktionary.org/), the free dictionary written by Wiktionary's contributors.
+
+The data was extracted by kaikki.org (https://kaikki.org/dictionary/German/) with
+wiktextract (https://github.com/tatuylonen/wiktextract) by Tatu Ylonen, from the English
+Wiktionary dump dated 2026-10-01 (extracted 2026-10-30).
+
+What was changed: the file was trimmed by Ob Reader's scripts/make-dictionary.ts and
+scripts/wiktionary-trim.ts. It keeps single words only; their phonetics (IPA); their English
+meanings, shortened and at most 8 per part of speech; a noun's article (der, die, das); and,
+for a Word form, its Base form and kinds. Examples, etymology, translations and phrases
+were left out.
+
+License: the Wiktionary text is available under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0),
+https://creativecommons.org/licenses/by-sa/4.0/
+(Wiktionary also offers it under the GNU Free Documentation License; kaikki.org gives its
+data under the same licenses as Wiktionary.) Wiktionary's copyright page:
+https://en.wiktionary.org/wiki/Wiktionary:Copyrights
+
+Share alike: this Dictionary file is shared under the same license, CC BY-SA 4.0. You may
+copy, change and share it, also for money, if you credit Wiktionary as above, say what you
+changed, and share what you make from it under the same license.
+
+This license is for the Dictionary file only. Ob Reader's code is under the MIT License
+(the LICENSE file in the plugin's folder).
