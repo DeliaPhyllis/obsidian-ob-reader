@@ -400,6 +400,15 @@ The same four settings are in **Settings → Ob Reader → Books**.
 - **The cover shows alone**, then two pages side by side: "Pages 2–3 of 12" on the Progress line.
 - ← →, the keys, the wheel and the bar move through a comic as through a book. A comic's ☰ has no Contents, only its [page bookmarks](#page-bookmarks).
 - **Go to page:** click "Page 7 of 30" on the Progress line, type a page number and press **Enter**. Esc, or a click somewhere else, cancels.
+- **Big comics open quickly.** Ob Reader reads a `.cbz` from the disk **by pieces**, only the pages it shows, not the whole file at once. So a comic of 1.5 GB opens at once, and Obsidian stays quick: opening a comic adds about 100 MB of memory, whatever its size.
+- **The next page is made ready while you read** (with Two pages: the next two), so → shows it almost at once.
+- **Ctrl + wheel zooms in** on the page, around the mouse, up to 400%. With Two pages, both pages zoom together. While zoomed:
+  - **drag** the page to move it (the mouse is a hand);
+  - **the wheel** (without Ctrl) moves the page up and down, and **Shift + wheel** sideways; it never turns the page;
+  - **Ctrl + wheel the other way** zooms out, down to the fit;
+  - **a page turn, Esc or a double-click** goes back to the fit. The zoom is never saved.
+
+  In an EPUB or a `.txt`, Ctrl + wheel does what it did before.
 - **A comic's Aa panel** has:
   - **Pages:** One page or Two pages (the default).
   - **Fit:** Whole page (the default) or Page width. With Page width, the page fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.
@@ -544,6 +553,9 @@ The comic first needs **Comics in the Reader set up** in Settings (see [Setting 
 
 - **The drag line** (┃) between the picture and the text: drag it to make the picture wider or narrower. It stays where you left it, for every comic.
 - **Click the picture** to zoom in: it fills the tab's width, and you scroll down it. Click again to go back. Your choice stays for the next pages and every comic.
+- **While the picture is zoomed, ↑ ↓ and Space scroll the picture**, even after you clicked a Word: ↑ ↓ a small step, **Space** one screen down, **Shift + Space** one screen up. On a comic with [Audio](#audiobooks), Space still plays or pauses (Shift + Space still scrolls). When the picture isn't zoomed, and while you type in a box, the keys work as before.
+- **Ctrl + wheel on the picture zooms in** around the mouse, up to 400%, and back down to the fit. **Drag** to move the zoomed picture (a drag isn't a click); ↑ ↓ and Space move it too. **Esc or a page turn** goes back to the fit; the zoom is never saved. While Ctrl-zoomed, the Bubble outline isn't shown; it comes back at the fit.
+- **The next page's picture is made ready while you read**, so → shows it almost at once, also in a big comic.
 - **With the mouse on a Bubble**, an outline shows where it is on the picture. The outline is approximate: sometimes a little loose, or a little above the text.
 - **One comic page is one Text:** the Count bar counts this page's Bubbles. A page has no Pages inside it.
 - **Only English comics.** A comic in another language stays in Plain view, as other books do.
@@ -590,9 +602,12 @@ The AI sometimes misreads a word, or keeps a sound effect. For learning, the tex
 - **With the mouse on a Bubble, ✎** (Fix this Bubble) shows next to it. Click it: the Bubble becomes a text box.
   - **Enter** saves, **Esc** cancels. (Shift+Enter starts a new line.)
   - **Empty the box and press Enter** to delete the Bubble.
-  - **↑ ↓** (Move up, Move down) next to the box move the Bubble before or after the one next to it, when the order is wrong.
-- **"+ Add a Bubble"** under the Bubbles adds a missing one, at the end (it has no outline).
+  - **↑ ↓** (Move up, Move down) next to the box move the Bubble before or after the one next to it, when the order is wrong. **Shift + click** ↑ moves it to the top, Shift + click ↓ to the bottom. ↑ is grey on the first Bubble, ↓ on the last.
+- **A missed Bubble:** with the mouse on a Bubble, **+↑** and **+↓** show next to ✎. **+↑** opens an empty box **above** that Bubble, **+↓** one **below** it. Type the text and press **Enter**: the new Bubble is saved there. Esc, or Enter in an empty box, adds nothing. A new Bubble has no outline.
+- **"+ Add a Bubble"** under the Bubbles opens an empty box at the end.
+- **A new Bubble's box has ↑ ↓ too:** they move the box among the Bubbles before you press Enter (Shift + click: to the top or the bottom). Nothing is saved until Enter.
 - The colors and the Count bar change at once, and the fix is saved in the comic's Comic text file.
+- **Undo:** after each change, a message says **"Bubble saved"** with **Undo**. Undo puts the page's Bubbles back as they were before that change, in the Comic text file too, also after you turned the page. One change = everything you did in one box, from ✎ (or +↑, +↓, + Add a Bubble) to Enter: five ↑ clicks and a fixed word give one message. **Only the last change** can be undone, while its message shows (Settings → **Message time**). If the page was read again since, Undo says "This page changed since; nothing to undo."
 - **"Read this page again"** under the Bubbles reads the page once more (one more request with Gemini). If you've fixed Bubbles on this page, a box warns first: "Your 2 fixed Bubbles on this page will be replaced." **Read again** or **Cancel**. If reading fails, the old text stays.
 - A Word you saved before fixing its Bubble keeps its Sentence as it was.
 
@@ -1223,6 +1238,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.7.0:** **PDFs can be on the Shelf** ([PDFs on the Shelf](#pdfs-on-the-shelf)): Import takes them, page 1 is the Cover, and they open in Obsidian's own PDF view, at your page. A Shelf PDF asks its language the first time, records Reading time (rows with View "Plain view", Pages read, Words read empty) and saves your page in `Files.json`. **Page text** reads a scanned PDF page with the engine of Comics in the Reader, only when you click, and saves it in the new folder `_Ob Reader/Page text/`. Your other files don't change.
 
 **Changed in version 1.8.0:** **[Notes, bookmarks and tags](#notes-bookmarks-and-tags)**: select words in Plain view or a Shelf PDF → **📝** → an **Excerpt note** with the quote, a link to the exact place and your thought, in Obsidian's folder for new notes; **Book notes**; **🔖 page bookmarks** (☰ → Bookmarks; a comic now has ☰ too, with Bookmarks only); **tags** as chips on the cards, found by the search with `#tag`; **Groups** on the Shelf; the **Book details window**, with the **Shown name**. The Shelf's **File type filter is gone** (type `pdf`, `epub`… in the search), and **Reset filters is now Reset**: it empties the search too. `Files.json` gets `pageBookmarks` and, in a Shelf book's `shelf` group, `shownName`, `tags` and `group`. This file doesn't change.
+
+**Changed in version 1.8.1 (comic tidy-ups):** **big comics open quickly** and use little memory: a `.cbz` is read from the disk by pieces ([Comics](#comics)). The next page is made ready while you read, in Plain view and the Reader. **Ctrl + wheel zooms** a comic page in Plain view and the picture in the Reader. In the Reader ([Fixing a Bubble](#fixing-a-bubble)): **+↑ / +↓** add a missed Bubble above or below another, a new Bubble's box has ↑ ↓, **Shift + click** ↑ / ↓ moves a Bubble to the top or the bottom, and **"Bubble saved · Undo"** takes the last change back. **↑ ↓ and Space scroll the zoomed picture** ([Comics in the Reader](#comics-in-the-reader)). Your files don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
