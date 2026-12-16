@@ -214,6 +214,20 @@ export default class ObReaderPlugin extends Plugin {
 			},
 		});
 
+		// Stage 7, step 3 (spec §6): "Translate the sentence", what 🌐 does, for a hotkey. Only while the
+		// tab you used last is a Reader with a clicked Word, and "✨ Ask AI button" isn't Hide.
+		this.addCommand({
+			id: "translate-sentence",
+			name: TEXTS.translateCommand,
+			checkCallback: (checking) => {
+				const front = this.app.workspace.getMostRecentLeaf();
+				const clicked = front?.view instanceof ReaderView ? front.view.getClickedWord() : null;
+				if (!clicked?.translate || this.settings.askAi.button === "hide") return false;
+				if (!checking) void this.translateByCommand(clicked);
+				return true;
+			},
+		});
+
 		// Stage 4.5, step 3 (spec §7): three audio commands, with no keys set (you set your own hotkeys).
 		// They act on the book playing now, else the book in the tab in front; else a short message.
 		this.addCommand({ id: "audio-play-pause", name: TEXTS.audioCommandPlayPause, callback: () => this.audioCommand((book) => this.player.toggle(book)) });
@@ -756,6 +770,17 @@ export default class ObReaderPlugin extends Plugin {
 		);
 		this.translations.set(key, result.ok ? { kind: "answer", text: result.text } : { kind: "problem", problem: result.problem });
 		this.translationChanged(key);
+	}
+
+	// The "Translate the sentence" command (spec §6): the Word card opens if it's closed; not set up →
+	// the set-up message; a translation kept or on its way → nothing (asking again is ↻ only).
+	private async translateByCommand(clicked: ClickedWord): Promise<void> {
+		const card = await this.openWordCard();
+		if (!this.askAiReady()) {
+			this.showAskAiSetUpHelp();
+			return;
+		}
+		card?.translateByCommand(clicked);
 	}
 
 	// Redraw the card only if it shows this sentence + context (as askChanged).

@@ -209,6 +209,8 @@ export const ZH: Texts = {
 	translateHelp: "让 AI 翻译这个句子",
 	translating: "🌐 正在翻译…",
 	translateAgainHelp: "重新翻译：向 AI 服务商发一次新的请求。新的译文会替换这一条。",
+	// Stage 7, step 3 (spec §6): the command, for a hotkey.
+	translateCommand: "翻译句子",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {

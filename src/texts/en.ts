@@ -212,6 +212,8 @@ export const EN = {
 	translateHelp: "Ask the AI to translate this sentence",
 	translating: "🌐 Translating…",
 	translateAgainHelp: "Translate again: one more request to the AI company. The new translation takes this one's place.",
+	// Stage 7, step 3 (spec §6): the command, for a hotkey.
+	translateCommand: "Translate the sentence",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {

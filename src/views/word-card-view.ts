@@ -156,6 +156,24 @@ export class WordCardView extends ItemView {
 		if (translate && translateKey(translate.sentence, translate.context) === key) this.draw();
 	}
 
+	// Stage 7, step 3: the "Translate the sentence" command, as a click on 🌐 (it opens the sentence).
+	// The card shows this Word first if it doesn't yet (it was closed). Kept or asking → nothing.
+	translateByCommand(clicked: ClickedWord): void {
+		const translate = clicked.translate;
+		if (!translate) return;
+		const shown = this.clicked;
+		const same =
+			shown !== null &&
+			askKey(shown.word, shown.sentence) === askKey(clicked.word, clicked.sentence) &&
+			shown.translate !== undefined &&
+			translateKey(shown.translate.sentence, shown.translate.context) === translateKey(translate.sentence, translate.context);
+		if (!same) this.showWord(clicked);
+		const state = this.plugin.translations.get(translateKey(translate.sentence, translate.context));
+		if (state?.kind === "asking" || state?.kind === "answer") return;
+		this.sentenceOpen = true;
+		void this.plugin.translateClicked(clicked);
+	}
+
 	// The plugin calls this after a Word changed, so the card shows its Status and Meanings now.
 	refresh(): void {
 		this.draw();

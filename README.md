@@ -39,7 +39,7 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 - **It needs Obsidian 1.14.4 or newer.**
 - **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).) **It makes a note only when you ask**, and never changes a note afterwards, except when you click ↻ to add a book's tags (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
-- **It works offline**, except the optional ✨ Ask AI button, the optional Comics in the Reader and Page text for scanned PDFs (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
+- **It works offline**, except the optional ✨ Ask AI and 🌐 Translate buttons, the optional Comics in the Reader and Page text for scanned PDFs (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
 ---
 
@@ -144,7 +144,7 @@ What **never** changes with it:
 
 - **Your files:** their names (`English Vocabulary.csv`, `Files.json`…) and what's inside them (the column names, "Reader" / "Plain view" in the Reading log). So Excel formulas and Anki keep working.
 - **Your Meanings and the Dictionary:** they are Chinese, whatever the interface language.
-- **What ✨ Ask AI is asked:** always the same, in English, asking for a Chinese meaning.
+- **What ✨ Ask AI and 🌐 Translate ask:** the two prompts in Settings → ✨ Ask AI (in English at first, asking for Chinese), whatever the interface language.
 - **The books themselves**, their Contents and Chapter names, and Obsidian's own menus and buttons (they follow Obsidian).
 
 ### The Dictionary
@@ -176,17 +176,41 @@ The Dictionary can't know which meaning fits your sentence. ✨ Ask AI asks an A
 4. Fill in the **Model name**, for example `deepseek-chat` (check the company's page for the current name).
 5. Click **Test**. "✓ It works: run → vt. 经营" means you're ready.
 
-Until all three are filled in, the ✨ button on the Word card is grey.
+Until all three are filled in, the ✨ and 🌐 buttons on the Word card are grey. **🌐 Translate** ([Translating the sentence](#translating-the-sentence)) uses the same AI company, key and model: it needs no set-up of its own.
 
 Two more settings under ✨ Ask AI:
 
 - **✨ Ask AI button:**
-  - **Hide:** no ✨ button on any Word card.
+  - **Hide:** no ✨ button on any Word card, and no Sentence part with 🌐 either (no AI on the card).
   - **Ask when I click** (the default): it asks only when you click ✨.
-  - **Ask by itself for New Words:** the same, and also, when you click a **New** (blue) Word, it asks by itself after half a second. If you click several Words quickly, only the last one is asked. The same Word in the same sentence is never asked twice, and an answer is never saved by itself: click it to save it. **This sends a request for almost every New Word you click.** DeepSeek costs very little; bigger models can cost 10–50× more.
+  - **Ask by itself for New Words:** the same, and also, when you click a **New** (blue) Word, it asks by itself after half a second. If you click several Words quickly, only the last one is asked. The same Word in the same sentence is never asked twice, and an answer is never saved by itself: click it to save it. **This sends a request for almost every New Word you click.** DeepSeek costs very little; bigger models can cost 10–50× more. It never translates by itself: 🌐 asks only when you click it.
 - **Send the book name to Ask AI** (off at first): each request also sends the name of what you're reading, so the AI knows the story. For an EPUB that's its own title; for other files and notes, the file name. Never the folder. The Test button never sends it.
 
 **Answers are kept until Obsidian closes:** go to another tab and back, and the Word card still shows the ✨ answer, without paying again. They're kept in memory only, never in a file. **↻** next to a kept answer asks once more (one more request); the new answer takes the old one's place.
+
+#### The two prompts
+
+A **prompt** (提示词) is the text sent to the AI. Two boxes at the end of Settings → ✨ Ask AI show them, and you can change both:
+
+- **Word meaning prompt:** what ✨ Ask AI asks.
+- **Sentence translation prompt:** what 🌐 Translate asks.
+
+In them, Ob Reader fills in these **placeholders** (占位符) just before sending:
+
+| Placeholder | Becomes |
+|---|---|
+| `{word}` | the Word as written in the sentence ("Peter", not "peter") |
+| `{sentence}` | the sentence you clicked in (for 🌐 in a comic: the whole Bubble) |
+| `{context}` | the paragraph around the sentence (in a comic: all the page's Bubbles, one per line) |
+| `{book}` | the book name. **A line with `{book}` is left out** when the book name isn't sent ("Send the book name to Ask AI" off, and always for the Test button) |
+| `{language}` | the language of the answer: "Simplified Chinese" |
+
+- **✨'s default doesn't use `{context}`:** it sends the Word and its sentence, as before 1.9.0. Add a line such as `Paragraph: {context}` to send the paragraph too.
+- **The line asking for a JSON reply isn't in the box:** Ob Reader adds it at the end of the Word meaning prompt by itself, because the card can read only that kind of reply.
+- **Reset to default** brings the default text back. A box that's empty, or holds the default text, follows the default, so a better default in a later version reaches you.
+- What you type is sent as it is: Ob Reader doesn't check that you kept `{sentence}`. Anything else in `{…}` stays as you typed it.
+- **Test** asks about "run" with your Word meaning prompt, so it also checks that your prompt still gets a meaning back. It doesn't test the translation prompt.
+- Changing a prompt keeps the answers you already have; **↻** asks again with the new prompt.
 
 ### Setting up Comics in the Reader (optional)
 
@@ -257,7 +281,9 @@ The picture goes only to the address you type, and the price is the service's ow
 
 **The Download button** (Settings → Ob Reader → Dictionary) downloads `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB) from this plugin's own release on GitHub, only when you click it. Nothing is sent but the request for the two files.
 
-**✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). Nothing else is sent: no Vocabulary, no Reading log.
+**✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). If you add `{context}` to its prompt, the paragraph goes too. Nothing else is sent: no Vocabulary, no Reading log.
+
+**🌐 Translate** sends **the sentence and the paragraph around it** (in a comic, the Bubble and all the page's Bubbles) to the same AI company, with the book's name only if "Send the book name to Ask AI" is on. It asks only when you click 🌐 or ↻, or run "Translate the sentence"; never by itself.
 
 **Comics in the Reader** sends **the page's picture**, and nothing else, to the address in Settings → Ob Reader → Comics in the Reader (Google, for Gemini; the service you typed, for Other OpenAI-style service). It sends pages only when you click **Read this page** or **Read all pages** (with the default "When a page is read: Only when I click"); with the other two choices, also when you open an unread page (and the next page, read ahead) or open a comic (every unread page; see [When pages are read](#when-pages-are-read)). It also sends one when you click **Read this page again**, when you run **"Read all pages of this comic"**, and when you click **Test** (a small picture Ob Reader draws). A page read once is saved and never sent again. Each page costs a little at Google (about a fifth of a US cent); another service has its own price. On Google's paid tier, your pages are not used to improve Google's products. **With the Ollama engine nothing leaves your computer:** the picture goes to `localhost`, "this computer".
 
@@ -316,12 +342,24 @@ Capitals don't matter: "Shop", "shop" and "SHOP" are one Word, with one color ev
 
 ### The Word card
 
-Click a Word, and the **Word card** in the right sidebar shows it: its phonetics, the six Status buttons, its Chinese meanings from the Dictionary, a box to type your own meaning, and its saved Sentences.
+Click a Word, and the **Word card** in the right sidebar shows it: its phonetics, the six Status buttons, its Chinese meanings from the Dictionary, a box to type your own meaning, the **Sentence** part with 🌐 Translate (see [Translating the sentence](#translating-the-sentence)), and its saved Sentences.
 
 - **Click a meaning button on a blue Word**, and the Word is saved as Learning 1 with that Meaning, and with the sentence you clicked in.
 - Click a Status button to change the Status. **New** takes the Word out of your Vocabulary (you can Undo it).
 - A Word keeps up to 5 Sentences. **+ Add this sentence** adds the one you're reading.
 - For a Word form such as "saw", the card also shows its Base form: "saw → see (past tense · 过去式)", with see's meanings. The kind is named in the interface language and then in Chinese, the meanings' language; when both are the same, it's named once: with the 简体中文 interface, "saw → see (过去式)".
+
+### Translating the sentence
+
+Under the box for your own meaning, the Word card has a **Sentence** part: the sentence you clicked the Word in, small and grey, folded to 2 lines (click it to see it whole, click again to fold it), and **🌐 Translate**. It needs [✨ Ask AI](#setting-up--ask-ai-optional) set up; it uses the same AI company.
+
+- **Click 🌐 Translate:** "🌐 Translating…", then the Chinese translation of **only that sentence**, as plain text you can select and copy. The sentence opens, so you see both together.
+- **The paragraph goes along as context** (上下文), so the translation fits the story (a "he" or "it" the paragraph explains). **In a comic, the whole Bubble is translated**, with all the page's Bubbles as context.
+- **↻** next to a translation translates once more (one more request); the new translation takes the old one's place.
+- **Translations are kept until Obsidian closes**, in memory only: another Word in the same sentence, or a tab switch and back, shows the same translation without paying again. They're never saved with the Word, in the Vocabulary or in the Anki export.
+- **The command "Translate the sentence"** (Ctrl+P; no key at first, give it your own in Settings → Hotkeys) does what 🌐 does, for the Word you clicked last. It's in the list only while the tab you used last is a Reader with a clicked Word. Pressed again on a sentence that's translated (or being translated), it sends nothing: asking again is ↻.
+- **Only in the Reader** (books, notes and comics). Not in Plain view, Shelf PDFs or Page text. With **"✨ Ask AI button: Hide"** there's no Sentence part, and the command isn't in the list.
+- What 🌐 asks is the **Sentence translation prompt**; you can change it (see [The two prompts](#the-two-prompts)).
 
 ### Pages and Finish page
 
@@ -1240,6 +1278,8 @@ What "Pages read" and "Words read" count depends on the View and the file:
 **Changed in version 1.8.0:** **[Notes, bookmarks and tags](#notes-bookmarks-and-tags)**: select words in Plain view or a Shelf PDF → **📝** → an **Excerpt note** with the quote, a link to the exact place and your thought, in Obsidian's folder for new notes; **Book notes**; **🔖 page bookmarks** (☰ → Bookmarks; a comic now has ☰ too, with Bookmarks only); **tags** as chips on the cards, found by the search with `#tag`; **Groups** on the Shelf; the **Book details window**, with the **Shown name**. The Shelf's **File type filter is gone** (type `pdf`, `epub`… in the search), and **Reset filters is now Reset**: it empties the search too. `Files.json` gets `pageBookmarks` and, in a Shelf book's `shelf` group, `shownName`, `tags` and `group`. This file doesn't change.
 
 **Changed in version 1.8.1 (comic tidy-ups):** **big comics open quickly** and use little memory: a `.cbz` is read from the disk by pieces ([Comics](#comics)). The next page is made ready while you read, in Plain view and the Reader. **Ctrl + wheel zooms** a comic page in Plain view and the picture in the Reader. In the Reader ([Fixing a Bubble](#fixing-a-bubble)): **+↑ / +↓** add a missed Bubble above or below another, a new Bubble's box has ↑ ↓, **Shift + click** ↑ / ↓ moves a Bubble to the top or the bottom, and **"Bubble saved · Undo"** takes the last change back. **↑ ↓ and Space scroll the zoomed picture** ([Comics in the Reader](#comics-in-the-reader)). Your files don't change.
+
+**Changed in version 1.9.0 (sentence translation):** the Word card has a **Sentence** part with **🌐 Translate**: the sentence you clicked in (in a comic, the whole Bubble) translated into Chinese by the ✨ Ask AI company, with the paragraph (or the page's Bubbles) as context, and the command **"Translate the sentence"** ([Translating the sentence](#translating-the-sentence)). Settings → ✨ Ask AI has **two prompts you can edit**, Word meaning and Sentence translation ([The two prompts](#the-two-prompts)). With "Send the book name to Ask AI" on, ✨'s book name is now one line in the prompt. Your files don't change; `data.json` gets `wordPrompt` and `sentencePrompt` (empty = the default).
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
