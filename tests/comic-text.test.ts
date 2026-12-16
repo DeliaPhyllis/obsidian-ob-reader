@@ -5,6 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
 	bubbleBlocks,
+	bubbleChange,
+	undoneBubbleChange,
 	comicTextJson,
 	comicTextName,
 	fixedBubbleCount,
@@ -227,4 +229,26 @@ test("the fixed Bubbles are counted for the Read again box", () => {
 	assert.equal(fixedBubbleCount(PAGE), 0);
 	assert.equal(fixedBubbleCount(withBubbleAdded(withBubbleText(PAGE, 0, "HI."), "BYE.")), 2);
 	assert.equal(fixedBubbleCount({ readBy: "m", at: "t", empty: true }), 0);
+});
+
+// --- Release 1.8.1 (spec §5): Undo after a Bubble change ---
+
+test("a Bubble change: none when the page is the same; Undo gives the page before", () => {
+	const fixed = withBubbleText(THREE, 1, "BEE.");
+	assert.equal(bubbleChange(THREE, { ...THREE, bubbles: [...(THREE.bubbles ?? [])] }), null);
+	const change = bubbleChange(THREE, fixed);
+	assert.ok(change);
+	assert.deepEqual(undoneBubbleChange(fixed, change), THREE);
+	// Several moves in one edit are one change: Undo goes back to before all of them.
+	const moved = withBubbleMovedTo(withBubbleMovedTo(THREE, 2, 1), 1, 0);
+	assert.deepEqual(undoneBubbleChange(moved, bubbleChange(THREE, moved) ?? change), THREE);
+});
+
+test("Undo does nothing when the page changed since (read again, already undone)", () => {
+	const fixed = withBubbleText(THREE, 0, "AY.");
+	const change = bubbleChange(THREE, fixed);
+	assert.ok(change);
+	const readAgain = { readBy: "m2", at: "t2", bubbles: [{ text: "OTHER." }] };
+	assert.equal(undoneBubbleChange(readAgain, change), null);
+	assert.equal(undoneBubbleChange(THREE, change), null);
 });

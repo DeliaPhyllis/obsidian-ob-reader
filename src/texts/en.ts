@@ -803,6 +803,9 @@ export const EN = {
 	comicReadAgainFailed: (problem: string) => `Couldn't read the page again. The old text is kept. ${problem}`,
 	comicFixNotSaved:
 		"Ob Reader couldn't write the fix into _Ob Reader/Comic text/. Is the file open in another program? Nothing was changed.",
+	// Release 1.8.1 (spec §5): the message after a Bubble change (with Undo), and Undo too late.
+	comicBubbleSaved: "Bubble saved",
+	comicBubbleUndoNothing: "This page changed since; nothing to undo.",
 	// Stage 4, step 7: "Read all pages of this comic" (spec §5.1).
 	comicReadAllCommand: "Read all pages of this comic",
 	comicReadAllStarting: "Opening the comic…",

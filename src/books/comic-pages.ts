@@ -145,6 +145,20 @@ export function pagesToUnload(loaded: number[], page: number, keep = PAGES_KEPT_
 	return loaded.filter((other) => Math.abs(other - page) > keep);
 }
 
+// --- Release 1.8.1 (spec §6): the next page loaded early ---
+
+// After page "page" was loaded: the page(s) to make ready, so → swaps almost at once. One page: the
+// next page; Two pages: the next pair. Page numbers go the reading way, so a comic read right to left
+// gets the same numbers (only the side the next page shows on changes). None after the last page.
+export function pagesToLoadEarly(page: number, total: number, twoPages: boolean): number[] {
+	const next = shownPages(page, total, twoPages).last + 1;
+	if (next >= total) return [];
+	const pair = shownPages(next, total, twoPages);
+	const pages: number[] = [];
+	for (let other = pair.first; other <= pair.last; other++) pages.push(other);
+	return pages;
+}
+
 // --- Go to page (spec §8.5) ---
 
 // What the page box keeps of what you typed or pasted: only the digits 0–9 ("p. 12" → "12").

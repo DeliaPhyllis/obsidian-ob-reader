@@ -578,6 +578,19 @@
 	width: 100%;
 	flex: 1 1 auto;
 	min-height: 0;
+	/* Release 1.8.1: a zoomed comic stays inside the book area; the zoom cover is laid over it. */
+	position: relative;
+	overflow: hidden;
+}
+/* Release 1.8.1 (spec §7): the see-through cover over a zoomed comic page: drag it to move the page. */
+.ob-reader-comic-zoom-cover {
+	position: absolute;
+	inset: 0;
+	cursor: grab;
+	touch-action: none;
+}
+.ob-reader-comic-zoom-cover.is-dragging {
+	cursor: grabbing;
 }
 /* foliate-js's own element (a custom element, made by foliate-js). */
 .ob-reader-plain-book foliate-view {
@@ -1468,6 +1481,15 @@
 }
 .ob-reader-comic-picture.is-zoomed .ob-reader-comic-image {
 	height: auto;
+}
+/* Release 1.8.1: Ctrl + wheel zoom on the picture: the side doesn't scroll; drag the picture. */
+.ob-reader-comic-picture.is-ctrl-zoomed {
+	overflow: hidden;
+	cursor: grab;
+	touch-action: none;
+}
+.ob-reader-comic-picture.is-ctrl-zoomed.is-dragging {
+	cursor: grabbing;
 }
 /* A Bubble's place on the picture: a soft outline in your accent color. */
 .ob-reader-comic-outline {

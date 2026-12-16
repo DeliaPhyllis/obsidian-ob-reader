@@ -29,9 +29,11 @@ import {
 	atComicStart,
 	comicBarFraction,
 	comicPageAt,
+	pagesToLoadEarly,
 	pagesToUnload,
 	shownPages,
 } from "./comic-pages";
+import { type ComicZoom, type Rect, FIT, keepInside, moveZoom, wheelZoomFactor, zoomAround } from "./comic-zoom";
 
 // If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
 // foliate waits forever for a page that never loads), and Plain view says so.
@@ -289,7 +291,8 @@ function fakeComic(comic: CbzComic, look: ComicLook): FoliateBook {
 			})
 			.catch(() => {}); // a page that never loaded has nothing to free
 	};
-	const load = async (index: number): Promise<string> => {
+	let destroyed = false;
+	const take = (index: number): Promise<{ picture: string; page: string }> => {
 		let addresses = loaded.get(index);
 		if (!addresses) {
 			addresses = comic.loadPage(index).then((blob) => {
@@ -300,8 +303,29 @@ function fakeComic(comic: CbzComic, look: ComicLook): FoliateBook {
 			loaded.set(index, addresses);
 			addresses.catch(() => loaded.delete(index)); // a broken picture is tried again next time
 		}
+		return addresses;
+	};
+	// Release 1.8.1 (spec §6): a page made ready early: out of the zip, and its picture decoded by
+	// the browser, so turning to it doesn't wait. Nothing happens if it's ready already.
+	const loadEarly = async (index: number): Promise<void> => {
+		if (loaded.has(index)) return;
+		try {
+			const { picture } = await take(index);
+			if (destroyed) return unload(index);
+			const image = new Image();
+			image.src = picture;
+			await image.decode();
+		} catch {
+			// tried again when foliate asks for the page
+		}
+	};
+	const load = async (index: number): Promise<string> => {
+		const addresses = take(index);
 		for (const other of pagesToUnload(Array.from(loaded.keys()), index)) unload(other);
-		return (await addresses).page;
+		const { page } = await addresses;
+		// Release 1.8.1 (spec §6): the page on screen is loaded; the next page (pair) is made ready.
+		if (!destroyed) for (const next of pagesToLoadEarly(index, comic.pages.length, look.twoPages)) void loadEarly(next);
+		return page;
 	};
 	return {
 		metadata: { title: "" },
@@ -321,6 +345,7 @@ function fakeComic(comic: CbzComic, look: ComicLook): FoliateBook {
 		getTOCFragment: (doc) => doc.documentElement,
 		isExternal: () => false,
 		destroy: () => {
+			destroyed = true;
 			for (const index of Array.from(loaded.keys())) unload(index);
 			comic.close();
 		},
@@ -413,6 +438,8 @@ export class OpenBook {
 	// A comic with Page width (spec §8.3): the next page shown starts at its bottom, not its top
 	// (you rolled the wheel up at the top of a page).
 	private showPageEnd = false;
+	// Release 1.8.1 (spec §7): a comic's Ctrl + wheel zoom, just for now (comic-zoom.ts).
+	private zoom: ComicZoom = FIT;
 
 	constructor(parent: HTMLElement, options: BookOptions, comic: OpenComic | null = null) {
 		this.options = options;
@@ -560,6 +587,84 @@ export class OpenBook {
 	// itself (plain-view.ts asks), on the page and on the strip beside it alike.
 	scrollPageBy(pixels: number): void {
 		this.view.renderer?.scrollBy({ top: pixels });
+	}
+
+	// --- Release 1.8.1 (spec §7): Ctrl + wheel zoom on a comic ---
+	// The zoom is a CSS transform on foliate's element itself (Ob Reader's, in Obsidian's page), so
+	// foliate's own code doesn't change: its pages are drawn as always, then shown bigger.
+
+	// Is the comic zoomed in now?
+	get comicZoomed(): boolean {
+		return this.zoom.scale > 1;
+	}
+
+	// Ctrl + wheel: zoom in or out around the mouse. The wheel event can come from inside a comic
+	// page (its own document, in a frame) or from Obsidian's page (the strip beside it, the cover
+	// Plain view lays over a zoomed page).
+	zoomComic(event: WheelEvent): void {
+		const box = this.zoomBox();
+		if (!this.comic || !box) return;
+		const point = pointInWindow(event);
+		const factor = wheelZoomFactor(event.deltaMode === 0 ? event.deltaY : event.deltaY * 100);
+		const at = { x: point.x - box.left, y: point.y - box.top };
+		this.setZoom(zoomAround(this.zoom, factor, at, box, this.pictureRect(box)));
+	}
+
+	// Move the zoomed comic page by dx, dy pixels (a drag, the wheel). With Page width, what's left
+	// over at the page's top or bottom scrolls the page itself.
+	moveZoomedComic(dx: number, dy: number): void {
+		const box = this.zoomBox();
+		if (!box || !this.comicZoomed) return;
+		const { zoom, leftY } = moveZoom(this.zoom, dx, dy, box, this.pictureRect(box));
+		this.setZoom(zoom);
+		if (Math.abs(leftY) >= 1) {
+			this.view.renderer?.scrollBy({ top: -leftY / zoom.scale });
+			this.setZoom(keepInside(this.zoom, box, this.pictureRect(box)));
+		}
+	}
+
+	// Back to the fit (a page turn, Esc, a double-click, a new size).
+	// foliate sizes a new page by the room it sees, and while zoomed it sees the zoomed room (too
+	// big). So after a page turn it's asked to size the page again ("zoom" set again, even to the
+	// same value, makes it lay the pages out again), in the same moment, before anything is drawn.
+	resetComicZoom(): void {
+		if (this.zoom === FIT) return;
+		this.setZoom(FIT);
+		const renderer = this.view.renderer;
+		const fit = renderer?.getAttribute("zoom");
+		if (renderer && fit) renderer.setAttribute("zoom", fit);
+	}
+
+	private setZoom(zoom: ComicZoom): void {
+		this.zoom = zoom;
+		this.view.setCssStyles(
+			zoom.scale > 1
+				? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`, transformOrigin: "0 0" }
+				: { transform: "", transformOrigin: "" },
+		);
+	}
+
+	// The box the comic is shown in (foliate's element fills it), in the window's pixels.
+	private zoomBox(): DOMRect | null {
+		const box = this.view.parentElement?.getBoundingClientRect();
+		return box && box.width > 0 && box.height > 0 ? box : null;
+	}
+
+	// Where the comic's picture(s) on screen are, in the box's pixels as if not zoomed. Each page is
+	// a frame; a page still loading, or the other page of a pair in a tall tab, is hidden (no size).
+	private pictureRect(box: DOMRect): Rect {
+		const rect = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+		for (const { doc } of this.view.renderer?.getContents?.() ?? []) {
+			const frame = doc?.defaultView?.frameElement;
+			const shown = frame?.getBoundingClientRect();
+			if (!shown || shown.width === 0 || shown.height === 0) continue;
+			const { scale, x, y } = this.zoom;
+			rect.left = Math.min(rect.left, (shown.left - box.left - x) / scale);
+			rect.top = Math.min(rect.top, (shown.top - box.top - y) / scale);
+			rect.right = Math.max(rect.right, (shown.right - box.left - x) / scale);
+			rect.bottom = Math.max(rect.bottom, (shown.bottom - box.top - y) / scale);
+		}
+		return rect;
 	}
 
 	private scrollPageTo(where: "top" | "bottom"): void {
@@ -936,6 +1041,17 @@ function readFromTheCover(book: FoliateBook): void {
 function openWebLink(href: string): void {
 	const address = href.trim();
 	if (/^(https?|mailto):/i.test(address)) window.open(address, "_blank");
+}
+
+// Release 1.8.1: where a mouse event happened, in Obsidian's window. An event inside a book's page
+// says it in the page's own pixels; the page's frame is drawn smaller or bigger (foliate's scale,
+// and the zoom), so its place and size on screen turn it into the window's pixels.
+function pointInWindow(event: MouseEvent): { x: number; y: number } {
+	const frame = event.view?.frameElement;
+	if (!frame || !(frame instanceof HTMLElement) || frame.offsetWidth === 0) return { x: event.clientX, y: event.clientY };
+	const shown = frame.getBoundingClientRect();
+	const scale = shown.width / frame.offsetWidth;
+	return { x: shown.left + event.clientX * scale, y: shown.top + event.clientY * scale };
 }
 
 // Wait for a promise, but give up after TIME_LIMIT_SECONDS.

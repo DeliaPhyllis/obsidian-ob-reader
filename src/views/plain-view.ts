@@ -145,6 +145,9 @@ export class PlainView extends FileView {
 	private bookmarkIcon: HTMLElement | null = null;
 	private contentsTab: ContentsTab = "contents";
 	private drawnBookmarkRows = "";
+	// Release 1.8.1 (spec §7): the see-through cover laid over a zoomed comic page, so a drag and a
+	// double-click happen in Obsidian's own page (not inside the page's frame). null: not zoomed.
+	private zoomCover: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
@@ -171,6 +174,8 @@ export class PlainView extends FileView {
 				return !this.viewAudio?.spaceKey(); // handled: false, so the browser doesn't scroll or click too
 			});
 		}
+		// Release 1.8.1 (spec §7): Esc takes a zoomed comic back to the fit; otherwise it goes on.
+		this.scope.register([], "Escape", () => !this.resetComicZoom());
 	}
 
 	getViewType(): string {
@@ -342,6 +347,7 @@ export class PlainView extends FileView {
 		// The wheel on the empty strip beside the page (outside the book's pages, in Obsidian's
 		// own page). "passive: false": it may stop the browser's own scrolling.
 		bookEl.addEventListener("wheel", (event) => this.onWheel(event), { passive: false });
+		this.zoomCover = null; // the old book's cover went with contentEl.empty()
 		const line = new ProgressLine(this.contentEl, {
 			prev: () => this.move("prev"),
 			next: () => this.move("next"),
@@ -362,6 +368,8 @@ export class PlainView extends FileView {
 					// 📝 (spec §3.1): a real move (a turn, a jump) takes it away at once. foliate also says
 					// where it is without moving (the page took the focus, a new layout, ~0.7 s after you
 					// select): then 📝 is only placed again by the words (it went away just as you clicked).
+					// Release 1.8.1 (spec §7): a page turn (or jump) shows the new page at the fit.
+					if (place.move !== null) this.resetComicZoom();
 					if (place.move !== null) this.selectButton.hide();
 					else if (this.selectButton.isShown()) this.selectionChangedSoon();
 					this.countReading(place);
@@ -668,6 +676,7 @@ export class PlainView extends FileView {
 	applyComicSettings(): void {
 		const book = this.book;
 		if (book?.isComic) {
+			this.resetComicZoom(); // a new Fit: back to it
 			const comics = this.plugin.settings.comics;
 			if (book.comicTwoPages !== (comics.pages === "two")) this.openComicAgain();
 			else book.setFit(comics.fit);
@@ -913,6 +922,7 @@ export class PlainView extends FileView {
 	// its Progress line is drawn again ("Page 6" ↔ "Pages 6–7").
 	onResize(): void {
 		super.onResize();
+		this.resetComicZoom(); // the fit has a new size
 		this.book?.showPlaceAgain();
 	}
 
@@ -938,6 +948,10 @@ export class PlainView extends FileView {
 		this.noteActivity();
 		if (isTypingIn(event.target)) return;
 		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
+		if (plain && event.key === "Escape" && this.resetComicZoom()) {
+			event.preventDefault();
+			return;
+		}
 		// Stage 4.5 step 3: Space inside the book's page plays / pauses a book with Audio.
 		if (plain && event.key === " " && this.viewAudio?.spaceKey()) {
 			event.preventDefault();
@@ -973,6 +987,23 @@ export class PlainView extends FileView {
 		this.noteActivity();
 		if (this.bookSelection()) this.selectionChangedSoon(); // scrolled: 📝 follows the words
 		const book = this.book;
+		// Release 1.8.1 (spec §7): Ctrl + wheel on a comic zooms the comic, not Obsidian; while it's
+		// zoomed, the wheel moves the page instead of turning it (Shift + wheel: sideways).
+		if (book?.isComic && event.ctrlKey) {
+			event.preventDefault();
+			event.stopPropagation();
+			book.zoomComic(event);
+			this.showZoomCover();
+			return;
+		}
+		if (book?.isComic && book.comicZoomed) {
+			event.preventDefault();
+			const sideways = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+			const pixels = event.shiftKey ? wheelPixels(event) : sideways ? event.deltaX : wheelPixels(event);
+			if (sideways) book.moveZoomedComic(-pixels, 0);
+			else book.moveZoomedComic(0, -pixels);
+			return;
+		}
 		// Ctrl + wheel is the browser's zoom, and a sideways roll isn't ours.
 		if (!book || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
 		const scrolled = book.scrolled;
@@ -986,6 +1017,59 @@ export class PlainView extends FileView {
 		event.preventDefault();
 		if (action === "scroll") book.scrollPageBy(wheelPixels(event));
 		else if (action === "next" || action === "prev") this.move(action, scrolled && action === "prev");
+	}
+
+	// --- Release 1.8.1 (spec §7): a comic's Ctrl + wheel zoom ---
+	// OpenBook does the zoom (foliate.ts, comic-zoom.ts); this tab lays the see-through cover over a
+	// zoomed page: drag it to move the page, double-click it to go back to the fit. The wheel on the
+	// cover reaches the book area's own wheel listener (onWheel).
+
+	private showZoomCover(): void {
+		if (!this.book?.comicZoomed) {
+			this.hideZoomCover();
+			return;
+		}
+		if (this.zoomCover) return;
+		const bookEl = this.contentEl.querySelector<HTMLElement>(".ob-reader-plain-book");
+		if (!bookEl) return;
+		const cover = bookEl.createDiv({ cls: "ob-reader-comic-zoom-cover" });
+		this.zoomCover = cover;
+		let last: { x: number; y: number } | null = null;
+		cover.addEventListener("pointerdown", (event) => {
+			// Like a click on the page: this tab comes to the front, the panels close.
+			this.noteActivity();
+			this.closePanels();
+			this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
+			if (event.button !== 0) return;
+			cover.setPointerCapture(event.pointerId);
+			cover.addClass("is-dragging");
+			last = { x: event.screenX, y: event.screenY };
+		});
+		cover.addEventListener("pointermove", (event) => {
+			if (!last) return;
+			this.book?.moveZoomedComic(event.screenX - last.x, event.screenY - last.y);
+			last = { x: event.screenX, y: event.screenY };
+		});
+		const stop = () => {
+			last = null;
+			cover.removeClass("is-dragging");
+		};
+		cover.addEventListener("pointerup", stop);
+		cover.addEventListener("pointercancel", stop);
+		cover.addEventListener("dblclick", () => this.resetComicZoom());
+	}
+
+	private hideZoomCover(): void {
+		this.zoomCover?.remove();
+		this.zoomCover = null;
+	}
+
+	// Back to the fit. true: the comic was zoomed (so Esc was used).
+	private resetComicZoom(): boolean {
+		const zoomed = this.book?.comicZoomed ?? false;
+		this.book?.resetComicZoom();
+		this.hideZoomCover();
+		return zoomed;
 	}
 
 	// --- The Reading log (step 12, spec §12.3–§12.5) ---

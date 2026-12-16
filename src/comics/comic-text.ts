@@ -237,3 +237,27 @@ function withBubbles(page: SavedPage, bubbles: SavedBubble[]): SavedPage {
 	else next.bubbles = bubbles;
 	return next;
 }
+
+// --- Release 1.8.1 (spec §5): Undo after a Bubble change ---
+// One change = one edit: from opening a box (✎, +↑, +↓, + Add a Bubble) until it closes. The page
+// as it was when the box opened ("before") and as it is when it closes ("after").
+
+export interface BubbleChange {
+	before: SavedPage;
+	after: SavedPage;
+}
+
+// The edit's change, or null: the page is the same as before (nothing to undo, no message).
+export function bubbleChange(before: SavedPage, after: SavedPage): BubbleChange | null {
+	return samePage(before, after) ? null : { before, after };
+}
+
+// Undo: the page as it was before, or null when the page in the file isn't the one that change
+// saved any more (read again, changed in another Reader, or already undone): nothing to undo.
+export function undoneBubbleChange(now: SavedPage, change: BubbleChange): SavedPage | null {
+	return samePage(now, change.after) ? change.before : null;
+}
+
+function samePage(a: SavedPage, b: SavedPage): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
+}

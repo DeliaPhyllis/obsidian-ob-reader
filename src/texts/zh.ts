@@ -800,6 +800,9 @@ export const ZH: Texts = {
 	comicReadAgainWarning: (count: number) => `这一页上你修改过的 ${count} 个气泡将被替换。`,
 	comicReadAgainFailed: (problem: string) => `无法重新识别这一页，原来的文字已保留。${problem}`,
 	comicFixNotSaved: "Ob Reader 无法把修改写入 _Ob Reader/Comic text/。该文件是否在其他程序中打开？没有做任何更改。",
+	// Release 1.8.1 (spec §5): the message after a Bubble change (with Undo), and Undo too late.
+	comicBubbleSaved: "气泡已保存",
+	comicBubbleUndoNothing: "此页面之后已被更改，没有可撤销的内容。",
 	// Stage 4, step 7: "Read all pages of this comic" (spec §5.1).
 	comicReadAllCommand: "识别这本漫画的所有页面",
 	comicReadAllStarting: "正在打开漫画…",

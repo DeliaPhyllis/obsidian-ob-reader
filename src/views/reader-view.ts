@@ -42,15 +42,18 @@ import { TEXTS } from "../texts";
 import { type CbzComic, openCbz } from "../books/cbz-loader";
 import { ComicSide } from "../comics/comic-side";
 import {
+	type BubbleChange,
 	type SavedBubble,
 	type SavedPage,
 	bubbleBlocks,
+	bubbleChange,
 	fixedBubbleCount,
 	pageOf,
 	withBubbleAdded,
 	withBubbleMovedTo,
 	withBubbleText,
 	withPage,
+	undoneBubbleChange,
 } from "../comics/comic-text";
 import { type PageReading, isPageBeingRead, readOpenPage } from "../comics/comic-reading";
 import { comicReaderReady } from "../comics/page-request";
@@ -76,6 +79,9 @@ interface OpenComic {
 	// again (its number), if any.
 	editing: BubbleEdit | null;
 	editor: BubbleEditor | null;
+	// Release 1.8.1 (spec §5): the page as it was when the box opened (its number, and the page from
+	// the Comic text file), for Undo. null: no box open.
+	editBefore: { index: number; page: SavedPage } | null;
 	rereading: number | null;
 }
 
@@ -137,6 +143,8 @@ export class ReaderView extends FileView {
 	private bookProblem: string | null = null; // "Ob Reader couldn't open this book: …"
 	// Stage 4 (spec §8): a comic on screen. null: a note or a book (or the comic couldn't be opened).
 	private comic: OpenComic | null = null;
+	// Release 1.8.1 (spec §5): the last Bubble change's message, with its Undo (only the last one).
+	private bubbleUndo: { notice: Notice; undo: () => void } | null = null;
 
 	// What the Reader knows about the open Text (filled by loadText):
 	private blocks: TextBlock[] = []; // its paragraphs, headings and list items
@@ -198,6 +206,13 @@ export class ReaderView extends FileView {
 				return !this.scrollZoomedPicture(-PICTURE_SCREEN_SHARE);
 			});
 		}
+		// Release 1.8.1 (the human's change, spec §7): Esc takes a Ctrl-zoomed comic picture back to
+		// the fit; otherwise it goes on (a Bubble's box has its own Esc).
+		this.scope.register([], "Escape", () => {
+			if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+			const comic = this.comic;
+			return !(comic && comic.file === this.file && comic.side.resetCtrlZoom());
+		});
 		// Release 1.8.1 (spec §4): ↑ ↓ scroll a zoomed comic picture, wherever you clicked last.
 		// Not zoomed: they go on to the browser as before.
 		for (const [key, share] of [["ArrowUp", -PICTURE_STEP_SHARE], ["ArrowDown", PICTURE_STEP_SHARE]] as const) {
@@ -455,6 +470,7 @@ export class ReaderView extends FileView {
 			state: { kind: "reading" },
 			editing: null,
 			editor: null,
+			editBefore: null,
 			rereading: null,
 		};
 		const startAt = again ? pageBefore : comicPageToOpen(this.plugin.fileRecords.readerBookmark(file.path), cbz.pages);
@@ -524,7 +540,13 @@ export class ReaderView extends FileView {
 		this.textIndex = index;
 		this.stopBubbleEdit(comic); // a fix not saved with Enter is dropped, as with Esc
 		this.plugin.fileRecords.setReaderBookmark(comic.file.path, makeComicBookmark(comic.cbz.pages, index));
-		void comic.side.showPicture(comic.cbz.loadPage(index));
+		// Release 1.8.1 (spec §6): once the picture shows, the next page's picture is made ready.
+		const pages = comic.cbz.pages.length;
+		void comic.side.showPicture(index, () => comic.cbz.loadPage(index)).then(() => {
+			if (this.comic === comic && this.textIndex === index && index + 1 < pages) {
+				comic.side.prepare(index + 1, () => comic.cbz.loadPage(index + 1));
+			}
+		});
 		comic.side.textPane.scrollTop = 0;
 		const saved = this.savedComicPage(comic, index);
 		if (saved) return this.showComicText(comic, saved, index);
@@ -1024,7 +1046,10 @@ export class ReaderView extends FileView {
 			if (!this.changeComicPage(comic, this.editChange(was, comic.editor.text()))) return;
 			which = placeAfterChange(which, placeOf(was), comic.bubbles.length - before);
 		}
+		this.stopBubbleEdit(comic); // the old box's change, if any, gets its message
 		comic.editing = which;
+		const page = this.savedComicPage(comic, this.textIndex);
+		comic.editBefore = page ? { index: this.textIndex, page } : null;
 		this.redrawComicPage();
 	}
 
@@ -1032,8 +1057,8 @@ export class ReaderView extends FileView {
 	private saveBubbleEdit(comic: OpenComic, text: string): void {
 		const which = comic.editing;
 		if (which === null) return;
-		this.stopBubbleEdit(comic);
 		this.changeComicPage(comic, this.editChange(which, text));
+		this.stopBubbleEdit(comic);
 		this.redrawComicPage();
 	}
 
@@ -1047,9 +1072,70 @@ export class ReaderView extends FileView {
 		this.redrawComicPage();
 	}
 
+	// The box closes (Enter, Esc, another box, a page turn, Read this page again): if the page differs
+	// from when the box opened (a fix, a delete, a new Bubble, ↑ ↓ moves), "Bubble saved · Undo".
 	private stopBubbleEdit(comic: OpenComic): void {
 		comic.editing = null;
 		comic.editor = null;
+		const before = comic.editBefore;
+		comic.editBefore = null;
+		if (!before) return;
+		const name = comic.cbz.pages[before.index];
+		const now = this.savedComicPage(comic, before.index);
+		const change = now && name !== undefined ? bubbleChange(before.page, now) : null;
+		if (change && name !== undefined) this.offerBubbleUndo(comic.file, name, change);
+	}
+
+	// --- Release 1.8.1 (spec §5): Undo after a Bubble change ---
+
+	// The message "Bubble saved" with Undo, for the Message time in Settings. Only the last change can
+	// be undone: a newer change takes the older message away.
+	private offerBubbleUndo(file: TFile, image: string, change: BubbleChange): void {
+		this.bubbleUndo?.notice.hide();
+		const fragment = document.createDocumentFragment();
+		fragment.createSpan({ text: TEXTS.comicBubbleSaved });
+		const button = fragment.createEl("button", { text: TEXTS.undo, cls: "ob-reader-undo-button" });
+		const time = this.plugin.settings.undoSeconds * 1000;
+		const notice = new Notice(fragment, time);
+		notice.messageEl.addClass("ob-reader-undo-notice");
+		const offer = { notice, undo: () => this.undoBubbleChange(file, image, change) };
+		this.bubbleUndo = offer;
+		// The click also reaches the message itself, and Obsidian closes a clicked message.
+		button.addEventListener("click", () => {
+			if (this.bubbleUndo !== offer) return;
+			this.bubbleUndo = null;
+			offer.undo();
+		});
+		window.setTimeout(() => {
+			if (this.bubbleUndo === offer) this.bubbleUndo = null;
+		}, time);
+	}
+
+	// Undo: the page's Bubbles as they were before that change, written in the Comic text file; drawn
+	// again if that page is on screen. A page changed since (read again): nothing, and a message.
+	private undoBubbleChange(file: TFile, image: string, change: BubbleChange): void {
+		const latest = this.plugin.comicTexts.load(file.path, file.basename);
+		const now = pageOf(latest, image);
+		const before = now ? undoneBubbleChange(now, change) : null;
+		if (!before) {
+			new Notice(TEXTS.comicBubbleUndoNothing);
+			return;
+		}
+		try {
+			this.plugin.comicTexts.save(file.basename, withPage(latest, image, before));
+		} catch (error) {
+			console.error("Ob Reader couldn't save the Comic text file", error);
+			new Notice(TEXTS.comicFixNotSaved);
+			return;
+		}
+		const comic = this.comic;
+		if (!comic || comic.file !== file || comic.cbz.pages[this.textIndex] !== image || comic.rereading !== null) return;
+		// A box open on that page is dropped (its page is gone); no new message for it.
+		comic.editBefore = null;
+		this.stopBubbleEdit(comic);
+		comic.bubbles = before.bubbles ?? [];
+		this.setBlocks(bubbleBlocks(before));
+		this.redrawComicPage();
 	}
 
 	// ↑ ↓: the Bubble (with the text typed so far, unless the box is empty) one place up or down;

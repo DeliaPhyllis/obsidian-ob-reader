@@ -13,6 +13,7 @@ import {
 	isComicInfo,
 	pageBoxDigits,
 	pageFromBox,
+	pagesToLoadEarly,
 	pagesToUnload,
 	pictureType,
 	readComicInfo,
@@ -136,4 +137,18 @@ test("go to page: Enter → the page (from 0), first or last when out of range, 
 	assert.equal(pageFromBox("000", 12), 0);
 	assert.equal(pageFromBox("1", 12), 0);
 	assert.equal(pageFromBox("99999999999999999999999", 12), 11);
+});
+
+// --- Release 1.8.1 (spec §6): the next page loaded early ---
+
+test("the page(s) loaded early: the next page, the next pair with Two pages, none after the last", () => {
+	assert.deepEqual(pagesToLoadEarly(0, 10, false), [1]);
+	assert.deepEqual(pagesToLoadEarly(8, 10, false), [9]);
+	assert.deepEqual(pagesToLoadEarly(9, 10, false), []);
+	// Two pages: the cover alone, then 1+2, 3+4 … (code numbers).
+	assert.deepEqual(pagesToLoadEarly(0, 10, true), [1, 2]);
+	assert.deepEqual(pagesToLoadEarly(1, 10, true), [3, 4]);
+	assert.deepEqual(pagesToLoadEarly(2, 10, true), [3, 4]);
+	assert.deepEqual(pagesToLoadEarly(7, 10, true), [9]); // the last pair is one page alone
+	assert.deepEqual(pagesToLoadEarly(9, 10, true), []);
 });
