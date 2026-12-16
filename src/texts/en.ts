@@ -204,6 +204,14 @@ export const EN = {
 	// Stage 3 (spec §13.4): ↻ next to a kept answer.
 	askAiAgain: "↻",
 	askAiAgainHelp: "Ask again: one more request to the AI company. The new answer takes this one's place.",
+	// Stage 7 (spec §3.1, §7): the Sentence part under ✨, with 🌐 Translate.
+	translateHeading: "Sentence",
+	translateSentenceOpen: "Click to show the whole sentence",
+	translateSentenceFold: "Click to fold the sentence",
+	translate: "🌐 Translate",
+	translateHelp: "Ask the AI to translate this sentence",
+	translating: "🌐 Translating…",
+	translateAgainHelp: "Translate again: one more request to the AI company. The new translation takes this one's place.",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {
@@ -231,7 +239,7 @@ export const EN = {
 	},
 	settingsAskAi: "✨ Ask AI",
 	settingsAskAiHelp:
-		"Ask AI sends the Word and its sentence to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ button is grey.",
+		"✨ Ask AI and 🌐 Translate send the Word, its sentence and the paragraph around it (in a comic, the page's Bubbles) to the AI company you set here (and the book name, if you turn that on below). Nothing else goes online. Until all three boxes are filled in, the ✨ and 🌐 buttons are grey.",
 	settingsApiAddress: "API address",
 	settingsApiAddressHelp:
 		"The AI company's API address. Most companies accept the same kind of request, so you can switch company here.",

@@ -14,6 +14,7 @@ import { STATUSES, STATUS_CLASSES, statusClass } from "../words/statuses";
 import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
 import { newWordsOnPage } from "../words/finish-page";
 import { type ClickedWord, sentenceAround } from "../words/sentences";
+import { contextAround } from "../tools/translate";
 import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
@@ -1413,12 +1414,30 @@ export class ReaderView extends FileView {
 		const wordEl = this.selectedWordEl;
 		const word = wordEl?.dataset.word;
 		if (!wordEl || !word || !this.file) return null;
-		const tokens = this.blockTokens[Number(wordEl.dataset.block)] ?? [];
-		return {
-			word,
-			sentence: sentenceAround(tokens, Number(wordEl.dataset.token)),
-			textPath: this.file.path,
-		};
+		const blockIndex = Number(wordEl.dataset.block);
+		const tokens = this.blockTokens[blockIndex] ?? [];
+		const sentence = sentenceAround(tokens, Number(wordEl.dataset.token));
+		return { word, sentence, textPath: this.file.path, translate: this.translateText(blockIndex, sentence) };
+	}
+
+	// Stage 7 (spec §3.2, §4.2): the text 🌐 Translate translates, and its context.
+	// A comic: each Bubble is one text block (bubbleBlocks), so the clicked block is the whole Bubble,
+	// and the context is every Bubble of the page, one per line, in reading order.
+	// A book or note: the clicked sentence, and the text block it's in (the paragraph).
+	// A long context is cut to about 2,000 characters around the text (contextAround).
+	private translateText(blockIndex: number, sentence: string): { sentence: string; context: string } {
+		const blockText = (tokens: Token[]) =>
+			tokens
+				.map((token) => token.text)
+				.join("")
+				.replace(/\s+/g, " ")
+				.trim();
+		if (this.comic !== null && this.comic.file === this.file) {
+			const bubble = blockText(this.blockTokens[blockIndex] ?? []);
+			const page = this.blockTokens.map(blockText).filter((text) => text !== "").join("\n");
+			return { sentence: bubble, context: contextAround(page, bubble) };
+		}
+		return { sentence, context: contextAround(blockText(this.blockTokens[blockIndex] ?? []), sentence) };
 	}
 
 	// --- The Reading log (step 14, spec §11) ---

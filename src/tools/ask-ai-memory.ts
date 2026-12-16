@@ -29,15 +29,17 @@ export function askKey(word: string, sentence: string): string {
 }
 
 // The kept answers: newest last. When there are more than the limit, the oldest is forgotten.
-export class KeptAnswers {
-	private states = new Map<string, AskState>();
+// Stage 7: a generic type (泛型): "State" is what's kept for each key. ✨'s answers keep an AskState
+// (the default); 🌐's translations keep a TranslateState (tools/translate.ts). One store, two kinds.
+export class KeptAnswers<State = AskState> {
+	private states = new Map<string, State>();
 	private readonly limit: number;
 
 	constructor(limit: number = KEPT_ANSWERS) {
 		this.limit = limit;
 	}
 
-	get(key: string): AskState | undefined {
+	get(key: string): State | undefined {
 		return this.states.get(key);
 	}
 
@@ -46,7 +48,7 @@ export class KeptAnswers {
 	}
 
 	// Keep this state for this key, as the newest one.
-	set(key: string, state: AskState): void {
+	set(key: string, state: State): void {
 		this.states.delete(key); // put back at the end
 		this.states.set(key, state);
 		for (const old of this.states.keys()) {

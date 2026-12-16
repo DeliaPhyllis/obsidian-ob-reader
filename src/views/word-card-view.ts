@@ -27,6 +27,7 @@ import { type MeaningSection, type WordForm, findWordForm, formKindsText, meanin
 import { MEANING_LANGUAGE } from "../settings";
 import { answerMeaning } from "../tools/ask-ai";
 import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
+import { translateKey } from "../tools/translate";
 import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
 import { ICONS } from "../icons";
@@ -51,6 +52,7 @@ export class WordCardView extends ItemView {
 	private openLines = new Set<string>(); // the lines you opened with "+N" or "Show all"
 	private moreOpen = new Set<string>(); // the sets whose "More" (the special subjects) is open
 	private focusTypedBox = false; // after Enter: put the cursor back in the box, to type another
+	private sentenceOpen = false; // stage 7: the Sentence part's sentence shown whole (a click), not folded
 	// ✨ Ask AI by itself (stage 3, spec §13.3): the 0.5 s wait after you click a New Word.
 	// (What happened for each Word + sentence is kept by the plugin since stage 3, not here,
 	// so it lasts until Obsidian closes: plugin.askAnswers.)
@@ -112,6 +114,9 @@ export class WordCardView extends ItemView {
 			this.openLines.clear();
 			this.moreOpen.clear();
 		}
+		// Stage 7: another sentence starts folded again (the same one keeps how you left it).
+		const sentenceNow = clicked?.translate?.sentence;
+		if (sentenceNow !== this.clicked?.translate?.sentence) this.sentenceOpen = false;
 		const key = clicked ? askKey(clicked.word, clicked.sentence) : null;
 		const sameAsBefore = key !== null && this.clicked !== null && askKey(this.clicked.word, this.clicked.sentence) === key;
 		this.clicked = clicked;
@@ -143,6 +148,12 @@ export class WordCardView extends ItemView {
 	// Only the card that shows it redraws, so a box you're typing in elsewhere isn't emptied.
 	askChanged(key: string): void {
 		if (this.clicked && askKey(this.clicked.word, this.clicked.sentence) === key) this.draw();
+	}
+
+	// Stage 7: the same for a 🌐 translation of this sentence + context.
+	translationChanged(key: string): void {
+		const translate = this.clicked?.translate;
+		if (translate && translateKey(translate.sentence, translate.context) === key) this.draw();
 	}
 
 	// The plugin calls this after a Word changed, so the card shows its Status and Meanings now.
@@ -232,6 +243,11 @@ export class WordCardView extends ItemView {
 		// 7. Your typed Meanings: every saved Meaning that isn't one of the buttons above.
 		this.drawTypedMeanings(card, clicked, saved.filter((meaning) => !fromDictionary.has(meaning)));
 
+		// Stage 7: the Sentence part with 🌐 Translate. Changed while testing step 1 (the human's
+		// wish): not under ✨ (spec §3.1's first place) but here, above the saved Sentences, so the
+		// Dictionary's buttons stay near the top; the sentence folded to 2 lines.
+		this.drawSentencePart(card, clicked);
+
 		// 8. The Sentences saved with this Word, and "+ Add this sentence".
 		this.drawSentences(card, clicked);
 
@@ -312,6 +328,70 @@ export class WordCardView extends ItemView {
 			box.createDiv({ text: TEXTS.askAiProblem(state.problem), cls: "ob-reader-ask-problem" });
 		}
 		return null;
+	}
+
+	// --- The Sentence part, 🌐 Translate (stage 7, spec §3.1) ---
+	//
+	//   Sentence                              the heading, small and grey
+	//   They run a small shop in the town.    the sentence (in a comic: the whole Bubble), 2 lines, click: all
+	//   [🌐 Translate]                         before you ask (grey until Ask AI is set up)
+	//   [🌐 Translating…]                      while it waits for the reply
+	//   他们在镇上经营着一家小店。 ↻            the translation (plain text you can select), ↻ asks again
+	//   [🌐 Translate]  Couldn't reach …      when it didn't work (click to try again)
+	//
+	// Nothing with "✨ Ask AI button: Hide" (no AI on the card), and nothing when the Reader didn't
+	// hand over a text to translate. It never asks by itself, not even for New Words.
+	private drawSentencePart(card: HTMLElement, clicked: ClickedWord): void {
+		const translate = clicked.translate;
+		if (this.plugin.settings.askAi.button === "hide" || !translate) return;
+		const part = card.createDiv({ cls: "ob-reader-card-translate" });
+		part.createDiv({ text: TEXTS.translateHeading, cls: "ob-reader-card-translate-heading" });
+		// The sentence, small and grey, folded to 2 lines ("…"); a click shows it whole, another folds it.
+		const sentence = part.createDiv({ text: translate.sentence, cls: "ob-reader-card-translate-sentence" });
+		sentence.toggleClass("is-open", this.sentenceOpen);
+		setTooltip(sentence, this.sentenceOpen ? TEXTS.translateSentenceFold : TEXTS.translateSentenceOpen, { delay: 600 });
+		sentence.onClickEvent(() => {
+			this.sentenceOpen = !this.sentenceOpen;
+			this.draw();
+		});
+
+		const state = this.plugin.translations.get(translateKey(translate.sentence, translate.context));
+		const ready = this.plugin.askAiReady();
+		if (state?.kind === "answer") {
+			const line = part.createDiv({ cls: "ob-reader-card-translation" });
+			line.createSpan({ text: state.text, cls: "ob-reader-card-translation-text" });
+			const again = line.createEl("button", { text: TEXTS.askAiAgain, cls: "ob-reader-ask-again" });
+			setTooltip(again, TEXTS.translateAgainHelp, { delay: 600 });
+			if (ready) again.onClickEvent(() => void this.plugin.translateClicked(clicked));
+			else again.disabled = true;
+			return;
+		}
+
+		const asking = state?.kind === "asking";
+		const button = part.createEl("button", {
+			text: asking ? TEXTS.translating : TEXTS.translate,
+			cls: "ob-reader-ask-button",
+		});
+		if (!ready) {
+			// Grey but not disabled, as ✨: it still shows its tooltip and says how to set it up.
+			button.addClass("is-not-set-up");
+			button.setAttr("aria-disabled", "true");
+			setTooltip(button, TEXTS.askAiNeedsSetUp);
+			button.onClickEvent(() => this.plugin.showAskAiSetUpHelp());
+		} else if (asking) {
+			button.disabled = true;
+		} else {
+			setTooltip(button, TEXTS.translateHelp, { delay: 600 });
+			button.onClickEvent(() => {
+				// The human's wish while testing step 1: 🌐 opens the sentence, so you can read it
+				// beside its translation. (The plugin's redraw comes right after and shows it open.)
+				this.sentenceOpen = true;
+				void this.plugin.translateClicked(clicked);
+			});
+		}
+		if (state?.kind === "problem") {
+			part.createDiv({ text: TEXTS.askAiProblem(state.problem), cls: "ob-reader-ask-problem" });
+		}
 	}
 
 	// --- A Word form (step 11, spec §5.2) ---

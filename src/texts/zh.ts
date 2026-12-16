@@ -201,6 +201,14 @@ export const ZH: Texts = {
 	// Stage 3 (spec §13.4): ↻ next to a kept answer.
 	askAiAgain: "↻",
 	askAiAgainHelp: "再问一次：向 AI 服务商发一次新的请求。新的回答会替换这一个。",
+	// Stage 7 (spec §3.1, §7): the Sentence part under ✨, with 🌐 Translate.
+	translateHeading: "句子",
+	translateSentenceOpen: "点击展开整个句子",
+	translateSentenceFold: "点击折叠句子",
+	translate: "🌐 翻译",
+	translateHelp: "让 AI 翻译这个句子",
+	translating: "🌐 正在翻译…",
+	translateAgainHelp: "重新翻译：向 AI 服务商发一次新的请求。新的译文会替换这一条。",
 	// Why asking didn't work: short, and what to do about it.
 	askAiProblem: (problem: AskProblem): string => {
 		switch (problem.kind) {
@@ -228,7 +236,7 @@ export const ZH: Texts = {
 	},
 	settingsAskAi: "✨ 问 AI",
 	settingsAskAiHelp:
-		"“问 AI”会把词和它所在的句子发给你在这里设置的 AI 服务商（如果你在下面打开了，还会发送书名）。其他内容都不会联网。三个框都填好之前，✨ 按钮是灰色的。",
+		"“✨ 问 AI”和“🌐 翻译”会把词、它所在的句子及其所在段落（漫画中为整页的气泡）发给你在这里设置的 AI 服务商（如果你在下面打开了，还会发送书名）。其他内容都不会联网。三个框都填好之前，✨ 和 🌐 按钮是灰色的。",
 	settingsApiAddress: "API 地址",
 	settingsApiAddressHelp: "AI 服务商的 API 地址。大多数服务商接受同一种请求，所以你可以在这里换服务商。",
 	settingsApiAddressExample: "https://api.deepseek.com",

@@ -36,6 +36,8 @@ test("the Chinese Meaning language record (spec §7)", () => {
 		superlative: "最高级",
 	});
 	// (Its Ask AI lines are checked letter for letter in tests/ask-ai-prompt.test.ts.)
+	// Stage 7: 🌐 Translate's name line (its whole prompt is checked in tests/translate.test.ts).
+	assert.equal(CHINESE_MEANINGS.askAi.translateNameLine, "- Give names their usual Chinese names.");
 });
 
 test("each place gets today's value", () => {

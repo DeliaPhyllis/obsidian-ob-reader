@@ -23,7 +23,8 @@ import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
 import { type AskResult, needsAskAiUpgrade } from "./tools/ask-ai";
 import { KeptAnswers, askKey } from "./tools/ask-ai-memory";
 import { textName } from "./words/sentence-list";
-import { askAi, askAiReady } from "./tools/ask-ai-request";
+import { askAi, askAiReady, translateSentence } from "./tools/ask-ai-request";
+import { type TranslateState, translateKey } from "./tools/translate";
 import { AnkiExportFile } from "./tools/anki-export-file";
 import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./shelf/shelf";
@@ -726,6 +727,39 @@ export default class ObReaderPlugin extends Plugin {
 		const result = await this.askAi(clicked.word, clicked.sentence, bookName);
 		this.askAnswers.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
 		this.askChanged(key);
+	}
+
+	// Stage 7 (spec §3.3): the 🌐 translations, kept by sentence + context until Obsidian closes (in
+	// memory only, up to 1,000), so another Word in the same sentence, or a tab switch, shows it again
+	// without paying again.
+	readonly translations = new KeptAnswers<TranslateState>();
+
+	// Translate the card's sentence (🌐 or ↻), keep the translation, and tell the cards. With "Send
+	// the book name to Ask AI" on, the book's name goes with it. Nothing without the Reader's text.
+	async translateClicked(clicked: ClickedWord): Promise<void> {
+		const translate = clicked.translate;
+		if (!translate) return;
+		const key = translateKey(translate.sentence, translate.context);
+		this.translations.set(key, { kind: "asking" });
+		this.translationChanged(key);
+		const bookName = this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
+		const result = await translateSentence(
+			this.app,
+			this.settings.askAi,
+			clicked.word,
+			translate.sentence,
+			translate.context,
+			bookName,
+		);
+		this.translations.set(key, result.ok ? { kind: "answer", text: result.text } : { kind: "problem", problem: result.problem });
+		this.translationChanged(key);
+	}
+
+	// Redraw the card only if it shows this sentence + context (as askChanged).
+	private translationChanged(key: string): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
+			if (leaf.view instanceof WordCardView) leaf.view.translationChanged(key);
+		});
 	}
 
 	// The name sent with "Send the book name to Ask AI" (spec §13.1): the name the Reader shows,

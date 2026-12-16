@@ -24,6 +24,7 @@ import {
 	readReply,
 	wordAsWritten,
 } from "./ask-ai";
+import { type TranslateResult, buildTranslatePrompt, readTranslation } from "./translate";
 import { MEANING_LANGUAGE } from "../settings";
 
 // How long to wait for a reply before giving up, in milliseconds.
@@ -53,6 +54,27 @@ export async function askAi(
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readReply(sent.status, sent.body);
+}
+
+// Stage 7 (spec §4.1): 🌐 Translate. The same service, key, model and 30 s as ✨; the question is the
+// Sentence-translation prompt (tools/translate.ts), and the reply is plain text. Never throws.
+// "sentence": the sentence or the whole Bubble; "context": its paragraph, or the page's Bubbles.
+export async function translateSentence(
+	app: App,
+	settings: AskAiSettings,
+	word: string,
+	sentence: string,
+	context: string,
+	bookName: string | null = null,
+): Promise<TranslateResult> {
+	if (!askAiReady(app, settings)) return { ok: false, problem: { kind: "not-set-up" } };
+	const key = readKey(app, settings.secretName);
+	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
+
+	const prompt = buildTranslatePrompt({ sentence, context, word: wordAsWritten(word, sentence), bookName }, MEANING_LANGUAGE);
+	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
+	if ("problem" in sent) return { ok: false, problem: sent.problem };
+	return readTranslation(sent.status, sent.body);
 }
 
 // The key in the secret with this name, read at the moment of sending. null: no name, no such

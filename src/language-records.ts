@@ -27,6 +27,9 @@ export interface MeaningLanguageRecord {
 		reader: string; // "a Chinese speaker": "You help {reader} read English."
 		meaningSize: string; // "1 to 4 Chinese words": "usually {meaningSize}."
 		nameLine: string; // how to give a name (人名, 地名, 机构名), with examples
+		// Stage 7: the name line of 🌐 Translate's prompt (tools/translate.ts), shorter: a sentence's
+		// names are translated in place, without their kind in brackets.
+		translateNameLine: string; // "- Give names their usual Chinese names."
 	};
 }
 
@@ -47,6 +50,7 @@ export const CHINESE_MEANINGS: MeaningLanguageRecord = {
 		meaningSize: "1 to 4 Chinese words",
 		nameLine:
 			"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+		translateNameLine: "- Give names their usual Chinese names.",
 	},
 };
 

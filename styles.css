@@ -1448,6 +1448,46 @@
 	opacity: 0.45;
 }
 
+/* Stage 7: the Sentence part with 🌐 Translate, above the saved Sentences (moved there while testing
+   step 1), with the same thin line above it. The heading small and grey like "Sentences"; the
+   sentence small and grey, folded to 2 lines until you click it; the translation in the card's
+   normal size, as text you can select and copy, with ↻ after it. */
+.ob-reader-card-translate {
+	margin-top: var(--size-4-3);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-card-translate-heading {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin-bottom: var(--size-4-1);
+}
+.ob-reader-card-translate-sentence {
+	margin-bottom: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+}
+.ob-reader-card-translate-sentence.is-open {
+	display: block;
+	-webkit-line-clamp: unset;
+	line-clamp: unset;
+}
+.ob-reader-card-translation {
+	overflow-wrap: anywhere;
+}
+.ob-reader-card-translation-text {
+	user-select: text;
+	-webkit-user-select: text;
+	cursor: text;
+}
+
 /* ---- A comic page in the Reader (stage 4, spec §8.1, §8.3) ----
    The tab is split: the picture on the left, a drag line, the Bubbles on the right. Each side
    scrolls on its own, so the tab itself doesn't. --ob-reader-comic-share is the picture side's

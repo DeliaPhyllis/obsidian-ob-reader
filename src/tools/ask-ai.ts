@@ -223,15 +223,21 @@ export function answerMeaning(answer: AskAnswer): string {
 
 // --- Helpers ---
 
+// The AI's own text in a good reply ("content", see below), or null when there's none.
+// Stage 7: 🌐 Translate reads its plain-text replies with this too (tools/translate.ts).
+export function replyText(body: string): string | null {
+	const content = field(field(firstOf(field(parseJson(body), "choices")), "message"), "content");
+	return typeof content === "string" ? content : null;
+}
+
 // A good reply looks like this (only the parts we use):
 //   {"choices": [{"message": {"role": "assistant", "content": "{\"pos\": \"vt.\", \"meaning\": \"经营\"}"}}]}
 // The AI's own text is in "content". It should be only the JSON we asked for, but models
 // sometimes wrap it in ```json … ``` or write a sentence around it, so we look for the first
 // {…} in it that has a "meaning".
 function answerFrom(body: string): AskAnswer | null {
-	const reply = parseJson(body);
-	const content = field(field(firstOf(field(reply, "choices")), "message"), "content");
-	if (typeof content !== "string") return null;
+	const content = replyText(body);
+	if (content === null) return null;
 
 	for (const piece of content.match(/\{[^{}]*\}/g) ?? []) {
 		const found = parseJson(piece);

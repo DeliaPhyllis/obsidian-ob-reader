@@ -19,6 +19,11 @@ export interface ClickedWord {
 	word: string; // as saved: "peter", "teacher"
 	sentence: string; // "They run a small shop in the town."
 	textPath: string; // the Text it's in, as a path in your vault: "Sample Texts/BBC shops.md"
+	// Stage 7 (spec §3.2): what 🌐 Translate translates, and the context sent with it. In a book or
+	// note: the same sentence, and its paragraph. In a comic: the WHOLE Bubble (not just the sentence
+	// above, which stays as it is for the saved Sentences), and the page's Bubbles, one per line.
+	// Only the Reader fills it in; no field = no Sentence part on the card.
+	translate?: { sentence: string; context: string };
 }
 
 // End marks, in English and in Chinese (a Text can quote some Chinese).
