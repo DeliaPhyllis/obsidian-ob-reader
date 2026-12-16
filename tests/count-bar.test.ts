@@ -2,10 +2,20 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "../src/views/count-bar.ts";
+import {
+	NEW_ONLY,
+	UNFAMILIAR,
+	barShare,
+	countStatuses,
+	differentWords,
+	newWordShare,
+	wordCount,
+	wordsWithStatus,
+} from "../src/views/count-bar.ts";
 import { tokenize } from "../src/words/tokenizer.ts";
 import type { Status } from "../src/words/statuses.ts";
 import { TEXTS } from "../src/texts.ts";
+import { ZH } from "../src/texts/zh.ts";
 
 // Helper: a Text with these paragraphs, cut into Words the way the Reader does it.
 function text(...paragraphs: string[]) {
@@ -32,9 +42,24 @@ test("the word count counts every Word, repeats too, but not plain text", () => 
 test("New words you'll read are counted with repeats", () => {
 	// Only "the" is Known: cat, saw, cat, dog, saw, it are New (6 of 9).
 	const blocks = text("The cat saw the cat.", "The dog saw it.");
-	assert.equal(newWordCount(blocks, vocabulary({ the: "known" })), 6);
+	assert.equal(wordsWithStatus(blocks, vocabulary({ the: "known" }), NEW_ONLY), 6);
 	// A Word with any other Status isn't New.
-	assert.equal(newWordCount(blocks, vocabulary({ the: "known", cat: "learning-1", saw: "ignored" })), 2);
+	assert.equal(wordsWithStatus(blocks, vocabulary({ the: "known", cat: "learning-1", saw: "ignored" }), NEW_ONLY), 2);
+});
+
+// Release 1.9.1 (spec §2.2): the "With Learning:" line.
+test("New and Learning words you'll read are counted together, with repeats; Known and Ignored aren't", () => {
+	// The cat saw the cat. / The dog saw it.  (9 words)
+	const blocks = text("The cat saw the cat.", "The dog saw it.");
+	const statusOf = vocabulary({ the: "known", cat: "learning-1", saw: "learning-3", it: "ignored" });
+	// New: dog (1). With Learning: cat, saw, cat, dog, saw (5).
+	assert.equal(wordsWithStatus(blocks, statusOf, NEW_ONLY), 1);
+	assert.equal(wordsWithStatus(blocks, statusOf, UNFAMILIAR), 5);
+	// Learning 2 counts too.
+	assert.equal(wordsWithStatus(blocks, vocabulary({ the: "learning-2", cat: "known", saw: "known", dog: "known", it: "known" }), UNFAMILIAR), 3);
+	// No Learning Words: the same number as New only (so the Reader leaves the line out).
+	const noLearning = vocabulary({ the: "known", it: "ignored" });
+	assert.equal(wordsWithStatus(blocks, noLearning, UNFAMILIAR), wordsWithStatus(blocks, noLearning, NEW_ONLY));
 });
 
 test("the New share: 21 New words out of 100 is 21%, 1 in every 5", () => {
@@ -139,4 +164,16 @@ test("the Reading line: '1 New word in every N', with the % in brackets", () => 
 	assert.equal(TEXTS.newShare(newWordShare(0, 412)), "Reading: no New words (0%)");
 	assert.equal(TEXTS.newShare(newWordShare(37, 38)), "Reading: almost every word is New (97%)");
 	assert.equal(TEXTS.newShare(newWordShare(38, 38)), "Reading: every word is New (100%)");
+});
+
+// The words of the "With Learning:" line (release 1.9.1, spec §2.2): the same sums as "Reading:".
+test("the With Learning line: '1 in every N', '<1%', almost every word, every word", () => {
+	assert.equal(TEXTS.learningShare(newWordShare(25, 100)), "With Learning: 1 in every 4 (25%)");
+	assert.equal(TEXTS.learningShare(newWordShare(5, 1000)), "With Learning: 1 in every 200 (<1%)");
+	assert.equal(TEXTS.learningShare(newWordShare(37, 38)), "With Learning: almost every word (97%)");
+	assert.equal(TEXTS.learningShare(newWordShare(38, 38)), "With Learning: every word (100%)");
+	assert.equal(ZH.learningShare(newWordShare(25, 100)), "加上学习中：每 4 个词有 1 个（25%）");
+	assert.equal(ZH.learningShare(newWordShare(5, 1000)), "加上学习中：每 200 个词有 1 个（<1%）");
+	assert.equal(ZH.learningShare(newWordShare(37, 38)), "加上学习中：几乎每个词都是（97%）");
+	assert.equal(ZH.learningShare(newWordShare(38, 38)), "加上学习中：每个词都是（100%）");
 });

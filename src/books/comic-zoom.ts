@@ -36,35 +36,61 @@ export function wheelZoomFactor(deltaY: number): number {
 	return Math.pow(ZOOM_PER_CLICK, clicks);
 }
 
+// The book's point that shows at "point" (in the box's pixels) with this zoom: the zoom undone.
+// Example: zoomed 2× with x = −500, the box's point x = 300 shows the book's point (300 + 500) / 2 = 400.
+export function unzoomedPoint(zoom: ComicZoom, point: { x: number; y: number }): { x: number; y: number } {
+	return { x: (point.x - zoom.x) / zoom.scale, y: (point.y - zoom.y) / zoom.scale };
+}
+
 // Zoom by "factor" around "point" (the mouse, in the box's pixels): the picture under the mouse
 // stays under it. Between the fit and MAX_ZOOM; at the fit it's exactly FIT again.
-export function zoomAround(zoom: ComicZoom, factor: number, point: { x: number; y: number }, box: Size, picture: Rect): ComicZoom {
+// "whole": see keepInside (release 1.9.1, the Reader only).
+export function zoomAround(
+	zoom: ComicZoom,
+	factor: number,
+	point: { x: number; y: number },
+	box: Size,
+	picture: Rect,
+	whole = false,
+): ComicZoom {
 	const scale = Math.min(MAX_ZOOM, Math.max(1, zoom.scale * factor));
 	if (scale <= 1) return FIT;
 	// The book's point under the mouse, then where it must go so it stays under the mouse.
-	const bookX = (point.x - zoom.x) / zoom.scale;
-	const bookY = (point.y - zoom.y) / zoom.scale;
-	return keepInside({ scale, x: point.x - bookX * scale, y: point.y - bookY * scale }, box, picture);
+	const book = unzoomedPoint(zoom, point);
+	return keepInside({ scale, x: point.x - book.x * scale, y: point.y - book.y * scale }, box, picture, whole);
 }
 
 // Move the zoomed page by dx, dy pixels (a drag, the wheel). "leftY": the part of dy that couldn't
 // be used (the page's edge was reached), so a page taller than the box (Page width) can scroll on.
-export function moveZoom(zoom: ComicZoom, dx: number, dy: number, box: Size, picture: Rect): { zoom: ComicZoom; leftY: number } {
+// "whole": see keepInside (release 1.9.1, the Reader only).
+export function moveZoom(
+	zoom: ComicZoom,
+	dx: number,
+	dy: number,
+	box: Size,
+	picture: Rect,
+	whole = false,
+): { zoom: ComicZoom; leftY: number } {
 	if (zoom.scale <= 1) return { zoom: FIT, leftY: dy };
-	const moved = keepInside({ scale: zoom.scale, x: zoom.x + dx, y: zoom.y + dy }, box, picture);
+	const moved = keepInside({ scale: zoom.scale, x: zoom.x + dx, y: zoom.y + dy }, box, picture, whole);
 	return { zoom: moved, leftY: dy - (moved.y - zoom.y) };
 }
 
 // The zoomed picture is kept where you can see it: wider than the box, it covers the box from
 // side to side (no empty strip comes in from the side); narrower, it stays wholly inside the box.
 // The same up and down. Only the part of the picture inside the box counts (with Page width the
-// page is taller than the box, and the rest of it is out of sight).
-export function keepInside(zoom: ComicZoom, box: Size, picture: Rect): ComicZoom {
+// page is taller than the box, and the rest of it is out of sight): the picture is "clipped"
+// (裁剪) to the box.
+// Release 1.9.1 (spec §3): "whole" (an optional parameter, 可选参数: left out, it's false, as in
+// 1.8.1) counts the whole picture, also the parts above and below the box. The Reader's
+// click-zoomed comic page is taller than its side, so its zoomed picture can then be moved from the
+// page's very top to its very bottom. Plain view leaves it out (its page scrolls on with "leftY").
+export function keepInside(zoom: ComicZoom, box: Size, picture: Rect, whole = false): ComicZoom {
 	if (zoom.scale <= 1) return FIT;
-	const left = Math.max(0, picture.left);
-	const right = Math.min(box.width, picture.right);
-	const top = Math.max(0, picture.top);
-	const bottom = Math.min(box.height, picture.bottom);
+	const left = whole ? picture.left : Math.max(0, picture.left);
+	const right = whole ? picture.right : Math.min(box.width, picture.right);
+	const top = whole ? picture.top : Math.max(0, picture.top);
+	const bottom = whole ? picture.bottom : Math.min(box.height, picture.bottom);
 	if (right <= left || bottom <= top) return zoom; // no picture known yet: as it is
 	return {
 		scale: zoom.scale,

@@ -14,7 +14,7 @@
 
 import { setTooltip } from "obsidian";
 import { type Rect, containRect, outlineRect, pictureShareFrom } from "./comic-layout";
-import { type ComicZoom, type Rect as ZoomRect, FIT, moveZoom, wheelZoomFactor, zoomAround } from "../books/comic-zoom";
+import { type ComicZoom, type Rect as ZoomRect, FIT, moveZoom, unzoomedPoint, wheelZoomFactor, zoomAround } from "../books/comic-zoom";
 import { TEXTS } from "../texts";
 
 // A press that moves more than this (pixels) is a drag, not a click.
@@ -167,9 +167,21 @@ export class ComicSide {
 	}
 
 	// Back to the fit (Esc, a page turn, a click). true: it was Ctrl-zoomed.
+	// Release 1.9.1 (spec §3.2): click-zoomed, the side then scrolls to the part you were looking at
+	// (the point in the middle of the box stays in the middle). A page turn and a click set the
+	// side's scroll to the top right after this anyway.
 	resetCtrlZoom(): boolean {
 		if (!this.isCtrlZoomed()) return false;
+		const height = this.pictureSide.clientHeight;
+		const middle = unzoomedPoint(this.ctrlZoom, { x: 0, y: height / 2 }).y;
+		// As a share of the picture's height, as the picture's width (so its height) can change a
+		// little when the side's scroll bar comes back.
+		const imageTop = this.image.offsetTop - this.pictureSide.scrollTop;
+		const share = this.image.offsetHeight > 0 ? (middle - imageTop) / this.image.offsetHeight : 0;
 		this.applyCtrlZoom(FIT);
+		if (this.pictureSide.hasClass("is-zoomed")) {
+			this.pictureSide.scrollTop = this.image.offsetTop + share * this.image.offsetHeight - height / 2;
+		}
 		return true;
 	}
 
@@ -183,7 +195,8 @@ export class ComicSide {
 			const size = { width: this.pictureSide.clientWidth, height: this.pictureSide.clientHeight };
 			const factor = wheelZoomFactor(event.deltaMode === 0 ? event.deltaY : event.deltaY * 100);
 			const at = { x: event.clientX - box.left, y: event.clientY - box.top };
-			this.applyCtrlZoom(zoomAround(this.ctrlZoom, factor, at, size, this.zoomPicture()));
+			// "true": the whole picture counts, also above and below the side (release 1.9.1, spec §3).
+			this.applyCtrlZoom(zoomAround(this.ctrlZoom, factor, at, size, this.zoomPicture(), true));
 			return;
 		}
 		if (!this.isCtrlZoomed()) return; // the side scrolls as before
@@ -197,7 +210,8 @@ export class ComicSide {
 	private moveCtrlZoom(dx: number, dy: number): void {
 		if (!this.isCtrlZoomed()) return;
 		const size = { width: this.pictureSide.clientWidth, height: this.pictureSide.clientHeight };
-		this.applyCtrlZoom(moveZoom(this.ctrlZoom, dx, dy, size, this.zoomPicture()).zoom);
+		// "true": the zoomed picture can go to the page's very top and bottom (release 1.9.1, spec §3).
+		this.applyCtrlZoom(moveZoom(this.ctrlZoom, dx, dy, size, this.zoomPicture(), true).zoom);
 	}
 
 	// The zoom on screen. The sums are in the picture side's pixels (what you see of it); the

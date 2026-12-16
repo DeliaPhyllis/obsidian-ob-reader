@@ -94,6 +94,15 @@ export const ZH: Texts = {
 		}
 		return `阅读：每 ${share.oneInEvery} 个词有 1 个新词（${percent}）`;
 	},
+	// Release 1.9.1 (spec §2.2): the line under it counts New and Learning 1–3 words together.
+	// Only shown when the Text has Learning Words, so it is never 0%.
+	learningShare: (share: NewShare) => {
+		const percent = share.lessThanOnePercent ? "<1%" : `${share.percent}%`;
+		if (share.oneInEvery === null) {
+			return share.percent === 100 ? "加上学习中：每个词都是（100%）" : `加上学习中：几乎每个词都是（${percent}）`;
+		}
+		return `加上学习中：每 ${share.oneInEvery} 个词有 1 个（${percent}）`;
+	},
 
 	// Step 8: Finish page and the Undo message (spec §3.4, §7)
 	// The button. With no New Words left on a Page that isn't the last, it only turns the Page.

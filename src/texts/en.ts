@@ -99,6 +99,15 @@ export const EN = {
 		}
 		return `Reading: 1 New word in every ${share.oneInEvery} (${percent})`;
 	},
+	// Release 1.9.1 (spec §2.2): the line under it counts New and Learning 1–3 words together.
+	// Only shown when the Text has Learning Words, so it is never 0%.
+	learningShare: (share: NewShare) => {
+		const percent = share.lessThanOnePercent ? "<1%" : `${share.percent}%`;
+		if (share.oneInEvery === null) {
+			return share.percent === 100 ? "With Learning: every word (100%)" : `With Learning: almost every word (${percent})`;
+		}
+		return `With Learning: 1 in every ${share.oneInEvery} (${percent})`;
+	},
 
 	// Step 8: Finish page and the Undo message (spec §3.4, §7)
 	// The button. With no New Words left on a Page that isn't the last, it only turns the Page.

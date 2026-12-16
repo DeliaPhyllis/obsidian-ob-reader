@@ -11,7 +11,7 @@ import { WORDS_PER_PAGE } from "../settings";
 import { TextBlock, readTextBlocks } from "../books/text-blocks";
 import { Token, tokenize } from "../words/tokenizer";
 import { STATUSES, STATUS_CLASSES, statusClass } from "../words/statuses";
-import { barShare, countStatuses, differentWords, newWordCount, newWordShare, wordCount } from "./count-bar";
+import { NEW_ONLY, UNFAMILIAR, barShare, countStatuses, differentWords, newWordShare, wordCount, wordsWithStatus } from "./count-bar";
 import { newWordsOnPage } from "../words/finish-page";
 import { type ClickedWord, sentenceAround } from "../words/sentences";
 import { contextAround } from "../tools/translate";
@@ -1299,8 +1299,15 @@ export class ReaderView extends FileView {
 		}
 		barEl.createDiv({ text: TEXTS.countSummary(this.textWordCount, total, knownPercent), cls: "ob-reader-count-summary" });
 		if (this.textWordCount > 0) {
-			const newCount = newWordCount(this.blockTokens, (word) => this.plugin.statusOf(word));
+			const statusOf = (word: string) => this.plugin.statusOf(word);
+			const newCount = wordsWithStatus(this.blockTokens, statusOf, NEW_ONLY);
 			barEl.createDiv({ text: TEXTS.newShare(newWordShare(newCount, this.textWordCount)), cls: "ob-reader-count-summary" });
+			// Release 1.9.1 (spec §2.2): New and Learning 1–3 together; left out when the Text has
+			// no Learning Words (it would only say the New line again).
+			const unfamiliarCount = wordsWithStatus(this.blockTokens, statusOf, UNFAMILIAR);
+			if (unfamiliarCount > newCount) {
+				barEl.createDiv({ text: TEXTS.learningShare(newWordShare(unfamiliarCount, this.textWordCount)), cls: "ob-reader-count-summary" });
+			}
 		}
 	}
 

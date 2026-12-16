@@ -10,7 +10,8 @@
 import { STATUSES, type Status } from "../words/statuses.ts";
 import type { Token } from "../words/tokenizer.ts";
 
-// "How often will I meet a New word?" (the Count bar's last line).
+// "How often will I meet a New word?" (the Count bar's "Reading:" line); from release 1.9.1 also
+// "… a New or Learning word?" (its "With Learning:" line). The sums are the same.
 export interface NewShare {
 	percent: number; // how many of the words you'll read are New, out of 100 (rounded down)
 	lessThanOnePercent: boolean; // some words are New, but fewer than 1 in 100: shown as "<1%"
@@ -65,19 +66,30 @@ export function wordCount(blockTokens: Token[][]): number {
 	return count;
 }
 
-// How many of the words you'll read are New, repeats too: in "The cat saw the cat."
-// with only "the" Known, cat, saw, cat are New, so 3 (not 2: you meet "cat" twice).
-export function newWordCount(blockTokens: Token[][], statusOf: (word: string) => Status): number {
+// How many of the words you'll read have one of these Statuses, repeats too: in "The cat saw the cat."
+// with only "the" Known, NEW_ONLY counts cat, saw, cat, so 3 (not 2: you meet "cat" twice).
+// The Count bar's last two lines use it: New only, and New with Learning 1–3 (release 1.9.1).
+export function wordsWithStatus(
+	blockTokens: Token[][],
+	statusOf: (word: string) => Status,
+	statuses: readonly Status[],
+): number {
 	let count = 0;
 	for (const tokens of blockTokens) {
 		for (const token of tokens) {
-			if (token.word !== null && statusOf(token.word) === "new") count += 1;
+			if (token.word !== null && statuses.includes(statusOf(token.word))) count += 1;
 		}
 	}
 	return count;
 }
 
-// Turn "newCount New words out of wordCount words" into what the last line says.
+// The Statuses each line counts. "Unfamiliar" (不熟悉): every word that isn't Known yet
+// (Ignored words aren't counted: you chose not to learn them).
+export const NEW_ONLY: readonly Status[] = ["new"];
+export const UNFAMILIAR: readonly Status[] = ["new", "learning-1", "learning-2", "learning-3"];
+
+// Turn "newCount New words out of wordCount words" into what the "Reading:" line says. The
+// "With Learning:" line uses it too, with the New and Learning words as "newCount".
 export function newWordShare(newCount: number, words: number): NewShare {
 	if (newCount === 0 || words === 0) return { percent: 0, lessThanOnePercent: false, oneInEvery: null };
 	// Rounded down, like Known: 100% only when every word is New.
