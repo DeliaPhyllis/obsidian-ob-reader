@@ -48,7 +48,7 @@ import {
 	fixedBubbleCount,
 	pageOf,
 	withBubbleAdded,
-	withBubbleMoved,
+	withBubbleMovedTo,
 	withBubbleText,
 	withPage,
 } from "../comics/comic-text";
@@ -72,12 +72,16 @@ interface OpenComic {
 	reading: Map<number, Promise<PageReading>>; // pages being read now (the one on screen, the next one)
 	bubbles: SavedBubble[]; // the page on screen's Bubbles, one per text block (for the outline)
 	state: ComicState; // what the text side shows when there are no Bubbles
-	// Stage 4, step 6 (spec §10): the Bubble being fixed (its number, or "new" for + Add a Bubble),
-	// its text box, and the page being read again (its number), if any.
-	editing: number | "new" | null;
+	// Stage 4, step 6 (spec §10): the Bubble being fixed, its text box, and the page being read
+	// again (its number), if any.
+	editing: BubbleEdit | null;
 	editor: BubbleEditor | null;
 	rereading: number | null;
 }
+
+// The Bubble being fixed: a saved one (its number), or (release 1.8.1 spec §3) a new one at the place
+// "at" (0 = before the first; the Bubble count = at the end), with the text typed before ↑ ↓ moved it.
+type BubbleEdit = number | { at: number; draft: string };
 
 // spec §2, §5.3, §8.2: "Reading the text…", the "Tip: set up…" line, a failure with Try again, or
 // the Bubbles ("ready"; none: "No text on this page."). Stage 4.1 (spec §3): "unread" = "This page
@@ -100,6 +104,11 @@ const OPENING_MESSAGE_DELAY = 300;
 // Stage 3 (spec §6.3): a key on a tall Page scrolls this much of the screen, so the last lines you
 // saw are still at the top.
 const KEY_SCROLL_SHARE = 0.9;
+
+// Release 1.8.1 (spec §4): ↑ ↓ scroll a zoomed comic picture this much of its side's height, Space
+// (Shift + Space up) this much, as the browser's own keys do.
+const PICTURE_STEP_SHARE = 0.1;
+const PICTURE_SCREEN_SHARE = 0.9;
 
 // A unique name for our kind of view. Obsidian uses it to find the Reader.
 export const VIEW_TYPE_READER = "ob-reader-view";
@@ -177,10 +186,24 @@ export class ReaderView extends FileView {
 		}
 		// Stage 4.5 step 3: Space plays / pauses a book with Audio (ViewAudio.spaceKey); on a book
 		// without Audio it goes on as before. (" " is the key's name; "Space" in case Obsidian uses that.)
+		// Release 1.8.1 (spec §4): with no Audio, Space (Shift + Space: up) scrolls a zoomed comic picture.
 		for (const key of [" ", "Space"]) {
 			this.scope.register([], key, () => {
 				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				return !this.viewAudio.spaceKey(); // handled: false, so the browser doesn't scroll or click too
+				if (this.viewAudio.spaceKey()) return false; // handled: the browser doesn't scroll or click too
+				return !this.scrollZoomedPicture(PICTURE_SCREEN_SHARE);
+			});
+			this.scope.register(["Shift"], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.scrollZoomedPicture(-PICTURE_SCREEN_SHARE);
+			});
+		}
+		// Release 1.8.1 (spec §4): ↑ ↓ scroll a zoomed comic picture, wherever you clicked last.
+		// Not zoomed: they go on to the browser as before.
+		for (const [key, share] of [["ArrowUp", -PICTURE_STEP_SHARE], ["ArrowDown", PICTURE_STEP_SHARE]] as const) {
+			this.scope.register([], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.scrollZoomedPicture(share);
 			});
 		}
 	}
@@ -898,6 +921,10 @@ export class ReaderView extends FileView {
 		for (let index = first; index < end; index++) {
 			const block = this.blocks[index];
 			if (!block) continue;
+			// Release 1.8.1 (spec §3): a new Bubble's box above this Bubble.
+			if (comic && typeof comic.editing === "object" && comic.editing?.at === index) {
+				this.drawBubbleEditor(page, comic, comic.editing);
+			}
 			// Stage 4, step 6 (spec §10.1): the Bubble being fixed is a text box.
 			if (comic?.editing === index) {
 				this.drawBubbleEditor(page, comic, index);
@@ -919,8 +946,16 @@ export class ReaderView extends FileView {
 				blockEl.addClass("ob-reader-bubble");
 				blockEl.addEventListener("mouseenter", () => comic.side.showOutline(box));
 				blockEl.addEventListener("mouseleave", () => comic.side.hideOutline());
-				// ✎ (spec §10.1), shown with the mouse on the Bubble; not while the page is read again.
+				// +↑ +↓ ✎ (spec §10.1; release 1.8.1 §3), shown with the mouse on the Bubble; not while the
+				// page is read again. +↑ / +↓: a new Bubble's box above / below this one.
 				if (comic.rereading !== this.textIndex) {
+					const addButton = (label: string, help: string, at: number) => {
+						const add = blockEl.createSpan({ text: label, cls: "ob-reader-bubble-edit ob-reader-bubble-add" });
+						setTooltip(add, help);
+						add.onClickEvent(() => this.startBubbleEdit(comic, { at, draft: "" }));
+					};
+					addButton("+↑", TEXTS.comicAddAbove, index);
+					addButton("+↓", TEXTS.comicAddBelow, index + 1);
 					const pen = blockEl.createSpan({ cls: "ob-reader-bubble-edit" });
 					setIcon(pen, ICONS.editBubble);
 					setTooltip(pen, TEXTS.comicEditHelp);
@@ -941,17 +976,21 @@ export class ReaderView extends FileView {
 
 	// --- Stage 4, step 6: fixing a Bubble (spec §10) ---
 
-	// The text box in place of the Bubble "which" (or a new one at the end), with ↑ ↓.
-	private drawBubbleEditor(page: HTMLElement, comic: OpenComic, which: number | "new"): void {
+	// The text box in place of the Bubble "which" (or a new one at its place), with ↑ ↓ (grey at the
+	// top and the bottom).
+	private drawBubbleEditor(page: HTMLElement, comic: OpenComic, which: BubbleEdit): void {
 		const count = comic.bubbles.length;
-		comic.editor = drawBubbleEditor(page, which === "new" ? "" : (comic.bubbles[which]?.text ?? ""), {
+		const place = typeof which === "number" ? which : which.at;
+		const last = typeof which === "number" ? count - 1 : count; // a new box can also sit after the last
+		comic.editor = drawBubbleEditor(page, typeof which === "number" ? (comic.bubbles[which]?.text ?? "") : which.draft, {
 			save: (text) => this.saveBubbleEdit(comic, text),
 			cancel: () => this.cancelBubbleEdit(comic),
-			move: which === "new" ? null : (text, step) => this.moveBubble(comic, which, text, step),
-			canMove: { up: which !== "new" && which > 0, down: which !== "new" && which < count - 1 },
+			move: (text, step, toEnd) =>
+				typeof which === "number" ? this.moveBubble(comic, which, text, step, toEnd) : this.moveNewBubble(comic, text, step, toEnd),
+			canMove: { up: place > 0, down: place < last },
 		});
-		// The outline on the picture shows which Bubble you're fixing.
-		const box = which === "new" ? undefined : comic.bubbles[which]?.box;
+		// The outline on the picture shows which Bubble you're fixing (a new one has no box).
+		const box = typeof which === "number" ? comic.bubbles[which]?.box : undefined;
 		comic.editor.el.addEventListener("mouseenter", () => comic.side.showOutline(box));
 		comic.editor.el.addEventListener("mouseleave", () => comic.side.hideOutline());
 	}
@@ -962,24 +1001,28 @@ export class ReaderView extends FileView {
 			page.createEl("p", { text: TEXTS.comicReading, cls: "ob-reader-empty" });
 			return;
 		}
-		if (comic.editing === "new") this.drawBubbleEditor(page, comic, "new");
+		// A new Bubble's box at the end (after the last Bubble, or on a page with none).
+		const editing = comic.editing;
+		const newAtEnd = typeof editing === "object" && editing !== null && editing.at >= comic.bubbles.length;
+		if (newAtEnd) this.drawBubbleEditor(page, comic, editing);
 		const row = page.createDiv({ cls: "ob-reader-bubble-tools" });
-		if (comic.editing !== "new") {
-			row.createEl("button", { text: TEXTS.comicAddBubble }).onClickEvent(() => this.startBubbleEdit(comic, "new"));
+		if (!newAtEnd) {
+			row.createEl("button", { text: TEXTS.comicAddBubble }).onClickEvent(() =>
+				this.startBubbleEdit(comic, { at: comic.bubbles.length, draft: "" }),
+			);
 		}
 		row.createEl("button", { text: TEXTS.comicReadAgain }).onClickEvent(() => void this.readComicPageAgain(comic));
 	}
 
-	// ✎ (or + Add a Bubble): that Bubble becomes a text box. One edit at a time: a Bubble being
-	// fixed is saved first.
-	private startBubbleEdit(comic: OpenComic, which: number | "new"): void {
-		if (comic.editing === which) return;
+	// ✎ (or +↑ +↓ + Add a Bubble): that Bubble becomes a text box (or a new box opens at its place).
+	// One edit at a time: a Bubble being fixed is saved first.
+	private startBubbleEdit(comic: OpenComic, which: BubbleEdit): void {
 		const was = comic.editing;
+		if (was !== null && placeOf(was) === placeOf(which) && typeof was === typeof which) return;
 		if (was !== null && comic.editor) {
 			const before = comic.bubbles.length;
 			if (!this.changeComicPage(comic, this.editChange(was, comic.editor.text()))) return;
-			// The first one was deleted: the Bubbles after it moved up one place.
-			if (typeof which === "number" && typeof was === "number" && was < which && comic.bubbles.length < before) which -= 1;
+			which = placeAfterChange(which, placeOf(was), comic.bubbles.length - before);
 		}
 		comic.editing = which;
 		this.redrawComicPage();
@@ -994,8 +1037,8 @@ export class ReaderView extends FileView {
 		this.redrawComicPage();
 	}
 
-	private editChange(which: number | "new", text: string): (page: SavedPage) => SavedPage {
-		return (page) => (which === "new" ? withBubbleAdded(page, text) : withBubbleText(page, which, text));
+	private editChange(which: BubbleEdit, text: string): (page: SavedPage) => SavedPage {
+		return (page) => (typeof which === "number" ? withBubbleText(page, which, text) : withBubbleAdded(page, text, which.at));
 	}
 
 	// Esc: nothing changes.
@@ -1009,14 +1052,36 @@ export class ReaderView extends FileView {
 		comic.editor = null;
 	}
 
-	// ↑ ↓: the Bubble (with the text typed so far, unless the box is empty) one place up or down.
-	// The box stays open on it.
-	private moveBubble(comic: OpenComic, which: number, text: string, step: -1 | 1): void {
+	// ↑ ↓: the Bubble (with the text typed so far, unless the box is empty) one place up or down;
+	// with Shift (release 1.8.1), to the top or the bottom. The box stays open on it.
+	private moveBubble(comic: OpenComic, which: number, text: string, step: -1 | 1, toEnd: boolean): void {
+		const to = toEnd ? (step < 0 ? 0 : comic.bubbles.length - 1) : which + step;
 		const moved = this.changeComicPage(comic, (page) =>
-			withBubbleMoved(text.trim() === "" ? page : withBubbleText(page, which, text), which, step),
+			withBubbleMovedTo(text.trim() === "" ? page : withBubbleText(page, which, text), which, to),
 		);
-		if (moved) comic.editing = which + step;
+		if (moved) comic.editing = to;
 		this.redrawComicPage();
+	}
+
+	// Release 1.8.1 (spec §3): ↑ ↓ on a new Bubble's box move the box among the Bubbles (with Shift,
+	// to the top or the end). Nothing is saved before Enter; the text typed so far goes with it.
+	private moveNewBubble(comic: OpenComic, text: string, step: -1 | 1, toEnd: boolean): void {
+		const editing = comic.editing;
+		if (typeof editing !== "object" || editing === null) return;
+		const count = comic.bubbles.length;
+		const at = toEnd ? (step < 0 ? 0 : count) : Math.max(0, Math.min(editing.at + step, count));
+		comic.editing = { at, draft: text };
+		comic.editor = null;
+		this.redrawComicPage();
+	}
+
+	// Release 1.8.1 (spec §4): while a comic's picture is zoomed, scroll it by "share" of its height.
+	// false: no comic, or its picture isn't zoomed (the key goes on as before).
+	private scrollZoomedPicture(share: number): boolean {
+		const comic = this.comic;
+		if (!comic || comic.file !== this.file || !comic.side.isZoomed()) return false;
+		comic.side.scrollPicture(share);
+		return true;
 	}
 
 	// Change the page on screen in its Comic text file and write it (spec §7: after each fix), then
@@ -1372,4 +1437,18 @@ function isComic(file: TFile): boolean {
 // A book file (EPUB, CBZ, .txt; spec §1 "Words") belongs to Plain view, not to Obsidian's editor.
 function isBookFile(file: TFile): boolean {
 	return PLAIN_VIEW_EXTENSIONS.includes(file.extension);
+}
+
+// Release 1.8.1: where a Bubble edit sits among the Bubbles (a new box: the place it would be saved at).
+function placeOf(edit: BubbleEdit): number {
+	return typeof edit === "number" ? edit : edit.at;
+}
+
+// Saving the edit at place "changedAt" added (+1) or deleted (−1) a Bubble there: the next edit's
+// place moves with the Bubbles after it.
+function placeAfterChange(edit: BubbleEdit, changedAt: number, change: number): BubbleEdit {
+	const place = placeOf(edit);
+	const moves = (change > 0 && place >= changedAt) || (change < 0 && place > changedAt);
+	if (!moves) return edit;
+	return typeof edit === "number" ? edit + change : { ...edit, at: edit.at + change };
 }

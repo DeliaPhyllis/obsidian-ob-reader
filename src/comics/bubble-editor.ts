@@ -5,6 +5,7 @@
 //   │ I'M GONNA FIND HIM, MJ.              │   ← the text box: Enter saves, Esc cancels,
 //   └──────────────────────────────────────┘     Shift+Enter is a new line, empty deletes
 //   [↑] [↓]                                    ← move the Bubble in the reading order
+//                                                 (Shift + click: to the top / the bottom)
 //
 // This file only draws the box and listens to its keys; the Reader saves (reader-view.ts).
 
@@ -15,7 +16,9 @@ import { TEXTS } from "../texts";
 export interface BubbleEditorActions {
 	save: (text: string) => void; // Enter (or ✎ on another Bubble): the text in the box
 	cancel: () => void; // Esc
-	move: ((text: string, step: -1 | 1) => void) | null; // ↑ ↓; null: a new Bubble (not saved yet)
+	// ↑ ↓ with the text in the box; "toEnd": Shift was held, so to the top / the bottom (release
+	// 1.8.1). A new Bubble's box moves too (the Reader saves nothing before Enter).
+	move: (text: string, step: -1 | 1, toEnd: boolean) => void;
 	canMove: { up: boolean; down: boolean };
 }
 
@@ -45,21 +48,18 @@ export function drawBubbleEditor(parent: HTMLElement, text: string, actions: Bub
 		}
 	});
 
-	const move = actions.move;
-	if (move) {
-		const row = el.createDiv({ cls: "ob-reader-bubble-moves" });
-		const button = (icon: string, help: string, step: -1 | 1, enabled: boolean) => {
-			const buttonEl = row.createEl("button", { cls: "ob-reader-bubble-move" });
-			setIcon(buttonEl, icon);
-			setTooltip(buttonEl, help);
-			buttonEl.disabled = !enabled;
-			// Keep the focus in the text box (a mousedown on a button would take it).
-			buttonEl.addEventListener("mousedown", (event) => event.preventDefault());
-			buttonEl.onClickEvent(() => move(box.value, step));
-		};
-		button(ICONS.moveUp, TEXTS.comicMoveUp, -1, actions.canMove.up);
-		button(ICONS.moveDown, TEXTS.comicMoveDown, 1, actions.canMove.down);
-	}
+	const row = el.createDiv({ cls: "ob-reader-bubble-moves" });
+	const button = (icon: string, help: string, step: -1 | 1, enabled: boolean) => {
+		const buttonEl = row.createEl("button", { cls: "ob-reader-bubble-move" });
+		setIcon(buttonEl, icon);
+		setTooltip(buttonEl, help);
+		buttonEl.disabled = !enabled;
+		// Keep the focus in the text box (a mousedown on a button would take it).
+		buttonEl.addEventListener("mousedown", (event) => event.preventDefault());
+		buttonEl.onClickEvent((event) => actions.move(box.value, step, event.shiftKey));
+	};
+	button(ICONS.moveUp, TEXTS.comicMoveUp, -1, actions.canMove.up);
+	button(ICONS.moveDown, TEXTS.comicMoveDown, 1, actions.canMove.down);
 
 	window.setTimeout(() => {
 		box.focus();

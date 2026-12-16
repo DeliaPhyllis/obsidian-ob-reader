@@ -1525,6 +1525,12 @@
 	color: var(--text-normal);
 	background-color: var(--background-modifier-hover);
 }
+/* Release 1.8.1 (spec §3): +↑ +↓ beside ✎, small text buttons. */
+.ob-reader-bubble-add {
+	font-size: var(--font-ui-smaller);
+	line-height: 1;
+	white-space: nowrap;
+}
 .ob-reader-bubble-edit svg {
 	width: var(--icon-s);
 	height: var(--icon-s);

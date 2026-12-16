@@ -90,6 +90,16 @@ export class ComicSide {
 		this.outline.hide();
 	}
 
+	// Release 1.8.1 (spec §4): is the picture zoomed (shown at its side's full width, to scroll)?
+	isZoomed(): boolean {
+		return this.pictureSide.hasClass("is-zoomed");
+	}
+
+	// Scroll the picture side by "share" of its height: + down, − up (↑ ↓ a small step, Space a screen).
+	scrollPicture(share: number): void {
+		this.pictureSide.scrollBy({ top: share * this.pictureSide.clientHeight, behavior: "smooth" });
+	}
+
 	// The Reader shows something else (another file, or it closes): give the picture's memory back
 	// and leave the tab's content as the Reader had it.
 	close(): void {

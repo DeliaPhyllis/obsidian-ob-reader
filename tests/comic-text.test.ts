@@ -20,6 +20,7 @@ import {
 	savedPage,
 	withBubbleAdded,
 	withBubbleMoved,
+	withBubbleMovedTo,
 	withBubbleText,
 	withPage,
 } from "../src/comics/comic-text.ts";
@@ -193,6 +194,33 @@ test("↑ ↓ move a Bubble one place; only the moved one is edited; at the ends
 	assert.deepEqual(withBubbleMoved(PAGE, 0, 1).bubbles, [{ text: "NOT ALONE!" }, { text: "I'M GONNA FIND HIM.", box: BOX, edited: true }]);
 	assert.equal(withBubbleMoved(PAGE, 0, -1), PAGE);
 	assert.equal(withBubbleMoved(PAGE, 1, 1), PAGE);
+});
+
+// --- Release 1.8.1 (spec §3): a Bubble added where it belongs, moved to the top or bottom ---
+
+const THREE = { readBy: "m", at: "t", bubbles: [{ text: "A." }, { text: "B." }, { text: "C." }] };
+const texts = (page: { bubbles?: { text: string }[] }) => (page.bubbles ?? []).map((bubble) => bubble.text);
+
+test("a Bubble added at a place: first, middle, last; past the ends stays inside; empty adds nothing", () => {
+	assert.deepEqual(texts(withBubbleAdded(THREE, "NEW.", 0)), ["NEW.", "A.", "B.", "C."]);
+	assert.deepEqual(texts(withBubbleAdded(THREE, "NEW.", 1)), ["A.", "NEW.", "B.", "C."]);
+	assert.deepEqual(texts(withBubbleAdded(THREE, "NEW.", 3)), ["A.", "B.", "C.", "NEW."]);
+	assert.deepEqual(texts(withBubbleAdded(THREE, "NEW.", 9)), ["A.", "B.", "C.", "NEW."]);
+	assert.deepEqual(texts(withBubbleAdded(THREE, "NEW.", -2)), ["NEW.", "A.", "B.", "C."]);
+	assert.deepEqual(withBubbleAdded(THREE, " NEW. ", 1).bubbles?.[1], { text: "NEW.", edited: true });
+	assert.equal(withBubbleAdded(THREE, " ", 1), THREE);
+	const empty = { readBy: "m", at: "t", empty: true as const };
+	assert.deepEqual(texts(withBubbleAdded(empty, "HI.", 0)), ["HI."]);
+});
+
+test("a Bubble moved to the top or the bottom; only it is edited; already there: no change", () => {
+	const top = withBubbleMovedTo(THREE, 2, 0);
+	assert.deepEqual(top.bubbles, [{ text: "C.", edited: true }, { text: "A." }, { text: "B." }]);
+	assert.deepEqual(texts(withBubbleMovedTo(THREE, 0, 2)), ["B.", "C.", "A."]);
+	assert.deepEqual(texts(withBubbleMovedTo(THREE, 0, 99)), ["B.", "C.", "A."]);
+	assert.equal(withBubbleMovedTo(THREE, 0, 0), THREE);
+	assert.equal(withBubbleMovedTo(THREE, 2, 2), THREE);
+	assert.equal(withBubbleMovedTo(THREE, 5, 0), THREE);
 });
 
 test("the fixed Bubbles are counted for the Read again box", () => {

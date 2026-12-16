@@ -790,8 +790,10 @@ export const ZH: Texts = {
 	// Stage 4, step 6: fixing a Bubble (spec §10).
 	comicEditHelp: "修改这个气泡",
 	comicEditPlaceholder: "Enter 保存，Esc 取消。清空即删除这个气泡。",
-	comicMoveUp: "上移",
-	comicMoveDown: "下移",
+	comicMoveUp: "上移（Shift：移到最前）",
+	comicMoveDown: "下移（Shift：移到最后）",
+	comicAddAbove: "在上方添加气泡",
+	comicAddBelow: "在下方添加气泡",
 	comicAddBubble: "+ 添加气泡",
 	comicReadAgain: "重新识别这一页",
 	comicReadAgainButton: "重新识别",

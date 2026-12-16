@@ -193,22 +193,32 @@ export function withBubbleText(page: SavedPage, index: number, typed: string): S
 	return withBubbles(page, bubbles);
 }
 
-// A Bubble you add goes last, with no box (so no outline). Empty: nothing is added.
-export function withBubbleAdded(page: SavedPage, typed: string): SavedPage {
+// A Bubble you add, with no box (so no outline), at the place "at" (release 1.8.1 spec §3:
+// 0 = first; no place, or past the end = last). Empty: nothing is added.
+export function withBubbleAdded(page: SavedPage, typed: string, at?: number): SavedPage {
 	const text = typed.trim();
 	if (text === "") return page;
-	return withBubbles(page, [...(page.bubbles ?? []), { text, edited: true }]);
+	const bubbles = [...(page.bubbles ?? [])];
+	const place = at === undefined ? bubbles.length : Math.max(0, Math.min(at, bubbles.length));
+	bubbles.splice(place, 0, { text, edited: true });
+	return withBubbles(page, bubbles);
 }
 
 // Move the Bubble "index" one place up (-1) or down (+1) in the reading order. At the top or the
 // bottom: nothing changes. Only the Bubble you moved is marked "edited".
 export function withBubbleMoved(page: SavedPage, index: number, step: -1 | 1): SavedPage {
+	return withBubbleMovedTo(page, index, index + step);
+}
+
+// Release 1.8.1 (spec §3, Shift + click ↑ ↓): move the Bubble "index" to the place "to" (0 = the
+// top, the last place = the bottom; further is kept inside the page). Already there: nothing changes.
+export function withBubbleMovedTo(page: SavedPage, index: number, to: number): SavedPage {
 	const bubbles = [...(page.bubbles ?? [])];
 	const moved = bubbles[index];
-	const other = bubbles[index + step];
-	if (!moved || !other) return page;
-	bubbles[index + step] = { ...moved, edited: true };
-	bubbles[index] = other;
+	const place = Math.max(0, Math.min(to, bubbles.length - 1));
+	if (!moved || place === index) return page;
+	bubbles.splice(index, 1);
+	bubbles.splice(place, 0, { ...moved, edited: true });
 	return withBubbles(page, bubbles);
 }
 

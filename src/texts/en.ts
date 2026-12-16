@@ -791,8 +791,10 @@ export const EN = {
 	// Stage 4, step 6: fixing a Bubble (spec §10).
 	comicEditHelp: "Fix this Bubble",
 	comicEditPlaceholder: "Enter saves, Esc cancels. Empty deletes the Bubble.",
-	comicMoveUp: "Move up",
-	comicMoveDown: "Move down",
+	comicMoveUp: "Move up (Shift: to the top)",
+	comicMoveDown: "Move down (Shift: to the bottom)",
+	comicAddAbove: "Add a Bubble above",
+	comicAddBelow: "Add a Bubble below",
 	comicAddBubble: "+ Add a Bubble",
 	comicReadAgain: "Read this page again",
 	comicReadAgainButton: "Read again",
