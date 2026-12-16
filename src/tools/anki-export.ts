@@ -34,11 +34,12 @@ import { formatCsv } from "../csv.ts";
 import { phoneticShown } from "../words/dictionary.ts";
 import { textName } from "../words/sentence-list.ts";
 import { STATUS_IN_FILE, type VocabularyEntry } from "../words/vocabulary.ts";
-import { READER_LANGUAGE_RECORD } from "../language-records.ts";
+import { ENGLISH } from "../language-records.ts";
 
 // The deck (牌组) Anki's import dialog picks first (your choice in build step 17). You can pick
 // another one there. If it doesn't exist yet, Anki makes it. Updated notes stay in their own deck.
-export const ANKI_DECK = READER_LANGUAGE_RECORD.ankiDeck;
+// Stage 11 step 2: still English's only; build step 3 makes it one per language (spec §4.2).
+export const ANKI_DECK = ENGLISH.ankiDeck;
 
 // The note type the import dialog picks first (see above). Its first field must be Word.
 export const ANKI_NOTETYPE = "Ob Reader";

@@ -5,7 +5,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize, type HasWord } from "../src/words/tokenizer.ts";
+import { tokenize, noDictionary, type HasWord, type WordRules } from "../src/words/tokenizer.ts";
+import { ENGLISH } from "../src/language-records.ts";
 
 // A tiny pretend Dictionary for the rules that ask it (the real one comes in step 9).
 const smallDictionary: HasWord = (word) => ["it's", "let's", "well-known", "twenty-one"].includes(word);
@@ -95,4 +96,34 @@ test("Markdown leftovers like #tag give a plain # and a Word", () => {
 
 test("a line break (from a .md paragraph, step 9) is plain text between Words", () => {
 	assert.deepEqual(pieces("vault\nwell-known\nteachers'"), ["vault=vault", "\n", "well=well", "-", "known=known", "\n", "teachers=teachers", "'"]);
+});
+
+// --- Stage 11 step 2 (spec §5): the Word rules come from the Language record ---
+// (Every test above uses no rules, which means English's: ENGLISH_WORD_RULES in language-records.ts.)
+
+// A made-up language's rules, only to see that the tokenizer follows what it's given.
+const madeUpRules: WordRules = { shortForms: new Set(["usw", "nr"]), oldShortForms: new Set(["'s"]), owningS: false };
+
+function wordsWith(text: string, rules: WordRules, hasWord: HasWord = noDictionary): string[] {
+	return tokenize(text, hasWord, rules)
+		.filter((token) => token.word !== null)
+		.map((token) => token.word ?? "");
+}
+
+test("English's rules, given by hand, cut exactly as no rules do", () => {
+	const text = "Mr. Smith's dog, etc. Tell 'em it's well-known. Usw. Nr.";
+	assert.deepEqual(wordsWith(text, ENGLISH.wordRules, smallDictionary), words(text, smallDictionary));
+	assert.deepEqual(wordsWith(text, ENGLISH.wordRules), words(text));
+});
+
+test("short forms with a dot come from the rules", () => {
+	assert.deepEqual(wordsWith("Usw. und Nr. 5, Mr. X", madeUpRules), ["usw.", "und", "nr.", "mr", "x"]);
+});
+
+test("old short forms with an apostrophe come from the rules", () => {
+	assert.deepEqual(wordsWith("Tell 's Haus 'em", madeUpRules), ["tell", "'s", "haus", "em"]);
+});
+
+test("without the owning 's rule, the 's stays on the Word", () => {
+	assert.deepEqual(wordsWith("the teacher's book", madeUpRules), ["the", "teacher's", "book"]);
 });

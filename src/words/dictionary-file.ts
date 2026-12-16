@@ -1,5 +1,6 @@
 // The Dictionary file: dictionaries/dictionary-en-zh.tsv in the plugin folder (spec §13; stage 3.5
-// spec §9.4: before 1.4.0 it was dictionary.tsv, next to main.js).
+// spec §9.4: before 1.4.0 it was dictionary.tsv, next to main.js). Stage 11 step 2: one file per
+// Dictionary pair; each function gets the pair's record (language-records.ts, DictionaryRecord).
 //
 // It isn't in your vault's notes, and Obsidian never shows it. scripts/make-dictionary.ts makes it;
 // the Download button in Settings fetches it from Ob Reader's GitHub release (stage 3.5, spec §9).
@@ -11,21 +12,16 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import { Dictionary } from "./dictionary";
 import { TEXTS } from "../texts";
-import { READER_LANGUAGE_RECORD } from "../language-records";
+import type { DictionaryRecord } from "../language-records";
 import {
 	DOWNLOAD_ENDING,
 	type DownloadFailure,
-	LICENSE_FILE,
 	downloadUrl,
 	failureOf,
 	inDictionaryFolder,
-	oldPlaces,
+	oldPlacesOf,
 	shouldMove,
 } from "./dictionary-download";
-
-export const DICTIONARY_FILE = READER_LANGUAGE_RECORD.dictionaryFile;
-// Its place in the plugin folder: "dictionaries/dictionary-en-zh.tsv".
-const DICTIONARY_PLACE = inDictionaryFolder(DICTIONARY_FILE);
 
 // The plugin folder's real place on your computer: the vault folder + ".obsidian/plugins/ob-reader".
 // null = not a vault on a disk (never on desktop).
@@ -44,18 +40,20 @@ async function exists(file: string): Promise<boolean> {
 	}
 }
 
-// Read the Dictionary from the plugin folder. If it's missing or can't be read,
+// Read a pair's Dictionary from the plugin folder. If it's missing or can't be read,
 // say so in a message, and give back an empty Dictionary: the Reader still works,
 // and every card says "Not in the Dictionary".
-export async function loadDictionary(plugin: Plugin): Promise<Dictionary> {
+export async function loadDictionary(plugin: Plugin, record: DictionaryRecord): Promise<Dictionary> {
 	const folder = pluginFolder(plugin);
 	if (!folder) return new Dictionary();
-	const fullPath = path.join(folder, DICTIONARY_PLACE);
+	// Its place in the plugin folder: "dictionaries/dictionary-en-zh.tsv".
+	const place = inDictionaryFolder(record.file);
+	const fullPath = path.join(folder, place);
 	try {
 		// Stage 3.5 (spec §9.4, the folder since step 7): the Dictionary next to main.js (old name or
-		// new) and its license move into dictionaries/, once, by themselves.
+		// new) and its license move into dictionaries/, once, by themselves (English → Chinese only).
 		await fs.mkdir(path.dirname(fullPath), { recursive: true });
-		for (const { from, to } of oldPlaces(DICTIONARY_FILE)) {
+		for (const { from, to } of oldPlacesOf(record)) {
 			const oldPath = path.join(folder, from);
 			const newPath = path.join(folder, to);
 			if (shouldMove(await exists(newPath), await exists(oldPath))) await fs.rename(oldPath, newPath);
@@ -64,7 +62,7 @@ export async function loadDictionary(plugin: Plugin): Promise<Dictionary> {
 		return new Dictionary(await fs.readFile(fullPath, "utf8"));
 	} catch (error) {
 		console.error(error);
-		new Notice(TEXTS.dictionaryMissing(DICTIONARY_PLACE), 0); // 0 = the message stays until you click it
+		new Notice(TEXTS.dictionaryMissing(place), 0); // 0 = the message stays until you click it
 		return new Dictionary();
 	}
 }
@@ -72,11 +70,11 @@ export async function loadDictionary(plugin: Plugin): Promise<Dictionary> {
 // What the Download button gets back: the new Dictionary, or why it failed.
 export type DownloadResult = { dictionary: Dictionary } | { failure: DownloadFailure };
 
-// The Download button (stage 3.5, spec §9.2, §9.3): fetch the Dictionary and its license from the
+// The Download button (stage 3.5, spec §9.2, §9.3): fetch a pair's Dictionary and its license from the
 // release of your version, check it has words, then write it safely: first as
 // "dictionaries/dictionary-en-zh.tsv.download", then swapped in for the old file. A failed download leaves the
 // old file as it was, and no half file. The Dictionary comes back ready to use (no restart).
-export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult> {
+export async function downloadDictionary(plugin: Plugin, record: DictionaryRecord): Promise<DownloadResult> {
 	const folder = pluginFolder(plugin);
 	if (!folder) return { failure: { kind: "not-saved" } };
 	const version = plugin.manifest.version;
@@ -87,10 +85,10 @@ export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult
 	let license: ArrayBuffer;
 	let dictionaryBytes: ArrayBuffer;
 	try {
-		const licenseAnswer = await requestUrl({ url: downloadUrl(version, LICENSE_FILE), throw: false });
+		const licenseAnswer = await requestUrl({ url: downloadUrl(version, record.licenseFile), throw: false });
 		const licenseFailure = failureOf(licenseAnswer.status, 1);
 		if (licenseFailure) return { failure: licenseFailure };
-		const answer = await requestUrl({ url: downloadUrl(version, DICTIONARY_FILE), throw: false });
+		const answer = await requestUrl({ url: downloadUrl(version, record.file), throw: false });
 		// 2. The check (spec §9.5): GitHub said 200, and the file can be read and has words.
 		const statusFailure = failureOf(answer.status, 1);
 		if (statusFailure) return { failure: statusFailure };
@@ -105,13 +103,13 @@ export async function downloadDictionary(plugin: Plugin): Promise<DownloadResult
 	}
 
 	// 3. Write it safely: the whole file under the .download name, then swap it in.
-	const target = path.join(folder, DICTIONARY_PLACE);
+	const target = path.join(folder, inDictionaryFolder(record.file));
 	const temporary = target + DOWNLOAD_ENDING;
 	try {
 		await fs.mkdir(path.dirname(target), { recursive: true });
 		await fs.writeFile(temporary, new Uint8Array(dictionaryBytes));
 		await fs.rename(temporary, target); // replaces the old file in one move
-		await fs.writeFile(path.join(folder, inDictionaryFolder(LICENSE_FILE)), new Uint8Array(license));
+		await fs.writeFile(path.join(folder, inDictionaryFolder(record.licenseFile)), new Uint8Array(license));
 	} catch (error) {
 		console.error(error);
 		await fs.rm(temporary, { force: true }).catch(() => undefined);

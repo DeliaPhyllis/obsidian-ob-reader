@@ -1,13 +1,22 @@
-// Automatic tests for language-records.ts: the English Language record (stage 3.5, spec §6).
+// Automatic tests for language-records.ts: the English Language record (stage 3.5, spec §6), and
+// since stage 11 step 2 the list of languages the Reader reads and languageRecordFor.
 // Every place that reads from it must get exactly the value written by hand before stage 3.5.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHINESE_MEANINGS, ENGLISH, READER_LANGUAGE_RECORD } from "../src/language-records.ts";
-import { READER_LANGUAGE } from "../src/records/last-view.ts";
+import {
+	CHINESE_MEANINGS,
+	DICTIONARIES,
+	ECDICT_EN_ZH,
+	ENGLISH,
+	ENGLISH_WORD_RULES,
+	READER_LANGUAGES,
+	languageRecordFor,
+} from "../src/language-records.ts";
 import { VOCABULARY_BACKUP, backupName } from "../src/records/backups.ts";
 import { ANKI_DECK } from "../src/tools/anki-export.ts";
 import { TEXTS } from "../src/texts.ts";
+import { ZH } from "../src/texts/zh.ts";
 
 test("the English record", () => {
 	assert.deepEqual(ENGLISH, {
@@ -15,11 +24,51 @@ test("the English record", () => {
 		vocabularyFile: "English Vocabulary.csv",
 		vocabularyBackup: "English Vocabulary",
 		ankiDeck: "Ob Reader English",
-		dictionaryPair: "en-zh",
-		dictionaryFile: "dictionary-en-zh.tsv",
+		dictionary: ECDICT_EN_ZH,
 		meaningLanguage: CHINESE_MEANINGS,
+		askAiName: "English",
+		askAiTips: [],
+		wordRules: ENGLISH_WORD_RULES,
 	});
-	assert.equal(READER_LANGUAGE_RECORD, ENGLISH);
+});
+
+// Stage 11 step 2 (spec §3.3, §4.1): the Dictionary pair's own record.
+test("the English → Chinese Dictionary (ECDICT)", () => {
+	assert.deepEqual(ECDICT_EN_ZH, {
+		pair: "en-zh",
+		file: "dictionary-en-zh.tsv",
+		licenseFile: "ECDICT-LICENSE.txt",
+		megabytes: 25,
+	});
+});
+
+// The tokenizer's English rules, as they were written in words/tokenizer.ts before stage 11.
+test("the English Word rules (spec §5)", () => {
+	assert.deepEqual(
+		[...ENGLISH_WORD_RULES.shortForms],
+		[
+			"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "mt", "vs", "etc", "inc", "ltd",
+			"jan", "feb", "apr", "aug", "sept", "oct", "nov", "dec",
+		],
+	);
+	assert.deepEqual([...ENGLISH_WORD_RULES.oldShortForms], ["'em", "'cause", "'tis", "'twas", "'til", "'bout"]);
+	assert.equal(ENGLISH_WORD_RULES.owningS, true);
+});
+
+// Stage 11 step 2 (spec §4.1): the list, and the question "can the Reader read this language?".
+test("the Reader reads English only, for now", () => {
+	assert.deepEqual(READER_LANGUAGES, [ENGLISH]);
+	assert.deepEqual(DICTIONARIES, [ECDICT_EN_ZH]);
+});
+
+test("languageRecordFor: a record, or undefined when the Reader can't read it", () => {
+	assert.equal(languageRecordFor("en"), ENGLISH);
+	assert.equal(languageRecordFor(" en "), ENGLISH); // as viewToOpen always did: spaces don't count
+	assert.equal(languageRecordFor("de"), undefined); // German comes in step 4
+	assert.equal(languageRecordFor("zh"), undefined);
+	assert.equal(languageRecordFor("EN"), undefined); // codes are saved small, as the Language box writes them
+	assert.equal(languageRecordFor(""), undefined);
+	assert.equal(languageRecordFor(undefined), undefined); // never asked
 });
 
 test("the Chinese Meaning language record (spec §7)", () => {
@@ -41,12 +90,12 @@ test("the Chinese Meaning language record (spec §7)", () => {
 });
 
 test("each place gets today's value", () => {
-	assert.equal(READER_LANGUAGE, "en");
 	assert.equal(VOCABULARY_BACKUP, "English Vocabulary");
 	assert.equal(backupName("2026-12-06"), "English Vocabulary 2026-12-06.csv");
 	assert.equal(ANKI_DECK, "Ob Reader English");
-	// VOCABULARY_PATH and DICTIONARY_FILE live in files that need Obsidian; tsc checks them, and
-	// they read ENGLISH.vocabularyFile and ENGLISH.dictionaryFile, checked above.
+	// VOCABULARY_PATH lives in a file that needs Obsidian; tsc checks it, and it reads
+	// ENGLISH.vocabularyFile, checked above. (Stage 11 step 2: the Dictionary file is no fixed value
+	// any more; each pair's comes from its record, ECDICT_EN_ZH.file, checked above.)
 });
 
 test("the Vocabulary messages read exactly as before", () => {
@@ -90,4 +139,16 @@ test("the Vocabulary messages read exactly as before", () => {
 		TEXTS.vocabularyProblem(file, { kind: "not-utf8" }),
 		'English Vocabulary.csv isn\'t saved as UTF-8, so its Chinese can\'t be read. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)". Ob Reader stopped saving, and keeps your clicks until you fix the file or put a backup back.',
 	);
+});
+
+// Stage 11 step 2 (spec §4.1): the "not supported" box says what's true: the book's language, by the
+// name the box is given (its own name, "中文").
+test("the not-supported box names the language (both text sets)", () => {
+	assert.equal(
+		TEXTS.readerNotSupported("中文"),
+		"The Reader doesn't support 中文 yet. You can keep reading this book in Plain view.",
+	);
+	assert.equal(TEXTS.noteReaderNotSupported("Deutsch"), "The Reader doesn't support Deutsch yet. Your note stays as it is.");
+	assert.equal(ZH.readerNotSupported("Deutsch"), "学习视图暂不支持“Deutsch”。你可以继续在阅读视图中读这本书。");
+	assert.equal(ZH.noteReaderNotSupported("中文"), "学习视图暂不支持“中文”。你的笔记将保持现有视图。");
 });

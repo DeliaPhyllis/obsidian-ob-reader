@@ -6,7 +6,8 @@
 
 // The Dictionary's name before 1.4.0. At start it's moved once to the new name (spec §9.4).
 export const OLD_DICTIONARY_FILE = "dictionary.tsv";
-// ECDICT's MIT notice (许可声明): downloaded with the Dictionary, from the same release.
+// ECDICT's MIT notice (许可声明): downloaded with the Dictionary, from the same release. (Stage 11
+// step 2: each pair's license is in its Dictionary record; this name is kept for the once-move.)
 export const LICENSE_FILE = "ECDICT-LICENSE.txt";
 // The folder in the plugin folder that holds the Dictionaries and their license (stage 3.5 step 7:
 // one folder, ready for a Dictionary per Dictionary pair). Before 1.4.0 they were next to main.js.
@@ -40,6 +41,12 @@ export function oldPlaces(dictionaryFile: string): { from: string; to: string }[
 	];
 }
 
+// Stage 11 step 2: which old places a pair's Dictionary moves from. Only English → Chinese was ever
+// next to main.js (before 1.4.0); every other pair came later, straight into dictionaries/.
+export function oldPlacesOf(dictionary: { pair: string; file: string }): { from: string; to: string }[] {
+	return dictionary.pair === "en-zh" ? oldPlaces(dictionary.file) : [];
+}
+
 // A file moves only when its new place is empty and the old place has it.
 // (Both there: the new one is used, and the old one is left alone.)
 export function shouldMove(hasNewPlace: boolean, hasOldPlace: boolean): boolean {
@@ -66,7 +73,7 @@ export function failureOf(status: number, words: number): DownloadFailure | null
 export type DictionaryState =
 	| { kind: "ready"; words: number } // read at start: "✓ 400,000 words"
 	| { kind: "missing" } // "✗ Not downloaded"
-	| { kind: "downloading" } // "Downloading (about 25 MB)…", the button greyed out
+	| { kind: "downloading"; megabytes: number } // "Downloading (about 25 MB)…", the button greyed out
 	| { kind: "downloaded"; words: number } // "✓ Ready: 400,000 words"
 	| { kind: "failed"; failure: DownloadFailure }; // "✗ Download failed: …"
 
@@ -79,7 +86,7 @@ export function stateOf(words: number): DictionaryState {
 export interface DictionaryLineTexts {
 	dictionaryWords: (words: number) => string;
 	dictionaryNotDownloaded: string;
-	dictionaryDownloading: string;
+	dictionaryDownloading: (megabytes: number) => string;
 	dictionaryDownloaded: (words: number) => string;
 	dictionaryFailed: (reason: string) => string;
 	downloadNotFound: string;
@@ -99,7 +106,7 @@ export function stateLine(state: DictionaryState, texts: DictionaryLineTexts): s
 		case "missing":
 			return texts.dictionaryNotDownloaded;
 		case "downloading":
-			return texts.dictionaryDownloading;
+			return texts.dictionaryDownloading(state.megabytes);
 		case "downloaded":
 			return texts.dictionaryDownloaded(state.words);
 		case "failed":

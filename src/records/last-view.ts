@@ -13,12 +13,9 @@
 
 import type { FileRecord } from "./file-records.ts";
 import { BOOK_ENDINGS, PLAIN_ENDINGS, READER_ENDINGS } from "../books/book-types.ts";
-import { READER_LANGUAGE_RECORD } from "../language-records.ts";
+import { languageRecordFor } from "../language-records.ts";
 
 export type BookView = "reader" | "plain";
-
-// The one language the Reader supports for now (2a spec §10): its code, from its Language record.
-export const READER_LANGUAGE = READER_LANGUAGE_RECORD.code;
 
 // Book files: the files that can be on the Shelf (2a spec §1). Made from the one list of book file
 // types (books/book-types.ts). Stage 4.7: PDF too, which Obsidian's own view opens.
@@ -42,12 +39,13 @@ export function isBookPath(path: string): boolean {
 }
 
 // Which view this book file opens in (§9): the Reader only when you switched to it last AND the
-// Reader can show it: an English book (a language never asked opens in Plain view, which asks it
-// first), of a kind the Reader shows. A book whose language was changed later opens in Plain view.
+// Reader can show it: a book in a language the Reader reads (stage 11 step 2: languageRecordFor; a
+// language never asked opens in Plain view, which asks it first), of a kind the Reader shows. A book
+// whose language was changed later to one the Reader can't read opens in Plain view.
 export function viewToOpen(record: Readonly<FileRecord> | undefined, path: string): BookView {
 	if (record?.lastView !== "reader") return "plain";
 	if (!READER_BOOK_EXTENSIONS.includes(extensionOf(path))) return "plain";
-	return record.language?.trim() === READER_LANGUAGE ? "reader" : "plain";
+	return languageRecordFor(record.language) ? "reader" : "plain";
 }
 
 // Save the switch you made. The Reader → "lastView": "reader"; Plain view → the value goes, because

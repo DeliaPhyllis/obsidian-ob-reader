@@ -8,6 +8,7 @@ import type { ReadProblem } from "../words/vocabulary";
 import type { NewShare } from "../views/count-bar";
 import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
+import type { DictionaryPair } from "../language-records";
 import type { LogProblem } from "../records/reading-log";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { AnswerShape, BoxOrder, EngineId } from "../comics/engines";
@@ -289,10 +290,14 @@ export const EN = {
 	// Stage 3.5 (spec §9): Settings → Dictionary, and its Download button
 	settingsDictionary: "Dictionary",
 	settingsDictionaryHelp: "Downloaded from Ob Reader's release on GitHub, only when you click.",
-	dictionaryPairName: "English → Chinese (ECDICT)",
+	// Stage 11 step 2 (spec §3.3): one line per Dictionary pair, each with its name. "satisfies"
+	// checks that every pair has one.
+	dictionaryPairNames: {
+		"en-zh": "English → Chinese (ECDICT)",
+	} satisfies Record<DictionaryPair, string>,
 	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("en")} words`,
 	dictionaryNotDownloaded: "✗ Not downloaded",
-	dictionaryDownloading: "Downloading (about 25 MB)…",
+	dictionaryDownloading: (megabytes: number) => `Downloading (about ${megabytes} MB)…`,
 	dictionaryDownloaded: (words: number) => `✓ Ready: ${words.toLocaleString("en")} words`,
 	dictionaryFailed: (reason: string) => `✗ Download failed: ${reason}`,
 	downloadNotFound: "GitHub has no such file (404).",
@@ -506,14 +511,15 @@ export const EN = {
 
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "Back to Plain view",
-	readerOnlyEnglish: "The Reader supports only English for now. You can keep reading this book in Plain view.",
+	// Stage 11 step 2 (spec §4.1): "language" is the book's language by its own name ("中文", "Deutsch").
+	readerNotSupported: (language: string) => `The Reader doesn't support ${language} yet. You can keep reading this book in Plain view.`,
 	readerLanguageTip: (language: string) =>
 		`Tip: if Ob Reader got this book's language (${language}) wrong, right-click the file in the file list and choose "Change language…".`,
 	ok: "OK",
 	// Stage 2b (spec §14): the same boxes for a note.
 	noteLanguageBoxTitle: "What language is this note?",
 	languageOpenInReader: "Open in the Reader",
-	noteReaderOnlyEnglish: "The Reader supports only English for now. Your note stays as it is.",
+	noteReaderNotSupported: (language: string) => `The Reader doesn't support ${language} yet. Your note stays as it is.`,
 	noteReaderLanguageTip: (language: string) =>
 		`Tip: if this note's language (${language}) is wrong, right-click the note in the file list and choose "Change language…".`,
 

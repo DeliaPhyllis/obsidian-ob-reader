@@ -24,7 +24,7 @@ import {
 import type { ClickedWord } from "../words/sentences";
 import { addState, renamedPath, sameSentence, textName } from "../words/sentence-list";
 import { type MeaningSection, type WordForm, findWordForm, formKindsText, meaningSections } from "../words/word-forms";
-import { MEANING_LANGUAGE } from "../settings";
+import type { LanguageRecord } from "../language-records";
 import { answerMeaning } from "../tools/ask-ai";
 import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
 import { translateKey } from "../tools/translate";
@@ -209,7 +209,10 @@ export class WordCardView extends ItemView {
 		//   7. your typed Meanings and the box to type one, 8. the saved Sentences (step 12).
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
-		const entry = this.plugin.lookUp(word);
+		// Stage 11 step 2 (spec §4.1): the language of the Text you clicked it in gives the Dictionary.
+		const language = this.plugin.languageRecordOf(clicked.textPath);
+		const lookUp = (other: string) => this.plugin.lookUp(other, language);
+		const entry = lookUp(word);
 
 		// 1. The Word in small letters, on one line. A very long Word ends in "…"
 		//    (so it can't push the buttons down); hold the mouse over it to see it whole.
@@ -242,12 +245,12 @@ export class WordCardView extends ItemView {
 
 		if (entry) {
 			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
-			const form = findWordForm(word, entry, (other) => this.plugin.lookUp(other));
-			if (form) this.drawFormLines(card, word, form);
+			const form = findWordForm(word, entry, lookUp);
+			if (form) this.drawFormLines(card, word, form, language);
 
 			// 6. The Dictionary's meaning buttons. For a Word form: see's buttons, then
 			//    "saw's own meanings" (layout C, spec §5.2). Every button saves "saw", the Word you clicked.
-			for (const section of meaningSections(entry, form, (other) => this.plugin.lookUp(other))) {
+			for (const section of meaningSections(entry, form, lookUp)) {
 				if (form && section.key === "own") {
 					card.createDiv({ text: TEXTS.ownMeanings(word), cls: "ob-reader-card-own-heading" });
 				}
@@ -416,8 +419,9 @@ export class WordCardView extends ItemView {
 	//
 	//   saw → see (past tense · 过去式)
 	//   see: Learning 2 · vt. 看见        (grey, only when you saved "see")
-	private drawFormLines(card: HTMLElement, word: string, form: WordForm): void {
-		const kinds = formKindsText(form.kinds, TEXTS.formKinds, MEANING_LANGUAGE.formKindNames);
+	// "language": the Text's Language record; its Meaning language gives the second names (过去式).
+	private drawFormLines(card: HTMLElement, word: string, form: WordForm, language: LanguageRecord): void {
+		const kinds = formKindsText(form.kinds, TEXTS.formKinds, language.meaningLanguage.formKindNames);
 		card.createDiv({ text: TEXTS.formLine(word, form.base, kinds), cls: "ob-reader-card-form" });
 
 		const status = this.plugin.statusOf(form.base);

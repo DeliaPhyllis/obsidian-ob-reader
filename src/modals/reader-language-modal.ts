@@ -1,4 +1,5 @@
-// The "not supported" box (stage 2a, spec §10): 🎓 on a book whose language isn't English.
+// The "not supported" box (stage 2a, spec §10): 🎓 on a book whose language the Reader can't read
+// (stage 11 step 2: one that has no Language record; before, any language but English).
 // A modal (模态框) with one [OK]. Esc and a click outside close it too (Obsidian's own Modal does
 // both). You stay in Plain view, at the same place.
 
@@ -7,11 +8,11 @@ import { TEXTS } from "../texts";
 
 // "languageName": the book's language, by its own name ("Deutsch"), or a name saved as typed.
 // Stage 2b (spec §14): "note" for a note, which stays as it is (no Plain view).
-export function showReaderOnlyEnglish(app: App, languageName: string, note = false): void {
-	new ReaderOnlyEnglishModal(app, languageName, note).open();
+export function showReaderNotSupported(app: App, languageName: string, note = false): void {
+	new ReaderNotSupportedModal(app, languageName, note).open();
 }
 
-class ReaderOnlyEnglishModal extends Modal {
+class ReaderNotSupportedModal extends Modal {
 	constructor(
 		app: App,
 		private readonly languageName: string,
@@ -23,7 +24,7 @@ class ReaderOnlyEnglishModal extends Modal {
 	onOpen(): void {
 		const { contentEl } = this;
 		const { languageName, note } = this;
-		contentEl.createEl("p", { text: note ? TEXTS.noteReaderOnlyEnglish : TEXTS.readerOnlyEnglish });
+		contentEl.createEl("p", { text: (note ? TEXTS.noteReaderNotSupported : TEXTS.readerNotSupported)(languageName) });
 		contentEl.createEl("p", { text: (note ? TEXTS.noteReaderLanguageTip : TEXTS.readerLanguageTip)(languageName) });
 		new Setting(contentEl).addButton((button) =>
 			button

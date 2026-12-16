@@ -10,6 +10,7 @@ import { pageWithBlock, splitIntoPages } from "../books/pages";
 import { WORDS_PER_PAGE } from "../settings";
 import { TextBlock, readTextBlocks } from "../books/text-blocks";
 import { Token, tokenize } from "../words/tokenizer";
+import { ENGLISH, type LanguageRecord } from "../language-records";
 import { STATUSES, STATUS_CLASSES, statusClass } from "../words/statuses";
 import { NEW_ONLY, UNFAMILIAR, barShare, countStatuses, differentWords, newWordShare, wordCount, wordsWithStatus } from "./count-bar";
 import { newWordsOnPage } from "../words/finish-page";
@@ -20,7 +21,7 @@ import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { PLAIN_VIEW_EXTENSIONS, isTypingIn } from "./plain-view";
 import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
-import { READER_BOOK_EXTENSIONS, READER_LANGUAGE } from "../records/last-view";
+import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../reader/reader-book";
 import { type ComicSyncPlace, type SyncTarget, comicSyncPlace, syncTarget } from "../reader/sync-place";
@@ -135,6 +136,9 @@ export class ReaderView extends FileView {
 	// Stage 4.5 (spec §4): 🎧 and the Player bar, under the whole page.
 	private viewAudio: ViewAudio;
 
+	// Stage 11 step 2 (spec §4.1): the open file's language, from its File record, set when the file
+	// is put into the Reader. Its Dictionary, Word rules, Reading log row and .txt headings are used.
+	private language: LanguageRecord = ENGLISH;
 	// Stage 3 (spec §2, §3): a book (EPUB or .txt) is read whole when it opens, and shown one Text at
 	// a time (one Chapter, or one Part of a long one). null: a note, or the book isn't read (yet).
 	private book: ReaderBookShown | null = null;
@@ -295,10 +299,11 @@ export class ReaderView extends FileView {
 		this.bookProblem = null;
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
-		// Step 15: its row says how you read it (the Reader) and the Text's language. The Reader
-		// reads only English, so a Reader row always says English, en (stage 2a spec §12.1): the
-		// Reader's language, from its Language record (stage 3.5).
-		const kind = readingKind(VIEWS.reader, READER_LANGUAGE, this.plugin.languages);
+		// Step 15: its row says how you read it (the Reader) and the Text's language. Stage 11 step 2
+		// (spec §4.1): the open file's language, from its Language record, as Plain view does (before,
+		// always English, en: stage 2a spec §12.1).
+		this.language = this.plugin.languageRecordOf(file.path);
+		const kind = readingKind(VIEWS.reader, this.language.code, this.plugin.languages);
 		this.tracker = new ReadingTracker(file.path, kind, this.isInFront());
 		if (this.app.workspace.layoutReady) this.noteActivity();
 		// Open the Text where you stopped last time (step 4).
@@ -344,8 +349,8 @@ export class ReaderView extends FileView {
 		// Stage 2a: a .txt is read by the same function as in Plain view, in its encoding (spec §7.1).
 		const read = file.extension === "txt" ? await this.plugin.readTxt(file) : { text: await this.app.vault.cachedRead(file) };
 		// Some Word rules ask the Dictionary ("is well-known one Word?"). Just after Obsidian
-		// starts, it may still be reading: wait for it (step 9).
-		await this.plugin.dictionaryReady;
+		// starts, it may still be reading: wait for it (step 9). Stage 11 step 2: the Text's language's.
+		await this.plugin.dictionaryReady(this.language);
 		// While we were reading, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 
@@ -370,20 +375,20 @@ export class ReaderView extends FileView {
 		let notText = false;
 		try {
 			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
-			await this.plugin.dictionaryReady;
+			await this.plugin.dictionaryReady(this.language);
 			// Each block's Words are kept while they're counted, for ✓ in ☰ (stage 3.5, spec §11: cutting
 			// the whole book into Words again each time ☰ opens is too slow on a long book).
 			const countWords = (text: string) => {
-				const words = tokenize(text, this.plugin.hasWord).flatMap((token) => token.word ?? []);
+				const words = this.tokensOf(text).flatMap((token) => token.word ?? []);
 				blockWords.set(text, words);
 				return words.length;
 			};
 			if (file.extension === "txt") {
 				const read = await this.plugin.readTxt(file);
 				notText = "problem" in read;
-				// The Reader reads only English, so the .txt's headings are found by the English list.
+				// The .txt's headings are found by its language's list (stage 11 step 2; before, English's).
 				if ("text" in read) {
-					const txt = makeTxtBook(read.text, { title: file.basename, language: READER_LANGUAGE, partLabel: TEXTS.txtPart });
+					const txt = makeTxtBook(read.text, { title: file.basename, language: this.language.code, partLabel: TEXTS.txtPart });
 					book = txtReaderBook(txt, countWords);
 				}
 			} else {
@@ -434,7 +439,7 @@ export class ReaderView extends FileView {
 		let problem: string | null = null;
 		try {
 			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
-			await this.plugin.dictionaryReady;
+			await this.plugin.dictionaryReady(this.language);
 			cbz = await openCbz(this.app, file);
 		} catch (error) {
 			console.warn("Ob Reader couldn't open the comic for the Reader", error);
@@ -646,10 +651,10 @@ export class ReaderView extends FileView {
 	}
 
 	// The book's stamps as it is now (spec §8): the Reader's rule stamp (a .txt adds its heading rule
-	// stamp, read with the English list), and the file's size and change time.
+	// stamp, read with its language's list: stage 11 step 2), and the file's size and change time.
 	private bookStamps(file: TFile): BookStamps {
 		return {
-			rule: readerRule(file.extension === "txt" ? txtRule(READER_LANGUAGE) : undefined),
+			rule: readerRule(file.extension === "txt" ? txtRule(this.language.code) : undefined),
 			size: file.stat.size,
 			changed: file.stat.mtime,
 		};
@@ -744,7 +749,7 @@ export class ReaderView extends FileView {
 		const pageWords = comic.cbz.pages.map((name) => {
 			const page = pageOf(saved, name);
 			if (!page) return null;
-			return bubbleBlocks(page).flatMap((block) => tokenize(block.text, this.plugin.hasWord).flatMap((token) => token.word ?? []));
+			return bubbleBlocks(page).flatMap((block) => this.tokensOf(block.text).flatMap((token) => token.word ?? []));
 		});
 		const doneList = donePages(pageWords, (word) => this.plugin.statusOf(word), this.textIndex, isEndOfAll(this.place()));
 		const done = new Set(items.filter((_item, index) => doneList[index]));
@@ -763,10 +768,16 @@ export class ReaderView extends FileView {
 		this.drawPage();
 	}
 
+	// Stage 11 step 2 (spec §5): one text cut into Words, with the open file's language's Dictionary
+	// and Word rules.
+	private tokensOf(text: string): Token[] {
+		return tokenize(text, this.plugin.hasWordIn(this.language), this.language.wordRules);
+	}
+
 	// The open Text's blocks, cut into Words (not drawn yet). Stage 4, step 6: a fixed Bubble uses it too.
 	private setBlocks(blocks: TextBlock[]): void {
 		this.blocks = blocks;
-		this.blockTokens = this.blocks.map((block) => tokenize(block.text, this.plugin.hasWord));
+		this.blockTokens = this.blocks.map((block) => this.tokensOf(block.text));
 		// The Count bar counts the whole Text, every Page, so collect its Words once here.
 		this.textWords = differentWords(this.blockTokens);
 		this.textWordCount = wordCount(this.blockTokens);

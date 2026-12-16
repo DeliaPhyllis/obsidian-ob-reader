@@ -25,7 +25,7 @@ import {
 	wordAsWritten,
 } from "./ask-ai";
 import { type TranslateResult, buildTranslatePrompt, readTranslation } from "./translate";
-import { MEANING_LANGUAGE } from "../settings";
+import type { LanguageRecord } from "../language-records";
 
 // How long to wait for a reply before giving up, in milliseconds.
 const TIME_LIMIT_MS = 30 * 1000;
@@ -40,9 +40,11 @@ export function askAiReady(app: App, settings: AskAiSettings): boolean {
 // "bookName": the book's name for the prompt (stage 3 spec §13.1), or null = none (the switch is
 // off, or the Test button). "context" (stage 7): the paragraph or the page's Bubbles, for {context}
 // in your Word-meaning prompt; none → the sentence. The prompt is yours from Settings, or the default.
+// "language" (stage 11 step 2): the Text's Language record; its Meaning language is asked for.
 export async function askAi(
 	app: App,
 	settings: AskAiSettings,
+	language: LanguageRecord,
 	word: string,
 	sentence: string,
 	bookName: string | null = null,
@@ -53,7 +55,7 @@ export async function askAi(
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
 	const facts = { word: wordAsWritten(word, sentence), sentence, context, bookName };
-	const prompt = buildPrompt(facts, MEANING_LANGUAGE, settings.wordPrompt);
+	const prompt = buildPrompt(facts, language.meaningLanguage, settings.wordPrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readReply(sent.status, sent.body);
@@ -66,6 +68,7 @@ export async function askAi(
 export async function translateSentence(
 	app: App,
 	settings: AskAiSettings,
+	language: LanguageRecord,
 	word: string,
 	sentence: string,
 	context: string,
@@ -76,7 +79,7 @@ export async function translateSentence(
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
 	const facts = { sentence, context, word: wordAsWritten(word, sentence), bookName };
-	const prompt = buildTranslatePrompt(facts, MEANING_LANGUAGE, settings.sentencePrompt);
+	const prompt = buildTranslatePrompt(facts, language.meaningLanguage, settings.sentencePrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readTranslation(sent.status, sent.body);

@@ -32,14 +32,15 @@ import { VIEWS, readingKind } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
 import { LANGUAGE_CODES, Languages, browserName, propertyLabel } from "./languages";
 import { type LanguageBox, askLanguage } from "./modals/language-modal";
-import { showReaderOnlyEnglish } from "./modals/reader-language-modal";
+import { showReaderNotSupported } from "./modals/reader-language-modal";
 import { bookLanguageLabel } from "./books/foliate";
 import { comicLanguageLabel } from "./books/cbz-loader";
 import { type DecodeResult, decodeText } from "./books/text-decode";
 import { ShelfView, VIEW_TYPE_SHELF } from "./shelf/shelf-view";
 import { CoversFile } from "./shelf/covers-file";
 import { type BookReading, addUpReading } from "./shelf/shelf-numbers";
-import { READER_LANGUAGE, isBookPath } from "./records/last-view";
+import { isBookPath } from "./records/last-view";
+import { type DictionaryPair, type DictionaryRecord, ENGLISH, type LanguageRecord, languageRecordFor } from "./language-records";
 import { patchOpening } from "./views/last-view-patch";
 import { askSync } from "./reader/sync-modal";
 import { progressPercent } from "./books/plain-moving";
@@ -120,14 +121,16 @@ export default class ObReaderPlugin extends Plugin {
 	// before data.json is read.)
 	languages: Languages = new Languages("en", browserName, []);
 
-	// The Dictionary (step 9): empty until dictionary-en-zh.tsv is read.
-	private dictionary = new Dictionary();
-	// A promise (承诺) that's kept when the Dictionary is ready. Readers wait for it
-	// before they cut a Text into Words, because some Word rules ask the Dictionary.
-	dictionaryReady: Promise<void> = Promise.resolve();
-	// Stage 3.5 (spec §9.1): what Settings → Dictionary shows, and who to tell when it changes (the
-	// Settings tab, while it's open; one at a time).
-	dictionaryState: DictionaryState = { kind: "missing" };
+	// The Dictionaries (step 9; stage 11 step 2: one per Dictionary pair, by its pair, "en-zh"). A
+	// pair is here once its file was read (or downloaded); until then it counts as empty.
+	private dictionaries = new Map<DictionaryPair, Dictionary>();
+	// For each pair: a promise (承诺) that's kept when its Dictionary is ready. Readers wait for it
+	// (dictionaryReady) before they cut a Text into Words, because some Word rules ask the Dictionary.
+	// A pair that isn't here was never asked for yet (loading only when needed, 按需加载).
+	private dictionaryLoads = new Map<DictionaryPair, Promise<void>>();
+	// Stage 3.5 (spec §9.1): what Settings → Dictionary shows for each pair (none = "missing"), and who
+	// to tell when one changes (the Settings tab, while it's open; one at a time).
+	private dictionaryStates = new Map<DictionaryPair, DictionaryState>();
 	dictionaryStateChanged: (() => void) | null = null;
 
 	// Undo (step 8): every action you can still undo, and its message on screen
@@ -180,7 +183,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.startPlayer();
 		//    Start reading the Dictionary (step 9). We don't wait for it here, so Obsidian
 		//    can go on starting. A Reader that opens now waits for it (see dictionaryReady).
-		this.dictionaryReady = this.loadDictionary();
+		//    Stage 11 step 2 (spec §4.2): English's loads at start, as always; another language's
+		//    the first time a Text in it opens in the Reader.
+		void this.dictionaryReady(ENGLISH);
 
 		// Stage 2b: the Shelf page (spec §2). A 📚 icon in the left ribbon (功能区) and a command
 		// (Ctrl+P) open it, in its own tab. (v1's 🎓 "hello" icon is gone.)
@@ -643,63 +648,99 @@ export default class ObReaderPlugin extends Plugin {
 
 	// --- The Dictionary (step 9) ---
 
-	// Read dictionary-en-zh.tsv, and write in the console how long it took (for step 9's check).
-	private async loadDictionary(): Promise<void> {
-		const started = Date.now();
-		this.dictionary = await loadDictionary(this);
-		this.setDictionaryState(stateOf(this.dictionary.size));
-		// eslint-disable-next-line no-console -- we want to see this line (step 9 check)
-		console.log(TEXTS.dictionaryReadyLog(this.dictionary.size, Date.now() - started));
+	// Stage 11 step 2 (spec §4.1): the Language record of a Text in the Reader, from the language saved
+	// in Files.json. The Reader opens only Texts in its languages; a Text with no language saved (or
+	// one the Reader can't read, while it's still open) is read as English, as before stage 11.
+	languageRecordOf(path: string): LanguageRecord {
+		return languageRecordFor(this.fileRecords.languageOf(path)) ?? ENGLISH;
 	}
 
-	// Stage 3.5 (spec §9.1): the Download button in Settings → Dictionary. One download at a time.
-	// When it worked, the new Dictionary is used at once (no restart) and an open Word card redraws;
-	// when it failed, the old Dictionary stays as it was.
-	async downloadDictionary(): Promise<void> {
-		if (this.dictionaryState.kind === "downloading") return;
-		await this.dictionaryReady; // never swap while the first reading is still going on
-		this.setDictionaryState({ kind: "downloading" });
-		const result = await downloadDictionary(this);
+	// A promise that's kept when this language's Dictionary is ready (stage 11 step 2: one per pair).
+	// The first call starts reading the file; later calls wait for the same reading.
+	dictionaryReady(language: LanguageRecord): Promise<void> {
+		const record = language.dictionary;
+		let loading = this.dictionaryLoads.get(record.pair);
+		if (!loading) {
+			loading = this.loadDictionary(record);
+			this.dictionaryLoads.set(record.pair, loading);
+		}
+		return loading;
+	}
+
+	// Read a pair's file (dictionary-en-zh.tsv), and write in the console how long it took (for step 9's check).
+	private async loadDictionary(record: DictionaryRecord): Promise<void> {
+		const started = Date.now();
+		const dictionary = await loadDictionary(this, record);
+		this.dictionaries.set(record.pair, dictionary);
+		this.setDictionaryState(record, stateOf(dictionary.size));
+		// eslint-disable-next-line no-console -- we want to see this line (step 9 check)
+		console.log(TEXTS.dictionaryReadyLog(dictionary.size, Date.now() - started));
+	}
+
+	// Stage 3.5 (spec §9.1): the Download button in Settings → Dictionary, for one pair. One download
+	// at a time per pair. When it worked, the new Dictionary is used at once (no restart) and an open
+	// Word card redraws; when it failed, the old Dictionary stays as it was.
+	async downloadDictionary(record: DictionaryRecord): Promise<void> {
+		if (this.dictionaryStateOf(record).kind === "downloading") return;
+		// Never swap while a reading of the file is still going on. (A pair never read isn't read now:
+		// the download brings it.)
+		await this.dictionaryLoads.get(record.pair);
+		this.setDictionaryState(record, { kind: "downloading", megabytes: record.megabytes });
+		const result = await downloadDictionary(this, record);
 		if ("failure" in result) {
-			this.setDictionaryState({ kind: "failed", failure: result.failure });
+			this.setDictionaryState(record, { kind: "failed", failure: result.failure });
 			return;
 		}
-		this.dictionary = result.dictionary;
-		this.setDictionaryState({ kind: "downloaded", words: this.dictionary.size });
+		this.dictionaries.set(record.pair, result.dictionary);
+		this.dictionaryLoads.set(record.pair, Promise.resolve()); // it's ready: no reading of the file later
+		this.setDictionaryState(record, { kind: "downloaded", words: result.dictionary.size });
 		this.refreshWordCards();
 	}
 
-	// Is there a Dictionary with words (read at start, or downloaded)? Settings names its button by it.
-	hasDictionary(): boolean {
-		return this.dictionary.size > 0;
+	// What Settings → Dictionary shows for this pair.
+	dictionaryStateOf(record: DictionaryRecord): DictionaryState {
+		return this.dictionaryStates.get(record.pair) ?? { kind: "missing" };
 	}
 
-	private setDictionaryState(state: DictionaryState): void {
-		this.dictionaryState = state;
+	// Is there a Dictionary with words for this pair (read, or downloaded)? Settings names its button by it.
+	hasDictionary(record: DictionaryRecord): boolean {
+		return this.dictionaryOf(record).size > 0;
+	}
+
+	private setDictionaryState(record: DictionaryRecord, state: DictionaryState): void {
+		this.dictionaryStates.set(record.pair, state);
 		this.dictionaryStateChanged?.();
 	}
 
-	// "Is this Word in the Dictionary?" The Readers give this to the tokenizer (spec §8).
-	// (An arrow function (箭头函数), so it still works when handed to another file.)
-	hasWord: HasWord = (word) => this.dictionary.has(word);
+	// A pair's Dictionary in memory; empty while it isn't read yet.
+	private dictionaryOf(record: DictionaryRecord): Dictionary {
+		return this.dictionaries.get(record.pair) ?? EMPTY_DICTIONARY;
+	}
 
-	// Everything the Dictionary says about a Word, for the Word card. null = not in it.
-	lookUp(word: string): DictionaryEntry | null {
-		return this.dictionary.lookup(word);
+	// "Is this Word in this language's Dictionary?" The Readers give this to the tokenizer (spec §8).
+	// (It gives back an arrow function (箭头函数), so it still works when handed to another file.)
+	hasWordIn(language: LanguageRecord): HasWord {
+		return (word) => this.dictionaryOf(language.dictionary).has(word);
+	}
+
+	// Everything this language's Dictionary says about a Word, for the Word card. null = not in it.
+	lookUp(word: string, language: LanguageRecord): DictionaryEntry | null {
+		return this.dictionaryOf(language.dictionary).lookup(word);
 	}
 
 	// --- Export for Anki (step 17, spec §10) ---
 
 	// The "Export for Anki" button in Settings comes here. The Words come from memory (with the
 	// clicks not saved yet), and the phonetics from the Dictionary now, so it waits for it.
+	// (Stage 11 step 2: English's only, as the Vocabulary is; build step 3 makes it one per language.)
 	async exportForAnki(): Promise<void> {
-		await this.dictionaryReady;
+		await this.dictionaryReady(ENGLISH);
 		this.ankiExportFile.export(
 			() => {
 				const vocabulary = this.vocabularyFile.vocabulary; // read again at each try
 				return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
 			},
-			(word) => this.dictionary.lookup(word)?.phonetic ?? "",
+			(word) => this.lookUp(word, ENGLISH)?.phonetic ?? "",
 		);
 	}
 
@@ -714,8 +755,15 @@ export default class ObReaderPlugin extends Plugin {
 	// Ask for the one meaning of this Word that fits this sentence. Never throws.
 	// The Test button in Settings comes here directly: it never sends a book name (spec §13.1), and
 	// it uses your Word-meaning prompt too (stage 7 spec §5.4). "context": for {context}; none = the sentence.
-	askAi(word: string, sentence: string, bookName: string | null = null, context: string = sentence): Promise<AskResult> {
-		return askAi(this.app, this.settings.askAi, word, sentence, bookName, context);
+	// "language" (stage 11 step 2): the Text's Language record.
+	askAi(
+		word: string,
+		sentence: string,
+		language: LanguageRecord,
+		bookName: string | null = null,
+		context: string = sentence,
+	): Promise<AskResult> {
+		return askAi(this.app, this.settings.askAi, language, word, sentence, bookName, context);
 	}
 
 	// Stage 4 (spec §4): Settings → Comics in the Reader → Test. Reads the small built-in picture.
@@ -741,7 +789,8 @@ export default class ObReaderPlugin extends Plugin {
 		const bookName = this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
 		// Stage 7 (spec §5.4): {context} is the Reader's paragraph (a comic: the page's Bubbles), or the sentence.
 		const context = clicked.translate?.context ?? clicked.sentence;
-		const result = await this.askAi(clicked.word, clicked.sentence, bookName, context);
+		const language = this.languageRecordOf(clicked.textPath);
+		const result = await this.askAi(clicked.word, clicked.sentence, language, bookName, context);
 		this.askAnswers.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
 		this.askChanged(key);
 	}
@@ -763,6 +812,7 @@ export default class ObReaderPlugin extends Plugin {
 		const result = await translateSentence(
 			this.app,
 			this.settings.askAi,
+			this.languageRecordOf(clicked.textPath),
 			clicked.word,
 			translate.sentence,
 			translate.context,
@@ -1355,7 +1405,8 @@ export default class ObReaderPlugin extends Plugin {
 	// One rule for all:
 	// - the language box first, if the file's language was never asked (closed without an answer:
 	//   nothing happens);
-	// - English → the Reader, at the Reader's own Bookmark (Plain view's Bookmark doesn't move);
+	// - a language the Reader reads (stage 11 step 2: it has a Language record; before, English) → the
+	//   Reader, at the Reader's own Bookmark (Plain view's Bookmark doesn't move);
 	//   stage 3 (spec §9): a book file saves the Reader as its view used last first;
 	// - any other language → the "not supported" box, and the file stays (or opens) in Plain view;
 	//   a note stays (or opens) as a note.
@@ -1371,15 +1422,16 @@ export default class ObReaderPlugin extends Plugin {
 		}
 		// The language by its own name ("Deutsch"); a name not found, as it was typed.
 		const languageName = this.languages.find(language)?.ownName ?? language;
-		if (isNote(file) && language !== READER_LANGUAGE) {
+		const readable = languageRecordFor(language) !== undefined;
+		if (isNote(file) && !readable) {
 			// Right-click on a note that isn't the one in front: it opens, as a note, in a new tab.
 			const inFront = this.app.workspace.getActiveViewOfType(MarkdownView)?.file === file;
 			if (leaf === null && !inFront) await this.app.workspace.getLeaf("tab").openFile(file);
-			showReaderOnlyEnglish(this.app, languageName, true);
+			showReaderNotSupported(this.app, languageName, true);
 			return;
 		}
 		const tab = leaf ?? this.app.workspace.getLeaf("tab");
-		if (language === READER_LANGUAGE) {
+		if (readable) {
 			const book = isBookPath(file.path);
 			if (book) this.fileRecords.setLastView(file.path, "reader");
 			// 🎓 in Plain view swaps the view in its own tab; a note keeps v1's history step (✕ = Back).
@@ -1389,7 +1441,7 @@ export default class ObReaderPlugin extends Plugin {
 		if (!(tab.view instanceof PlainView && tab.view.file === file)) {
 			await tab.setViewState({ type: VIEW_TYPE_PLAIN, state: { file: file.path }, active: true });
 		}
-		showReaderOnlyEnglish(this.app, languageName);
+		showReaderNotSupported(this.app, languageName);
 	}
 
 	// Look at every open tab. Each normal note without a 🎓 button gets one (shown or hidden below).
@@ -1412,14 +1464,14 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Stage 2b (spec §14): 🎓 shows only on a note that has a File record (opened in the Reader
-	// before, or given a language). A shopping list or a diary has none. A note whose language isn't
-	// English has none either (the human's choice in step 8): the Reader can't read it yet, and
-	// right-click → "Change language…" → English brings 🎓 back.
+	// before, or given a language). A shopping list or a diary has none. A note in a language the
+	// Reader can't read (stage 11 step 2: no Language record; before, not English) has none either (the
+	// human's choice in step 8), and right-click → "Change language…" → English brings 🎓 back.
 	private showNoteButtons(): void {
 		this.noteButtons.forEach((button, view) => {
 			const path = view.file?.path;
 			const language = path === undefined ? undefined : this.fileRecords.languageOf(path);
-			const readable = language === undefined || language === READER_LANGUAGE;
+			const readable = language === undefined || languageRecordFor(language) !== undefined;
 			button.toggle(path !== undefined && this.fileRecords.hasRecord(path) && readable);
 		});
 	}
@@ -1432,6 +1484,9 @@ function isOwnPath(path: string): boolean {
 	if (isInside(path, SHELF_BOOKS_FOLDER) || isInside(path, AUDIO_FOLDER)) return false;
 	return isInside(path, VOCABULARY_FOLDER);
 }
+
+// A pair's Dictionary before its file is read: no words (stage 11 step 2).
+const EMPTY_DICTIONARY = new Dictionary();
 
 // Is "path" this file or folder, or inside it?
 function isInside(path: string, folder: string): boolean {

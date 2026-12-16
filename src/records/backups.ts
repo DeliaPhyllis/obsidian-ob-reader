@@ -17,12 +17,13 @@
 // This file only works with names, never with real files, so the tests can check it
 // (tests/backups.test.ts). vocabulary-file.ts and reading-log-file.ts do the copying and deleting.
 
-import { READER_LANGUAGE_RECORD } from "../language-records.ts";
+import { ENGLISH } from "../language-records.ts";
 
 export const BACKUP_FOLDER_NAME = "Backups";
 export const BACKUPS_KEPT = 7;
 // The start of each file's backup names.
-export const VOCABULARY_BACKUP = READER_LANGUAGE_RECORD.vocabularyBackup;
+// Stage 11 step 2: still English's only; build step 3 makes it one per language (spec §4.2).
+export const VOCABULARY_BACKUP = ENGLISH.vocabularyBackup;
 export const READING_LOG_BACKUP = "Reading log";
 export const FILES_BACKUP = "Files";
 

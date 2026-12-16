@@ -289,10 +289,12 @@ export const ZH: Texts = {
 	// Stage 3.5 (spec §9): Settings → Dictionary, and its Download button
 	settingsDictionary: "词典",
 	settingsDictionaryHelp: "仅在点击按钮时，从 GitHub 上 Ob Reader 的发布页下载。",
-	dictionaryPairName: "英语 → 中文（ECDICT）",
+	dictionaryPairNames: {
+		"en-zh": "英语 → 中文（ECDICT）",
+	},
 	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("zh")} 个词`,
 	dictionaryNotDownloaded: "✗ 未下载",
-	dictionaryDownloading: "正在下载（约 25 MB）…",
+	dictionaryDownloading: (megabytes: number) => `正在下载（约 ${megabytes} MB）…`,
 	dictionaryDownloaded: (words: number) => `✓ 已就绪：${words.toLocaleString("zh")} 个词`,
 	dictionaryFailed: (reason: string) => `✗ 下载失败：${reason}`,
 	downloadNotFound: "GitHub 上没有该文件（404）。",
@@ -502,14 +504,14 @@ export const ZH: Texts = {
 
 	// Stage 2a, step 8: 🎓 and ✕ between Plain view and the Reader (spec §10). 🎓 uses openInReader.
 	backToPlainView: "回到阅读视图",
-	readerOnlyEnglish: "学习视图目前只支持英语。你可以继续在阅读视图中读这本书。",
+	readerNotSupported: (language: string) => `学习视图暂不支持“${language}”。你可以继续在阅读视图中读这本书。`,
 	readerLanguageTip: (language: string) =>
 		`提示：如果此书语言（${language}）设置有误，请右键点击此书籍文件，选择“更改语言…”。`,
 	ok: "确定",
 	// Stage 2b (spec §14): the same boxes for a note.
 	noteLanguageBoxTitle: "这篇笔记是什么语言？",
 	languageOpenInReader: "在学习视图中打开",
-	noteReaderOnlyEnglish: "学习视图目前只支持英语。你的笔记将保持现有视图。",
+	noteReaderNotSupported: (language: string) => `学习视图暂不支持“${language}”。你的笔记将保持现有视图。`,
 	noteReaderLanguageTip: (language: string) =>
 		`提示：如果此笔记语言（${language}）设置有误，请右键点击此笔记文件，选择“更改语言…”。`,
 

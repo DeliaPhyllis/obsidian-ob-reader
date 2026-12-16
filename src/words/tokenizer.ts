@@ -7,6 +7,11 @@
 //
 // Like text-blocks.ts, this file knows nothing about Obsidian or the screen,
 // so it can be tested on its own (tests/tokenizer.test.ts, run with "npm test").
+//
+// Stage 11 step 2: the language's own rules (short forms, the owning 's) come from its Language
+// record. With no rules given, English's are used, as before.
+
+import { ENGLISH_WORD_RULES } from "../language-records.ts";
 
 // One piece of the text.
 export interface Token {
@@ -20,15 +25,17 @@ export interface Token {
 export type HasWord = (word: string) => boolean;
 export const noDictionary: HasWord = () => false;
 
-// Short forms written with a dot, kept with their dot as one Word: "Mr." → "mr." (spec §8.7).
-// (Single letters with dots, like "U.S." and "e.g.", are found by the pattern below instead.)
-const ABBREVIATIONS = new Set([
-	"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "mt", "vs", "etc", "inc", "ltd",
-	"jan", "feb", "apr", "aug", "sept", "oct", "nov", "dec",
-]);
-
-// Old short forms that start with an apostrophe, kept as one Word: "'em", "'cause".
-const OLD_SHORT_FORMS = new Set(["'em", "'cause", "'tis", "'twas", "'til", "'bout"]);
+// A language's Word rules (stage 11 step 2, spec §5). Each Language record holds its own
+// (language-records.ts: ENGLISH_WORD_RULES); the Reader gives the open Text's language's rules.
+export interface WordRules {
+	// Short forms written with a dot, kept with their dot as one Word: "Mr." → "mr." (spec §8.7).
+	// (Single letters with dots, like "U.S." and "e.g.", are found by the pattern below instead.)
+	shortForms: ReadonlySet<string>;
+	// Old short forms that start with an apostrophe, kept as one Word: "'em", "'cause".
+	oldShortForms: ReadonlySet<string>;
+	// Is an owning 's cut off ("teacher's" → teacher)? English: yes.
+	owningS: boolean;
+}
 
 // The letters a Word can be made of: Latin letters (with accents, like é) and digits.
 // Chinese characters are not in this list, so they stay plain text.
@@ -46,8 +53,8 @@ const FINDER = new RegExp(
 	"gu",
 );
 
-// The main function: one text block in, a list of tokens out.
-export function tokenize(text: string, hasWord: HasWord = noDictionary): Token[] {
+// The main function: one text block in, a list of tokens out. "rules": the Text's language's.
+export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: WordRules = ENGLISH_WORD_RULES): Token[] {
 	const tokens: Token[] = [];
 	let done = 0; // everything before this position is already in "tokens"
 
@@ -78,12 +85,12 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary): Token[]
 		const after = text.charAt(start + piece.length);
 
 		// An old short form like "'em": take the apostrophe in.
-		if (isApostrophe(before) && !isLetter(beforeThat) && OLD_SHORT_FORMS.has("'" + normalize(piece))) {
+		if (isApostrophe(before) && !isLetter(beforeThat) && rules.oldShortForms.has("'" + normalize(piece))) {
 			start -= 1;
 			piece = text.slice(start, start + piece.length + 1);
 		}
 		// A short form with a dot, like "Mr.": take the dot in.
-		if (after === "." && ABBREVIATIONS.has(normalize(piece))) {
+		if (after === "." && rules.shortForms.has(normalize(piece))) {
 			piece += ".";
 			FINDER.lastIndex = start + piece.length;
 		}
@@ -140,7 +147,7 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary): Token[]
 		// if the Dictionary has the whole word ("it's", "let's"), keep it whole.
 		// If not, cut off the owning 's: "teacher's" → "teacher".
 		if (hasWord(word)) return word;
-		if (word.endsWith("'s") && word.length > 2) return word.slice(0, -2);
+		if (rules.owningS && word.endsWith("'s") && word.length > 2) return word.slice(0, -2);
 		return word;
 	}
 }

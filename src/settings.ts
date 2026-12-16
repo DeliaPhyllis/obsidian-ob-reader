@@ -17,7 +17,7 @@ import {
 } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
-import { type MeaningLanguageRecord, READER_LANGUAGE_RECORD } from "./language-records";
+import { DICTIONARIES, ENGLISH } from "./language-records";
 import { type Change, changesFrom } from "./records/merge";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
@@ -29,12 +29,6 @@ import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } fro
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./comics/comic-layout";
 import { type AudioSettings, audioSettingsFrom } from "./audio/audio-moving";
-
-// The Meaning language (释义语言): the language Meanings are in. Chinese today, so Ask AI asks
-// for "Simplified Chinese" and the "→" line's second names are 过去式…. It's the record the
-// language you read links to (language-records.ts, stage 3.5 spec §7); kept here because a later
-// stage makes it a setting.
-export const MEANING_LANGUAGE: MeaningLanguageRecord = READER_LANGUAGE_RECORD.meaningLanguage;
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";
@@ -311,24 +305,29 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		this.plugin.refreshWordCards();
 	}
 
-	// Stage 3.5 (spec §9.1): Dictionary, one line per Dictionary pair (today one), with what Ob Reader
-	// has and the Download button. The line and button follow the plugin's Dictionary state, also when
-	// a download ends after you closed and opened Settings again.
+	// Stage 3.5 (spec §9.1): Dictionary, one line per Dictionary pair, with what Ob Reader has and the
+	// Download button. Stage 11 step 2 (spec §3.3): the lines are drawn from the list of pairs
+	// (DICTIONARIES; one until German comes), each with its own state and button. The lines and buttons
+	// follow the plugin's Dictionary states, also when a download ends after you closed and opened
+	// Settings again.
 	private displayDictionary(containerEl: HTMLElement): void {
 		new Setting(containerEl).setName(TEXTS.settingsDictionary).setDesc(TEXTS.settingsDictionaryHelp).setHeading();
-		const line = new Setting(containerEl).setName(TEXTS.dictionaryPairName);
-		let downloadButton: ButtonComponent | null = null;
-		line.addButton((button) => {
-			downloadButton = button;
-			button.onClick(() => void this.plugin.downloadDictionary());
+		const drawLines = DICTIONARIES.map((dictionary) => {
+			const line = new Setting(containerEl).setName(TEXTS.dictionaryPairNames[dictionary.pair]);
+			let downloadButton: ButtonComponent | null = null;
+			line.addButton((button) => {
+				downloadButton = button;
+				button.onClick(() => void this.plugin.downloadDictionary(dictionary));
+			});
+			return () => {
+				const state = this.plugin.dictionaryStateOf(dictionary);
+				line.setDesc(stateLine(state, TEXTS));
+				line.descEl.toggleClass("ob-reader-setting-failed", state.kind === "failed");
+				downloadButton?.setButtonText(buttonText(this.plugin.hasDictionary(dictionary), TEXTS));
+				downloadButton?.setDisabled(state.kind === "downloading");
+			};
 		});
-		const draw = () => {
-			const state = this.plugin.dictionaryState;
-			line.setDesc(stateLine(state, TEXTS));
-			line.descEl.toggleClass("ob-reader-setting-failed", state.kind === "failed");
-			downloadButton?.setButtonText(buttonText(this.plugin.hasDictionary(), TEXTS));
-			downloadButton?.setDisabled(state.kind === "downloading");
-		};
+		const draw = () => drawLines.forEach((drawLine) => drawLine());
 		this.plugin.dictionaryStateChanged = draw;
 		draw();
 	}
@@ -636,7 +635,8 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				button.setDisabled(true);
 				result.removeClass("is-problem", "is-ok");
 				result.setText(TEXTS.askAiTesting);
-				const answer = await this.plugin.askAi(TEST_WORD, TEST_SENTENCE);
+				// Stage 11 step 2: the test Word and sentence are English, so English's record goes with them.
+				const answer = await this.plugin.askAi(TEST_WORD, TEST_SENTENCE, ENGLISH);
 				button.setDisabled(false);
 				if (answer.ok) {
 					result.setText(TEXTS.askAiTestAnswer(TEST_WORD, answerMeaning(answer.answer)));
@@ -676,14 +676,16 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		this.addPromptSetting(containerEl, {
 			name: TEXTS.settingsWordPrompt,
 			help: [TEXTS.settingsWordPromptHelp, TEXTS.settingsPromptJsonNote],
-			defaultText: defaultWordPrompt(MEANING_LANGUAGE),
+			// Stage 11 step 2: every language's Meanings are Chinese, so English's record gives the
+			// default (step 6 makes the defaults say {text language}).
+			defaultText: defaultWordPrompt(ENGLISH.meaningLanguage),
 			saved: () => askAi.wordPrompt,
 			save: (text) => (askAi.wordPrompt = text),
 		});
 		this.addPromptSetting(containerEl, {
 			name: TEXTS.settingsSentencePrompt,
 			help: [TEXTS.settingsSentencePromptHelp],
-			defaultText: defaultSentencePrompt(MEANING_LANGUAGE),
+			defaultText: defaultSentencePrompt(ENGLISH.meaningLanguage),
 			saved: () => askAi.sentencePrompt,
 			save: (text) => (askAi.sentencePrompt = text),
 		});

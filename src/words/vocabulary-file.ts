@@ -27,7 +27,7 @@ import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { BOM } from "../csv";
-import { READER_LANGUAGE_RECORD } from "../language-records";
+import { ENGLISH } from "../language-records";
 import type { Status } from "./statuses";
 import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
 import type { DateOrder } from "../dates";
@@ -40,7 +40,8 @@ import { TEXTS } from "../texts";
 
 // Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
 export const VOCABULARY_FOLDER = "_Ob Reader";
-export const VOCABULARY_FILE = READER_LANGUAGE_RECORD.vocabularyFile;
+// Stage 11 step 2: still English's only; build step 3 makes it one per language (spec §4.2).
+export const VOCABULARY_FILE = ENGLISH.vocabularyFile;
 export const VOCABULARY_PATH = `${VOCABULARY_FOLDER}/${VOCABULARY_FILE}`;
 
 // How long to wait after the last click before saving, in milliseconds (1000 = 1 second).
