@@ -39,7 +39,7 @@ export interface WiktionaryLanguage {
 }
 
 // The languages the script can make a Dictionary for, by their code: "de-en" uses WIKTIONARY_LANGUAGES.de.
-// Danish (stage 11.1) adds { code: "da", articles: [["common", "en"], ["neuter", "et"]] }.
+// Danish (stage 11.1) adds { code: "da", articles: [["common-gender", "en"], ["neuter", "et"]] }.
 export const WIKTIONARY_LANGUAGES: Record<string, WiktionaryLanguage> = {
 	de: {
 		code: "de",
