@@ -172,8 +172,8 @@ test("the With Learning line: '1 in every N', '<1%', almost every word, every wo
 	assert.equal(TEXTS.learningShare(newWordShare(5, 1000)), "With Learning: 1 in every 200 (<1%)");
 	assert.equal(TEXTS.learningShare(newWordShare(37, 38)), "With Learning: almost every word (97%)");
 	assert.equal(TEXTS.learningShare(newWordShare(38, 38)), "With Learning: every word (100%)");
-	assert.equal(ZH.learningShare(newWordShare(25, 100)), "加上学习中：每 4 个词有 1 个（25%）");
-	assert.equal(ZH.learningShare(newWordShare(5, 1000)), "加上学习中：每 200 个词有 1 个（<1%）");
-	assert.equal(ZH.learningShare(newWordShare(37, 38)), "加上学习中：几乎每个词都是（97%）");
-	assert.equal(ZH.learningShare(newWordShare(38, 38)), "加上学习中：每个词都是（100%）");
+	assert.equal(ZH.learningShare(newWordShare(25, 100)), "计入“学习中”词汇：每 4 个词有 1 个（25%）");
+	assert.equal(ZH.learningShare(newWordShare(5, 1000)), "计入“学习中”词汇：每 200 个词有 1 个（<1%）");
+	assert.equal(ZH.learningShare(newWordShare(37, 38)), "计入“学习中”词汇：几乎每个词都是（97%）");
+	assert.equal(ZH.learningShare(newWordShare(38, 38)), "计入“学习中”词汇：每个词都是（100%）");
 });
