@@ -230,7 +230,7 @@ export class CoversFile {
 		const next: CoverLine = { size: facts.size, modified: facts.modified };
 		let picture: Blob | null = null;
 		try {
-			const made = await makeCover(await this.plugin.app.vault.readBinary(file), file.name, file.extension);
+			const made = await makeCover(this.plugin.app, file);
 			picture = made.picture;
 			if (made.title !== null) next.title = made.title;
 		} catch (error) {

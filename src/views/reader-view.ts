@@ -396,7 +396,7 @@ export class ReaderView extends FileView {
 		try {
 			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
 			await this.plugin.dictionaryReady;
-			cbz = await openCbz(await this.app.vault.readBinary(file));
+			cbz = await openCbz(this.app, file);
 		} catch (error) {
 			console.warn("Ob Reader couldn't open the comic for the Reader", error);
 			problem = TEXTS.bookOpenFailed(problemOf(error));

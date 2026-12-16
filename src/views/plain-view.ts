@@ -402,7 +402,7 @@ export class PlainView extends FileView {
 				// its name, then by its number, then the start (spec §8.6); or "startAt" (opened again
 				// after a change of Pages or Direction). Its direction: yours, if you changed it, else its
 				// ComicInfo.xml's (spec §8.3). Pages and Fit: Settings → Comics.
-				const comic = await openCbz(await this.app.vault.readBinary(file));
+				const comic = await openCbz(this.app, file);
 				if (opening !== this.opening) {
 					comic.close();
 					return;

@@ -1067,8 +1067,8 @@ export default class ObReaderPlugin extends Plugin {
 
 	// What the language box starts with: the saved language ("de" → "Deutsch (German)"), else the
 	// file's own label (an EPUB's dc:language, a comic's ComicInfo.xml <LanguageISO>), else nothing.
-	// "data": the file, if it's read already. (A .txt starts empty.)
-	async languageToFill(file: TFile, data?: ArrayBuffer): Promise<string> {
+	// (A .txt starts empty.)
+	async languageToFill(file: TFile): Promise<string> {
 		const saved = this.fileRecords.languageOf(file.path);
 		if (saved !== undefined) return this.languages.labelOf(saved);
 		// Stage 2b (spec §14): a note's "language:" property (属性), read from Obsidian's metadata
@@ -1080,8 +1080,11 @@ export default class ObReaderPlugin extends Plugin {
 		if (file.extension === "pdf") return this.languages.fromLabel(await pdfLanguageLabel(this, file));
 		if (file.extension !== "epub" && file.extension !== "cbz") return "";
 		try {
-			const bytes = data ?? (await this.app.vault.readBinary(file));
-			const label = file.extension === "cbz" ? await comicLanguageLabel(bytes) : await bookLanguageLabel(bytes, file.name);
+			// A comic: only its ComicInfo.xml is read from the disk (release 1.8.1, read by pieces).
+			const label =
+				file.extension === "cbz"
+					? await comicLanguageLabel(this.app, file)
+					: await bookLanguageLabel(await this.app.vault.readBinary(file), file.name);
 			return this.languages.fromLabel(label);
 		} catch (error) {
 			console.warn("Ob Reader couldn't read the book's language label", error);

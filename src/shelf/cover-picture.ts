@@ -2,7 +2,8 @@
 // to a small WebP picture, and an EPUB's own title.
 //
 // - EPUB: foliate's getCover(), through foliate.ts (the facade). Only a picture counts.
-// - CBZ: page 0 (the first picture), through our own cbz-loader.ts, which unpacks only that one.
+// - CBZ: page 0 (the first picture), through our own cbz-loader.ts, which unpacks only that one
+//   (release 1.8.1: and reads only its bytes from the disk, not the whole file).
 // - .txt: no cover (the Title card shows); this file is never asked.
 // - PDF (stage 4.7): page 1, drawn with Obsidian's own pdf.js (pdf/pdf-pages.ts).
 //
@@ -11,6 +12,7 @@
 // A picture that's already small isn't made bigger. An SVG picture (矢量图) the browser can't
 // decode this way is kept as it is (it's small, and an <img> shows it sharp at any size).
 
+import type { App, TFile } from "obsidian";
 import { bookCover, withTimeLimit } from "../books/foliate";
 import { openCbz } from "../books/cbz-loader";
 import { ownTitle } from "./covers";
@@ -30,15 +32,25 @@ export interface MadeCover {
 	title: string | null;
 }
 
-// Make the cover of one book file, from its bytes. Throws when the book or its picture can't be read
-// (a broken book, a broken picture, the 10-second time limit): the Shelf notes the failure.
-export async function makeCover(data: ArrayBuffer, fileName: string, extension: string): Promise<MadeCover> {
+// Make the cover of one book file. An EPUB or PDF is read whole; a CBZ by pieces (release 1.8.1).
+// Throws when the book or its picture can't be read (a broken book, a broken picture, the 10-second
+// time limit): the Shelf notes the failure.
+export async function makeCover(app: App, file: TFile): Promise<MadeCover> {
+	const extension = file.extension;
 	if (extension === "epub") {
-		const { picture, title } = await bookCover(data, fileName);
+		const { picture, title } = await bookCover(await app.vault.readBinary(file), file.name);
 		return { picture: picture === null ? null : await shrink(picture), title: ownTitle(title) };
 	}
 	if (extension === "cbz") {
-		const comic = await withTimeLimit(openCbz(data));
+		const opening = openCbz(app, file);
+		const comic = await withTimeLimit(opening).catch((error: unknown) => {
+			// Too slow: the comic may still open later; then its file is closed at once.
+			void opening.then(
+				(late) => late.close(),
+				() => {},
+			);
+			throw error;
+		});
 		try {
 			const page = await withTimeLimit(comic.loadPage(0));
 			return { picture: await shrink(page), title: null };
@@ -46,7 +58,7 @@ export async function makeCover(data: ArrayBuffer, fileName: string, extension: 
 			comic.close();
 		}
 	}
-	if (extension === "pdf") return { picture: await pdfCover(data), title: null };
+	if (extension === "pdf") return { picture: await pdfCover(await app.vault.readBinary(file)), title: null };
 	return { picture: null, title: null };
 }
 

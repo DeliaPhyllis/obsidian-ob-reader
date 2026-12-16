@@ -1,11 +1,22 @@
 // Ob Reader's own TypeScript types (类型) for the few parts of zip.js that Ob Reader uses
-// (src/books/cbz-loader.ts). Not part of zip.js or foliate-js. zip.js is plain (minified) JavaScript,
+// (src/books/cbz-loader.ts and cbz-file-reader.ts). Not part of zip.js or foliate-js. zip.js is plain (minified) JavaScript,
 // so this file tells TypeScript what those parts look like; esbuild still builds zip.js itself.
 
 export function configure(options: { useWebWorkers?: boolean }): void;
 
-export class BlobReader {
+// What a ZipReader reads from: zip.js's BlobReader, or any object of the same shape, like Ob Reader's
+// own reader over a file on the disk (src/books/cbz-file-reader.ts, release 1.8.1).
+export interface ZipSource {
+	readonly size: number;
+	readUint8Array(offset: number, length: number): Promise<Uint8Array>;
+	readonly readable: ReadableStream<Uint8Array>;
+}
+
+export class BlobReader implements ZipSource {
 	constructor(blob: Blob);
+	readonly size: number;
+	readUint8Array(offset: number, length: number): Promise<Uint8Array>;
+	readonly readable: ReadableStream<Uint8Array>;
 }
 
 // (The two "private" lines only tell TypeScript the two writers apart, so getData's answer is a
@@ -29,7 +40,7 @@ export interface ZipEntry {
 }
 
 export class ZipReader {
-	constructor(reader: BlobReader);
+	constructor(reader: ZipSource);
 	getEntries(): Promise<ZipEntry[]>;
 	close(): Promise<void>;
 }

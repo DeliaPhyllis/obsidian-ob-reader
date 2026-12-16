@@ -38,15 +38,16 @@ export function isPageBeingRead(comic: TFile, name: string): boolean {
 }
 
 // Read some pages of a comic, one after another. "choose" gets the pictures' names in reading
-// order and gives the numbers of the pages to read (from 0). The comic is opened once. A failure
-// stops the rest (nothing runs up a bill by surprise).
+// order and gives the numbers of the pages to read (from 0). The comic is opened once (read by pieces
+// from the disk, release 1.8.1), and closed when this ends, is stopped or fails. A failure stops the
+// rest (nothing runs up a bill by surprise).
 export async function readComicPages(
 	plugin: ObReaderPlugin,
 	comic: TFile,
 	choose: (names: readonly string[]) => number[],
 	watch: ReadingWatch = {},
 ): Promise<PageReading[]> {
-	const cbz = await openCbz(await plugin.app.vault.readBinary(comic));
+	const cbz = await openCbz(plugin.app, comic);
 	const results: PageReading[] = [];
 	try {
 		for (const index of choose(cbz.pages)) {
