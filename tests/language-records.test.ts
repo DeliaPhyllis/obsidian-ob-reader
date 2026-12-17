@@ -150,8 +150,9 @@ test("the Vocabulary messages read exactly as before", () => {
 		"English Vocabulary.csv now has 10 words, but it had 500 when Ob Reader last saved it. The file may be cut short or misread, or you deleted many rows by hand. Ob Reader has stopped saving until you choose.",
 	);
 	assert.equal(
-		TEXTS.stoppedSaving(file),
-		"Ob Reader stopped saving English Vocabulary.csv, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over English Vocabulary.csv, then start Obsidian again.",
+		// Stage 11 step 3a: the text names the file's place, so it's found in its new folder.
+		TEXTS.stoppedSaving(file, "_Ob Reader/Vocabularies/English Vocabulary.csv"),
+		"Ob Reader stopped saving English Vocabulary.csv, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over _Ob Reader/Vocabularies/English Vocabulary.csv, then start Obsidian again.",
 	);
 	assert.equal(
 		TEXTS.vocabularyProblem(file, { kind: "no-word", row: 3 }),

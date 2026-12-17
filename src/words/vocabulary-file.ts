@@ -1,4 +1,5 @@
-// The Vocabulary file: _Ob Reader/English Vocabulary.csv in your vault (spec §9).
+// The Vocabulary file: _Ob Reader/Vocabularies/English Vocabulary.csv in your vault (spec §9; the
+// Vocabularies folder since stage 11 step 3a, vocabulary-place.ts: before, _Ob Reader/ itself).
 // Stage 11 step 3 (stage 11 spec §4.2): one per language. Each VocabularyFile is given its Language
 // record, and takes from it its file name ("German Vocabulary.csv"), its backups' names, and its own
 // part of data.json (its good count and its waiting clicks, records/vocabulary-data.ts). Everything
@@ -13,7 +14,8 @@
 //   in the middle, you have the old file or the new one, never half a file.
 //
 // Step 13 (spec §9.4, §9.5) keeps your words safe:
-// - The first save of each day first copies the file to _Ob Reader/Backups/ (backups.ts).
+// - The first save of each day first copies the file to _Ob Reader/Backups/ (backups.ts). (Stage 11
+//   step 3a: still there, not beside the file in Vocabularies/: the human's choice.)
 // - Ob Reader notices when the file changes on disk (you saved it in Excel, or put a backup
 //   back), reads it again, and adds back the clicks it hadn't saved yet (merge.ts).
 // - Excel locks (锁定, a file lock 文件锁) the file while it's open: then the clicks wait, and
@@ -36,16 +38,24 @@ import type { Status } from "./statuses";
 import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
 import type { DateOrder } from "../dates";
 import { type Change, applyChanges, changesBetween } from "../records/merge";
-import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, backupName, backupsToDelete, needsBackup } from "../records/backups";
+import { BACKUPS_KEPT, backupName, backupsToDelete, needsBackup } from "../records/backups";
 import { dropsTooMany } from "../records/safety-stop";
 import { goodCountOf, waitingClicksOf, withGoodCount, withWaitingClicks } from "../records/vocabulary-data";
+import {
+	VOCABULARIES_FOLDER,
+	VOCABULARY_BACKUP_FOLDER,
+	VOCABULARY_FOLDER,
+	moveVocabularyFile,
+	vocabularyPlace,
+} from "./vocabulary-place";
 import { type DropChoice, askAboutDrop } from "../modals/safety-stop-modal";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 
-// Where the files are (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
-// Each language's file name is in its Language record: "English Vocabulary.csv".
-export const VOCABULARY_FOLDER = "_Ob Reader";
+// Where the files are: vocabulary-place.ts (stage 11 step 3a). Each language's file name is in its
+// Language record: "English Vocabulary.csv". The _Ob Reader folder's name is passed on from here, so the
+// files that use it for their own files (Files.json, the Reading log, Comic text …) didn't change.
+export { VOCABULARY_FOLDER };
 
 // How long to wait after the last click before saving, in milliseconds (1000 = 1 second).
 const SAVE_DELAY_MS = 500;
@@ -78,7 +88,9 @@ export class VocabularyFile {
 	// Stage 11 step 3: whose Vocabulary this is (English's), and so its file's name and place in the vault.
 	readonly language: LanguageRecord;
 	private readonly file: string; // "English Vocabulary.csv", for the messages
-	private readonly vaultPath: string; // "_Ob Reader/English Vocabulary.csv"
+	// "_Ob Reader/Vocabularies/English Vocabulary.csv". Stage 11 step 3a: set again in load() by the move; it
+	// stays the old "_Ob Reader/English Vocabulary.csv" until the next start only when Excel held that file.
+	private vaultPath: string;
 	// The Vocabulary in memory: the file plus your clicks that aren't saved yet.
 	// Empty until load() has read the file.
 	vocabulary = new Vocabulary();
@@ -111,13 +123,14 @@ export class VocabularyFile {
 		this.plugin = plugin;
 		this.language = language;
 		this.file = language.vocabularyFile;
-		this.vaultPath = `${VOCABULARY_FOLDER}/${language.vocabularyFile}`;
+		this.vaultPath = vocabularyPlace(language.vocabularyFile);
 	}
 
 	// --- Starting and stopping ---
 
 	// Read the file into memory. No file yet = no Words yet (it's made at the first save).
 	async load(): Promise<void> {
+		await this.moveIntoFolder();
 		this.goodCount = goodCountOf(this.plugin.settings.vocabularyWords, this.language.code);
 		const disk = await this.readDisk();
 		if (disk.kind === "error") {
@@ -155,6 +168,19 @@ export class VocabularyFile {
 			// while Obsidian was closed: write it back Ob Reader's way (rule 3).
 			this.saveSoon();
 		}
+	}
+
+	// Stage 11 step 3a: before the file is read, move it from _Ob Reader/ into _Ob Reader/Vocabularies/
+	// once (vocabulary-place.ts has the cases). Both places have it: the new one is used, and a message
+	// says so (each start, until you delete one). Excel holds the old file: it's used where it is this
+	// time, quietly, and the next start tries again.
+	private async moveIntoFolder(): Promise<void> {
+		const base = this.vaultFolder();
+		if (base === null) return;
+		const { move, place, error } = await moveVocabularyFile(base, this.file);
+		this.vaultPath = place;
+		if (move === "both") new Notice(TEXTS.vocabularyInTwoPlaces(this.file, VOCABULARY_FOLDER, VOCABULARIES_FOLDER), 0);
+		if (error !== null && !isLockError(error)) console.error(error);
 	}
 
 	// Start noticing changes to the file on disk. Called once Obsidian has finished starting.
@@ -336,7 +362,10 @@ export class VocabularyFile {
 	// If it fails, the save still goes on, and the next save tries the backup again.
 	private async backUp(fullPath: string): Promise<void> {
 		try {
-			const folder = path.join(path.dirname(fullPath), BACKUP_FOLDER_NAME);
+			// _Ob Reader/Backups/, with the other backups (stage 11 step 3a: not beside the file any more).
+			const vault = this.vaultFolder();
+			if (vault === null) return;
+			const folder = path.join(vault, VOCABULARY_BACKUP_FOLDER);
 			await fs.mkdir(folder, { recursive: true });
 			const names = await fs.readdir(folder);
 			const today = todayString();
@@ -450,7 +479,7 @@ export class VocabularyFile {
 	// "realClicks" are your own unsaved clicks: "Use the file" keeps those.
 	private async safetyStop(realClicks: Change[]): Promise<void> {
 		this.clicksAtStop = realClicks;
-		this.enterState("stopped", TEXTS.stoppedSaving(this.file));
+		this.enterState("stopped", TEXTS.stoppedSaving(this.file, this.vaultPath));
 		await this.keepWaitingClicks();
 		if (this.asking) return; // the question is already on screen
 		const goodWords = this.goodCount ?? 0;
@@ -542,12 +571,17 @@ export class VocabularyFile {
 
 	// --- Helpers ---
 
-	// The real place of the file on your computer: the vault folder + "_Ob Reader/…".
+	// The real place of the file on your computer: the vault folder + "_Ob Reader/Vocabularies/…".
 	// null when Obsidian isn't the desktop app (Ob Reader is desktop only).
 	private fullPath(): string | null {
+		const base = this.vaultFolder();
+		return base === null ? null : path.join(base, this.vaultPath);
+	}
+
+	// The vault's folder on your computer, or null when Obsidian isn't the desktop app.
+	private vaultFolder(): string | null {
 		const adapter = this.plugin.app.vault.adapter;
-		if (!(adapter instanceof FileSystemAdapter)) return null;
-		return path.join(adapter.getBasePath(), this.vaultPath);
+		return adapter instanceof FileSystemAdapter ? adapter.getBasePath() : null;
 	}
 
 	private async readDisk(): Promise<DiskRead> {

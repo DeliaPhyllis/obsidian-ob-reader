@@ -364,8 +364,10 @@ export const ZH: Texts = {
 	dropKeepMine: (words: number) => `保留 Ob Reader 的 ${words} 个词`,
 	dropUseFile: (words: number) => `按现在的文件继续（${words} 个词）`,
 	dropLater: "暂停保存",
-	stoppedSaving: (file: string) =>
-		`Ob Reader 已停止保存 ${file}，因为里面少了很多词。你的点击会保留。使用备份：关闭 Obsidian，从 _Ob Reader/Backups 复制一个文件覆盖 ${file}，然后重新打开 Obsidian。`,
+	stoppedSaving: (file: string, place: string) =>
+		`Ob Reader 已停止保存 ${file}，因为里面少了很多词。你的点击会保留。使用备份：关闭 Obsidian，从 _Ob Reader/Backups 复制一个文件覆盖 ${place}，然后重新打开 Obsidian。`,
+	vocabularyInTwoPlaces: (file: string, oldFolder: string, newFolder: string) =>
+		`存在两份 ${file}：一份在 ${oldFolder} 中，一份在 ${newFolder} 中。Ob Reader 使用 ${newFolder} 中的那份，未改动另一份。确认不再需要 ${oldFolder} 中的那份后，可将其删除。`,
 
 	// Step 14: the Reading log (spec §11)
 	readingLogCloseExcel: "请在 Excel 中关闭 Reading log.csv 以保存你的阅读时长",

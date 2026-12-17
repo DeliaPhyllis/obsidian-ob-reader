@@ -89,7 +89,7 @@ export const ECDICT_EN_ZH: DictionaryRecord = {
 
 export interface LanguageRecord {
 	code: string; // "en": the language's code, as in File records and the Reading log
-	vocabularyFile: string; // "English Vocabulary.csv": its Vocabulary, in the _Ob Reader folder
+	vocabularyFile: string; // "English Vocabulary.csv": its Vocabulary, in _Ob Reader/Vocabularies/ (step 3a)
 	vocabularyBackup: string; // "English Vocabulary": the start of its backups' names
 	ankiDeck: string; // "Ob Reader English": the Anki deck its export goes to
 	// Stage 11 step 3 (spec §4.2): its Anki export's file name, in Downloads. English keeps the name it

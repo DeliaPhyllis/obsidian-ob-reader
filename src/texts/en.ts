@@ -370,8 +370,12 @@ export const EN = {
 	dropKeepMine: (words: number) => `Keep Ob Reader's ${words} words`,
 	dropUseFile: (words: number) => `Use the file as it is (${words} words)`,
 	dropLater: "Stop saving for now",
-	stoppedSaving: (file: string) =>
-		`Ob Reader stopped saving ${file}, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over ${file}, then start Obsidian again.`,
+	// Stage 11 step 3a: "place" is where the file is in the vault ("_Ob Reader/Vocabularies/English Vocabulary.csv").
+	stoppedSaving: (file: string, place: string) =>
+		`Ob Reader stopped saving ${file}, because a lot of words are missing from it. Your clicks are kept. To put a backup back: close Obsidian, copy a file from _Ob Reader/Backups over ${place}, then start Obsidian again.`,
+	// Stage 11 step 3a: the file is in its old folder and in the new one, so nothing was moved.
+	vocabularyInTwoPlaces: (file: string, oldFolder: string, newFolder: string) =>
+		`There are two copies of ${file}: one in ${oldFolder} and one in ${newFolder}. Ob Reader uses the one in ${newFolder} and didn't touch the other. When you're sure you don't need the one in ${oldFolder}, delete it.`,
 
 	// Step 14: the Reading log (spec §11)
 	readingLogCloseExcel: "Close Reading log.csv in Excel to save your reading time",

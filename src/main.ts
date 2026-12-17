@@ -94,7 +94,8 @@ export default class ObReaderPlugin extends Plugin {
 	// The settings from data.json (step 4). Loaded first, before anything else.
 	settings: ObReaderSettings = settingsFrom(null);
 
-	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
+	// The Vocabulary, in memory, and its file _Ob Reader/Vocabularies/English Vocabulary.csv (step 6;
+	// the Vocabularies folder since stage 11 step 3a).
 	// It gets the whole plugin (step 13): it keeps waiting clicks in the settings, and tells
 	// the plugin when the file changed on disk.
 	// Stage 11 step 3 (spec §4.2): one per language the Reader reads, by its code ("en"), each with its
