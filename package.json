@@ -1,6 +1,6 @@
 {
 	"name": "ob-reader",
-	"version": "1.11.0",
+	"version": "1.11.1",
 	"description": "Ob Reader: a reader for learning English, German and Danish in Obsidian",
 	"main": "main.js",
 	"type": "module",
