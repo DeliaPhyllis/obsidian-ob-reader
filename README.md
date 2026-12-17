@@ -2,19 +2,19 @@
 
 <p align="center"><b>English</b> · <a href="README.zh.md">简体中文</a></p>
 
-Ob Reader is a reader for learning English and German inside Obsidian. You open an English or German Text, and every Word is colored by how well you know it. Click a Word to see its meanings (Chinese meanings for an English Word, English meanings for a German one), then save it to your Vocabulary with one click.
+Ob Reader is a reader for learning English, German and Danish inside Obsidian. You open an English, German or Danish Text, and every Word is colored by how well you know it. Click a Word to see its meanings (Chinese meanings for an English Word, English meanings for a German or Danish one), then save it to your Vocabulary with one click.
 
 Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known reading tools for language learners:
 
 > open a Text → each Word is colored by its Status → click a Word to look it up → save it to your Vocabulary.
 
-Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English or German EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English or German comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
+Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English, German or Danish EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English, German or Danish comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
 The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
 While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place; mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 
-> **The Reader (🎓, LWT mode) supports English and German for now (German since version 1.10.0, see [Reading German](#reading-german)). Every language can be read in Plain view.**
+> **The Reader (🎓, LWT mode) supports English, German and Danish for now (German since version 1.10.0, Danish since 1.11.0, see [Reading German and Danish](#reading-german-and-danish)). Every language can be read in Plain view.**
 
 <p align="center"><img src="docs/images/reader-en.png" alt="The Reader: an English book page with colored Words, and the Word card for one Word on the right" width="100%"></p>
 <p align="center"><b>The Reader (🎓):</b> every Word is colored by its Status. Click a Word to see its Chinese meanings on the Word card. Top right (red box): ☰ the book's Chapters, ⟳ Sync reading progress, ✕ back to Plain view.</p>
@@ -63,9 +63,11 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 1. **Install BRAT:** in Obsidian, go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it first. Then click **Browse** next to "Community plugins", search for **BRAT**, click **Install**, then **Enable**.
 2. **Add Ob Reader:** Settings → **BRAT** → **Add beta plugin**. Paste `https://github.com/DeliaPhyllis/obsidian-ob-reader`, choose **Latest version**, keep **Enable after installing the plugin** ticked, and click **Add plugin**.
-3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary** and click **Download** on the line **English → Chinese (ECDICT)**. After a few seconds the line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German too**, click **Download** on the line **German → English (Wiktionary)** as well (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
+3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary** and click **Download** on the line **English → Chinese (ECDICT)**. After a few seconds the line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German or Danish too**, click **Download** on the line **German → English (Wiktionary)** or **Danish → English (Wiktionary)** as well (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its release notes will say so; then click **Download again** in Settings → Ob Reader → Dictionary.
+
+> **Updating to 1.11.0:** nothing to do; your files don't change. If you read German, click **Download again** on **German → English (Wiktionary)** once, to get its new file with every Base form (see [Changed in version 1.11.0](#changed-in-version-1110)); the old one keeps working until then.
 
 > **Updating to 1.10.0 from an older version:** close `English Vocabulary.csv` in Excel before Obsidian starts with 1.10.0. At its first start, 1.10.0 moves the file into the new folder `_Ob Reader/Vocabularies/` and upgrades its settings file `data.json` (see [Changed in version 1.10.0](#changed-in-version-1100)). If Excel holds the file, nothing is lost: it stays where it was and moves at the next start.
 
@@ -76,7 +78,7 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 3. Make a folder called **`ob-reader`** there, and put the three files into it.
 4. Start (or restart) Obsidian. Go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it.
 5. Find **Ob Reader** under **Installed plugins** and switch it on.
-6. **Download the Dictionary:** Settings → Ob Reader → **Dictionary** → **Download** (for German too, on its own line; or by hand, see below).
+6. **Download the Dictionary:** Settings → Ob Reader → **Dictionary** → **Download** (for German or Danish too, each on its own line; or by hand, see below).
 
 To update by hand, download the new `manifest.json`, `main.js` and `styles.css` and replace the old ones.
 
@@ -84,7 +86,7 @@ To update by hand, download the new `manifest.json`, `main.js` and `styles.css` 
 
 The Download button does exactly this for you. If the download fails (for example, Obsidian can't reach GitHub), do it yourself:
 
-1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download **`dictionary-en-zh.tsv`** (about 25 MB) and **`ECDICT-LICENSE.txt`**. For German: **`dictionary-de-en.tsv`** (about 15 MB) and **`WIKTIONARY-LICENSE.txt`**.
+1. From the [latest release](https://github.com/DeliaPhyllis/obsidian-ob-reader/releases/latest), download **`dictionary-en-zh.tsv`** (about 25 MB) and **`ECDICT-LICENSE.txt`**. For German: **`dictionary-de-en.tsv`** (about 15 MB) and **`WIKTIONARY-LICENSE.txt`**. For Danish: **`dictionary-da-en.tsv`** (about 2 MB) and the same **`WIKTIONARY-LICENSE.txt`**.
 2. In Windows Explorer, open your vault's folder, then `.obsidian` → `plugins` → `ob-reader`, and make a folder called **`dictionaries`** there (if it isn't there yet).
 3. Put the files into `dictionaries`.
 4. In Obsidian, **Settings → Community plugins**, switch Ob Reader off and on again (or restart Obsidian), so it loads the Dictionary.
@@ -95,7 +97,7 @@ The Download button does exactly this for you. If the download fails (for exampl
 
 ## Quick start
 
-1. **Open a Text:** right-click a `.md` note or a `.txt` file in the file list → **🎓 Open in Ob Reader**. The first time, Ob Reader asks the Text's language: choose **English** (or **Deutsch**, for German: see [Reading German](#reading-german)).
+1. **Open a Text:** right-click a `.md` note or a `.txt` file in the file list → **🎓 Open in Ob Reader**. The first time, Ob Reader asks the Text's language: choose **English** (or **Deutsch** or **Dansk**, for German or Danish: see [Reading German and Danish](#reading-german-and-danish)).
 2. **Click a blue Word.** The Word card opens in the right sidebar with its meanings (Chinese for an English Word).
 3. **Click the meaning that fits.** The Word is saved as **Learning 1** and turns yellow, everywhere.
 4. **Click a Status button** on the Word card when you know a Word better: Learning 2, Learning 3, Known.
@@ -103,7 +105,7 @@ The Download button does exactly this for you. If the download fails (for exampl
 
 Your words are saved by themselves; there's no Save button.
 
-**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English or German book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
+**To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English, German or Danish book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
 
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it (PDFs too). Reading time is recorded only for books on the Shelf.
 
@@ -128,7 +130,7 @@ Settings → **Ob Reader**:
 | **✨ Ask AI** | Optional: see below. Also the **Meaning language**, the language ✨ and 🌐 answer in (see [The Meaning language](#the-meaning-language)). |
 | **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Also used for [Page text in scanned PDFs](#page-text-for-scanned-pdfs). |
 | **Export for Anki** | Writes the Learning Words of the language you pick into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
-| **Dictionary** | At the end: one line per Dictionary (English → Chinese, German → English), whether it's there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
+| **Dictionary** | At the end: one line per Dictionary (English → Chinese, German → English, Danish → English), whether it's there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
 
 ### Interface language
 
@@ -145,7 +147,7 @@ What follows the interface language: everything Ob Reader **shows**: Settings, b
 What **never** changes with it:
 
 - **Your files:** their names (`English Vocabulary.csv`, `Files.json`…) and what's inside them (the column names, "Reader" / "Plain view" in the Reading log). So Excel formulas and Anki keep working.
-- **Your Meanings and the Dictionaries:** English Words get Chinese meanings and German Words English meanings, whatever the interface language.
+- **Your Meanings and the Dictionaries:** English Words get Chinese meanings, German and Danish Words English meanings, whatever the interface language.
 - **What ✨ Ask AI and 🌐 Translate ask, and the language they answer in:** the two prompts in Settings → ✨ Ask AI (in English) and the [Meaning language](#the-meaning-language) (中文 at first), whatever the interface language.
 - **The books themselves**, their Contents and Chapter names, and Obsidian's own menus and buttons (they follow Obsidian).
 
@@ -157,23 +159,24 @@ A **Dictionary** gives each Word its phonetics and meanings. It lives on your co
 |---|---|---|---|---|
 | **English → Chinese (ECDICT)** | English, about 400,000 | Chinese, with exam labels (CET4, IELTS…) | ECDICT (MIT License) | about 25 MB |
 | **German → English (Wiktionary)** (since 1.10.0) | German, about 317,000 | English, with der / die / das for nouns | Wiktionary (CC BY-SA 4.0) | about 15 MB |
+| **Danish → English (Wiktionary)** (since 1.11.0) | Danish, about 53,000 | English, with en / et for nouns | Wiktionary (CC BY-SA 4.0) | about 2 MB |
 
-(See [Licenses](#licenses).) There's no German → Chinese Dictionary: for a Chinese meaning of a German Word, use ✨ Ask AI with the [Meaning language](#the-meaning-language) 中文.
+(See [Licenses](#licenses).) There's no German → Chinese or Danish → Chinese Dictionary: for a Chinese meaning of a German or Danish Word, use ✨ Ask AI with the [Meaning language](#the-meaning-language) 中文.
 
 **Settings → Ob Reader → Dictionary** shows one line per Dictionary, each with its own state and its own button:
 
 | The line says | What it means |
 |---|---|
 | **✓ 402,880 words** | The Dictionary is there and loaded. The button says **Download again**. |
-| **✓ Downloaded** | The file is there, but not loaded yet: the German Dictionary loads only the first time you open a German Text in the Reader (so it costs no memory until then). Then the line shows its number of words. The button says **Download again**. |
+| **✓ Downloaded** | The file is there, but not loaded yet: the German and Danish Dictionaries load only the first time you open a Text in their language in the Reader (so they cost no memory until then). Then the line shows its number of words. The button says **Download again**. |
 | **✗ Not downloaded** | There's no Dictionary yet. Words can still be clicked and saved, but the Word card shows no meanings. The button says **Download**. |
-| **Downloading (about 25 MB)…** | It's downloading (the German one: about 15 MB); the button is grey. |
+| **Downloading (about 25 MB)…** | It's downloading (German: about 15 MB; Danish: about 3 MB); the button is grey. |
 | **✓ Ready: 402,880 words** | Downloaded and loaded: the next Word you click shows its meanings, no restart needed. |
 | **✗ Download failed: …** | The reason follows, for example "can't reach GitHub. Check your internet connection." **Your old Dictionary stays as it was.** |
 
-**The German Dictionary is downloaded only when you click its button.** If you open a German Text without it, a message says so and points here; Words can still be clicked and saved.
+**The German and Danish Dictionaries are downloaded only when you click their button.** If you open a German or Danish Text without its Dictionary, a message says so and points here; Words can still be clicked and saved.
 
-The button downloads the Dictionary and its license file (`dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt`, or `dictionary-de-en.tsv` and `WIKTIONARY-LICENSE.txt`) from **this plugin's own GitHub release, of the same version as your Ob Reader**, so the Dictionary always fits the code. Both go into the `dictionaries` folder in the plugin's folder. The new file is written under another name first and swapped in only when it's whole, so a broken download never leaves half a file.
+The button downloads the Dictionary and its license file (`dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt`, or `dictionary-de-en.tsv` or `dictionary-da-en.tsv` and `WIKTIONARY-LICENSE.txt`) from **this plugin's own GitHub release, of the same version as your Ob Reader**, so the Dictionary always fits the code. Both go into the `dictionaries` folder in the plugin's folder. The new file is written under another name first and swapped in only when it's whole, so a broken download never leaves half a file.
 
 ### Setting up ✨ Ask AI (optional)
 
@@ -205,9 +208,9 @@ Two more settings under ✨ Ask AI:
 **Settings → Ob Reader → ✨ Ask AI → Meaning language** (after "Send the book name to Ask AI") is **the language ✨ Ask AI and 🌐 Translate answer in, for every book**. It's **中文 (Chinese) at first**, so English books work as before.
 
 - **To change it,** click the box (the name is selected), type a language's name in your Obsidian language, its own name or its 2-letter code (`English`, `英语`, `en`), and pick it from the list, as in the box that asks a book's language. Typing a whole name and leaving the box works too; anything else goes back to the language you had.
-- **One setting for every book:** it isn't saved per book or per language. Switch it when you change what you read, for example **中文 for English books and English for German books**.
+- **One setting for every book:** it isn't saved per book or per language. Switch it when you change what you read, for example **中文 for English books and English for German and Danish books**.
 - **Any language of the list works.** Chinese and English have their own words in the prompt (how to name a person or a place, the Word-form names on the "→" line); another language gets general ones.
-- **The Dictionaries don't change with it:** English Words still get the Chinese Dictionary, German Words the English one.
+- **The Dictionaries don't change with it:** English Words still get the Chinese Dictionary, German and Danish Words their English ones.
 - **A change forgets the kept ✨ and 🌐 answers**, so no answer in the old language is shown. Your saved Meanings stay as they are.
 
 **A word in another language** (an English word in a German book, such as the English page at the start of a Project Gutenberg book) gets its meaning in the Meaning language and **its language's name after it**: "这（英语）" with 中文, "this (English)" with English. The AI says which language the word is in; Ob Reader adds the name. If you save that answer, the Meaning keeps the name.
@@ -228,15 +231,15 @@ In them, Ob Reader fills in these **placeholders** (占位符) just before sendi
 | `{context}` | the paragraph around the sentence (in a comic: all the page's Bubbles, one per line) |
 | `{book}` | the book name. **A line with `{book}` is left out** when the book name isn't sent ("Send the book name to Ask AI" off, and always for the Test button) |
 | `{language}` | the language of the answer, the [Meaning language](#the-meaning-language): "Simplified Chinese", "English" |
-| `{text language}` | the book's language: "English", "German" |
-| `{text language tips}` | the book language's extra lines for ✨ (German: separable verbs, compound words, articles; see [Reading German](#reading-german)). **A line with `{text language tips}` is left out** when the language has none (English) |
+| `{text language}` | the book's language: "English", "German", "Danish" |
+| `{text language tips}` | the book language's extra lines for ✨ (German and Danish: verbs in two parts, compound words, articles; see [Reading German and Danish](#reading-german-and-danish)). **A line with `{text language tips}` is left out** when the language has none (English) |
 | `{name kinds}` | how to name a name's kind in the Meaning language: for 中文 "人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）" |
 
 - **The defaults name no language by hand:** they start "You help someone who speaks {language} read {text language}.", so one default serves every book and every Meaning language.
 - **✨'s default doesn't use `{context}`:** it sends the Word and its sentence, as before 1.9.0. Add a line such as `Paragraph: {context}` to send the paragraph too.
 - **The line asking for a JSON reply isn't in the box:** Ob Reader adds it at the end of the Word meaning prompt by itself, because the card can read only that kind of reply. Since 1.10.0 it also asks for the word's language (for the name after [a word in another language](#the-meaning-language)), so that works with a prompt you typed too.
 - **Reset to default** brings the default text back. A box that's empty, or holds the default text, follows the default, so a better default in a later version reaches you.
-- **A prompt you typed is kept as you typed it**, for every book and Meaning language. If it says "read English" or "in Chinese", German books get that too: click **Reset to default**, or write `{text language}` and `{language}` in its place.
+- **A prompt you typed is kept as you typed it**, for every book and Meaning language. If it says "read English" or "in Chinese", German and Danish books get that too: click **Reset to default**, or write `{text language}` and `{language}` in its place.
 - What you type is sent as it is: Ob Reader doesn't check that you kept `{sentence}`. Anything else in `{…}` stays as you typed it.
 - **Test** asks about "run" with your Word meaning prompt, so it also checks that your prompt still gets a meaning back. It doesn't test the translation prompt.
 - Changing a prompt keeps the answers you already have; **↻** asks again with the new prompt.
@@ -308,7 +311,7 @@ The picture goes only to the address you type, and the price is the service's ow
 
 **Ob Reader uses the internet in four ways only, and only when you ask:** ✨ Ask AI, Comics in the Reader, Page text for scanned PDFs, and the Dictionary's Download button.
 
-**The Download buttons** (Settings → Ob Reader → Dictionary) download `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB), or `dictionary-de-en.tsv` and `WIKTIONARY-LICENSE.txt` (about 15 MB), from this plugin's own release on GitHub, only when you click one. Nothing is sent but the request for the two files.
+**The Download buttons** (Settings → Ob Reader → Dictionary) download `dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt` (about 25 MB), or `dictionary-de-en.tsv` (about 15 MB) or `dictionary-da-en.tsv` (about 2 MB) and `WIKTIONARY-LICENSE.txt`, from this plugin's own release on GitHub, only when you click one. Nothing is sent but the request for the two files.
 
 **✨ Ask AI** sends **the Word and its sentence** to the AI company you set in Settings → Ob Reader (for example DeepSeek), and **the book's name too, if you turn on "Send the book name to Ask AI"** (an EPUB's own title, or the file's or note's name; never its folder). It asks when you click ✨ Ask AI or the Test button, and **by itself when you click a New Word, if you choose "Ask by itself for New Words"** (each time costs a little money at the AI company). If you add `{context}` to its prompt, the paragraph goes too. Nothing else is sent: no Vocabulary, no Reading log.
 
@@ -341,12 +344,12 @@ Once downloaded, the Dictionaries (ECDICT and Wiktionary) work offline.
 ### Notes and 🎓
 
 - **The first time a note opens in the Reader**, a box asks **"What language is this note?"**. Choose its language and click **Open in the Reader**. The answer is saved in `_Ob Reader/Files.json`, so it's asked only once.
-  - **English or German:** the Reader opens.
+  - **English, German or Danish:** the Reader opens.
   - **Another language:** a message says "The Reader doesn't support … yet", and you stay in the note.
-  - **Each language has its own Vocabulary** (see [Reading German](#reading-german)), so a German note never fills your English Vocabulary.
+  - **Each language has its own Vocabulary** (see [Reading German and Danish](#reading-german-and-danish)), so a German or Danish note never fills your English Vocabulary.
 - **A `language:` property** (属性) in the note, such as `language: de`, `German` or `Deutsch`, **fills in the box** for you; you still click to confirm. Ob Reader only reads the property; **it never writes into your note**.
-- **🎓 shows only on notes you've read in the Reader before** (or given a language), and only if their language is English or German (or not chosen yet). A shopping list or a diary has no 🎓. For any other note, use right-click → **Open in Ob Reader**.
-- **To change a note's language: right-click it in the file list → "Change language…".** Changing it to English or German brings its 🎓 back.
+- **🎓 shows only on notes you've read in the Reader before** (or given a language), and only if their language is English, German or Danish (or not chosen yet). A shopping list or a diary has no 🎓. For any other note, use right-click → **Open in Ob Reader**.
+- **To change a note's language: right-click it in the file list → "Change language…".** Changing it to English, German or Danish brings its 🎓 back.
 - Notes are never on the Shelf: the Shelf is for books.
 
 ### The Reader belongs to one file
@@ -374,12 +377,12 @@ Capitals don't matter: "Shop", "shop" and "SHOP" are one Word, with one color ev
 
 ### The Word card
 
-Click a Word, and the **Word card** in the right sidebar shows it: its phonetics, the six Status buttons, its meanings from the Dictionary (Chinese for English Words, English for German Words), a box to type your own meaning, the **Sentence** part with 🌐 Translate (see [Translating the sentence](#translating-the-sentence)), and its saved Sentences.
+Click a Word, and the **Word card** in the right sidebar shows it: its phonetics, the six Status buttons, its meanings from the Dictionary (Chinese for English Words, English for German and Danish Words), a box to type your own meaning, the **Sentence** part with 🌐 Translate (see [Translating the sentence](#translating-the-sentence)), and its saved Sentences.
 
 - **Click a meaning button on a blue Word**, and the Word is saved as Learning 1 with that Meaning, and with the sentence you clicked in.
 - Click a Status button to change the Status. **New** takes the Word out of your Vocabulary (you can Undo it).
 - A Word keeps up to 5 Sentences. **+ Add this sentence** adds the one you're reading.
-- For a Word form such as "saw", the card also shows its Base form: "saw → see (past tense · 过去式)", with see's meanings. The kind is named in the interface language and then in the [Meaning language](#the-meaning-language) (if it's Chinese or English); when both are the same, it's named once: with the 简体中文 interface, "saw → see (过去式)". German Word forms: see [Reading German](#reading-german).
+- For a Word form such as "saw", the card also shows its Base form: "saw → see (past tense · 过去式)", with see's meanings. The kind is named in the interface language and then in the [Meaning language](#the-meaning-language) (if it's Chinese or English); when both are the same, it's named once: with the 简体中文 interface, "saw → see (过去式)". German and Danish Word forms, and a Word form with two Base forms (Danish "læste"): see [Reading German and Danish](#reading-german-and-danish).
 - **A long meaning wraps** onto two or three lines inside its button, so it never runs past a narrow sidebar's edge.
 
 ### Translating the sentence
@@ -420,17 +423,17 @@ The colored bar above the Text counts **the whole Text**, not only this Page. It
 
 ---
 
-## Reading German
+## Reading German and Danish
 
-**Since version 1.10.0 the Reader reads German** (Deutsch) as well as English. A book, a comic or a `.md` note whose language is **Deutsch** (`de`) opens in the Reader with colors, Statuses, the Word card and the Count bar, as English ones do.
+**The Reader reads German** (Deutsch, since version 1.10.0) **and Danish** (Dansk, since version 1.11.0) as well as English. A book, a comic or a `.md` note whose language is **Deutsch** (`de`) or **Dansk** (`da`) opens in the Reader with colors, Statuses, the Word card and the Count bar, as English ones do.
 
-**Before your first German book:**
+**Before your first German or Danish book:**
 
-1. **Download the German Dictionary:** Settings → Ob Reader → Dictionary → **German → English (Wiktionary)** → **Download** (about 15 MB, see [The Dictionary](#the-dictionary)).
-2. **Choose the Meaning language** for ✨ and 🌐 (Settings → Ob Reader → ✨ Ask AI → [Meaning language](#the-meaning-language)). It's 中文 at first; if you want English answers for German books, choose **English**, and switch back to 中文 for your English books.
-3. **Open the German book.** The first time, choose **Deutsch** in the language box, then click **🎓**.
+1. **Download its Dictionary:** Settings → Ob Reader → Dictionary → **German → English (Wiktionary)** (about 15 MB) or **Danish → English (Wiktionary)** (about 2 MB) → **Download** (see [The Dictionary](#the-dictionary)).
+2. **Choose the Meaning language** for ✨ and 🌐 (Settings → Ob Reader → ✨ Ask AI → [Meaning language](#the-meaning-language)). It's 中文 at first; if you want English answers for German and Danish books, choose **English**, and switch back to 中文 for your English books.
+3. **Open the book.** The first time, choose **Deutsch** or **Dansk** in the language box, then click **🎓**.
 
-### The Word card for a German Word
+### The Word card for a German or Danish Word
 
 ```
  Haus                                           ← the Word
@@ -439,61 +442,67 @@ The colored bar above the Text counts **the whole Text**, not only this Page. It
  n. das  [house] [building] [home] [household]  ← label, article (grey), one button per meaning
 ```
 
-- **The meanings are English**, from Wiktionary. **der / die / das** shows in grey after a noun's "n.". A noun with two genders shows both: "der/das". A spelling that is two nouns shows two lines ("See": "n. der" lake, "n. die" sea).
+- **The meanings are English**, from Wiktionary. A noun's article shows in grey after its "n.": **der / die / das** in German, **en / et** in Danish ("hus": "n. et", "bil": "n. en"). A noun with two genders shows both: "der/das", "en/et". A spelling that is two nouns shows two lines (German "See": "n. der" lake, "n. die" sea; Danish "øl": "n. et" beer, the drink, "n. en" a beer, a serving).
 - **One button per meaning.** A Wiktionary meaning can have commas inside ("to go, to walk" is one button). Long meanings wrap inside their button. "+5" shows the rest, as for English.
 - **Clicking a meaning saves it as "n. house"** (the article isn't saved with it; ✨'s answer has it).
-- **IPA** shows when Wiktionary has it (about 6 Words in 10). There are **no exam labels** for German.
+- **IPA** shows when Wiktionary has it: about 6 German Words in 10, about 3 Danish Words in 10. There are **no exam labels** for German or Danish.
 - **"Essen" and "essen"** are one Word: the card shows the noun's line and the verb's line.
 
-### German Word forms
+### German and Danish Word forms
 
-Click "ging", and the card shows **"ging → gehen (past tense · 过去式)"**, then gehen's meanings, as "saw → see" does in English. German has five more kinds:
+Click "ging", and the card shows **"ging → gehen (past tense · 过去式)"**, then gehen's meanings, as "saw → see" does in English. German added five kinds to English's (in 1.10.0), and Danish two more (in 1.11.0): **definite form** (定指形式: Danish says "the house" with an ending, *huset*) and **passive** (被动式):
 
-| Kind | 简体中文 | Example |
-|---|---|---|
-| past tense | 过去式 | ging → gehen |
-| past participle | 过去分词 | gegangen → gehen |
-| **present tense** (new) | 现在时 | gehst, geht → gehen |
-| **subjunctive** (new) | 虚拟式 | ginge → gehen |
-| **imperative** (new) | 命令式 | geh → gehen |
-| plural | 复数 | Häuser → Haus |
-| **case form** (new) | 变格形式 | Hauses → Haus |
-| **inflected form** (new) | 词尾变化 | schönen → schön |
-| comparative | 比较级 | schöner → schön |
-| superlative | 最高级 | schönsten → schön |
+| Kind | 简体中文 | German | Danish |
+|---|---|---|---|
+| past tense | 过去式 | ging → gehen | gik → gå |
+| past participle | 过去分词 | gegangen → gehen | gået → gå |
+| present tense | 现在时 | gehst, geht → gehen | går → gå |
+| subjunctive | 虚拟式 | ginge → gehen | |
+| imperative | 命令式 | geh → gehen | spis → spise |
+| **passive** (1.11.0) | 被动式 | | spises → spise |
+| plural | 复数 | Häuser → Haus | huse → hus |
+| **definite form** (1.11.0) | 定指形式 | | huset → hus, bilen → bil |
+| case form | 变格形式 | Hauses → Haus | husets → hus |
+| inflected form | 词尾变化 | schönen → schön | smukke → smuk |
+| comparative | 比较级 | schöner → schön | større → stor |
+| superlative | 最高级 | schönsten → schön | største → stor |
 
-- **Several kinds at once:** "Häusern → Haus (plural, case form · 复数, 变格形式)". A form whose kind isn't in the list shows only its Base form: "gehend → gehen".
-- **Articles have no "→" line:** "die", "dem", "den" are forms of "der", but der's meanings would mislead there, so their card shows only the Status buttons and ✨. Pronoun forms keep it ("ihm → er").
-- **Written small or with a capital:** "haus" is also a form of the verb "hausen", so **only "haus" written small** shows "haus → hausen"; "Haus" shows the noun. The same for "schöner" (comparative) and "Schöner". **Known small gap:** a form at a sentence start, written with a capital ("Schöner Tag!"), shows no "→" line.
+- **Several kinds at once:** "Häusern → Haus (plural, case form · 复数, 变格形式)", "husene → hus (plural, definite form · 复数, 定指形式)". A form whose kind isn't in the list shows only its Base form: "gehend → gehen".
+- **Every Base form (since 1.11.0):** a Word form that belongs to two words shows a "→" line for each, each with its own meanings. Danish "læste" shows "læste → læse (past tense, past participle)" (to read), then "læste → læst (plural)" (a shoe last). The likelier one comes first (Danish: the one with more meanings; German: the Dictionary's order). German too: "liebe → lieb (inflected form)" and "liebe → lieben (present tense, subjunctive, imperative)". **For German, click Download again** on German → English (Wiktionary) in Settings → Ob Reader → Dictionary to get the new file; a German Dictionary downloaded with 1.10.0 keeps working, with one "→" line per Word.
+- **A Word with meanings of its own** usually shows its "→" lines first and then "…'s own meanings". When every "→" line is weak (only an imperative, or a form with no kind), its own meanings come first: Danish "hus" shows "house", then "hus → huse (imperative)".
+- **Articles have no "→" line:** German "die", "dem", "den" are forms of "der" (Danish "ene", "ét" of "en"), but the article's meanings would mislead there, so their card shows only the Status buttons and ✨. Pronoun forms keep it ("ihm → er").
+- **German, written small or with a capital:** "haus" is also a form of the verb "hausen", so **only "haus" written small** shows "haus → hausen"; "Haus" shows the noun. The same for "schöner" (comparative) and "Schöner". **Known small gap:** a form at a sentence start, written with a capital ("Schöner Tag!"), shows no "→" line.
 
-### German Words in the text
+### German and Danish Words in the text
 
-- **Short forms with a dot are one Word** and don't end the sentence: "usw.", "bzw.", "z.B.", "d.h.", "Nr.", "Dr.", "ca.", "evtl.", "vgl." and more. "z. B." with a space is two Words (a known small gap).
-- **"geht's", "gibt's", "hab'"** are one Word when the Dictionary has them; else "geht" and a plain "'s".
-- „…“, »…« and ‚…‘ are plain text, as English quote marks are.
-- **Compound words** ("Donaudampfschiff") are one Word. Many aren't in the Dictionary: ✨ gives their parts.
-- **Separable verbs** ("fängt … an") are two Words: only ✨ joins them, because it sees the sentence.
+- **Short forms with a dot are one Word** and don't end the sentence. German: "usw.", "bzw.", "z.B.", "d.h.", "Nr.", "Dr.", "ca.", "evtl.", "vgl." and more ("z. B." with a space is two Words, a known small gap). Danish: "osv.", "dvs.", "ca.", "nr.", "kr.", "kl.", "evt.", "pga.", "mht.", "jf." and more. Not "mia.": "Mia" is a name, so "… Mia." ends a sentence.
+- **Short forms with dots inside** ("f.eks.", "bl.a.", "el.lign.") are one Word when the Dictionary has them. This rule is for every language since 1.11.0, so English "Ph.D." and "M.Sc." are one Word too.
+- **German "geht's", "gibt's", "hab'"** are one Word when the Dictionary has them; else "geht" and a plain "'s". Danish has no owning "'s" ("Peters bog").
+- „…“, »…« and ‚…‘ are plain text, as English quote marks are. ä ö ü ß and æ ø å are letters inside Words.
+- **Compound words** (German "Donaudampfschiff", Danish "sommerhus") are one Word. Many aren't in the Dictionary: ✨ gives their parts.
+- **Verbs in two parts** (German "fängt … an", Danish "står … op") are two Words: only ✨ joins them, because it sees the sentence.
+- **Old Danish spelling:** books from before 1948 (as most free Danish books on Project Gutenberg) write nouns with a capital and "aa" for "å". Some of their Words aren't in the Dictionary and show no meanings; ✨ still helps.
 
-### ✨ Ask AI and 🌐 Translate for German
+### ✨ Ask AI and 🌐 Translate for German and Danish
 
-With the default prompt, ✨ answers in the [Meaning language](#the-meaning-language), and for a German Word it also gives:
+With the default prompt, ✨ answers in the [Meaning language](#the-meaning-language), and for a German or Danish Word it also gives:
 
-- **the whole separable verb:** on "fängt" in "Er fängt morgen an.": "to begin (anfangen)", or with 中文 "开始（anfangen）";
-- **a compound word's parts:** "… (Donau + Dampf + Schiff)";
-- **a noun with its article:** "das Haus: house", or "das Haus：房子".
+- **the whole verb in two parts:** on "fängt" in "Er fängt morgen an.": "to begin (anfangen)", or with 中文 "开始（anfangen）"; on "står" in "Han står tidligt op.": "… (stå op)";
+- **a compound word's parts:** "… (Donau + Dampf + Schiff)", "… (sommer + hus)";
+- **a noun with its article:** German "das Haus: house", or "das Haus：房子"; Danish the base form with *en* / *et*, since "the" is an ending there: on "huset", "et hus: the house".
 
-They're all in the one meaning, so saving it saves them too. **🌐 Translate** translates a German sentence into the Meaning language, with its paragraph as context, as for English.
+They're all in the one meaning, so saving it saves them too. **🌐 Translate** translates a German or Danish sentence into the Meaning language, with its paragraph as context, as for English.
 
-### Your German words
+### Your German and Danish words
 
-- **`German Vocabulary.csv`**, in `_Ob Reader/Vocabularies/` beside `English Vocabulary.csv`, is made at your first German save. It has the same columns, and opens in Excel the same way.
-- **Its own backups** ("German Vocabulary 2026-12-17.csv" in `_Ob Reader/Backups/`), its own **safety stop** and its own **Undo**: undoing German "die" never touches English "die".
-- **Its own Anki file:** pick **Deutsch (German)** beside Export for Anki → `Anki export German.csv`, deck "Ob Reader German" (see [Using Export for Anki](#using-export-for-anki)).
-- **Reading log** rows for a German book say Deutsch / de.
+- **`German Vocabulary.csv`** and **`Danish Vocabulary.csv`**, in `_Ob Reader/Vocabularies/` beside `English Vocabulary.csv`, are made at your first save in that language. They have the same columns, and open in Excel the same way.
+- **Each has its own backups** ("German Vocabulary 2026-12-17.csv", "Danish Vocabulary 2026-12-17.csv" in `_Ob Reader/Backups/`), its own **safety stop** and its own **Undo**: undoing German "die" never touches English "die".
+- **Its own Anki file:** pick **Deutsch (German)** or **Dansk (Danish)** beside Export for Anki → `Anki export German.csv` (deck "Ob Reader German") or `Anki export Danish.csv` (deck "Ob Reader Danish"); see [Using Export for Anki](#using-export-for-anki).
+- **Reading log** rows for a German book say Deutsch / de, for a Danish book Dansk / da.
 
-### German comics
+### German and Danish comics
 
-A German comic opens in the Reader like an English one, and the engine is told it's "a German comic". **How well the engines read German comic pages hasn't been tested**: compare a few pages with the picture, and fix a Bubble if needed (see [Fixing a Bubble](#fixing-a-bubble)).
+A German or Danish comic opens in the Reader like an English one, and the engine is told it's "a German comic" or "a Danish comic". **How well the engines read German and Danish comic pages hasn't been tested**: compare a few pages with the picture, and fix a Bubble if needed (see [Fixing a Bubble](#fixing-a-bubble)).
 
 ---
 
@@ -504,7 +513,7 @@ A German comic opens in the Reader like an English one, and the engine is told i
 | File | How it opens in Plain view |
 |---|---|
 | `.epub` | An e-book, with its own pictures, fonts and layout. The text and background always take Obsidian's colors. |
-| `.txt` | As a book: the lines are joined into paragraphs, and the book is cut into chapters at heading lines such as "Chapter 3" or "第三章" (in English, Chinese, German, French, Spanish, Italian, Portuguese, Russian, Japanese and Korean). A `.txt` with no headings is cut into parts of about the same size. |
+| `.txt` | As a book: the lines are joined into paragraphs, and the book is cut into chapters at heading lines such as "Chapter 3" or "第三章" (in English, Chinese, German, Danish, French, Spanish, Italian, Portuguese, Russian, Japanese and Korean). A `.txt` with no headings is cut into parts of about the same size. |
 | `.cbz` | A comic: the pictures inside the `.cbz` (a zip file), in the order of their names. |
 
 Click the file in the file list to open it. `.md` notes still open as normal notes, and PDF files in Obsidian's own PDF view.
@@ -517,7 +526,7 @@ A book that isn't on the Shelf also has a line **"☐ Add to the Shelf"** in thi
 
 If you close the box without an answer, the tab says "Choose this book's language to open it." with a button to ask again.
 
-Ob Reader uses the language for a `.txt`'s chapter headings and old encoding, for 🎓 (the Reader reads English and German), for counting words, and for the Reading log.
+Ob Reader uses the language for a `.txt`'s chapter headings and old encoding, for 🎓 (the Reader reads English, German and Danish), for counting words, and for the Reading log.
 
 **To change a book's language later: right-click the file in the file list → "Change language…".**
 
@@ -583,7 +592,7 @@ Plain view and the Reader each keep **their own Bookmark** for a book (see [Your
 
 Every book in Plain view (an EPUB, a comic or a `.txt`) has **🎓** at the top right.
 
-- **An English or German book:** 🎓 opens it in the Reader, in the same tab (see [Books in the Reader](#books-in-the-reader); for a comic, [Comics in the Reader](#comics-in-the-reader)).
+- **An English, German or Danish book:** 🎓 opens it in the Reader, in the same tab (see [Books in the Reader](#books-in-the-reader); for a comic, [Comics in the Reader](#comics-in-the-reader)).
 - **Another language:** a message says "The Reader doesn't support … yet", and you keep reading in Plain view.
 
 ### Popout windows
@@ -594,7 +603,7 @@ You can move a book's tab into its own window (right-click the tab → **Move to
 
 ## Books in the Reader
 
-**🎓 on an English or German EPUB or `.txt` opens it in the Reader, one Chapter at a time**, with colors, the Word card and the Count bar, like a lesson in LingQ.
+**🎓 on an English, German or Danish EPUB or `.txt` opens it in the Reader, one Chapter at a time**, with colors, the Word card and the Count bar, like a lesson in LingQ.
 
 ```
 ┌ V. DULCE DOMUM ──────────────────────────────── ☰  ⟳  ✕ ┐
@@ -656,7 +665,7 @@ The same as for a note: **plain paragraphs, headings and "•" list items**, wit
 **An EPUB, a comic or a `.txt` opens in the view you used last**, from everywhere: the file list, a link, Ctrl-click, the Quick switcher, a Shelf card, and the tabs Obsidian brings back when it starts.
 
 - **Only three things change it:** **🎓** (→ the Reader), **✕** in the Reader (→ Plain view), and the **"Open in …"** lines in a Shelf card's menu.
-- **Nothing chosen yet = Plain view.** Books in a language the Reader doesn't read (not English or German) always open in Plain view.
+- **Nothing chosen yet = Plain view.** Books in a language the Reader doesn't read (not English, German or Danish) always open in Plain view.
 - **🎓 and ✕ don't add a step to the tab's history:** Obsidian's **←** after 🎓 goes back to what you had before the book.
 - `.md` notes and PDFs don't change: they open as before.
 
@@ -683,7 +692,7 @@ It asks first:
 
 ## Comics in the Reader
 
-**🎓 on an English or German comic (`.cbz`) opens it in the Reader, one page at a time:** the page's picture on the left, and its **Bubbles** (the text of its speech bubbles, thought bubbles and captions) on the right, as colored Words. Click a Word: the Word card, saving a Word, ✨ Ask AI and the Count bar all work as in any Text.
+**🎓 on an English, German or Danish comic (`.cbz`) opens it in the Reader, one page at a time:** the page's picture on the left, and its **Bubbles** (the text of its speech bubbles, thought bubbles and captions) on the right, as colored Words. Click a Word: the Word card, saving a Word, ✨ Ask AI and the Count bar all work as in any Text.
 
 ```
 ┌ Batman 01 ─────────────────────────────────── ☰  ⟳  ✕ ┐
@@ -707,7 +716,7 @@ The comic first needs **Comics in the Reader set up** in Settings (see [Setting 
 - **The next page's picture is made ready while you read**, so → shows it almost at once, also in a big comic.
 - **With the mouse on a Bubble**, an outline shows where it is on the picture. The outline is approximate: sometimes a little loose, or a little above the text.
 - **One comic page is one Text:** the Count bar counts this page's Bubbles. A page has no Pages inside it.
-- **English and German comics.** A comic in another language stays in Plain view, as other books do. German comic pages haven't been tested (see [German comics](#german-comics)).
+- **English, German and Danish comics.** A comic in another language stays in Plain view, as other books do. German and Danish comic pages haven't been tested (see [German and Danish comics](#german-and-danish-comics)).
 
 ### When pages are read
 
@@ -740,7 +749,7 @@ The comic first needs **Comics in the Reader set up** in Settings (see [Setting 
 ### Your place in a comic
 
 - **The Reader reopens a comic at the page you left**, also after Obsidian restarts. Plain view keeps its own place, as for books (see [Your place in a book](#your-place-in-a-book)). **⟳ Sync** moves Plain view to the Reader's page (see [Sync reading progress](#sync-reading-progress)).
-- **An English or German comic reopens in the view you used last**: the Reader after 🎓, Plain view after ✕ (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
+- **An English, German or Danish comic reopens in the view you used last**: the Reader after 🎓, Plain view after ✕ (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)).
 - **A Sentence saved from a comic** shows the comic's file name without `.cbz` under it.
 - **The Shelf:** a comic's card menu has "Open in Plain view" and "Open in the Reader", and **Show Reader progress** shows the comic's Reader progress, Learning time and Last studied day (see [The Shelf](#the-shelf)).
 
@@ -978,7 +987,7 @@ Right-click a card:
 |---|---|
 | **Book details…** | Opens the [Book details window](#the-book-details-window): the Shown name, language, Group, tags, numbers and notes. |
 | **Open in new tab** | Opens the book in a new tab, in the view you used last. |
-| **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt` (not a PDF). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English and German books only. |
+| **Open in Plain view** / **Open in the Reader** | On an EPUB, a comic or a `.txt` (not a PDF). **✓ marks the view you used last** (the one a click opens). Either line opens the book in a new tab in that view, and that view becomes the one used last. The Reader is for English, German and Danish books only. |
 | **Change language…** | Changes the book's language. New Reading log rows get the new language; old rows keep theirs. |
 | **New book note…** | A note about the whole book (see [Book notes](#book-notes)). |
 | **Audio…** | Gives the book its sound files (see [Giving a book its Audio](#giving-a-book-its-audio)). Not on a PDF. |
@@ -1266,7 +1275,7 @@ Changes are saved at once; the Shelf shows them by itself.
 
 | File | What's in it |
 |---|---|
-| `_Ob Reader/Vocabularies/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. **One file per language:** `German Vocabulary.csv` beside it, made at your first German save. (Before 1.10.0 the file was in `_Ob Reader/` itself: see [Changed in version 1.10.0](#changed-in-version-1100).) |
+| `_Ob Reader/Vocabularies/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. **One file per language:** `German Vocabulary.csv` and `Danish Vocabulary.csv` beside it, each made at your first save in that language. (Before 1.10.0 the file was in `_Ob Reader/` itself: see [Changed in version 1.10.0](#changed-in-version-1100).) |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
 | `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, for a grey card its Where-is-it note `away`, and its Shown name `shownName`, tags `tags` and Group `group` if you gave them), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths), and its [page bookmarks](#page-bookmarks) (`pageBookmarks`). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
@@ -1276,11 +1285,11 @@ Changes are saved at once; the Shelf shows them by itself.
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
 | `_Ob Reader/Backups/` | **Daily backups** of the Vocabularies, the Reading log and `Files.json`, such as `English Vocabulary 2026-11-25.csv`, `German Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json` (all in this one folder, also since the Vocabularies moved into `Vocabularies/`). The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). |
-| `Anki export English.csv`, `Anki export German.csv` in your **Downloads** folder | Written **only when you click Export for Anki**, one file for the language you picked. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. (Before 1.10.0, English's was `Anki export.csv`.) |
+| `Anki export English.csv`, `Anki export German.csv`, `Anki export Danish.csv` in your **Downloads** folder | Written **only when you click Export for Anki**, one file for the language you picked. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. (Before 1.10.0, English's was `Anki export.csv`.) |
 
 Ob Reader writes nothing else among your notes, and changes a note only when you click ↻ in [Book details](#the-book-details-window). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`, the Meaning language `askAi.meaningLanguage`, the Anki export's language `ankiExportLanguage`, and for the safety stop each Vocabulary's last Word count `vocabularyWords`), and the Dictionaries in `dictionaries/` (only when you click Download).
 
-All the `.csv` files open in Excel, and Chinese and German letters (ä ö ü ß) show correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
+All the `.csv` files open in Excel, and Chinese, German and Danish letters (ä ö ü ß, æ ø å) show correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
 To find the folder on your computer: in Obsidian, right-click `_Ob Reader` in the file list → **Show in system explorer**.
 
@@ -1345,7 +1354,7 @@ Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
 | **Date, Start, Minutes** | When you read, and for how long |
 | **File** | The file's path in your vault |
 | **View** | **Reader** (learning words), **Plain view** (just reading) or **Audio** (listening, see [Listening time](#listening-time)) |
-| **Language** | The language's own name: English, Deutsch, 中文 … |
+| **Language** | The language's own name: English, Deutsch, Dansk, 中文 … |
 | **Language code** | Its 2-letter code: en, de, zh … |
 | **Pages read, Words read** | What you read in this session (see the next table) |
 
@@ -1394,12 +1403,14 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.9.1:** the [Count bar](#the-count-bar-two-kinds-of-) has a new line under "Reading: …": **"With Learning: 1 in every 4 (25%)"** counts New and Learning 1–3 words together (repeats too); it isn't shown when the Text has no Learning Words. In [Comics in the Reader](#comics-in-the-reader), **a Ctrl-zoomed picture can be moved over the whole page**, also after a click zoom, and **Esc** goes back to the part you were looking at. Plain view's zoom doesn't change. Your files don't change.
 
-<a id="changed-in-version-1100"></a>**Changed in version 1.10.0 (German):** **the Reader reads German** ([Reading German](#reading-german)): German books, comics and notes open in the Reader, with a **German → English Dictionary** from Wiktionary (Settings → Ob Reader → [Dictionary](#the-dictionary) → Download), der / die / das, German Word forms, and ✨ extras for separable verbs, compound words and articles. New setting **[Meaning language](#the-meaning-language)** (Settings → ✨ Ask AI): the language ✨ and 🌐 answer in, for every book, 中文 at first. **The default prompts changed on purpose:** they name no language by hand ("You help someone who speaks Simplified Chinese read English." instead of "a Chinese speaker"), and ✨ also asks for the word's language, so a word in another language gets its name ("这（英语）"); for English books the answers are the same kind as before. A long meaning button wraps. **What changes in your files, once, at the first start of 1.10.0:**
+<a id="changed-in-version-1100"></a>**Changed in version 1.10.0 (German):** **the Reader reads German** ([Reading German and Danish](#reading-german-and-danish)): German books, comics and notes open in the Reader, with a **German → English Dictionary** from Wiktionary (Settings → Ob Reader → [Dictionary](#the-dictionary) → Download), der / die / das, German Word forms, and ✨ extras for separable verbs, compound words and articles. New setting **[Meaning language](#the-meaning-language)** (Settings → ✨ Ask AI): the language ✨ and 🌐 answer in, for every book, 中文 at first. **The default prompts changed on purpose:** they name no language by hand ("You help someone who speaks Simplified Chinese read English." instead of "a Chinese speaker"), and ✨ also asks for the word's language, so a word in another language gets its name ("这（英语）"); for English books the answers are the same kind as before. A long meaning button wraps. **What changes in your files, once, at the first start of 1.10.0:**
 
 - **Your Vocabulary moves into the new folder `_Ob Reader/Vocabularies/`** (`_Ob Reader/English Vocabulary.csv` → `_Ob Reader/Vocabularies/English Vocabulary.csv`), by itself; nothing inside it changes. **Close it in Excel before you start Obsidian with 1.10.0:** if Excel holds it, it stays in its old place this time (nothing is lost) and moves at the next start. If both places have the file (you put a copy back by hand), nothing is moved: Ob Reader uses the one in `Vocabularies/` and says so in a message, until you delete the other one. **Backups stay in `_Ob Reader/Backups/`.** Each language now has its own Vocabulary, backups, safety stop, Undo and Anki file.
 - **Anki:** English's file is now **`Anki export English.csv`** (it was `Anki export.csv`), and a **language drop-down** beside Export for Anki picks which language is exported. In Anki, pick the new file once; your cards update as before, because Anki matches them by the Word and the deck, not by the file name ([Using Export for Anki](#using-export-for-anki)).
 - **`data.json` (the settings file) is upgraded:** the safety stop's Word count (`vocabularyWords`) becomes one number per language, and clicks waiting to be saved (`waitingClicks`) get their language. Your old values become English's. **An older Ob Reader can't read the new shape, so don't go back to an older version** after updating.
 - `Files.json`, the Reading log and what's inside your Vocabulary don't change.
+
+<a id="changed-in-version-1110"></a>**Changed in version 1.11.0 (Danish):** **the Reader reads Danish** ([Reading German and Danish](#reading-german-and-danish)): Danish books, comics and notes open in the Reader, with a **Danish → English Dictionary** from Wiktionary (Settings → Ob Reader → [Dictionary](#the-dictionary) → Download), en / et for nouns, Danish Word forms with two new kinds, **definite form** (定指形式: "huset → hus") and **passive** (被动式: "spises → spise"), Danish short forms ("osv.", "f.eks."), and ✨ extras for verbs in two parts ("stå op"), compound words and nouns ("et hus: …"). Danish Words go into `Danish Vocabulary.csv`, with their own backups, Undo and `Anki export Danish.csv`. **Every Base form on the Word card:** a Word form that belongs to two words shows a "→" line for each ("læste → læse", "læste → læst"), in German too ("liebe → lieb", "liebe → lieben"): click **Download again** on German → English (Wiktionary) to get the new German file (a 1.10.0 German file keeps working, with one "→" line per Word). A Word with meanings of its own whose "→" lines are all weak (only an imperative, or no kind) shows its own meanings first ("hus": "house", then "hus → huse"). **Short forms with dots inside are one Word in every language** when the Dictionary has them: so English "Ph.D." is now one Word (it was "Ph" and "D"). Your files and `data.json` don't change.
 
 The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
 
@@ -1407,8 +1418,8 @@ The Shelf adds up each book's Reading time and Last read day (and, for Show Read
 
 First, get it back: a folder deleted in Obsidian or in Windows Explorer goes to the **Recycle Bin** (回收站). Open the Recycle Bin, right-click `_Ob Reader` → **Restore**. It goes back to its old place. (If you set Obsidian to keep deleted files in its own `.trash` folder, it's there instead.) What else to do depends on when you notice:
 
-- **Obsidian is still open:** your Words are still in Ob Reader's memory, so nothing is lost yet. **Restore the folder before you click anything in the Reader.** (If you click first, Ob Reader makes a new `English Vocabulary.csv` in `_Ob Reader/Vocabularies/` with all your Words, but without the backups and the old Reading log. Restoring then asks whether to replace files: choose **Skip** for `English Vocabulary.csv` (and `German Vocabulary.csv`), so the newer file stays, and **Replace** for `Reading log.csv`, so its old rows come back.)
-- **Obsidian was closed or restarted:** Ob Reader finds no Vocabulary, so every Word is blue, and the safety stop asks "A lot of words are missing". Choose **Stop saving for now**, then restore the folder. Ob Reader notices it by itself and says "English Vocabulary.csv can be read again" (and the same for German Vocabulary.csv, if you have one). **Don't choose "Use the file as it is (0 words)"** unless you really want to start again with no words.
+- **Obsidian is still open:** your Words are still in Ob Reader's memory, so nothing is lost yet. **Restore the folder before you click anything in the Reader.** (If you click first, Ob Reader makes a new `English Vocabulary.csv` in `_Ob Reader/Vocabularies/` with all your Words, but without the backups and the old Reading log. Restoring then asks whether to replace files: choose **Skip** for `English Vocabulary.csv` (and `German Vocabulary.csv`, `Danish Vocabulary.csv`), so the newer file stays, and **Replace** for `Reading log.csv`, so its old rows come back.)
+- **Obsidian was closed or restarted:** Ob Reader finds no Vocabulary, so every Word is blue, and the safety stop asks "A lot of words are missing". Choose **Stop saving for now**, then restore the folder. Ob Reader notices it by itself and says "English Vocabulary.csv can be read again" (and the same for each other Vocabulary you have, such as German Vocabulary.csv). **Don't choose "Use the file as it is (0 words)"** unless you really want to start again with no words.
 
 Your settings are in `data.json`, not in `_Ob Reader`, so they aren't affected. Your Bookmarks are in `_Ob Reader/Files.json`: restoring the folder brings them back.
 
@@ -1416,9 +1427,9 @@ Your settings are in `data.json`, not in `_Ob Reader`, so they aren't affected. 
 
 ## Editing the Vocabulary in Excel
 
-You can open `English Vocabulary.csv` (or `German Vocabulary.csv`) in `_Ob Reader/Vocabularies/` in Excel to read it, sort it or change it, even while Obsidian is running.
+You can open `English Vocabulary.csv` (or `German Vocabulary.csv`, `Danish Vocabulary.csv`) in `_Ob Reader/Vocabularies/` in Excel to read it, sort it or change it, even while Obsidian is running.
 
-- **Save with Ctrl+S, and keep the file type "CSV UTF-8 (Comma delimited)".** Plain "CSV" loses the Chinese (and German letters such as ä ö ü ß), and Ob Reader then stops saving until the file is fixed.
+- **Save with Ctrl+S, and keep the file type "CSV UTF-8 (Comma delimited)".** Plain "CSV" loses the Chinese (and German and Danish letters such as ä ö ü ß æ ø å), and Ob Reader then stops saving until the file is fixed.
 - **Close Excel to let Ob Reader save.** While Excel has the file open, your clicks in Obsidian still work; Ob Reader shows "Close English Vocabulary.csv in Excel …" and saves them as soon as Excel closes. Nothing is lost.
 - If you change the same Word in Excel and in Obsidian, **your Excel change wins**.
 - Excel may change the dates into your computer's date style. Ob Reader writes them back as 2026-11-25.
@@ -1439,7 +1450,7 @@ If something goes wrong with your Vocabulary, you can put a backup back. There's
 4. Open `_Ob Reader/Backups` and **copy** the backup you want (such as `English Vocabulary 2026-11-25.csv`) into `_Ob Reader/Vocabularies`.
 5. **Rename the copy to `English Vocabulary.csv`.** If Windows hides the `.csv` ending, type only `English Vocabulary`.
 
-   (For German: the same with `German Vocabulary.csv` and its backups, `German Vocabulary 2026-11-25.csv`.)
+   (For German or Danish: the same with `German Vocabulary.csv` or `Danish Vocabulary.csv` and its backups, such as `German Vocabulary 2026-11-25.csv`.)
 6. **Start Obsidian.**
 
 Clicks that Ob Reader couldn't save are added back. If the backup has a lot fewer Words than your last save, the **safety stop** asks what to do: choose **"Use the file as it is"**.
@@ -1458,6 +1469,7 @@ A backup is your file as it was **before the first save of that day**.
 |---|---|---|
 | English | `Anki export English.csv` | Ob Reader English |
 | Deutsch (German) | `Anki export German.csv` | Ob Reader German |
+| Dansk (Danish) | `Anki export Danish.csv` | Ob Reader Danish |
 
 Known and Ignored Words are left out. The message has a **Show file** button. Ob Reader doesn't connect to Anki; it only writes the file.
 
@@ -1482,15 +1494,15 @@ This is the default card. You're free to design your own cards: change the templ
 ### Every time: export and import
 
 1. In Obsidian: Settings → Ob Reader → pick the language → **Export for Anki**.
-2. In Anki: **File → Import**, and pick `Anki export English.csv` (or `Anki export German.csv`) from your Downloads folder.
-3. Check that the note type is **Ob Reader** and that **Existing notes** says **Update**. (The deck "Ob Reader English" or "Ob Reader German" is picked for you; you can choose another one.)
+2. In Anki: **File → Import**, and pick `Anki export English.csv` (or `Anki export German.csv`, `Anki export Danish.csv`) from your Downloads folder.
+3. Check that the note type is **Ob Reader** and that **Existing notes** says **Update**. (The deck "Ob Reader English", "Ob Reader German" or "Ob Reader Danish" is picked for you; you can choose another one.)
 4. Click **Import**.
 
 Because of "Update", a Word you exported before **updates its card** (with its new Meanings or Sentences) instead of making a second card. Your review history stays.
 
 - Several Meanings and Sentences show one per line. Each Sentence ends with its Text's name after 📖: "They run a small shop. 📖 BBC shops".
 - A Word with no saved Meanings gets an **empty Meanings field**: the back of its card shows only the phonetics and the Sentences.
-- **Changed in version 1.10.0:** English's file was called `Anki export.csv` before. Pick `Anki export English.csv` once; your English cards update as before (Anki matches cards by the first field, the Word, and the deck, not by the file name). Both languages use the same **Ob Reader** note type.
+- **Changed in version 1.10.0:** English's file was called `Anki export.csv` before. Pick `Anki export English.csv` once; your English cards update as before (Anki matches cards by the first field, the Word, and the deck, not by the file name). Every language uses the same **Ob Reader** note type.
 
 ---
 
@@ -1503,7 +1515,7 @@ Ob Reader is written in TypeScript (`src/`). The build turns it into `main.js`.
 - `npm run build`: the **release build** (发布构建): checks the types, then writes a smaller, final `main.js`. Stop `npm run dev` first (Ctrl+C in its terminal), because both write `main.js`. Start it again afterwards if you go on working on the code.
 - `npm test`: runs the automatic tests. `npm run lint`: checks the code style.
 
-**The files Obsidian needs to run Ob Reader** are `manifest.json`, `main.js` and `styles.css`, plus the Dictionaries in their folder: `dictionaries/dictionary-en-zh.tsv` and `dictionaries/ECDICT-LICENSE.txt`, and for German `dictionaries/dictionary-de-en.tsv` and `dictionaries/WIKTIONARY-LICENSE.txt` (see [Installation](#installation)). Everything else here is only for building.
+**The files Obsidian needs to run Ob Reader** are `manifest.json`, `main.js` and `styles.css`, plus the Dictionaries in their folder: `dictionaries/dictionary-en-zh.tsv` and `dictionaries/ECDICT-LICENSE.txt`, and for German and Danish `dictionaries/dictionary-de-en.tsv`, `dictionaries/dictionary-da-en.tsv` and `dictionaries/WIKTIONARY-LICENSE.txt` (see [Installation](#installation)). Everything else here is only for building.
 
 **The texts on screen** are in `src/texts/en.ts` (English) and `src/texts/zh.ts` (简体中文). TypeScript refuses to build if the two sets don't have the same texts, and `npm test` checks that no 简体中文 text is still the English one, except a short list such as "EPUB".
 
@@ -1527,9 +1539,19 @@ It keeps single words with Chinese meanings (about 400,000 words) and writes `di
 npm run dictionary -- de-en "<path to kaikki.org-dictionary-German.jsonl.gz>"
 ```
 
-It reads the file line by line (never all at once), keeps single words with their IPA, English meanings (at most 8 per part of speech, shortened), a noun's article and a Word form's Base form and kinds, and writes `dictionaries/dictionary-de-en.tsv`. The same script (`scripts/wiktionary-trim.ts`) can make other languages' Dictionaries from kaikki.org later. The 1.10.0 file was made from the Wiktionary dump of 2026-10-01.
+It reads the file line by line (never all at once), keeps single words with their IPA, English meanings (at most 8 per part of speech, shortened), a noun's article and a Word form's Base form and kinds, and writes `dictionaries/dictionary-de-en.tsv`. The same script (`scripts/wiktionary-trim.ts`) makes the Danish Dictionary too, and can make other languages' Dictionaries from kaikki.org later. The 1.10.0 file was made from the Wiktionary dump of 2026-10-01; the 1.11.0 file from the same dump, now with **every Base form** of a Word form (a `+:` part for each one after the first, which Ob Reader 1.10.0 skips).
 
-**Every release attaches `dictionary-en-zh.tsv`, `ECDICT-LICENSE.txt`, `dictionary-de-en.tsv` and `WIKTIONARY-LICENSE.txt`** (flat, not in a folder), because the Download buttons fetch them from the release of their own version.
+### Making `dictionary-da-en.tsv` again
+
+`dictionary-da-en.tsv` (about 2 MB, about 53,000 words) is made from kaikki.org's Danish Wiktionary data, `kaikki.org-dictionary-Danish.jsonl` (about 99 MB), from [kaikki.org](https://kaikki.org/dictionary/Danish/). In the plugin folder, run:
+
+```
+npm run dictionary -- da-en "<path to kaikki.org-dictionary-Danish.jsonl>"
+```
+
+It works as for German, with a noun's en / et, and a Word form's Base forms with the most meanings first (*læste*: *læse* before *læst*). The 1.11.0 file was made from the Wiktionary dump of 2026-10-01. kaikki.org marks its per-language files as old (deprecated), so they may go away; its whole Wiktionary file works too (slower).
+
+**Every release attaches `dictionary-en-zh.tsv`, `ECDICT-LICENSE.txt`, `dictionary-de-en.tsv`, `dictionary-da-en.tsv` and `WIKTIONARY-LICENSE.txt`** (flat, not in a folder), because the Download buttons fetch them from the release of their own version.
 
 ---
 
@@ -1563,7 +1585,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-**The German Dictionary** (`dictionary-de-en.tsv`) is made from [Wiktionary](https://en.wiktionary.org/), written by Wiktionary's contributors, as extracted by [kaikki.org](https://kaikki.org/dictionary/German/) with [wiktextract](https://github.com/tatuylonen/wiktextract) (Tatu Ylonen), and trimmed by Ob Reader's scripts. It's under the **Creative Commons Attribution-ShareAlike 4.0 License** ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): you may copy, change and share it if you credit Wiktionary, say what was changed, and share what you make from it under the same license. This license is for the Dictionary file only; Ob Reader's code stays MIT. The full notice is in [`dictionaries/WIKTIONARY-LICENSE.txt`](dictionaries/WIKTIONARY-LICENSE.txt), next to `dictionary-de-en.tsv`.
+**The German and Danish Dictionaries** (`dictionary-de-en.tsv`, `dictionary-da-en.tsv`) are made from [Wiktionary](https://en.wiktionary.org/), written by Wiktionary's contributors, as extracted by kaikki.org ([German](https://kaikki.org/dictionary/German/), [Danish](https://kaikki.org/dictionary/Danish/)) with [wiktextract](https://github.com/tatuylonen/wiktextract) (Tatu Ylonen), and trimmed by Ob Reader's scripts. They're under the **Creative Commons Attribution-ShareAlike 4.0 License** ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): you may copy, change and share it if you credit Wiktionary, say what was changed, and share what you make from it under the same license. This license is for the Dictionary files only; Ob Reader's code stays MIT. The full notice, one file for both, is in [`dictionaries/WIKTIONARY-LICENSE.txt`](dictionaries/WIKTIONARY-LICENSE.txt), next to them.
 
 **Plain view** draws books and comics with [foliate-js](https://github.com/johnfactotum/foliate-js), "Copyright (c) 2022 John Factotum", under the **MIT License**. It's built into `main.js`. Its notice (also in [`src/vendor/foliate-js/LICENSE`](src/vendor/foliate-js/LICENSE)):
 
