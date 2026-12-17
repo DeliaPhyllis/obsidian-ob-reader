@@ -1434,8 +1434,11 @@ export class ReaderView extends FileView {
 		if (!wordEl || !word || !this.file) return null;
 		const blockIndex = Number(wordEl.dataset.block);
 		const tokens = this.blockTokens[blockIndex] ?? [];
-		const sentence = sentenceAround(tokens, Number(wordEl.dataset.token));
-		return { word, sentence, textPath: this.file.path, translate: this.translateText(blockIndex, sentence) };
+		const tokenIndex = Number(wordEl.dataset.token);
+		const sentence = sentenceAround(tokens, tokenIndex);
+		// Stage 11 step 5: the Word as written ("Haus"), for the German Dictionary's "w:" mark.
+		const written = tokens[tokenIndex]?.text ?? word;
+		return { word, written, sentence, textPath: this.file.path, translate: this.translateText(blockIndex, sentence) };
 	}
 
 	// Stage 7 (spec §3.2, §4.2): the text 🌐 Translate translates, and its context.

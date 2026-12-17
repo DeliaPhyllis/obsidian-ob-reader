@@ -17,6 +17,9 @@ import type { Token } from "./tokenizer";
 // so a first save can store the sentence with the Word.
 export interface ClickedWord {
 	word: string; // as saved: "peter", "teacher"
+	// Stage 11 step 5: the Word as written in the Text ("Teacher's", "Haus"). The German Dictionary's
+	// "w:" mark needs it: "haus" is a form of hausen, "Haus" is not (words/word-forms.ts).
+	written: string;
 	sentence: string; // "They run a small shop in the town."
 	textPath: string; // the Text it's in, as a path in your vault: "Sample Texts/BBC shops.md"
 	// Stage 7 (spec §3.2): what 🌐 Translate translates, and the context sent with it. In a book or

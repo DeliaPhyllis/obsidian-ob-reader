@@ -12,20 +12,30 @@
 // meaning sections: the Base form's buttons first, then "saw's own meanings".
 // It knows nothing about Obsidian or the screen, so it can be tested on its own
 // (tests/word-forms.test.ts, "npm test").
+//
+// Stage 11 step 5: the German Dictionary (Wiktionary) writes its exchange field in ECDICT's shape
+// ("ging": 0:gehen/1:p), with five more kinds and a "w:" part (below), and has no Chinese notes.
 
 import type { DictionaryEntry } from "./dictionary";
 import { type CardMeanings, cardMeanings } from "./meanings.ts";
 import type { MeaningShape } from "../language-records.ts";
 
 // The kinds of Word form, in the order the card names them: "kept → keep (past tense, past participle)".
+// Stage 11 step 5 (spec §7): German's five new kinds join the list, in the order of spec §7's
+// table (verbs, then nouns, then adjectives): "Häusern → Haus (plural, case form)".
 export const FORM_KINDS = [
-	"past-tense", // 过去式: ran, saw, went
-	"past-participle", // 过去分词: bitten, kept
-	"ing-form", // 现在分词: running
-	"s-form", // 第三人称单数: runs (he runs)
-	"plural", // 复数: children, cats
-	"comparative", // 比较级: better
-	"superlative", // 最高级: best
+	"past-tense", // 过去式: ran, saw, went; German ging
+	"past-participle", // 过去分词: bitten, kept; German gegangen
+	"present-tense", // 现在时: German gehst, geht (English has none: "runs" is the -s form)
+	"subjunctive", // 虚拟式: German ginge, gehe
+	"imperative", // 命令式: German geh
+	"ing-form", // 现在分词: running (English only)
+	"s-form", // 第三人称单数: runs (he runs) (English only)
+	"plural", // 复数: children, cats; German Häuser
+	"case-form", // 变格形式: German Hauses (a noun's ending for its case)
+	"inflected-form", // 词尾变化: German schönen (an adjective's ending)
+	"comparative", // 比较级: better; German schöner
+	"superlative", // 最高级: best; German schönsten
 ] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 
@@ -53,12 +63,20 @@ export interface WordForm {
 
 // ECDICT's letters after "1:" → the kinds. "1:pd" = past tense and past participle;
 // "1:s3" = plural and -s form ("runs": a plural noun, and "he runs").
+// Stage 11 step 5: the German file (scripts/wiktionary-trim.ts, FORM_LETTERS) uses the same
+// letters for the same kinds, and five new ones: "1:nm" = present tense and imperative ("geht").
+// ECDICT never writes n, k, m, c or f, so English reads exactly as before.
 const EXCHANGE_KINDS: Record<string, FormKind> = {
 	p: "past-tense",
 	d: "past-participle",
+	n: "present-tense",
+	k: "subjunctive",
+	m: "imperative",
 	i: "ing-form",
 	"3": "s-form",
 	s: "plural",
+	c: "case-form",
+	f: "inflected-form",
 	r: "comparative",
 	t: "superlative",
 };
@@ -81,11 +99,15 @@ const NOTE_KINDS: [string, FormKind][] = [
 const NOTE = /([A-Za-z][A-Za-z'-]*)\s*的[^,，;；]*?(?:过去分词|过去式|现在分词|第三人称|复数|比较级|最高级)/;
 
 // Read ECDICT's exchange field: the Base form (after "0:") and the kinds (after "1:").
-//   "0:run/1:p/s:rans" → { base: "run", kinds: ["past-tense"] }
-//   "p:ran/i:running"  → { base: null, kinds: [] }   (a Base form itself: no "0:")
-export function readExchange(exchange: string): { base: string | null; kinds: FormKind[] } {
+//   "0:run/1:p/s:rans" → { base: "run", kinds: ["past-tense"], written: null }
+//   "p:ran/i:running"  → { base: null, kinds: [], written: null }   (a Base form itself: no "0:")
+// Stage 11 step 5: the German file can add "w:" (written), the one spelling that is the Word form:
+//   "0:hausen/1:nm/w:haus" → { base: "hausen", kinds: ["present-tense", "imperative"], written: "haus" }
+//   ("haus" is a form of the verb hausen; "Haus", the noun, is not). ECDICT never writes "w:".
+export function readExchange(exchange: string): { base: string | null; kinds: FormKind[]; written: string | null } {
 	let base: string | null = null;
 	let letters = "";
+	let written: string | null = null;
 	for (const part of exchange.split("/")) {
 		const colon = part.indexOf(":");
 		if (colon === -1) continue;
@@ -93,8 +115,9 @@ export function readExchange(exchange: string): { base: string | null; kinds: Fo
 		const value = part.slice(colon + 1).trim();
 		if (key === "0" && value !== "") base = value.toLowerCase();
 		else if (key === "1") letters = value;
+		else if (key === "w" && value !== "") written = value;
 	}
-	return { base, kinds: sortKinds([...letters].flatMap((letter) => EXCHANGE_KINDS[letter] ?? [])) };
+	return { base, kinds: sortKinds([...letters].flatMap((letter) => EXCHANGE_KINDS[letter] ?? [])), written };
 }
 
 // Read a Word-form note among the meaning lines, the first one found.
@@ -134,22 +157,43 @@ export function readNote(meaningLines: string[]): { base: string; kinds: FormKin
 //     In the real Dictionary that fixes "aches → ach", "aped → ap", "atoned → aton"…, and keeps
 //     the exchange field where the note is the wrong one ("asphyxiated", note: aspirant).
 //   - if neither gives another Word that's in the Dictionary, there's no "→" line.
+//
+// Stage 11 step 5 (spec §7), the two things a Dictionary that isn't ECDICT changes:
+//   - "written": the Word as written in the Text ("Haus", "haus"). When the exchange field has
+//     "w:haus", the "→" line is shown only for exactly that spelling: "haus → hausen" (a verb
+//     form), but "Haus" (the noun) gets no "→" line. A Word at a sentence start written with a
+//     capital ("Schöner Tag!") then gets none either: a known small gap. No "written" (a test, or
+//     a caller that doesn't know it) = "w:" is never matched.
+//   - "shape": how the Dictionary writes its lines (no shape = ECDICT's). Only ECDICT has the
+//     Chinese notes ("see的过去式"), so only it reads them.
+//   - articles (the human's choice in step 5): "die → der", "eine → ein" have no kind, and
+//     der's meanings ("masculine … the") would mislead on die's card, so a form with no kind
+//     whose Base form is an article gets no "→" line. ("gehend → gehen" has no kind either, but
+//     gehen isn't an article; pronoun forms, "ihm → er", still show it.) Not for ECDICT, so
+//     English stays exactly as before.
 export function findWordForm(
 	word: string,
 	entry: DictionaryEntry,
 	lookUp: (word: string) => DictionaryEntry | null,
+	options: { written?: string; shape?: MeaningShape } = {},
 ): WordForm | null {
 	const fromExchange = readExchange(entry.exchange);
-	const fromNote = readNote(entry.meaningLines);
+	const readsNotes = (options.shape?.kind ?? "ecdict") === "ecdict";
+	const fromNote = readsNotes ? readNote(entry.meaningLines) : null;
 	const usable = (base: string | null | undefined): base is string => !!base && base !== word && lookUp(base) !== null;
 
-	const exchangeOk = usable(fromExchange.base);
+	// "w:" (written): the same apostrophes as the key ("geht’s" = "geht's"), but the capitals count.
+	const spellingOk = fromExchange.written === null || fromExchange.written === options.written?.replace(/’/g, "'");
+	const exchangeOk = spellingOk && usable(fromExchange.base);
 	const noteOk = usable(fromNote?.base);
 	if (exchangeOk && noteOk && fromNote && fromNote.base !== fromExchange.base) {
 		const noteEntry = lookUp(fromNote.base);
 		if (noteEntry && listsForm(noteEntry.exchange, word)) return { base: fromNote.base, kinds: fromNote.kinds };
 	}
-	if (exchangeOk && fromExchange.base) return { base: fromExchange.base, kinds: fromExchange.kinds };
+	if (exchangeOk && fromExchange.base) {
+		if (!readsNotes && isArticleForm(fromExchange, lookUp)) return null;
+		return { base: fromExchange.base, kinds: fromExchange.kinds };
+	}
 	if (noteOk && fromNote) return { base: fromNote.base, kinds: fromNote.kinds };
 	return null;
 }
@@ -190,11 +234,21 @@ export function meaningSections(
 // --- Helpers ---
 
 // Does this exchange field list "word" as one of its forms? "p:ran/i:running/3:runs" lists "runs".
+// ("0:", "1:" and "w:" aren't forms of the Word: its Base form, its kinds, its own spelling.)
 function listsForm(exchange: string, word: string): boolean {
 	return exchange.split("/").some((part) => {
 		const colon = part.indexOf(":");
-		return colon !== -1 && part.slice(0, colon) !== "0" && part.slice(0, colon) !== "1" && part.slice(colon + 1).toLowerCase() === word;
+		const key = part.slice(0, colon);
+		return colon !== -1 && key !== "0" && key !== "1" && key !== "w" && part.slice(colon + 1).toLowerCase() === word;
 	});
+}
+
+// Stage 11 step 5: a form of an article, with no kind ("die", "dem": 0:der)? The Base form's
+// Dictionary entry has an article line: "art. | nominative masculine singular definite article, the".
+// ("art." is the Wiktionary label for an article: scripts/wiktionary-trim.ts.)
+function isArticleForm(form: { base: string | null; kinds: FormKind[] }, lookUp: (word: string) => DictionaryEntry | null): boolean {
+	if (form.kinds.length > 0 || !form.base) return false;
+	return lookUp(form.base)?.meaningLines.some((line) => line.startsWith("art. ")) ?? false;
 }
 
 // The kinds in FORM_KINDS order, each once.

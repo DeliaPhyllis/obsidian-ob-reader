@@ -7,9 +7,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { Dictionary } from "../src/words/dictionary.ts";
+import { normalize } from "../src/words/tokenizer.ts";
 import { type FormKind, findWordForm, formKindsText, meaningSections, readExchange, readNote } from "../src/words/word-forms.ts";
-import { CHINESE_MEANINGS } from "../src/language-records.ts";
-import { TEXTS } from "../src/texts.ts";
+import { CHINESE_MEANINGS, ENGLISH, GERMAN } from "../src/language-records.ts";
+import { TEXTS, TEXT_SETS } from "../src/texts.ts";
 
 // word, translation (meaning lines parted by \n), exchange
 const ROWS: [string, string, string][] = [
@@ -58,15 +59,15 @@ function arrow(word: string): string | null {
 }
 
 test("readExchange: the Base form after 0:, the kinds after 1:", () => {
-	assert.deepEqual(readExchange("0:run/1:p/s:rans"), { base: "run", kinds: ["past-tense"] });
-	assert.deepEqual(readExchange("0:keep/1:pd/d:kept/p:kept"), { base: "keep", kinds: ["past-tense", "past-participle"] });
+	assert.deepEqual(readExchange("0:run/1:p/s:rans"), { base: "run", kinds: ["past-tense"], written: null });
+	assert.deepEqual(readExchange("0:keep/1:pd/d:kept/p:kept"), { base: "keep", kinds: ["past-tense", "past-participle"], written: null });
 	// "1:3s" and "1:s3" are the same: -s form and plural, always named in one order.
 	assert.deepEqual(readExchange("0:run/1:3s").kinds, ["s-form", "plural"]);
 	assert.deepEqual(readExchange("0:cat/1:s3").kinds, ["s-form", "plural"]);
 	assert.deepEqual(readExchange("0:good/1:r").kinds, ["comparative"]);
 	// A Base form itself has no "0:".
-	assert.deepEqual(readExchange("i:going/p:went/d:gone/3:goes"), { base: null, kinds: [] });
-	assert.deepEqual(readExchange(""), { base: null, kinds: [] });
+	assert.deepEqual(readExchange("i:going/p:went/d:gone/3:goes"), { base: null, kinds: [], written: null });
+	assert.deepEqual(readExchange(""), { base: null, kinds: [], written: null });
 });
 
 test("readNote: the Base form and kinds from a note like 'bite的过去分词'", () => {
@@ -209,4 +210,197 @@ test("the → line names a kind only once when both names are the same (stage 3.
 		"past tense, past participle · past tense, 过去分词",
 	);
 	assert.equal(formKindsText([], TEXTS.formKinds, chinese), "");
+});
+
+// --- Stage 11 step 5: German Word forms (spec §7) ---
+//
+// Rows copied from the real German Dictionary (dictionary-de-en.tsv, made in step 1), shortened.
+// Its lines are cut the Wiktionary way (GERMAN's meaningShape), and it has no Chinese notes.
+const GERMAN_ROWS: [string, string, string][] = [
+	["gehen", "v. | to go, to walk | to leave", ""],
+	["ging", "", "0:gehen/1:p"],
+	["gegangen", "", "0:gehen/1:d"],
+	["gehst", "", "0:gehen/1:n"],
+	["geht", "", "0:gehen/1:nm"],
+	["geh", "", "0:gehen/1:m"],
+	["ginge", "", "0:gehen/1:k"],
+	["gehe", "", "0:gehen/1:nkm"],
+	["gehend", "", "0:gehen"], // a form of no kind the card names
+	["haus", "n. das | house, building | home", "0:hausen/1:nm/w:haus"], // "haus" (verb form) ≠ "Haus" (noun)
+	["hausen", "v. | to dwell, to reside", ""],
+	["häuser", "", "0:haus/1:s"],
+	["hauses", "", "0:haus/1:c"],
+	["häusern", "", "0:haus/1:sc"],
+	["schön", "adj. | beautiful, lovely | good, great", ""],
+	["schönen", "v. | to massage", "0:schön/1:f"], // its own meaning comes after schön's
+	["schöner", "n. der | A native or resident of Schön", "0:schön/1:fr/w:schöner"],
+	["schönsten", "", "0:schön/1:ft"],
+	["fangen", "v. | to catch", ""],
+	["fängt", "", "0:fangen/1:n"],
+	["der", "art. | nominative masculine singular definite article, the", ""],
+	["die", "", "0:der"], // articles get no kind (step 1)
+	["er", "pron. | he | it", ""],
+	["ihm", "", "0:er"], // pronouns get no kind either (step 1)
+	// A made-up row: a "w:" with a German-style apostrophe.
+	["geht's", "phr. | how are you", "0:gehen/w:geht's"],
+];
+const GERMAN_TSV = ["word\tphonetic\ttranslation\ttag\texchange\tbnc\tfrq", ...GERMAN_ROWS.map(([w, tr, ex]) => `${w}\t\t${tr.replace(/\n/g, "\\n")}\t\t${ex}\t\t`)].join(
+	"\n",
+);
+const german = new Dictionary(GERMAN_TSV);
+const germanLookUp = (word: string) => german.lookup(word);
+const shape = GERMAN.dictionary.meaningShape;
+
+// The "→" line for a German Word as written in the Text ("Haus", "ging"), with the English
+// interface and Chinese Meanings, as the card draws it; or null.
+function germanLine(written: string, texts = TEXTS): string | null {
+	const word = normalize(written);
+	const entry = germanLookUp(word);
+	assert.ok(entry, `${word} is in the test German Dictionary`);
+	const form = findWordForm(word, entry, germanLookUp, { written, shape });
+	return form ? texts.formLine(word, form.base, formKindsText(form.kinds, texts.formKinds, GERMAN.meaningLanguage.formKindNames)) : null;
+}
+
+test("readExchange: German's new letters n k m c f, and the w: spelling", () => {
+	assert.deepEqual(readExchange("0:gehen/1:p"), { base: "gehen", kinds: ["past-tense"], written: null });
+	assert.deepEqual(readExchange("0:gehen/1:nm").kinds, ["present-tense", "imperative"]);
+	assert.deepEqual(readExchange("0:gehen/1:nkm").kinds, ["present-tense", "subjunctive", "imperative"]);
+	assert.deepEqual(readExchange("0:haus/1:sc").kinds, ["plural", "case-form"]);
+	// step 1 writes the letters in spec §7's order; FORM_KINDS order is the same.
+	assert.deepEqual(readExchange("0:schön/1:fr").kinds, ["inflected-form", "comparative"]);
+	assert.deepEqual(readExchange("0:schön/1:ft").kinds, ["inflected-form", "superlative"]);
+	assert.deepEqual(readExchange("0:hausen/1:nm/w:haus"), { base: "hausen", kinds: ["present-tense", "imperative"], written: "haus" });
+	assert.deepEqual(readExchange("0:der"), { base: "der", kinds: [], written: null });
+});
+
+test("the five new kinds have names in both text sets and in the Meaning language record", () => {
+	const kinds: FormKind[] = ["present-tense", "subjunctive", "imperative", "case-form", "inflected-form"];
+	assert.deepEqual(
+		kinds.map((kind) => TEXT_SETS.en.formKinds[kind]),
+		["present tense", "subjunctive", "imperative", "case form", "inflected form"],
+	);
+	assert.deepEqual(
+		kinds.map((kind) => TEXT_SETS.zh.formKinds[kind]),
+		["现在时", "虚拟式", "命令式", "变格形式", "词尾变化"],
+	);
+	assert.deepEqual(TEXT_SETS.zh.formKinds, CHINESE_MEANINGS.formKindNames);
+	assert.equal(GERMAN.meaningLanguage, CHINESE_MEANINGS);
+});
+
+test("German: the step 5 check list (spec §7's table)", () => {
+	assert.equal(germanLine("ging"), "ging → gehen (past tense · 过去式)");
+	assert.equal(germanLine("gegangen"), "gegangen → gehen (past participle · 过去分词)");
+	assert.equal(germanLine("gehst"), "gehst → gehen (present tense · 现在时)");
+	assert.equal(germanLine("geht"), "geht → gehen (present tense, imperative · 现在时, 命令式)");
+	assert.equal(germanLine("geh"), "geh → gehen (imperative · 命令式)");
+	assert.equal(germanLine("ginge"), "ginge → gehen (subjunctive · 虚拟式)");
+	assert.equal(germanLine("Häuser"), "häuser → haus (plural · 复数)");
+	assert.equal(germanLine("Hauses"), "hauses → haus (case form · 变格形式)");
+	assert.equal(germanLine("Häusern"), "häusern → haus (plural, case form · 复数, 变格形式)");
+	assert.equal(germanLine("schönen"), "schönen → schön (inflected form · 词尾变化)");
+	assert.equal(germanLine("schöner"), "schöner → schön (inflected form, comparative · 词尾变化, 比较级)");
+	assert.equal(germanLine("schönsten"), "schönsten → schön (inflected form, superlative · 词尾变化, 最高级)");
+	assert.equal(germanLine("gehend"), "gehend → gehen"); // no kind the card names
+	assert.equal(germanLine("fängt"), "fängt → fangen (present tense · 现在时)");
+	// Articles: no "→ der" line (the human's choice in step 5); pronouns keep theirs.
+	assert.equal(germanLine("die"), null);
+	assert.equal(germanLine("Die"), null);
+	assert.equal(germanLine("ihm"), "ihm → er");
+});
+
+test("German with the 简体中文 interface: only the Chinese names", () => {
+	assert.equal(germanLine("ging", TEXT_SETS.zh), "ging → gehen (过去式)");
+	assert.equal(germanLine("Häusern", TEXT_SETS.zh), "häusern → haus (复数, 变格形式)");
+});
+
+test("German w: the → line only for the spelling the Dictionary names", () => {
+	// "Haus" (the noun): its own meanings, no "→ hausen"; "haus" (written small): the verb form.
+	assert.equal(germanLine("Haus"), null);
+	assert.equal(germanLine("haus"), "haus → hausen (present tense, imperative · 现在时, 命令式)");
+	// "Schöner" (a person from Schön, or a sentence start: the known gap) / "schöner" (comparative).
+	assert.equal(germanLine("Schöner"), null);
+	assert.equal(germanLine("schöner"), "schöner → schön (inflected form, comparative · 词尾变化, 比较级)");
+	// The curly apostrophe counts as the straight one, as in the key.
+	assert.equal(germanLine("geht’s"), "geht's → gehen");
+	// No written spelling given: a "w:" is never matched; a Word without "w:" still is.
+	const haus = germanLookUp("haus");
+	const ging = germanLookUp("ging");
+	assert.ok(haus && ging);
+	assert.equal(findWordForm("haus", haus, germanLookUp, { shape }), null);
+	assert.equal(findWordForm("ging", ging, germanLookUp, { shape })?.base, "gehen");
+});
+
+test("German layout C: the Base form's buttons (cut the Wiktionary way), then the Word's own", () => {
+	const sections = (written: string) => {
+		const word = normalize(written);
+		const entry = germanLookUp(word);
+		assert.ok(entry);
+		return meaningSections(entry, findWordForm(word, entry, germanLookUp, { written, shape }), germanLookUp, shape);
+	};
+	// ging (no meanings of its own): only gehen's buttons, one per meaning.
+	const ging = sections("ging");
+	assert.deepEqual(ging.map((section) => section.key), ["base"]);
+	assert.deepEqual(ging[0]?.meanings.lines[0]?.pieces, ["to go, to walk", "to leave"]);
+	// fängt: no longer an empty card.
+	assert.deepEqual(sections("fängt")[0]?.meanings.lines[0]?.pieces, ["to catch"]);
+	// schönen: schön's buttons, then its own "to massage".
+	const schoenen = sections("schönen");
+	assert.deepEqual(schoenen.map((section) => section.key), ["base", "own"]);
+	assert.equal(schoenen[0]?.meanings.lines[0]?.label, "adj.");
+	assert.deepEqual(schoenen[1]?.meanings.lines[0]?.pieces, ["to massage"]);
+	// Haus: its own buttons only, with the article.
+	const haus = sections("Haus");
+	assert.deepEqual(haus.map((section) => section.key), ["own"]);
+	assert.equal(haus[0]?.meanings.lines[0]?.article, "das");
+});
+
+test("a German-looking exchange in the English Dictionary changes nothing for English", () => {
+	// English's card passes the ECDICT shape (or none): the Chinese notes are still read.
+	const was = lookUp("was");
+	assert.ok(was);
+	assert.equal(findWordForm("was", was, lookUp, { written: "Was", shape: ENGLISH.dictionary.meaningShape })?.base, "be");
+	// "Saw" at a sentence start: ECDICT has no "w:", so the capital doesn't matter.
+	const saw = lookUp("saw");
+	assert.ok(saw);
+	assert.equal(findWordForm("saw", saw, lookUp, { written: "Saw", shape: ENGLISH.dictionary.meaningShape })?.base, "see");
+	// The German shape reads no Chinese notes: "was" (only a note) has no "→" line then.
+	assert.equal(findWordForm("was", was, lookUp, { written: "was", shape }), null);
+});
+
+// The real German Dictionary isn't in Git either (step 1 makes it); skipped where it isn't there.
+const REAL_GERMAN_FILE = new URL("../dictionaries/dictionary-de-en.tsv", import.meta.url);
+test("the real German Dictionary: the step 5 check list", { skip: !existsSync(REAL_GERMAN_FILE) }, () => {
+	const real = new Dictionary(readFileSync(REAL_GERMAN_FILE, "utf8"));
+	const realLookUp = (word: string) => real.lookup(word);
+	const arrowOf = (written: string) => {
+		const word = normalize(written);
+		const entry = real.lookup(word);
+		assert.ok(entry, `${word} is in the German Dictionary`);
+		const form = findWordForm(word, entry, realLookUp, { written, shape });
+		return form ? `${form.base} (${form.kinds.join(", ")})` : null;
+	};
+	const expected: Record<string, string | null> = {
+		ging: "gehen (past-tense)",
+		gegangen: "gehen (past-participle)",
+		gehst: "gehen (present-tense)",
+		geh: "gehen (imperative)",
+		ginge: "gehen (subjunctive)",
+		gehend: "gehen ()",
+		Häuser: "haus (plural)",
+		Hauses: "haus (case-form)",
+		Häusern: "haus (plural, case-form)",
+		schöner: "schön (inflected-form, comparative)",
+		schönsten: "schön (inflected-form, superlative)",
+		schönen: "schön (inflected-form)",
+		fängt: "fangen (present-tense)",
+		Haus: null,
+		die: null,
+		dem: null,
+		eine: null,
+		ihm: "er ()",
+		Schöner: null,
+		gehen: null,
+		schön: null,
+	};
+	for (const [written, line] of Object.entries(expected)) assert.equal(arrowOf(written), line, written);
 });

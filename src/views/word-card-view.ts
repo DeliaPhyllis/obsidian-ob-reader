@@ -245,9 +245,9 @@ export class WordCardView extends ItemView {
 
 		if (entry) {
 			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
-			// Stage 11 step 4: not for German yet. Its "→" lines (new kinds, the "w:" spelling mark) come
-			// in step 5; until then a German Word form shows its own meanings only.
-			const form = language.dictionary.meaningShape.kind === "ecdict" ? findWordForm(word, entry, lookUp) : null;
+			// Stage 11 step 5: German too. The Word as written decides the "w:" mark ("haus → hausen",
+			// but "Haus" has no "→" line), and the Dictionary's shape says whether to read Chinese notes.
+			const form = findWordForm(word, entry, lookUp, { written: clicked.written, shape: language.dictionary.meaningShape });
 			if (form) this.drawFormLines(card, word, form, language);
 
 			// 6. The Dictionary's meaning buttons. For a Word form: see's buttons, then
