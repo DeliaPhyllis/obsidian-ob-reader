@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isEndOfAll, keyScrollsFirst, whereTo } from "../src/reader/reader-moving.ts";
+import { READER_EXTRA_KEYS, READER_KEYS, isEndOfAll, keyScrollsFirst, whereTo } from "../src/reader/reader-moving.ts";
 import { TEXTS } from "../src/texts.ts";
 
 // Helper: Page "page" of "pages", in Text "text" of a book with "texts" Texts (0: a note).
@@ -57,6 +57,13 @@ test("a key on a tall Page scrolls first, and turns only at the bottom or the to
 	const short = { top: 0, height: 800, total: 800 };
 	assert.equal(keyScrollsFirst(short, 1), "turn");
 	assert.equal(keyScrollsFirst(short, -1), "turn");
+});
+
+test("release 1.11.1: the more keys (↑ ↓ Space Esc) are one list, apart from the moving keys", () => {
+	// No key is in both lists (one key, one job), and every kind of more key has a key.
+	for (const { shift, key } of READER_EXTRA_KEYS) assert.ok(shift || !(key in READER_KEYS), key);
+	const kinds = new Set(READER_EXTRA_KEYS.map((k) => k.extraKey));
+	assert.deepEqual([...kinds].sort(), ["down", "escape", "shiftSpace", "space", "up"]);
 });
 
 test("the Finish button: next page, next chapter, or Finish on the book's last Page", () => {

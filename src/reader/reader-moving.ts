@@ -44,6 +44,25 @@ export const READER_KEYS: Record<string, ReaderKey> = {
 	Enter: "finish",
 };
 
+// --- More keys (release 1.8.1, spec §4 and §7) ---
+// ↑ ↓ scroll a zoomed comic picture a little, Space / Shift + Space one screen down / up (on a book
+// with Audio Space plays or pauses first), Esc takes a Ctrl-zoomed picture back to the fit. Unlike
+// the keys above, each one goes on to the browser when it has nothing to do (no zoomed picture, no
+// Audio), so ↑ ↓ still scroll a long page.
+// Release 1.11.1: one list for the Reader and the Word card, so after a click on the card these keys
+// still work in the Reader (before, the card handed on only the keys above).
+// (" " is Space's name; "Space" too, in case Obsidian uses that.)
+export type ReaderExtraKey = "up" | "down" | "space" | "shiftSpace" | "escape";
+export const READER_EXTRA_KEYS: readonly { shift: boolean; key: string; extraKey: ReaderExtraKey }[] = [
+	{ shift: false, key: "ArrowUp", extraKey: "up" },
+	{ shift: false, key: "ArrowDown", extraKey: "down" },
+	{ shift: false, key: " ", extraKey: "space" },
+	{ shift: false, key: "Space", extraKey: "space" },
+	{ shift: true, key: " ", extraKey: "shiftSpace" },
+	{ shift: true, key: "Space", extraKey: "shiftSpace" },
+	{ shift: false, key: "Escape", extraKey: "escape" },
+];
+
 // How far the page is scrolled: the numbers the browser gives for the Reader's page.
 export interface ScrollPlace {
 	top: number; // how far down it's scrolled (scrollTop)

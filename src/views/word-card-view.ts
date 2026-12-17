@@ -32,7 +32,7 @@ import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
-import { READER_KEYS } from "../reader/reader-moving";
+import { READER_EXTRA_KEYS, READER_KEYS } from "../reader/reader-moving";
 import { isTypingIn } from "./plain-view";
 
 // A unique name for our second kind of view.
@@ -74,6 +74,15 @@ export class WordCardView extends ItemView {
 			this.scope.register([], key, () => {
 				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
 				return !this.plugin.pressReaderKey(readerKey);
+			});
+		}
+		// Release 1.11.1: ↑ ↓ Space Shift+Space Esc (release 1.8.1) are handed on too, so after a click
+		// on the card they still scroll a zoomed comic picture, play / pause Audio, or end a Ctrl zoom.
+		// When the Reader has nothing to do with them, they go on as before (↑ ↓ scroll a long card).
+		for (const { shift, key, extraKey } of READER_EXTRA_KEYS) {
+			this.scope.register(shift ? ["Shift"] : [], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.plugin.pressReaderExtraKey(extraKey);
 			});
 		}
 	}

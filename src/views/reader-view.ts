@@ -20,7 +20,7 @@ import { type LogRow, type ReadBlock, type SessionSnapshot, ReadingTracker } fro
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { PLAIN_VIEW_EXTENSIONS, isTypingIn } from "./plain-view";
-import { READER_KEYS, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
+import { READER_EXTRA_KEYS, READER_KEYS, type ReaderExtraKey, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
 import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../reader/reader-book";
@@ -197,34 +197,37 @@ export class ReaderView extends FileView {
 				return false; // handled: the browser doesn't scroll or click by itself too
 			});
 		}
-		// Stage 4.5 step 3: Space plays / pauses a book with Audio (ViewAudio.spaceKey); on a book
-		// without Audio it goes on as before. (" " is the key's name; "Space" in case Obsidian uses that.)
-		// Release 1.8.1 (spec §4): with no Audio, Space (Shift + Space: up) scrolls a zoomed comic picture.
-		for (const key of [" ", "Space"]) {
-			this.scope.register([], key, () => {
+		// Stage 4.5 and release 1.8.1: ↑ ↓ Space Shift+Space Esc (READER_EXTRA_KEYS, pressExtraKey).
+		// Each goes on to the browser when it has nothing to do here. The Word card has the same list.
+		for (const { shift, key, extraKey } of READER_EXTRA_KEYS) {
+			this.scope.register(shift ? ["Shift"] : [], key, () => {
 				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				if (this.viewAudio.spaceKey()) return false; // handled: the browser doesn't scroll or click too
-				return !this.scrollZoomedPicture(PICTURE_SCREEN_SHARE);
-			});
-			this.scope.register(["Shift"], key, () => {
-				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				return !this.scrollZoomedPicture(-PICTURE_SCREEN_SHARE);
+				return !this.pressExtraKey(extraKey); // handled: the browser doesn't scroll or click too
 			});
 		}
-		// Release 1.8.1 (the human's change, spec §7): Esc takes a Ctrl-zoomed comic picture back to
-		// the fit; otherwise it goes on (a Bubble's box has its own Esc).
-		this.scope.register([], "Escape", () => {
-			if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-			const comic = this.comic;
-			return !(comic && comic.file === this.file && comic.side.resetCtrlZoom());
-		});
-		// Release 1.8.1 (spec §4): ↑ ↓ scroll a zoomed comic picture, wherever you clicked last.
-		// Not zoomed: they go on to the browser as before.
-		for (const [key, share] of [["ArrowUp", -PICTURE_STEP_SHARE], ["ArrowDown", PICTURE_STEP_SHARE]] as const) {
-			this.scope.register([], key, () => {
-				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
-				return !this.scrollZoomedPicture(share);
-			});
+	}
+
+	// One of ↑ ↓ Space Shift+Space Esc, pressed here or (release 1.11.1) in the Word card after a
+	// click on it. true: done; false: nothing to do here, so the key goes on as before.
+	// - Space (stage 4.5 step 3): plays / pauses a book with Audio (ViewAudio.spaceKey).
+	// - ↑ ↓, and Space with no Audio (Shift + Space: up) (release 1.8.1, spec §4): scroll a zoomed
+	//   comic picture, wherever you clicked last.
+	// - Esc (release 1.8.1, the human's change, spec §7): takes a Ctrl-zoomed comic picture back to
+	//   the fit (a Bubble's box has its own Esc).
+	pressExtraKey(key: ReaderExtraKey): boolean {
+		switch (key) {
+			case "up":
+				return this.scrollZoomedPicture(-PICTURE_STEP_SHARE);
+			case "down":
+				return this.scrollZoomedPicture(PICTURE_STEP_SHARE);
+			case "space":
+				return this.viewAudio.spaceKey() || this.scrollZoomedPicture(PICTURE_SCREEN_SHARE);
+			case "shiftSpace":
+				return this.scrollZoomedPicture(-PICTURE_SCREEN_SHARE);
+			case "escape": {
+				const comic = this.comic;
+				return comic !== null && comic.file === this.file && comic.side.resetCtrlZoom();
+			}
 		}
 	}
 

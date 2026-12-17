@@ -3,7 +3,7 @@
 // "import" (导入) borrows ready-made tools, from Obsidian and from our own files.
 import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, type ViewState, WorkspaceLeaf, getLanguage } from "obsidian";
 import { ReaderView, VIEW_TYPE_READER } from "./views/reader-view";
-import type { ReaderKey } from "./reader/reader-moving";
+import type { ReaderExtraKey, ReaderKey } from "./reader/reader-moving";
 import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./views/plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
@@ -586,6 +586,15 @@ export default class ObReaderPlugin extends Plugin {
 		const front = this.app.workspace.getMostRecentLeaf();
 		if (!(front?.view instanceof ReaderView)) return false;
 		front.view.pressKey(key);
+		return true;
+	}
+
+	// Release 1.11.1: ↑ ↓ Space Shift+Space Esc pressed in the Word card go to the Reader in front.
+	// false: no Reader there, or nothing for the key to do in it (the key goes on as before).
+	pressReaderExtraKey(key: ReaderExtraKey): boolean {
+		const front = this.app.workspace.getMostRecentLeaf();
+		if (!(front?.view instanceof ReaderView) || !front.view.pressExtraKey(key)) return false;
+		front.view.noteActivity();
 		return true;
 	}
 
