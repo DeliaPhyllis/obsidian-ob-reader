@@ -69,7 +69,15 @@ export function dictionaryFileName(dictionaryPair: string): string {
 // The Dictionary pairs (词典语言对) Ob Reader has: the language you learn + the Meaning language.
 // A new pair is added here, and TypeScript then lists what it still needs (its name on its Settings
 // line: dictionaryPairNames in both text sets).
-export type DictionaryPair = "en-zh";
+export type DictionaryPair = "en-zh" | "de-en";
+
+// How a Dictionary writes its meaning lines (stage 11 step 4, spec §6), so the Word card cuts them
+// into buttons the right way (words/meanings.ts):
+// - "ecdict": "vt. 使跑, 参赛, 经营": one button per Chinese word, cut at , ， ; ；
+// - "wiktionary": "n. das | house, building | home": one button per meaning, cut only at " | "
+//   (a Wiktionary meaning has commas inside: "to go, to walk"). The label first; on an "n." line
+//   an article may come next (one of "articles", or a "/" list of them: "der/das").
+export type MeaningShape = { kind: "ecdict" } | { kind: "wiktionary"; articles: readonly string[] };
 
 // The Dictionary record (stage 11 step 2, spec §3.3): what belongs to one Dictionary pair. Settings →
 // Dictionary has one line per record, and Ob Reader keeps one Dictionary in memory per record in use.
@@ -78,6 +86,7 @@ export interface DictionaryRecord {
 	file: string; // "dictionary-en-zh.tsv": in the plugin's dictionaries/ folder, and in every release
 	licenseFile: string; // "ECDICT-LICENSE.txt": its source's license, next to it and in every release
 	megabytes: number; // about how big the download is: "Downloading (about 25 MB)…"
+	meaningShape: MeaningShape; // stage 11 step 4: how its meaning lines are cut into buttons
 }
 
 export const ECDICT_EN_ZH: DictionaryRecord = {
@@ -85,6 +94,17 @@ export const ECDICT_EN_ZH: DictionaryRecord = {
 	file: dictionaryFileName("en-zh"),
 	licenseFile: "ECDICT-LICENSE.txt",
 	megabytes: 25,
+	meaningShape: { kind: "ecdict" },
+};
+
+// Stage 11 (spec §3): German → English, made from kaikki.org's Wiktionary data by
+// scripts/wiktionary-trim.ts (step 1). 14.3 MB, so the Download button says "about 15 MB".
+export const WIKTIONARY_DE_EN: DictionaryRecord = {
+	pair: "de-en",
+	file: dictionaryFileName("de-en"),
+	licenseFile: "WIKTIONARY-LICENSE.txt",
+	megabytes: 15,
+	meaningShape: { kind: "wiktionary", articles: ["der", "die", "das"] },
 };
 
 export interface LanguageRecord {
@@ -92,8 +112,9 @@ export interface LanguageRecord {
 	vocabularyFile: string; // "English Vocabulary.csv": its Vocabulary, in _Ob Reader/Vocabularies/ (step 3a)
 	vocabularyBackup: string; // "English Vocabulary": the start of its backups' names
 	ankiDeck: string; // "Ob Reader English": the Anki deck its export goes to
-	// Stage 11 step 3 (spec §4.2): its Anki export's file name, in Downloads. English keeps the name it
-	// always had ("Anki export.csv"), so your Anki import doesn't change; others: "Anki export German.csv".
+	// Stage 11 step 3 (spec §4.2): its Anki export's file name, in Downloads. Since step 4 (the human's
+	// choice) every language's is "Anki export <Language>.csv": "Anki export English.csv" (before 1.10.0
+	// English's was "Anki export.csv"; Anki matches cards by the first field and the deck, not the file).
 	ankiFile: string;
 	dictionary: DictionaryRecord; // its Dictionary pair: English → Chinese (ECDICT)
 	meaningLanguage: MeaningLanguageRecord; // the language its Meanings are written in (Chinese)
@@ -115,6 +136,7 @@ export const ENGLISH_WORD_RULES: WordRules = {
 	oldShortForms: new Set(["'em", "'cause", "'tis", "'twas", "'til", "'bout"]),
 	// The owning 's is cut off: "teacher's" → teacher (unless the Dictionary has the whole word: "it's").
 	owningS: true,
+	apostropheShortForms: false,
 };
 
 export const ENGLISH: LanguageRecord = {
@@ -122,7 +144,7 @@ export const ENGLISH: LanguageRecord = {
 	vocabularyFile: "English Vocabulary.csv",
 	vocabularyBackup: "English Vocabulary",
 	ankiDeck: "Ob Reader English",
-	ankiFile: "Anki export.csv",
+	ankiFile: "Anki export English.csv",
 	dictionary: ECDICT_EN_ZH,
 	meaningLanguage: CHINESE_MEANINGS,
 	askAiName: "English",
@@ -130,8 +152,41 @@ export const ENGLISH: LanguageRecord = {
 	wordRules: ENGLISH_WORD_RULES,
 };
 
-// The languages the Reader reads (stage 11 step 2, spec §4.1). Only English until step 4 adds German.
-export const READER_LANGUAGES: readonly LanguageRecord[] = [ENGLISH];
+// German's Word rules (stage 11 step 4, spec §5).
+export const GERMAN_WORD_RULES: WordRules = {
+	// German short forms written with a dot, each in the German Dictionary with its dot ("usw." →
+	// "und so weiter"). Left out on purpose: short forms that are also German Words, which could end
+	// a sentence ("sog." is "sog", sucked; "geb." is "geb", give; "So." is "so"), and the months ("Jan"
+	// is a name). "z.B.", "d.h.", "u.a.", "s.o." are found as single letters with dots, as in English.
+	shortForms: new Set([
+		"usw", "bzw", "etc", "ca", "evtl", "ggf", "vgl", "bspw", "inkl", "zzgl", "näml",
+		"nr", "dr", "prof", "hr", "fr", "frl", "str", "st", "abb", "anm", "bsp", "bd", "jh",
+		"ff", "mio", "mrd", "dt", "engl", "ehem", "gest", "hl",
+	]),
+	// "'s" alone ("Wie geht 's?") is a German short form of "es" / "das" (in the Dictionary).
+	oldShortForms: new Set(["'s"]),
+	// No owning 's in German ("Peters Buch").
+	owningS: false,
+	// "geht's", "gibt's", "hab'": one Word when the Dictionary has it; else "geht" + plain "'s".
+	apostropheShortForms: true,
+};
+
+// Stage 11 step 4 (spec §4.1): German. Its Meanings are Chinese (✨, 🌐) or the Dictionary's English.
+export const GERMAN: LanguageRecord = {
+	code: "de",
+	vocabularyFile: "German Vocabulary.csv",
+	vocabularyBackup: "German Vocabulary",
+	ankiDeck: "Ob Reader German",
+	ankiFile: "Anki export German.csv",
+	dictionary: WIKTIONARY_DE_EN,
+	meaningLanguage: CHINESE_MEANINGS,
+	askAiName: "German",
+	askAiTips: [], // step 6 adds ✨'s three German lines (separable verb, compound parts, article)
+	wordRules: GERMAN_WORD_RULES,
+};
+
+// The languages the Reader reads (stage 11 step 2, spec §4.1; German since step 4).
+export const READER_LANGUAGES: readonly LanguageRecord[] = [ENGLISH, GERMAN];
 
 // Every Dictionary the Reader's languages use, each once, in the list's order: Settings → Dictionary
 // draws one line for each (spec §3.3).

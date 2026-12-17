@@ -10,9 +10,13 @@ import {
 	ECDICT_EN_ZH,
 	ENGLISH,
 	ENGLISH_WORD_RULES,
+	GERMAN,
+	GERMAN_WORD_RULES,
 	READER_LANGUAGES,
+	WIKTIONARY_DE_EN,
 	languageRecordFor,
 } from "../src/language-records.ts";
+import { EN } from "../src/texts/en.ts";
 import { backupName } from "../src/records/backups.ts";
 import { ankiExport } from "../src/tools/anki-export.ts";
 import { TEXTS } from "../src/texts.ts";
@@ -24,7 +28,7 @@ test("the English record", () => {
 		vocabularyFile: "English Vocabulary.csv",
 		vocabularyBackup: "English Vocabulary",
 		ankiDeck: "Ob Reader English",
-		ankiFile: "Anki export.csv",
+		ankiFile: "Anki export English.csv", // stage 11 step 4: renamed, the human's choice
 		dictionary: ECDICT_EN_ZH,
 		meaningLanguage: CHINESE_MEANINGS,
 		askAiName: "English",
@@ -40,7 +44,49 @@ test("the English → Chinese Dictionary (ECDICT)", () => {
 		file: "dictionary-en-zh.tsv",
 		licenseFile: "ECDICT-LICENSE.txt",
 		megabytes: 25,
+		meaningShape: { kind: "ecdict" },
 	});
+});
+
+// Stage 11 step 4 (spec §4.1, §3.3, §6): German, and its Dictionary from Wiktionary.
+test("the German record", () => {
+	assert.deepEqual(GERMAN, {
+		code: "de",
+		vocabularyFile: "German Vocabulary.csv",
+		vocabularyBackup: "German Vocabulary",
+		ankiDeck: "Ob Reader German",
+		ankiFile: "Anki export German.csv",
+		dictionary: WIKTIONARY_DE_EN,
+		meaningLanguage: CHINESE_MEANINGS,
+		askAiName: "German",
+		askAiTips: [],
+		wordRules: GERMAN_WORD_RULES,
+	});
+	assert.equal(backupName("2026-12-17", GERMAN.vocabularyBackup), "German Vocabulary 2026-12-17.csv");
+});
+
+test("the German → English Dictionary (Wiktionary)", () => {
+	assert.deepEqual(WIKTIONARY_DE_EN, {
+		pair: "de-en",
+		file: "dictionary-de-en.tsv",
+		licenseFile: "WIKTIONARY-LICENSE.txt",
+		megabytes: 15,
+		meaningShape: { kind: "wiktionary", articles: ["der", "die", "das"] },
+	});
+	assert.equal(EN.dictionaryPairNames["de-en"], "German → English (Wiktionary)");
+	assert.equal(ZH.dictionaryPairNames["de-en"], "德语 → 英语（Wiktionary）");
+	assert.equal(EN.dictionaryPairNames["en-zh"], "English → Chinese (ECDICT)"); // as before
+});
+
+test("the German Word rules (spec §5)", () => {
+	for (const shortForm of ["usw", "bzw", "nr", "dr", "ca", "evtl", "ggf", "vgl", "str"]) {
+		assert.ok(GERMAN_WORD_RULES.shortForms.has(shortForm), shortForm);
+	}
+	// Never a German Word that could end a sentence, never a month (Jan is a name).
+	for (const word of ["sog", "geb", "so", "jan", "mai"]) assert.ok(!GERMAN_WORD_RULES.shortForms.has(word), word);
+	assert.deepEqual([...GERMAN_WORD_RULES.oldShortForms], ["'s"]);
+	assert.equal(GERMAN_WORD_RULES.owningS, false);
+	assert.equal(GERMAN_WORD_RULES.apostropheShortForms, true);
 });
 
 // The tokenizer's English rules, as they were written in words/tokenizer.ts before stage 11.
@@ -54,18 +100,20 @@ test("the English Word rules (spec §5)", () => {
 	);
 	assert.deepEqual([...ENGLISH_WORD_RULES.oldShortForms], ["'em", "'cause", "'tis", "'twas", "'til", "'bout"]);
 	assert.equal(ENGLISH_WORD_RULES.owningS, true);
+	assert.equal(ENGLISH_WORD_RULES.apostropheShortForms, false); // stage 11 step 4: German only
 });
 
 // Stage 11 step 2 (spec §4.1): the list, and the question "can the Reader read this language?".
-test("the Reader reads English only, for now", () => {
-	assert.deepEqual(READER_LANGUAGES, [ENGLISH]);
-	assert.deepEqual(DICTIONARIES, [ECDICT_EN_ZH]);
+test("the Reader reads English and German (stage 11 step 4)", () => {
+	assert.deepEqual(READER_LANGUAGES, [ENGLISH, GERMAN]);
+	assert.deepEqual(DICTIONARIES, [ECDICT_EN_ZH, WIKTIONARY_DE_EN]);
 });
 
 test("languageRecordFor: a record, or undefined when the Reader can't read it", () => {
 	assert.equal(languageRecordFor("en"), ENGLISH);
 	assert.equal(languageRecordFor(" en "), ENGLISH); // as viewToOpen always did: spaces don't count
-	assert.equal(languageRecordFor("de"), undefined); // German comes in step 4
+	assert.equal(languageRecordFor("de"), GERMAN); // since step 4
+	assert.equal(languageRecordFor(" de"), GERMAN);
 	assert.equal(languageRecordFor("zh"), undefined);
 	assert.equal(languageRecordFor("EN"), undefined); // codes are saved small, as the Language box writes them
 	assert.equal(languageRecordFor(""), undefined);
@@ -100,24 +148,25 @@ test("each place gets today's value", () => {
 	// file is no fixed value any more; each pair's comes from its record, ECDICT_EN_ZH.file, checked above.)
 });
 
-// Stage 11 step 3: the Anki export's messages take the file's name; English's read exactly as before.
-test("the Anki export messages read exactly as before", () => {
+// Stage 11 step 3: the Anki export's messages take the file's name; English's read exactly as before,
+// with its new name since step 4.
+test("the Anki export messages read as before, with English's new file name", () => {
 	const file = ENGLISH.ankiFile;
-	assert.equal(TEXTS.ankiExported(file, 3, "C:\\Downloads"), "Exported 3 words to Anki export.csv in C:\\Downloads.");
-	assert.equal(TEXTS.ankiExported(file, 1, "C:\\Downloads"), "Exported 1 word to Anki export.csv in C:\\Downloads.");
+	assert.equal(TEXTS.ankiExported(file, 3, "C:\\Downloads"), "Exported 3 words to Anki export English.csv in C:\\Downloads.");
+	assert.equal(TEXTS.ankiExported(file, 1, "C:\\Downloads"), "Exported 1 word to Anki export English.csv in C:\\Downloads.");
 	assert.equal(
 		TEXTS.ankiExported(file, 0, "C:\\Downloads"),
-		"No Learning words to export yet: Anki export.csv in C:\\Downloads has no cards.",
+		"No Learning words to export yet: Anki export English.csv in C:\\Downloads has no cards.",
 	);
-	assert.equal(TEXTS.ankiExportCloseExcel(file), "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.");
-	assert.equal(TEXTS.ankiExportFailed(file), "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.");
-	assert.equal(ZH.ankiExported(file, 3, "C:\\Downloads"), "已导出 3 个词到 C:\\Downloads 文件夹里的 Anki export.csv 文件。");
+	assert.equal(TEXTS.ankiExportCloseExcel(file), "Close Anki export English.csv in Excel to export your words. Ob Reader tries again by itself.");
+	assert.equal(TEXTS.ankiExportFailed(file), "Ob Reader couldn't write Anki export English.csv. Click Export for Anki to try again.");
+	assert.equal(ZH.ankiExported(file, 3, "C:\\Downloads"), "已导出 3 个词到 C:\\Downloads 文件夹里的 Anki export English.csv 文件。");
 	assert.equal(
 		ZH.ankiExported(file, 0, "C:\\Downloads"),
-		"没有状态为“学习中”的词可以导出：C:\\Downloads 文件夹里的 Anki export.csv 文件中没有卡片。",
+		"没有状态为“学习中”的词可以导出：C:\\Downloads 文件夹里的 Anki export English.csv 文件中没有卡片。",
 	);
-	assert.equal(ZH.ankiExportCloseExcel(file), "请在 Excel 中关闭 Anki export.csv 以导出你的词汇。Ob Reader 将自行重试。");
-	assert.equal(ZH.ankiExportFailed(file), "Ob Reader 无法写入 Anki export.csv。点击“导出到 Anki”重试。");
+	assert.equal(ZH.ankiExportCloseExcel(file), "请在 Excel 中关闭 Anki export English.csv 以导出你的词汇。Ob Reader 将自行重试。");
+	assert.equal(ZH.ankiExportFailed(file), "Ob Reader 无法写入 Anki export English.csv。点击“导出到 Anki”重试。");
 });
 
 test("the Vocabulary messages read exactly as before", () => {

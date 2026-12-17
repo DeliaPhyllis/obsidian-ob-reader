@@ -35,6 +35,11 @@ export interface WordRules {
 	oldShortForms: ReadonlySet<string>;
 	// Is an owning 's cut off ("teacher's" → teacher)? English: yes.
 	owningS: boolean;
+	// Stage 11 step 4 (spec §5): short forms with an apostrophe, German's "geht's", "gibt's", "hab'".
+	// One Word when the Dictionary has it (with the apostrophe at the end: "hab'"). If not, the Word
+	// stops at the apostrophe, and the rest is plain text: "geht" + "'s". English: no (its "don't"
+	// stays whole, as before).
+	apostropheShortForms: boolean;
 }
 
 // The letters a Word can be made of: Latin letters (with accents, like é) and digits.
@@ -96,6 +101,7 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: W
 		}
 
 		addPlain(start);
+		if (rules.apostropheShortForms && addApostropheShortForm(piece, after)) continue;
 		addPieceWithHyphens(piece);
 	}
 	addPlain(text.length);
@@ -136,6 +142,27 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: W
 			return;
 		}
 		addWord(piece, wordFor(piece));
+	}
+
+	// German's short forms with an apostrophe (spec §5). true = the piece is added.
+	//   "hab'" (the Dictionary has it): the apostrophe after the letters is taken in → Word "hab'".
+	//   "geht's" (the Dictionary has it) → one Word; "steht's" (not in it) → Word "steht" + plain "'s".
+	// A piece with a hyphen too ("Wie-geht's") goes the hyphen way, as before.
+	function addApostropheShortForm(piece: string, after: string): boolean {
+		if (piece.includes("-")) return false;
+		if (isApostrophe(after) && !piece.includes("'") && !piece.includes("’") && hasWord(normalize(piece + after))) {
+			addWord(piece + after, normalize(piece + after));
+			FINDER.lastIndex = done;
+			return true;
+		}
+		const apostrophe = piece.search(/['’]/);
+		if (apostrophe <= 0) return false; // none, or "'s" alone (an old short form): as before
+		const word = normalize(piece);
+		if (hasWord(word) || /\p{Nd}/u.test(word)) return false; // whole, or plain: as before
+		const head = piece.slice(0, apostrophe);
+		addWord(head, wordFor(head));
+		addToken(piece.slice(apostrophe), null);
+		return true;
 	}
 
 	// Which Word does this written piece belong to? null = it's plain text.

@@ -16,8 +16,8 @@ test("an English .txt switched to the Reader opens in the Reader", () => {
 });
 
 test("books the Reader can't show always open in Plain view", () => {
-	// a language that isn't English (changed later), or never asked
-	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Geschichte.txt"), "plain");
+	// a language the Reader doesn't read (changed later), or never asked
+	assert.equal(viewToOpen({ language: "fr", lastView: "reader" }, "Books/Histoire.txt"), "plain");
 	assert.equal(viewToOpen({ lastView: "reader" }, "Books/Story.txt"), "plain");
 	// a comic that isn't English
 	assert.equal(viewToOpen({ language: "ja", lastView: "reader" }, "Comics/Manga.cbz"), "plain");
@@ -25,6 +25,10 @@ test("books the Reader can't show always open in Plain view", () => {
 	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Comics/Spider-Man 001.cbz"), "reader");
 	// an English EPUB opens in the Reader since stage 3 step 2
 	assert.equal(viewToOpen({ language: "en", lastView: "reader" }, "Books/Alice.epub"), "reader");
+	// German books and comics open in the Reader since stage 11 step 4
+	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Geschichte.txt"), "reader");
+	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Die Verwandlung.epub"), "reader");
+	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Comics/Asterix.cbz"), "reader");
 });
 
 test("🎓 saves the Reader, ✕ takes the value away", () => {

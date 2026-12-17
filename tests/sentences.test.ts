@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sentenceAround } from "../src/words/sentences.ts";
-import { tokenize } from "../src/words/tokenizer.ts";
+import { type HasWord, tokenize } from "../src/words/tokenizer.ts";
+import { GERMAN } from "../src/language-records.ts";
 
 // Helper: the sentence around the first token with this Word.
 function sentenceOf(text: string, word: string): string {
@@ -47,4 +48,32 @@ test("a block with no end mark is one sentence (a heading, a list item)", () => 
 
 test("the last sentence of a block may have no end mark", () => {
 	assert.equal(sentenceOf("It rained. We stayed home", "stayed"), "We stayed home");
+});
+
+// --- Stage 11 step 4 (spec §5): German sentences ---
+
+const germanDictionary: HasWord = (word) => ["geht's", "usw.", "z.b."].includes(word);
+
+// The sentence around the first token with this Word, cut with German's rules.
+function germanSentenceOf(text: string, word: string): string {
+	const tokens = tokenize(text, germanDictionary, GERMAN.wordRules);
+	const index = tokens.findIndex((token) => token.word === word);
+	assert.ok(index >= 0, `"${word}" is in the text`);
+	return sentenceAround(tokens, index);
+}
+
+test("German short forms don't end a sentence: usw., z.B., Nr.", () => {
+	const text = "Er kauft Äpfel, Birnen usw. und geht. Sie mag z.B. Tee. Haus Nr. 5 ist rot.";
+	assert.equal(germanSentenceOf(text, "birnen"), "Er kauft Äpfel, Birnen usw. und geht.");
+	assert.equal(germanSentenceOf(text, "tee"), "Sie mag z.B. Tee.");
+	assert.equal(germanSentenceOf(text, "rot"), "Haus Nr. 5 ist rot.");
+});
+
+test("German quotes „…“ and »…« close a sentence with their end mark", () => {
+	const text = "„Wie geht's?“ Er lachte. »Gut!« Dann ging er.";
+	assert.equal(germanSentenceOf(text, "geht's"), "„Wie geht's?“");
+	assert.equal(germanSentenceOf(text, "lachte"), "Er lachte.");
+	assert.equal(germanSentenceOf(text, "gut"), "»Gut!«");
+	assert.equal(germanSentenceOf(text, "ging"), "Dann ging er.");
+	assert.equal(germanSentenceOf("Sie sagte ‚nein.‘ Er ging.", "nein"), "Sie sagte ‚nein.‘");
 });

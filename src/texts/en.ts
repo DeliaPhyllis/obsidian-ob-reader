@@ -151,8 +151,9 @@ export const EN = {
 	settingsExamLabelsHelp: "Show grey labels such as CET4 or IELTS on the Word card, for Words on those exams' lists.",
 	dictionaryMissing: (file: string) =>
 		`Ob Reader couldn't read its Dictionary (${file} in the plugin folder). You can still click and save Words, but the Word card shows no meanings. Download it in Settings → Ob Reader → Dictionary.`,
-	dictionaryReadyLog: (words: number, milliseconds: number) =>
-		`Ob Reader: the Dictionary is ready (${words.toLocaleString("en")} words, ${milliseconds} ms)`,
+	// Stage 11 step 4: "pair" is the Dictionary pair's name (dictionaryPairNames), as there are two now.
+	dictionaryReadyLog: (pair: string, words: number, milliseconds: number) =>
+		`Ob Reader: the Dictionary ${pair} is ready (${words.toLocaleString("en")} words, ${milliseconds} ms)`,
 
 	// Step 10: meaning buttons and saving Meanings (spec §5.1, §5.3)
 	picked: "✓", // after a picked button's word: "经营 ✓"
@@ -294,9 +295,12 @@ export const EN = {
 	// checks that every pair has one.
 	dictionaryPairNames: {
 		"en-zh": "English → Chinese (ECDICT)",
+		"de-en": "German → English (Wiktionary)",
 	} satisfies Record<DictionaryPair, string>,
 	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("en")} words`,
 	dictionaryNotDownloaded: "✗ Not downloaded",
+	// Stage 11 step 4 (spec §3.3): the file is there but not read yet (it's read when you first open a book in its language).
+	dictionaryOnDisk: "✓ Downloaded",
 	dictionaryDownloading: (megabytes: number) => `Downloading (about ${megabytes} MB)…`,
 	dictionaryDownloaded: (words: number) => `✓ Ready: ${words.toLocaleString("en")} words`,
 	dictionaryFailed: (reason: string) => `✗ Download failed: ${reason}`,
@@ -309,7 +313,7 @@ export const EN = {
 	dictionaryDownloadAgain: "Download again",
 	settingsAnkiExport: "Export for Anki",
 	settingsAnkiExportHelp:
-		'Writes "Anki export.csv" into your Downloads folder (into _Ob Reader if there\'s no Downloads folder), with your Learning 1, 2 and 3 words, for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
+		'Writes the Learning 1, 2 and 3 words of the language you choose into "Anki export <Language>.csv" ("Anki export English.csv", "Anki export German.csv") in your Downloads folder (into _Ob Reader if there\'s no Downloads folder), for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
 	ankiExportButton: "Export for Anki",
 	// Stage 11 step 3: "file" is the language's Anki file ("Anki export.csv" for English).
 	ankiExported: (file: string, count: number, folder: string) =>

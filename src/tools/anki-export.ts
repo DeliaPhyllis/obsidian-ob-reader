@@ -86,13 +86,11 @@ export function ankiExport(
 	return { text: header.map((line) => line + "\r\n").join("") + formatCsv(rows), count: rows.length };
 }
 
-// Which languages get a file when you click "Export for Anki" (stage 11 step 3, spec §4.2): each one
-// whose Vocabulary has Words, in the list's order. When none has any, the first (English) still gets
-// its file, as before 1.10.0 ("No Learning words to export yet"), so the button always says something.
-export function ankiExportLanguages<L>(languages: readonly L[], wordsIn: (language: L) => number): L[] {
-	const withWords = languages.filter((language) => wordsIn(language) > 0);
-	if (withWords.length > 0) return withWords;
-	return languages.slice(0, 1);
+// Which language "Export for Anki" exports (stage 11 step 4, the human's choice): the one chosen in
+// the drop-down beside the button, saved in data.json as its code ("de"). Nothing saved, or a code
+// that isn't one of the languages: the first (English).
+export function ankiExportLanguageFrom<L extends { code: string }>(saved: unknown, languages: readonly L[]): L | undefined {
+	return languages.find((language) => language.code === saved) ?? languages[0];
 }
 
 // A Sentence with the name of its Text after a 📖 (your choice in build step 17):

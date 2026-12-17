@@ -40,6 +40,13 @@ async function exists(file: string): Promise<boolean> {
 	}
 }
 
+// Stage 11 step 4 (spec §3.3): is a pair's file in dictionaries/? Only looked at, not read, so
+// Settings can say "✓ Downloaded" for a Dictionary that's read only when it's first needed.
+export async function dictionaryFileExists(plugin: Plugin, record: DictionaryRecord): Promise<boolean> {
+	const folder = pluginFolder(plugin);
+	return folder !== null && (await exists(path.join(folder, inDictionaryFolder(record.file))));
+}
+
 // Read a pair's Dictionary from the plugin folder. If it's missing or can't be read,
 // say so in a message, and give back an empty Dictionary: the Reader still works,
 // and every card says "Not in the Dictionary".

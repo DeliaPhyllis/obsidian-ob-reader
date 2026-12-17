@@ -322,6 +322,10 @@
 	font-size: var(--font-ui-small);
 	font-style: italic;
 }
+/* Stage 11 step 4 (spec §6): a German noun's article after "n.", grey, upright: "n. das" */
+.ob-reader-meaning-article {
+	font-style: normal;
+}
 .ob-reader-meaning-buttons {
 	flex: 1 1 auto;
 	display: flex;

@@ -2,8 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANKI_COLUMNS, ankiExport, ankiExportLanguages, withTextName } from "../src/tools/anki-export.ts";
-import { ENGLISH } from "../src/language-records.ts";
+import { ANKI_COLUMNS, ankiExport, ankiExportLanguageFrom, withTextName } from "../src/tools/anki-export.ts";
+import { ENGLISH, GERMAN, READER_LANGUAGES } from "../src/language-records.ts";
 import { readCsv } from "../src/csv.ts";
 import type { VocabularyEntry } from "../src/words/vocabulary.ts";
 
@@ -150,10 +150,13 @@ test("a Sentence without a Text gets nothing added; a Sentence's own brackets st
 	);
 });
 
-// Stage 11 step 3 (spec §4.2): one file per language, each with its own deck.
-test("English's file name and deck are the same as before 1.10.0", () => {
-	assert.equal(ENGLISH.ankiFile, "Anki export.csv");
+// Stage 11 step 3 (spec §4.2): one file per language, each with its own deck. Step 4 (the human's
+// choice): English's file is "Anki export English.csv" now, like every language; its deck is the same.
+test("English's file is named like every language's; its deck is the same as before 1.10.0", () => {
+	assert.equal(ENGLISH.ankiFile, "Anki export English.csv");
+	assert.equal(GERMAN.ankiFile, "Anki export German.csv");
 	assert.equal(ENGLISH.ankiDeck, "Ob Reader English"); // HEADER above has this deck
+	assert.equal(GERMAN.ankiDeck, "Ob Reader German");
 });
 
 test("another language's export goes to its own deck", () => {
@@ -165,17 +168,12 @@ test("another language's export goes to its own deck", () => {
 	assert.deepEqual(rows, [["haus", "/haʊ̯s/", "", "", "Learning 1"]]);
 });
 
-test("which languages get a file: each one with Words; none with Words → the first (English), as before", () => {
-	const words: Record<string, number> = { en: 1890, de: 0 };
-	const languages = [{ code: "en" }, { code: "de" }];
-	const wordsOf = (language: { code: string }) => words[language.code] ?? 0;
-	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "en" }]);
-	words.de = 12;
-	assert.deepEqual(ankiExportLanguages(languages, wordsOf), languages);
-	words.en = 0;
-	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "de" }]);
-	// No Words anywhere: English's file is still written ("No Learning words to export yet"), as before.
-	words.de = 0;
-	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "en" }]);
-	assert.deepEqual(ankiExportLanguages([], wordsOf), []);
+// Stage 11 step 4: the drop-down beside the button chooses one language; data.json keeps its code.
+test("which language is exported: the one saved; nothing or a strange value → the first (English)", () => {
+	assert.equal(ankiExportLanguageFrom("de", READER_LANGUAGES), GERMAN);
+	assert.equal(ankiExportLanguageFrom("en", READER_LANGUAGES), ENGLISH);
+	assert.equal(ankiExportLanguageFrom(undefined, READER_LANGUAGES), ENGLISH); // data.json before 1.10.0
+	assert.equal(ankiExportLanguageFrom("zh", READER_LANGUAGES), ENGLISH); // the Reader can't read it
+	assert.equal(ankiExportLanguageFrom(7, READER_LANGUAGES), ENGLISH);
+	assert.equal(ankiExportLanguageFrom("de", []), undefined);
 });

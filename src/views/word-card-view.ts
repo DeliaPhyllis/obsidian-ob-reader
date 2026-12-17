@@ -245,12 +245,15 @@ export class WordCardView extends ItemView {
 
 		if (entry) {
 			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
-			const form = findWordForm(word, entry, lookUp);
+			// Stage 11 step 4: not for German yet. Its "→" lines (new kinds, the "w:" spelling mark) come
+			// in step 5; until then a German Word form shows its own meanings only.
+			const form = language.dictionary.meaningShape.kind === "ecdict" ? findWordForm(word, entry, lookUp) : null;
 			if (form) this.drawFormLines(card, word, form, language);
 
 			// 6. The Dictionary's meaning buttons. For a Word form: see's buttons, then
 			//    "saw's own meanings" (layout C, spec §5.2). Every button saves "saw", the Word you clicked.
-			for (const section of meaningSections(entry, form, lookUp)) {
+			// Stage 11 step 4: each Dictionary pair's lines are cut its own way (German: one button per meaning).
+			for (const section of meaningSections(entry, form, lookUp, language.dictionary.meaningShape)) {
 				if (form && section.key === "own") {
 					card.createDiv({ text: TEXTS.ownMeanings(word), cls: "ob-reader-card-own-heading" });
 				}
@@ -473,7 +476,11 @@ export class WordCardView extends ItemView {
 		if (notesHere) this.drawNotes(box, meanings.notes);
 
 		// The normal lines (n., vi., vt., adj. …).
-		const shownLines: { line: MeaningLine; key: string }[] = meanings.lines.map((line) => ({ line, key: `${set}:line:${line.label}` }));
+		// (Stage 11 step 4: German's "n. der" and "n. die" lines of "See" fold apart, so the article is in the key.)
+		const shownLines: { line: MeaningLine; key: string }[] = meanings.lines.map((line) => ({
+			line,
+			key: line.article === undefined ? `${set}:line:${line.label}` : `${set}:line:${line.label}:${line.article}`,
+		}));
 		// The special-subject lines: all of them when "More" is open. When it's folded, only
 		// the ones with a Meaning you picked, because a picked Meaning always shows (spec §5.1).
 		const moreLines = meanings.more
@@ -522,7 +529,9 @@ export class WordCardView extends ItemView {
 	// One line: its label, its buttons, and "+N" (folded) or "−" (open) at the end.
 	private drawLine(box: HTMLElement, line: MeaningLine, key: string, clicked: ClickedWord, saved: string[]): void {
 		const row = box.createDiv({ cls: "ob-reader-meaning-line" });
-		row.createSpan({ text: line.label, cls: "ob-reader-meaning-label" });
+		const label = row.createSpan({ text: line.label, cls: "ob-reader-meaning-label" });
+		// Stage 11 step 4 (spec §6): a German noun's article in grey after "n.": "n. das". Not a button.
+		if (line.article !== undefined) label.createSpan({ text: ` ${line.article}`, cls: "ob-reader-meaning-article" });
 		const buttons = row.createDiv({ cls: "ob-reader-meaning-buttons" });
 
 		const isPicked = (piece: string) => saved.includes(meaningText(line.label, piece));

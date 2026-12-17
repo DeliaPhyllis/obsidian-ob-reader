@@ -13,8 +13,8 @@ import type { BeforePicture, SavedSentence } from "./words/vocabulary";
 import { UndoList } from "./words/undo";
 import { normalize, type HasWord } from "./words/tokenizer";
 import { Dictionary, type DictionaryEntry } from "./words/dictionary";
-import { downloadDictionary, loadDictionary } from "./words/dictionary-file";
-import { type DictionaryState, stateOf } from "./words/dictionary-download";
+import { dictionaryFileExists, downloadDictionary, loadDictionary } from "./words/dictionary-file";
+import { type DictionaryState, stateBeforeReading, stateOf } from "./words/dictionary-download";
 import type { ClickedWord } from "./words/sentences";
 import { statusSavesSentence } from "./words/sentence-list";
 import { ReadingLogFile } from "./records/reading-log-file";
@@ -26,7 +26,6 @@ import { textName } from "./words/sentence-list";
 import { askAi, askAiReady, translateSentence } from "./tools/ask-ai-request";
 import { type TranslateState, translateKey } from "./tools/translate";
 import { AnkiExportFile } from "./tools/anki-export-file";
-import { ankiExportLanguages } from "./tools/anki-export";
 import { needsVocabularyDataUpgrade } from "./records/vocabulary-data";
 import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./shelf/shelf";
@@ -43,6 +42,7 @@ import { CoversFile } from "./shelf/covers-file";
 import { type BookReading, addUpReading } from "./shelf/shelf-numbers";
 import { isBookPath } from "./records/last-view";
 import {
+	DICTIONARIES,
 	type DictionaryPair,
 	type DictionaryRecord,
 	ENGLISH,
@@ -208,6 +208,9 @@ export default class ObReaderPlugin extends Plugin {
 		//    Stage 11 step 2 (spec §4.2): English's loads at start, as always; another language's
 		//    the first time a Text in it opens in the Reader.
 		void this.dictionaryReady(ENGLISH);
+		//    Stage 11 step 4 (spec §3.3): for the others, only look whether their file is there, so
+		//    Settings → Dictionary can say "✓ Downloaded" before they're read.
+		void this.lookForDictionaryFiles();
 
 		// Stage 2b: the Shelf page (spec §2). A 📚 icon in the left ribbon (功能区) and a command
 		// (Ctrl+P) open it, in its own tab. (v1's 🎓 "hello" icon is gone.)
@@ -696,7 +699,18 @@ export default class ObReaderPlugin extends Plugin {
 		this.dictionaries.set(record.pair, dictionary);
 		this.setDictionaryState(record, stateOf(dictionary.size));
 		// eslint-disable-next-line no-console -- we want to see this line (step 9 check)
-		console.log(TEXTS.dictionaryReadyLog(dictionary.size, Date.now() - started));
+		console.log(TEXTS.dictionaryReadyLog(TEXTS.dictionaryPairNames[record.pair], dictionary.size, Date.now() - started));
+	}
+
+	// Stage 11 step 4 (spec §3.3): at start, each pair that isn't being read gets "✓ Downloaded" when
+	// its file is there (else it stays "✗ Not downloaded"). A pair read or downloaded meanwhile keeps
+	// its own state.
+	private async lookForDictionaryFiles(): Promise<void> {
+		for (const record of DICTIONARIES) {
+			if (this.dictionaryLoads.has(record.pair)) continue;
+			const state = stateBeforeReading(await dictionaryFileExists(this, record));
+			if (!this.dictionaryStates.has(record.pair)) this.setDictionaryState(record, state);
+		}
 	}
 
 	// Stage 3.5 (spec §9.1): the Download button in Settings → Dictionary, for one pair. One download
@@ -724,9 +738,10 @@ export default class ObReaderPlugin extends Plugin {
 		return this.dictionaryStates.get(record.pair) ?? { kind: "missing" };
 	}
 
-	// Is there a Dictionary with words for this pair (read, or downloaded)? Settings names its button by it.
+	// Is there a Dictionary with words for this pair (read, or downloaded, or its file there but not
+	// read yet)? Settings names its button by it ("Download again").
 	hasDictionary(record: DictionaryRecord): boolean {
-		return this.dictionaryOf(record).size > 0;
+		return this.dictionaryOf(record).size > 0 || this.dictionaryStateOf(record).kind === "on-disk";
 	}
 
 	private setDictionaryState(record: DictionaryRecord, state: DictionaryState): void {
@@ -754,22 +769,20 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The "Export for Anki" button in Settings comes here. The Words come from memory (with the
 	// clicks not saved yet), and the phonetics from the Dictionary now, so it waits for it.
-	// Stage 11 step 3 (spec §4.2): one file per language whose Vocabulary has Words, each from its own
-	// Vocabulary and Dictionary (none has Words → English's, as before: ankiExportLanguages).
-	async exportForAnki(): Promise<void> {
-		const languages = ankiExportLanguages(READER_LANGUAGES, (language) => this.vocabularyOf(language).vocabulary.size);
-		for (const language of languages) {
-			const ankiExportFile = this.ankiExportFiles.get(language.code);
-			if (!ankiExportFile) continue; // never: there's one for each language in the list
-			await this.dictionaryReady(language);
-			ankiExportFile.export(
-				() => {
-					const vocabulary = this.vocabularyOf(language).vocabulary; // read again at each try
-					return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
-				},
-				(word) => this.lookUp(word, language)?.phonetic ?? "",
-			);
-		}
+	// Stage 11 step 3 (spec §4.2): each language has its own file, from its own Vocabulary and
+	// Dictionary. Step 4 (the human's choice): only the language chosen in the drop-down beside the
+	// button is exported ("Anki export German.csv").
+	async exportForAnki(language: LanguageRecord): Promise<void> {
+		const ankiExportFile = this.ankiExportFiles.get(language.code);
+		if (!ankiExportFile) return; // never: there's one for each language the Reader reads
+		await this.dictionaryReady(language);
+		ankiExportFile.export(
+			() => {
+				const vocabulary = this.vocabularyOf(language).vocabulary; // read again at each try
+				return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
+			},
+			(word) => this.lookUp(word, language)?.phonetic ?? "",
+		);
 	}
 
 	// --- ✨ Ask AI (step 16, spec §6) ---

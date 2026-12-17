@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, noDictionary, type HasWord, type WordRules } from "../src/words/tokenizer.ts";
-import { ENGLISH } from "../src/language-records.ts";
+import { ENGLISH, GERMAN } from "../src/language-records.ts";
 
 // A tiny pretend Dictionary for the rules that ask it (the real one comes in step 9).
 const smallDictionary: HasWord = (word) => ["it's", "let's", "well-known", "twenty-one"].includes(word);
@@ -102,7 +102,12 @@ test("a line break (from a .md paragraph, step 9) is plain text between Words", 
 // (Every test above uses no rules, which means English's: ENGLISH_WORD_RULES in language-records.ts.)
 
 // A made-up language's rules, only to see that the tokenizer follows what it's given.
-const madeUpRules: WordRules = { shortForms: new Set(["usw", "nr"]), oldShortForms: new Set(["'s"]), owningS: false };
+const madeUpRules: WordRules = {
+	shortForms: new Set(["usw", "nr"]),
+	oldShortForms: new Set(["'s"]),
+	owningS: false,
+	apostropheShortForms: false,
+};
 
 function wordsWith(text: string, rules: WordRules, hasWord: HasWord = noDictionary): string[] {
 	return tokenize(text, hasWord, rules)
@@ -126,4 +131,59 @@ test("old short forms with an apostrophe come from the rules", () => {
 
 test("without the owning 's rule, the 's stays on the Word", () => {
 	assert.deepEqual(wordsWith("the teacher's book", madeUpRules), ["the", "teacher's", "book"]);
+});
+
+// --- Stage 11 step 4 (spec §5): German ---
+
+// A pretend German Dictionary: the short forms it has, written as the real one writes its keys.
+const germanDictionary: HasWord = (word) => ["geht's", "gibt's", "hab'", "'s", "usw.", "z.b.", "straße"].includes(word);
+
+// Helper: the pieces of a German text, as "written=word" (or just "written" for plain text).
+function germanPieces(text: string, hasWord: HasWord = germanDictionary): string[] {
+	return tokenize(text, hasWord, GERMAN.wordRules).map((token) => (token.word === null ? token.text : `${token.text}=${token.word}`));
+}
+
+test("German: one lowercase key, ä ö ü ß kept; „…“ and numbers are plain", () => {
+	assert.deepEqual(germanPieces("„Das Haus“, sagte er. Die Straße 3."), [
+		"„", "Das=das", " ", "Haus=haus", "“, ", "sagte=sagte", " ", "er=er", ". ", "Die=die", " ", "Straße=straße", " 3.",
+	]);
+	assert.deepEqual(wordsWith("Häuser ÄRGER", GERMAN.wordRules), ["häuser", "ärger"]);
+});
+
+test("German short forms with a dot are one Word: usw., Nr., z.B.", () => {
+	assert.deepEqual(wordsWith("Äpfel, Birnen usw. Nr. 5, z.B. so, bzw. Dr. Ca. 3", GERMAN.wordRules), [
+		"äpfel", "birnen", "usw.", "nr.", "z.b.", "so", "bzw.", "dr.", "ca.",
+	]);
+	// English's short forms aren't German's: "Mr." keeps its dot out; "etc." is in both.
+	assert.deepEqual(wordsWith("Mr. X etc.", GERMAN.wordRules), ["mr", "x", "etc."]);
+});
+
+test("German: geht's is one Word when the Dictionary has it, else geht + plain 's", () => {
+	assert.deepEqual(germanPieces("Wie geht's? Gibt’s das?"), ["Wie=wie", " ", "geht's=geht's", "? ", "Gibt’s=gibt's", " ", "das=das", "?"]);
+	assert.deepEqual(germanPieces("So steht's."), ["So=so", " ", "steht=steht", "'s."]);
+	// No Dictionary yet (it's still being read): the same cut, nothing lost.
+	assert.deepEqual(germanPieces("Wie geht's?", noDictionary), ["Wie=wie", " ", "geht=geht", "'s?"]);
+});
+
+test("German: hab' takes its apostrophe in when the Dictionary has it", () => {
+	assert.deepEqual(germanPieces("Ich hab' Zeit."), ["Ich=ich", " ", "hab'=hab'", " ", "Zeit=zeit", "."]);
+	assert.deepEqual(germanPieces("Ich hab' Zeit.", noDictionary), ["Ich=ich", " ", "hab=hab", "' ", "Zeit=zeit", "."]);
+	assert.deepEqual(germanPieces("Ich sag' nichts."), ["Ich=ich", " ", "sag=sag", "' ", "nichts=nichts", "."]);
+});
+
+test("German: 's alone is a short form of es; no owning 's", () => {
+	assert.deepEqual(germanPieces("Wie geht 's?"), ["Wie=wie", " ", "geht=geht", " ", "'s='s", "?"]);
+	assert.deepEqual(wordsWith("Peters Buch", GERMAN.wordRules), ["peters", "buch"]);
+});
+
+test("German: nothing is lost", () => {
+	const text = "„Wie geht's?“, fragte er – usw. Ich hab' z.B. 3 Häuser gesehen. So steht's.";
+	assert.equal(tokenize(text, germanDictionary, GERMAN.wordRules).map((token) => token.text).join(""), text);
+	assert.equal(tokenize(text, noDictionary, GERMAN.wordRules).map((token) => token.text).join(""), text);
+});
+
+test("English is unchanged by German's apostrophe rule: don't, teacher's stay as before", () => {
+	assert.deepEqual(pieces("Don't take the teacher's hat'"), [
+		"Don't=don't", " ", "take=take", " ", "the=the", " ", "teacher's=teacher", " ", "hat=hat", "'",
+	]);
 });

@@ -73,6 +73,9 @@ export function failureOf(status: number, words: number): DownloadFailure | null
 export type DictionaryState =
 	| { kind: "ready"; words: number } // read at start: "✓ 400,000 words"
 	| { kind: "missing" } // "✗ Not downloaded"
+	// Stage 11 step 4 (spec §3.3): the file is there, but not read yet (German's, before you open a
+	// German book): "✓ Downloaded", with no word count. The count shows once it's read.
+	| { kind: "on-disk" }
 	| { kind: "downloading"; megabytes: number } // "Downloading (about 25 MB)…", the button greyed out
 	| { kind: "downloaded"; words: number } // "✓ Ready: 400,000 words"
 	| { kind: "failed"; failure: DownloadFailure }; // "✗ Download failed: …"
@@ -86,6 +89,7 @@ export function stateOf(words: number): DictionaryState {
 export interface DictionaryLineTexts {
 	dictionaryWords: (words: number) => string;
 	dictionaryNotDownloaded: string;
+	dictionaryOnDisk: string;
 	dictionaryDownloading: (megabytes: number) => string;
 	dictionaryDownloaded: (words: number) => string;
 	dictionaryFailed: (reason: string) => string;
@@ -105,6 +109,8 @@ export function stateLine(state: DictionaryState, texts: DictionaryLineTexts): s
 			return texts.dictionaryWords(state.words);
 		case "missing":
 			return texts.dictionaryNotDownloaded;
+		case "on-disk":
+			return texts.dictionaryOnDisk;
 		case "downloading":
 			return texts.dictionaryDownloading(state.megabytes);
 		case "downloaded":
@@ -127,7 +133,12 @@ function failureText(failure: DownloadFailure, texts: DictionaryLineTexts): stri
 	}
 }
 
-// The button: "Download again" while there's a Dictionary, else "Download".
+// The state at start for a pair that isn't read yet (stage 11 step 4): its file is there or not.
+export function stateBeforeReading(fileThere: boolean): DictionaryState {
+	return fileThere ? { kind: "on-disk" } : { kind: "missing" };
+}
+
+// The button: "Download again" while there's a Dictionary (read, or its file on disk), else "Download".
 // (After a failed download your old Dictionary still works, so "again" stays right.)
 export function buttonText(hasDictionary: boolean, texts: DictionaryLineTexts): string {
 	return hasDictionary ? texts.dictionaryDownloadAgain : texts.dictionaryDownload;

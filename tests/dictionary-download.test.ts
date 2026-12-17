@@ -12,6 +12,7 @@ import {
 	oldPlaces,
 	oldPlacesOf,
 	shouldMove,
+	stateBeforeReading,
 	stateLine,
 	stateOf,
 } from "../src/words/dictionary-download.ts";
@@ -77,6 +78,29 @@ test("the state line in English (spec §9.1)", () => {
 		"✗ Download failed: can't reach GitHub. Check your internet connection.",
 	);
 	assert.equal(failed({ kind: "failed", failure: { kind: "no-words" } }), "✗ Download failed: the file has no words in it.");
+});
+
+// Stage 11 step 4 (spec §3.3): a pair whose file is there but isn't read yet (German's, before the
+// first German book): "✓ Downloaded", no word count; the button says "Download again".
+test("a file there but not read yet: ✓ Downloaded", () => {
+	assert.deepEqual(stateBeforeReading(true), { kind: "on-disk" });
+	assert.deepEqual(stateBeforeReading(false), { kind: "missing" });
+	assert.equal(stateLine(stateBeforeReading(true), EN), "✓ Downloaded");
+	assert.equal(stateLine(stateBeforeReading(true), ZH), "✓ 已下载");
+	assert.equal(stateLine(stateBeforeReading(false), EN), "✗ Not downloaded");
+	assert.equal(stateLine({ kind: "downloading", megabytes: 15 }, EN), "Downloading (about 15 MB)…");
+});
+
+// Stage 11 step 4: the console line names the pair, as there are two Dictionaries now.
+test("the console line names the Dictionary pair", () => {
+	assert.equal(
+		EN.dictionaryReadyLog(EN.dictionaryPairNames["de-en"], 316852, 900),
+		"Ob Reader: the Dictionary German → English (Wiktionary) is ready (316,852 words, 900 ms)",
+	);
+	assert.equal(
+		ZH.dictionaryReadyLog(ZH.dictionaryPairNames["en-zh"], 400000, 1200),
+		"Ob Reader：词典 英语 → 中文（ECDICT） 已就绪（400,000 个词，1200 ms）",
+	);
 });
 
 test("the state line in 简体中文", () => {

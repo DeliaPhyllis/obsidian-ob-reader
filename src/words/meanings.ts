@@ -9,11 +9,21 @@
 // Cutting a text into pieces means working with strings (字符串): a string is a piece of
 // text inside the code, such as "vt. 经营". The code looks for marks in it (commas, dots,
 // brackets) and cuts it there.
+//
+// Stage 11 step 4 (spec §6): each Dictionary pair has its own way of writing (its record's
+// meaningShape). The German Dictionary (Wiktionary) has English meanings, one per " | ".
+
+import type { MeaningShape } from "../language-records.ts";
+
+const ECDICT_SHAPE: MeaningShape = { kind: "ecdict" };
 
 // One line of buttons on the card: "vt." and its Chinese words.
 export interface MeaningLine {
 	label: string; // "vt.", "adj.", "[计]", or "" when ECDICT gives the line no label ("阁下, 先生")
 	pieces: string[]; // ["使跑", "参赛", "追究", …], one button each, in ECDICT's order
+	// Stage 11 step 4 (spec §6): a German noun's article, "das" or "der/die", shown in grey after the
+	// label. Not saved with a Meaning ("n. house"). Only Wiktionary lines have one.
+	article?: string;
 }
 
 // Everything the card shows from a Word's meaning lines.
@@ -50,7 +60,10 @@ const BRACKET_NOTE = /[(（]\s*(?:=[^()（）]*|[^()（）]*的[^()（）]*(?:�
 // Cut a Word's meaning lines into the card's lines of buttons.
 // Lines with the same label are put together ("a." and "adj." both become "adj."),
 // and a word that comes twice in one line gets one button.
-export function cardMeanings(meaningLines: string[]): CardMeanings {
+// Stage 11 step 4: "shape" says how the Dictionary writes its lines (its record's meaningShape);
+// no shape = ECDICT's, as before.
+export function cardMeanings(meaningLines: string[], shape: MeaningShape = ECDICT_SHAPE): CardMeanings {
+	if (shape.kind === "wiktionary") return wiktionaryMeanings(meaningLines, shape.articles);
 	const result: CardMeanings = { lines: [], more: [], notes: [] };
 	for (const rawLine of meaningLines) {
 		const line = rawLine.trim();
@@ -72,6 +85,47 @@ export function cardMeanings(meaningLines: string[]): CardMeanings {
 		if (pieces.length > 0) addLine(special ? result.more : result.lines, label, pieces);
 	}
 	return result;
+}
+
+// Stage 11 step 4 (spec §6): a Wiktionary Dictionary's lines (scripts/wiktionary-trim.ts), such as
+//   "n. das | house, building | home"   → label "n.", article "das", ["house, building", "home"]
+//   "n. der/das | …"                    → article "der/das" (two genders)
+//   "n. | abbreviation of Neubau"       → a noun with no gender: no article
+//   "v. | to eat | to eat; to dine"     → label "v.", ["to eat", "to eat; to dine"]
+// One button per meaning, cut only at " | ": commas and ";" stay inside a meaning. Lines are put
+// together only when the label AND the article are the same, so "See" keeps "n. der | lake" and
+// "n. die | sea, ocean" apart. No special subjects, no notes.
+function wiktionaryMeanings(meaningLines: string[], articles: readonly string[]): CardMeanings {
+	const result: CardMeanings = { lines: [], more: [], notes: [] };
+	for (const rawLine of meaningLines) {
+		const [first = "", ...rest] = rawLine.split(" | ").map((piece) => piece.trim());
+		let label = first;
+		let article: string | undefined;
+		// "n. das": the trim script writes the article right after "n.", in the same piece.
+		const space = first.indexOf(" ");
+		if (space !== -1) {
+			label = first.slice(0, space);
+			const maybe = first.slice(space + 1).trim();
+			if (label === "n." && isArticle(maybe, articles)) article = maybe;
+			else rest.unshift(maybe); // never written so; kept as a meaning, so nothing is lost
+		}
+		const pieces = rest.filter((piece) => piece !== "");
+		if (pieces.length === 0) continue;
+		let line = result.lines.find((existing) => existing.label === label && existing.article === article);
+		if (!line) {
+			line = article === undefined ? { label, pieces: [] } : { label, pieces: [], article };
+			result.lines.push(line);
+		}
+		for (const piece of pieces) {
+			if (!line.pieces.includes(piece)) line.pieces.push(piece);
+		}
+	}
+	return result;
+}
+
+// "das", or a "/" list of articles: "der/das".
+function isArticle(text: string, articles: readonly string[]): boolean {
+	return text !== "" && text.split("/").every((part) => articles.includes(part));
 }
 
 // The text a Meaning is saved as: the label + the Chinese word, "vt. 经营" (spec §5.3).

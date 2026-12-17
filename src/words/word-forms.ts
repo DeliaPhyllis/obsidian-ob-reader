@@ -15,6 +15,7 @@
 
 import type { DictionaryEntry } from "./dictionary";
 import { type CardMeanings, cardMeanings } from "./meanings.ts";
+import type { MeaningShape } from "../language-records.ts";
 
 // The kinds of Word form, in the order the card names them: "kept → keep (past tense, past participle)".
 export const FORM_KINDS = [
@@ -168,16 +169,18 @@ export interface MeaningSection {
 //   A Word form ("saw"): see's buttons, then saw's own buttons, if it has any. Both lose their
 //   Word-form notes ("see的过去式"), because the "→" line says the same in English.
 //   ("ran" has only a note, so its card shows run's buttons and no "own meanings" part.)
+// Stage 11 step 4: "shape" is how the Dictionary writes its lines (no shape = ECDICT's).
 export function meaningSections(
 	own: DictionaryEntry,
 	form: WordForm | null,
 	lookUp: (word: string) => DictionaryEntry | null,
+	shape?: MeaningShape,
 ): MeaningSection[] {
-	const ownMeanings = cardMeanings(own.meaningLines);
+	const ownMeanings = cardMeanings(own.meaningLines, shape);
 	const baseEntry = form ? lookUp(form.base) : null;
 	if (!baseEntry) return [{ key: "own", meanings: ownMeanings }];
 
-	const sections: MeaningSection[] = [{ key: "base", meanings: withoutNotes(cardMeanings(baseEntry.meaningLines)) }];
+	const sections: MeaningSection[] = [{ key: "base", meanings: withoutNotes(cardMeanings(baseEntry.meaningLines, shape)) }];
 	if (ownMeanings.lines.length > 0 || ownMeanings.more.length > 0) {
 		sections.push({ key: "own", meanings: withoutNotes(ownMeanings) });
 	}

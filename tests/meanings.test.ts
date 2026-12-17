@@ -12,6 +12,7 @@ import {
 	meaningText,
 	switchState,
 } from "../src/words/meanings.ts";
+import { ECDICT_EN_ZH, WIKTIONARY_DE_EN } from "../src/language-records.ts";
 
 // "run" in the real Dictionary.
 const RUN = [
@@ -135,4 +136,66 @@ test("the Show all / Show less switch", () => {
 	assert.equal(switchState(["n.", "vt."], new Set()), "show-all");
 	assert.equal(switchState(["n.", "vt."], new Set(["vt."])), "show-all"); // one still folded
 	assert.equal(switchState(["n.", "vt."], new Set(["n.", "vt."])), "show-less");
+});
+
+// --- Stage 11 step 4 (spec §6): the German Dictionary's lines (Wiktionary), copied from the real file ---
+
+const WIKTIONARY = WIKTIONARY_DE_EN.meaningShape;
+
+test("German: one button per meaning, cut only at ' | ': commas stay inside a meaning", () => {
+	const haus = cardMeanings(["n. das | house, building | home (in various phrases) | theatre"], WIKTIONARY);
+	assert.deepEqual(haus, {
+		lines: [{ label: "n.", article: "das", pieces: ["house, building", "home (in various phrases)", "theatre"] }],
+		more: [],
+		notes: [],
+	});
+	const bzw = cardMeanings(["adv. | or; also | or rather; more precisely; i.e. | and…respectively"], WIKTIONARY);
+	assert.deepEqual(bzw.lines, [{ label: "adv.", pieces: ["or; also", "or rather; more precisely; i.e.", "and…respectively"] }]);
+});
+
+test("German: Essen / essen shows the verb's line and the noun's line, in the file's order", () => {
+	const essen = cardMeanings(["v. | to eat | to eat; to dine", "n. das | meal | food | groceries"], WIKTIONARY);
+	assert.deepEqual(essen.lines, [
+		{ label: "v.", pieces: ["to eat", "to eat; to dine"] },
+		{ label: "n.", article: "das", pieces: ["meal", "food", "groceries"] },
+	]);
+});
+
+test("German: See keeps 'n. der' and 'n. die' apart; two genders in one line stay together", () => {
+	const see = cardMeanings(["n. der | lake", "n. die | sea, ocean | sea, sea condition, swell"], WIKTIONARY);
+	assert.deepEqual(see.lines, [
+		{ label: "n.", article: "der", pieces: ["lake"] },
+		{ label: "n.", article: "die", pieces: ["sea, ocean", "sea, sea condition, swell"] },
+	]);
+	assert.deepEqual(cardMeanings(["n. der/die | abbreviation of Doktor"], WIKTIONARY).lines, [
+		{ label: "n.", article: "der/die", pieces: ["abbreviation of Doktor"] },
+	]);
+});
+
+test("German: a noun with no gender has no article; the same label and article are put together", () => {
+	assert.deepEqual(cardMeanings(["n. | No., no. abbreviation of Nummer"], WIKTIONARY).lines, [
+		{ label: "n.", pieces: ["No., no. abbreviation of Nummer"] },
+	]);
+	assert.deepEqual(cardMeanings(["n. das | red (the colour)", "n. das | red (the colour) | gules"], WIKTIONARY).lines, [
+		{ label: "n.", article: "das", pieces: ["red (the colour)", "gules"] },
+	]);
+	// Only "n." lines have an article; brackets and […] inside a meaning are plain text.
+	assert.deepEqual(cardMeanings(["adj. | [sic] red | of the SPD"], WIKTIONARY), {
+		lines: [{ label: "adj.", pieces: ["[sic] red", "of the SPD"] }],
+		more: [],
+		notes: [],
+	});
+});
+
+test("German: a Meaning is saved as label + meaning, without the article", () => {
+	const [haus] = cardMeanings(["n. das | house, building | home"], WIKTIONARY).lines;
+	assert.ok(haus);
+	assert.equal(meaningText(haus.label, "house, building"), "n. house, building");
+	assert.deepEqual([...dictionaryMeaningTexts(cardMeanings(["n. das | house | home"], WIKTIONARY))], ["n. house", "n. home"]);
+});
+
+test("English's lines are cut exactly as before, with or without its shape given", () => {
+	assert.deepEqual(cardMeanings(RUN, ECDICT_EN_ZH.meaningShape), cardMeanings(RUN));
+	// An ECDICT line is never cut at " | " and never gets an article.
+	assert.deepEqual(cardMeanings(["n. 猫 | 狗"]).lines, [{ label: "n.", pieces: ["猫 | 狗"] }]);
 });

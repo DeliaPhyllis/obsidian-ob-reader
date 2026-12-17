@@ -146,8 +146,8 @@ export const ZH: Texts = {
 	settingsExamLabelsHelp: "在词卡上，为这些考试词表里的词显示灰色标签，比如 CET4 或 IELTS。",
 	dictionaryMissing: (file: string) =>
 		`Ob Reader 无法读取本地词典（插件文件夹里的 ${file}）。你仍然可以点击和保存词汇，但词卡不会显示释义。请在“设置 → Ob Reader → 词典”中下载。`,
-	dictionaryReadyLog: (words: number, milliseconds: number) =>
-		`Ob Reader：词典已就绪（${words.toLocaleString("zh")} 个词，${milliseconds} ms）`,
+	dictionaryReadyLog: (pair: string, words: number, milliseconds: number) =>
+		`Ob Reader：词典 ${pair} 已就绪（${words.toLocaleString("zh")} 个词，${milliseconds} ms）`,
 
 	// Step 10: meaning buttons and saving Meanings (spec §5.1, §5.3)
 	picked: "✓", // after a picked button's word: "经营 ✓"
@@ -291,9 +291,11 @@ export const ZH: Texts = {
 	settingsDictionaryHelp: "仅在点击按钮时，从 GitHub 上 Ob Reader 的发布页下载。",
 	dictionaryPairNames: {
 		"en-zh": "英语 → 中文（ECDICT）",
+		"de-en": "德语 → 英语（Wiktionary）",
 	},
 	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("zh")} 个词`,
 	dictionaryNotDownloaded: "✗ 未下载",
+	dictionaryOnDisk: "✓ 已下载",
 	dictionaryDownloading: (megabytes: number) => `正在下载（约 ${megabytes} MB）…`,
 	dictionaryDownloaded: (words: number) => `✓ 已就绪：${words.toLocaleString("zh")} 个词`,
 	dictionaryFailed: (reason: string) => `✗ 下载失败：${reason}`,
@@ -306,7 +308,7 @@ export const ZH: Texts = {
 	dictionaryDownloadAgain: "重新下载",
 	settingsAnkiExport: "导出到 Anki",
 	settingsAnkiExportHelp:
-		"把 “Anki export.csv” 写入你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），其中包括处于“学习中 1、2、3”状态的词，本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",
+		"把所选语言中处于“学习中 1、2、3”状态的词写入 “Anki export <Language>.csv”（如 “Anki export English.csv”、“Anki export German.csv”），保存在你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",
 	ankiExportButton: "导出到 Anki",
 	ankiExported: (file: string, count: number, folder: string) =>
 		count === 0

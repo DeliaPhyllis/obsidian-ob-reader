@@ -17,7 +17,8 @@ import {
 } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
-import { DICTIONARIES, ENGLISH } from "./language-records";
+import { DICTIONARIES, ENGLISH, READER_LANGUAGES } from "./language-records";
+import { ankiExportLanguageFrom } from "./tools/anki-export";
 import { type GoodCounts, type WaitingClick, goodCountsFrom, waitingClicksFrom } from "./records/vocabulary-data";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
@@ -123,6 +124,8 @@ export interface ObReaderSettings {
 	pageSize: PageSize;
 	undoSeconds: number; // step 8: the "Message time" setting (step 13)
 	examLabels: boolean; // step 9: grey exam labels on the Word card (spec §5.1, §12)
+	// Stage 11 step 4: the language "Export for Anki" exports, chosen beside its button ("en", "de").
+	ankiExportLanguage: string;
 	// v1's Reader places: the file's path → the number of the first block (paragraph) on your Page.
 	// Since stage 2a they live in _Ob Reader/Files.json (file-records-file.ts): they move there once,
 	// and then this is gone from data.json. Only there until the move worked.
@@ -181,6 +184,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		pageSize,
 		undoSeconds,
 		examLabels,
+		ankiExportLanguage: (ankiExportLanguageFrom(data.ankiExportLanguage, READER_LANGUAGES) ?? ENGLISH).code,
 		vocabularyWords,
 		waitingClicks,
 		readingLog,
@@ -286,13 +290,23 @@ export class ObReaderSettingTab extends PluginSettingTab {
 
 		// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
 		new Setting(containerEl).setName(TEXTS.settingsVocabulary).setHeading();
+		// Stage 11 step 4 (the human's choice): a language drop-down beside the button; only that
+		// language is exported, into "Anki export <Language>.csv". The choice is kept in data.json.
 		new Setting(containerEl)
 			.setName(TEXTS.settingsAnkiExport)
 			.setDesc(TEXTS.settingsAnkiExportHelp)
+			.addDropdown((dropdown) => {
+				for (const language of READER_LANGUAGES) dropdown.addOption(language.code, this.plugin.languages.labelOf(language.code));
+				dropdown.setValue(this.plugin.settings.ankiExportLanguage).onChange(async (code) => {
+					this.plugin.settings.ankiExportLanguage = code;
+					await this.plugin.saveSettings();
+				});
+			})
 			.addButton((button) =>
 				button.setButtonText(TEXTS.ankiExportButton).onClick(async () => {
+					const language = ankiExportLanguageFrom(this.plugin.settings.ankiExportLanguage, READER_LANGUAGES) ?? ENGLISH;
 					button.setDisabled(true); // one export at a time
-					await this.plugin.exportForAnki();
+					await this.plugin.exportForAnki(language);
 					button.setDisabled(false);
 				}),
 			);

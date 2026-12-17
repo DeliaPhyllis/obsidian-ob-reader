@@ -29,7 +29,9 @@ export interface ClickedWord {
 // End marks, in English and in Chinese (a Text can quote some Chinese).
 const END_MARK = /[.!?…。！？]/;
 // What may follow an end mark and still belong to the sentence: quote marks and brackets.
-const CLOSER = /["'”’)\]»]/;
+// Stage 11 step 4 (spec §5): German closes a quote with “ and ‘ („Ja!“, ‚nein.‘), and Swiss and
+// French books with «.
+const CLOSER = /["'”’“‘«)\]»]/;
 
 // The sentence that the token number "tokenIndex" is in.
 // "tokens" are one text block cut by the tokenizer. Line breaks and runs of spaces become one
