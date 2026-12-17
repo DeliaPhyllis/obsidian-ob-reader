@@ -111,7 +111,7 @@ export function dictionaryFileName(dictionaryPair: string): string {
 // The Dictionary pairs (词典语言对) Ob Reader has: the language you learn + the Meaning language.
 // A new pair is added here, and TypeScript then lists what it still needs (its name on its Settings
 // line: dictionaryPairNames in both text sets).
-export type DictionaryPair = "en-zh" | "de-en";
+export type DictionaryPair = "en-zh" | "de-en" | "da-en";
 
 // How a Dictionary writes its meaning lines (stage 11 step 4, spec §6), so the Word card cuts them
 // into buttons the right way (words/meanings.ts):
@@ -147,6 +147,16 @@ export const WIKTIONARY_DE_EN: DictionaryRecord = {
 	licenseFile: "WIKTIONARY-LICENSE.txt",
 	megabytes: 15,
 	meaningShape: { kind: "wiktionary", articles: ["der", "die", "das"] },
+};
+
+// Stage 11.1 (spec §3, §4): Danish → English, made the same way (step 1). 2.2 MB, so the Download
+// button says "about 3 MB". The license file is German's: one file for every Wiktionary pair.
+export const WIKTIONARY_DA_EN: DictionaryRecord = {
+	pair: "da-en",
+	file: dictionaryFileName("da-en"),
+	licenseFile: "WIKTIONARY-LICENSE.txt",
+	megabytes: 3,
+	meaningShape: { kind: "wiktionary", articles: ["en", "et"] },
 };
 
 export interface LanguageRecord {
@@ -235,8 +245,49 @@ export const GERMAN: LanguageRecord = {
 	wordRules: GERMAN_WORD_RULES,
 };
 
-// The languages the Reader reads (stage 11 step 2, spec §4.1; German since step 4).
-export const READER_LANGUAGES: readonly LanguageRecord[] = [ENGLISH, GERMAN];
+// Danish's Word rules (stage 11.1 step 2, spec §5).
+export const DANISH_WORD_RULES: WordRules = {
+	// Danish short forms written with a dot, each in the Danish Dictionary with its dot ("osv." → "og
+	// så videre"), and none a Danish Word without it. Left out on purpose: "mia." (milliard): "Mia" is
+	// a name, so "… Mia." must end a sentence (as German left out "Jan"). "f.eks.", "bl.a." (letters
+	// with dots inside) come through the tokenizer's general rule; "d.v.s.", "m.m." are single letters
+	// with dots, as in English.
+	shortForms: new Set([
+		"osv", "dvs", "ca", "nr", "kr", "evt", "pga", "mht", "hhv", "jf", "kl", "dr", "hr",
+		"sml", "iflg", "vedr", "mv", "stk", "ang", "mio", "gl", "ndf",
+	]),
+	// No old short forms with an apostrophe in front.
+	oldShortForms: new Set(),
+	// No owning 's in Danish ("Peters bog", "Jens' bog").
+	owningS: false,
+	// No "geht's" kind. A spoken form like "ta'r" (tager) is still one Word: the apostrophe is inside.
+	apostropheShortForms: false,
+};
+
+// Stage 11.1 step 2 (spec §4): Danish. Its Dictionary is Danish → English; ✨ and 🌐 answer in the
+// Meaning language setting.
+export const DANISH: LanguageRecord = {
+	code: "da",
+	vocabularyFile: "Danish Vocabulary.csv",
+	vocabularyBackup: "Danish Vocabulary",
+	ankiDeck: "Ob Reader Danish",
+	ankiFile: "Anki export Danish.csv",
+	dictionary: WIKTIONARY_DA_EN,
+	askAiName: "Danish",
+	// Spec §7: ✨'s three Danish lines, like German's, each saying "Danish" and with "…" for the
+	// meaning. The noun line differs on purpose: Danish shows "the" by an ending (huset), so ✨ gives
+	// the base form with its indefinite article: "et hus: the house".
+	askAiTips: [
+		'- If the word is part of a Danish particle verb (a verb with a small word such as op, ud, med, af, which may stand apart in the sentence, like "står … op"), give the meaning of the whole verb, then the whole verb in brackets, like this: … (stå op)',
+		"- If the word is a Danish compound word, give its parts in brackets after the meaning, like this: … (sommer + hus)",
+		"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
+	],
+	wordRules: DANISH_WORD_RULES,
+};
+
+// The languages the Reader reads (stage 11 step 2, spec §4.1; German since step 4, Danish since
+// stage 11.1 step 2).
+export const READER_LANGUAGES: readonly LanguageRecord[] = [ENGLISH, GERMAN, DANISH];
 
 // Every Dictionary the Reader's languages use, each once, in the list's order: Settings → Dictionary
 // draws one line for each (spec §3.3).

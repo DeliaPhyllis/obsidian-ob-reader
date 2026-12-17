@@ -54,6 +54,7 @@ const MUST: Record<string, string[]> = {
 		"第１２章",
 	],
 	de: ["Kapitel 3", "KAPITEL III", "Kapitel 12: Der Anfang", "Teil 2"],
+	da: ["Kapitel 3", "KAPITEL IV", "Del 2", "Afsnit 12: Om aftenen"],
 	fr: ["Chapitre 3", "CHAPITRE IV. La fin", "Partie 2"],
 	es: ["Capítulo 3", "CAPÍTULO V", "Parte 1"],
 	it: ["Capitolo 3", "Parte II"],
@@ -88,6 +89,7 @@ const MUST_NOT: Record<string, string[]> = {
 		"Chapter 3",
 	],
 	de: ["Kapitel drei", "Kapitel 3 war lang.", "Chapter 3"],
+	da: ["Kapitel tre", "Del 2 af bogen handler om ham.", "Teil 2", "II"], // "II" alone: no list has bare numbers
 	fr: ["Chapitre trois"],
 	es: ["Capitulo tres"],
 	it: ["Capitolo tre"],
@@ -178,6 +180,7 @@ test("the heading lists' versions, for the rule stamp", () => {
 	assert.equal(headingListVersion("en"), 1);
 	assert.equal(headingListVersion("zh"), 1);
 	assert.equal(headingListVersion("de"), 1);
+	assert.equal(headingListVersion("da"), 1); // stage 11.1
 	assert.equal(headingListVersion("sw"), 0);
 	assert.equal(headingListVersion(""), 0);
 });

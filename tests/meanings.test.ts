@@ -12,7 +12,7 @@ import {
 	meaningText,
 	switchState,
 } from "../src/words/meanings.ts";
-import { ECDICT_EN_ZH, WIKTIONARY_DE_EN } from "../src/language-records.ts";
+import { ECDICT_EN_ZH, WIKTIONARY_DA_EN, WIKTIONARY_DE_EN } from "../src/language-records.ts";
 
 // "run" in the real Dictionary.
 const RUN = [
@@ -192,6 +192,39 @@ test("German: a Meaning is saved as label + meaning, without the article", () =>
 	assert.ok(haus);
 	assert.equal(meaningText(haus.label, "house, building"), "n. house, building");
 	assert.deepEqual([...dictionaryMeaningTexts(cardMeanings(["n. das | house | home"], WIKTIONARY))], ["n. house", "n. home"]);
+});
+
+// --- Stage 11.1 step 2 (spec §4): the Danish Dictionary's lines, copied from the real file ---
+
+const DANISH_SHAPE = WIKTIONARY_DA_EN.meaningShape;
+
+test("Danish: n. et / n. en, the article grey after n. and never a meaning", () => {
+	assert.deepEqual(cardMeanings(["n. et | house | building | block of flats, cottage | shell"], DANISH_SHAPE).lines, [
+		{ label: "n.", article: "et", pieces: ["house", "building", "block of flats, cottage", "shell"] },
+	]);
+	assert.deepEqual(cardMeanings(["n. en | car, automobile | axe, broadaxe"], DANISH_SHAPE).lines, [
+		{ label: "n.", article: "en", pieces: ["car, automobile", "axe, broadaxe"] },
+	]);
+	assert.deepEqual(cardMeanings(["n. en/et | alabaster"], DANISH_SHAPE).lines, [{ label: "n.", article: "en/et", pieces: ["alabaster"] }]);
+	// German's articles aren't Danish's: "n. das" in a Danish line would be a meaning, not an article.
+	assert.deepEqual(cardMeanings(["n. das | x"], DANISH_SHAPE).lines, [{ label: "n.", pieces: ["das", "x"] }]);
+});
+
+test("Danish: øl keeps its et-line and its en-line apart; the article en (art.) is its own line", () => {
+	assert.deepEqual(cardMeanings(["n. et | beer (liquid)", "n. en | beer (serving of ~)"], DANISH_SHAPE).lines, [
+		{ label: "n.", article: "et", pieces: ["beer (liquid)"] },
+		{ label: "n.", article: "en", pieces: ["beer (serving of ~)"] },
+	]);
+	assert.deepEqual(cardMeanings(["art. | a, an", "num. | one", "pron. | one"], DANISH_SHAPE).lines, [
+		{ label: "art.", pieces: ["a, an"] },
+		{ label: "num.", pieces: ["one"] },
+		{ label: "pron.", pieces: ["one"] },
+	]);
+	// Saved without the article: "n. beer (liquid)".
+	assert.deepEqual([...dictionaryMeaningTexts(cardMeanings(["n. et | beer (liquid)", "n. en | beer (serving of ~)"], DANISH_SHAPE))], [
+		"n. beer (liquid)",
+		"n. beer (serving of ~)",
+	]);
 });
 
 test("English's lines are cut exactly as before, with or without its shape given", () => {

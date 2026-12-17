@@ -58,6 +58,10 @@ const FINDER = new RegExp(
 	"gu",
 );
 
+// Letters with a dot, two or more times, at one place ("y": only right there): "f.eks.", "bl.a.".
+// The tokenizer asks the Dictionary before it makes them one Word (stage 11.1, spec §5).
+const DOTTED = new RegExp(`(?:[${LETTERS}]+\\.){2,}`, "uy");
+
 // The main function: one text block in, a list of tokens out. "rules": the Text's language's.
 export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: WordRules = ENGLISH_WORD_RULES): Token[] {
 	const tokens: Token[] = [];
@@ -88,6 +92,18 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: W
 		const before = text.charAt(start - 1);
 		const beforeThat = text.charAt(start - 2);
 		const after = text.charAt(start + piece.length);
+
+		// Letters with dots inside, like "f.eks." and "bl.a." (stage 11.1, spec §5): one Word when
+		// the Dictionary has them; otherwise they're cut as before ("f" "." "eks" ".").
+		if (after === "." && !/['’-]/.test(piece)) {
+			const dotted = dottedWordAt(start);
+			if (dotted !== null) {
+				addPlain(start);
+				addWord(dotted, normalize(dotted));
+				FINDER.lastIndex = start + dotted.length;
+				continue;
+			}
+		}
 
 		// An old short form like "'em": take the apostrophe in.
 		if (isApostrophe(before) && !isLetter(beforeThat) && rules.oldShortForms.has("'" + normalize(piece))) {
@@ -163,6 +179,20 @@ export function tokenize(text: string, hasWord: HasWord = noDictionary, rules: W
 		addWord(head, wordFor(head));
 		addToken(piece.slice(apostrophe), null);
 		return true;
+	}
+
+	// Letters with a dot, two or more times, starting at "start" ("f.eks.", "bl.a.", "Ph.D."): the
+	// longest that the Dictionary has, or null. "el.lign.x." tries "el.lign.x.", then "el.lign.".
+	function dottedWordAt(start: number): string | null {
+		DOTTED.lastIndex = start;
+		const match = DOTTED.exec(text);
+		if (match === null) return null;
+		let candidate = match[0];
+		while (candidate.split(".").length > 2) {
+			if (hasWord(normalize(candidate))) return candidate;
+			candidate = candidate.slice(0, candidate.lastIndexOf(".", candidate.length - 2) + 1);
+		}
+		return null;
 	}
 
 	// Which Word does this written piece belong to? null = it's plain text.

@@ -112,6 +112,8 @@ const HEADING_LISTS: Record<string, HeadingList> = {
 		],
 	},
 	de: { version: 1, blankLineBefore: true, patterns: [simple("kapitel|teil")] },
+	// Stage 11.1 (spec §8): Danish "Kapitel 3", "Del II", "Afsnit 4" (chapter, part, section).
+	da: { version: 1, blankLineBefore: true, patterns: [simple("kapitel|del|afsnit")] },
 	fr: { version: 1, blankLineBefore: true, patterns: [simple("chapitre|partie")] },
 	es: { version: 1, blankLineBefore: true, patterns: [simple("capítulo|parte")] },
 	it: { version: 1, blankLineBefore: true, patterns: [simple("capitolo|parte")] },

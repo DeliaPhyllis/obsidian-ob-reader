@@ -6,6 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
 	CHINESE_MEANINGS,
+	DANISH,
+	DANISH_WORD_RULES,
 	DEFAULT_MEANING_LANGUAGE,
 	DICTIONARIES,
 	ECDICT_EN_ZH,
@@ -16,6 +18,7 @@ import {
 	GERMAN_WORD_RULES,
 	MEANING_LANGUAGES,
 	READER_LANGUAGES,
+	WIKTIONARY_DA_EN,
 	WIKTIONARY_DE_EN,
 	languageRecordFor,
 } from "../src/language-records.ts";
@@ -109,10 +112,58 @@ test("the English Word rules (spec §5)", () => {
 	assert.equal(ENGLISH_WORD_RULES.apostropheShortForms, false); // stage 11 step 4: German only
 });
 
+// Stage 11.1 step 2 (spec §4): Danish, and its Dictionary from Wiktionary.
+test("the Danish record", () => {
+	assert.deepEqual(DANISH, {
+		code: "da",
+		vocabularyFile: "Danish Vocabulary.csv",
+		vocabularyBackup: "Danish Vocabulary",
+		ankiDeck: "Ob Reader Danish",
+		ankiFile: "Anki export Danish.csv",
+		dictionary: WIKTIONARY_DA_EN,
+		askAiName: "Danish",
+		// Spec §7: ✨'s three Danish lines, in no Meaning language ("…").
+		askAiTips: [
+			'- If the word is part of a Danish particle verb (a verb with a small word such as op, ud, med, af, which may stand apart in the sentence, like "står … op"), give the meaning of the whole verb, then the whole verb in brackets, like this: … (stå op)',
+			"- If the word is a Danish compound word, give its parts in brackets after the meaning, like this: … (sommer + hus)",
+			"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
+		],
+		wordRules: DANISH_WORD_RULES,
+	});
+	assert.equal(backupName("2026-12-17", DANISH.vocabularyBackup), "Danish Vocabulary 2026-12-17.csv");
+	// Each tip names Danish, so an English word in a Danish book gets none of them.
+	assert.ok(DANISH.askAiTips.every((line) => line.startsWith("- ") && line.includes("Danish")));
+});
+
+test("the Danish → English Dictionary (Wiktionary): German's license file, en / et", () => {
+	assert.deepEqual(WIKTIONARY_DA_EN, {
+		pair: "da-en",
+		file: "dictionary-da-en.tsv",
+		licenseFile: "WIKTIONARY-LICENSE.txt",
+		megabytes: 3,
+		meaningShape: { kind: "wiktionary", articles: ["en", "et"] },
+	});
+	assert.equal(WIKTIONARY_DA_EN.licenseFile, WIKTIONARY_DE_EN.licenseFile); // one file for both (spec §3.4)
+	assert.equal(EN.dictionaryPairNames["da-en"], "Danish → English (Wiktionary)");
+	assert.equal(ZH.dictionaryPairNames["da-en"], "丹麦语 → 英语（Wiktionary）");
+});
+
+test("the Danish Word rules (spec §5)", () => {
+	for (const shortForm of ["osv", "dvs", "ca", "nr", "kr", "evt", "pga", "kl", "hr", "stk"]) {
+		assert.ok(DANISH_WORD_RULES.shortForms.has(shortForm), shortForm);
+	}
+	// "mia" is a name (Mia): its dot may end a sentence. "fx" has no dot. "f.eks.", "bl.a." come
+	// through the tokenizer's dots rule, not this list.
+	for (const word of ["mia", "fx", "f.eks", "bl.a", "i", "en"]) assert.ok(!DANISH_WORD_RULES.shortForms.has(word), word);
+	assert.deepEqual([...DANISH_WORD_RULES.oldShortForms], []);
+	assert.equal(DANISH_WORD_RULES.owningS, false);
+	assert.equal(DANISH_WORD_RULES.apostropheShortForms, false);
+});
+
 // Stage 11 step 2 (spec §4.1): the list, and the question "can the Reader read this language?".
-test("the Reader reads English and German (stage 11 step 4)", () => {
-	assert.deepEqual(READER_LANGUAGES, [ENGLISH, GERMAN]);
-	assert.deepEqual(DICTIONARIES, [ECDICT_EN_ZH, WIKTIONARY_DE_EN]);
+test("the Reader reads English, German and Danish (stage 11.1 step 2)", () => {
+	assert.deepEqual(READER_LANGUAGES, [ENGLISH, GERMAN, DANISH]);
+	assert.deepEqual(DICTIONARIES, [ECDICT_EN_ZH, WIKTIONARY_DE_EN, WIKTIONARY_DA_EN]);
 });
 
 test("languageRecordFor: a record, or undefined when the Reader can't read it", () => {
@@ -120,6 +171,7 @@ test("languageRecordFor: a record, or undefined when the Reader can't read it", 
 	assert.equal(languageRecordFor(" en "), ENGLISH); // as viewToOpen always did: spaces don't count
 	assert.equal(languageRecordFor("de"), GERMAN); // since step 4
 	assert.equal(languageRecordFor(" de"), GERMAN);
+	assert.equal(languageRecordFor("da"), DANISH); // since stage 11.1 step 2
 	assert.equal(languageRecordFor("zh"), undefined);
 	assert.equal(languageRecordFor("EN"), undefined); // codes are saved small, as the Language box writes them
 	assert.equal(languageRecordFor(""), undefined);

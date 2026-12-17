@@ -283,11 +283,11 @@ export const EN = {
 	// Stage 11 step 6: the one Meaning language setting
 	settingsMeaningLanguage: "Meaning language",
 	settingsMeaningLanguageHelp:
-		"The language ✨ Ask AI and 🌐 Translate answer in, for every book. The local Dictionaries don't change: English → Chinese, German → English.",
+		"The language ✨ Ask AI and 🌐 Translate answer in, for every book. The local Dictionaries don't change: English → Chinese, German → English, Danish → English.",
 	// Stage 7 (spec §5, §7): the two editable prompts
 	settingsWordPrompt: "Word meaning prompt",
 	settingsWordPromptHelp:
-		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language} {text language} {text language tips} {name kinds}. {language} is the Meaning language above, {text language} the book's language, {text language tips} the book language's extra lines (German: separable verbs, compound words, articles), and {name kinds} how to name a name's kind in the Meaning language. A line with {book} is left out when the book name isn't sent; a line with {text language tips} is left out when the language has none (English).",
+		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language} {text language} {text language tips} {name kinds}. {language} is the Meaning language above, {text language} the book's language, {text language tips} the book language's extra lines (German and Danish: verbs in two parts, compound words, articles), and {name kinds} how to name a name's kind in the Meaning language. A line with {book} is left out when the book name isn't sent; a line with {text language tips} is left out when the language has none (English).",
 	settingsPromptJsonNote: "The line asking for a JSON reply is added at the end by itself.",
 	settingsSentencePrompt: "Sentence translation prompt",
 	settingsSentencePromptHelp:
@@ -305,6 +305,7 @@ export const EN = {
 	dictionaryPairNames: {
 		"en-zh": "English → Chinese (ECDICT)",
 		"de-en": "German → English (Wiktionary)",
+		"da-en": "Danish → English (Wiktionary)",
 	} satisfies Record<DictionaryPair, string>,
 	dictionaryWords: (words: number) => `✓ ${words.toLocaleString("en")} words`,
 	dictionaryNotDownloaded: "✗ Not downloaded",

@@ -29,6 +29,9 @@ test("books the Reader can't show always open in Plain view", () => {
 	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Geschichte.txt"), "reader");
 	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Books/Die Verwandlung.epub"), "reader");
 	assert.equal(viewToOpen({ language: "de", lastView: "reader" }, "Comics/Asterix.cbz"), "reader");
+	// Danish too since stage 11.1 step 2
+	assert.equal(viewToOpen({ language: "da", lastView: "reader" }, "Books/Tine.epub"), "reader");
+	assert.equal(viewToOpen({ language: "da", lastView: "reader" }, "Books/Pelle Erobreren.txt"), "reader");
 });
 
 test("🎓 saves the Reader, ✕ takes the value away", () => {

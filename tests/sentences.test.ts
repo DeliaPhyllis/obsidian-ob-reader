@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sentenceAround } from "../src/words/sentences.ts";
 import { type HasWord, tokenize } from "../src/words/tokenizer.ts";
-import { GERMAN } from "../src/language-records.ts";
+import { DANISH, GERMAN } from "../src/language-records.ts";
 
 // Helper: the sentence around the first token with this Word.
 function sentenceOf(text: string, word: string): string {
@@ -76,4 +76,32 @@ test("German quotes „…“ and »…« close a sentence with their end mark",
 	assert.equal(germanSentenceOf(text, "gut"), "»Gut!«");
 	assert.equal(germanSentenceOf(text, "ging"), "Dann ging er.");
 	assert.equal(germanSentenceOf("Sie sagte ‚nein.‘ Er ging.", "nein"), "Sie sagte ‚nein.‘");
+});
+
+// --- Stage 11.1 step 2 (spec §5): Danish sentences ---
+
+const danishDictionary: HasWord = (word) => ["f.eks.", "bl.a.", "osv."].includes(word);
+
+// The sentence around the first token with this Word, cut with Danish's rules.
+function danishSentenceOf(text: string, word: string): string {
+	const tokens = tokenize(text, danishDictionary, DANISH.wordRules);
+	const index = tokens.findIndex((token) => token.word === word);
+	assert.ok(index >= 0, `"${word}" is in the text`);
+	return sentenceAround(tokens, index);
+}
+
+test("Danish short forms don't end a sentence: f.eks., bl.a., osv., kl., nr., dvs.", () => {
+	const text = "Han spiser frugt, f.eks. æbler, bl.a. røde. Vi kom kl. 8 til nr. 3, dvs. huset osv. i går. Det var godt.";
+	assert.equal(danishSentenceOf(text, "æbler"), "Han spiser frugt, f.eks. æbler, bl.a. røde.");
+	assert.equal(danishSentenceOf(text, "huset"), "Vi kom kl. 8 til nr. 3, dvs. huset osv. i går.");
+	assert.equal(danishSentenceOf(text, "godt"), "Det var godt.");
+});
+
+test("Danish quotes »…« and „…“ close a sentence with their end mark; Mia. ends one", () => {
+	const text = "»Hej!« sagde hun. „Kommer du?“ Han så Mia. Hun smilede.";
+	assert.equal(danishSentenceOf(text, "hej"), "»Hej!«");
+	assert.equal(danishSentenceOf(text, "sagde"), "sagde hun.");
+	assert.equal(danishSentenceOf(text, "kommer"), "„Kommer du?“");
+	assert.equal(danishSentenceOf(text, "mia"), "Han så Mia.");
+	assert.equal(danishSentenceOf(text, "smilede"), "Hun smilede.");
 });

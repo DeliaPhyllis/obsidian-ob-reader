@@ -13,7 +13,7 @@ import {
 } from "../src/tools/ai-prompts.ts";
 import { buildTranslatePrompt } from "../src/tools/translate.ts";
 import { buildPrompt } from "../src/tools/ask-ai.ts";
-import { CHINESE_MEANINGS, ENGLISH, ENGLISH_MEANINGS, GERMAN, meaningLanguageOf } from "../src/language-records.ts";
+import { CHINESE_MEANINGS, DANISH, ENGLISH, ENGLISH_MEANINGS, GERMAN, meaningLanguageOf } from "../src/language-records.ts";
 
 const FACTS = { word: "Peter", sentence: "Peter ran home.", context: "It was late. Peter ran home.", bookName: "Peter Pan" };
 
@@ -166,6 +166,57 @@ test("🌐's default prompt for a German sentence with English Meanings", () => 
 			"- Translate the meaning naturally, not word by word.",
 			"- Give names their usual English names.",
 			"- Reply with the translation only: no quote marks, no notes, no German.",
+		].join("\n"),
+	);
+});
+
+// Stage 11.1 step 2 (spec §7): Danish's whole prompts, beside German's.
+test("✨'s default prompt for a Danish Word with English Meanings: the three Danish lines", () => {
+	const facts = { word: "står", sentence: "Han står tidligt op.", context: "Han står tidligt op.", bookName: null };
+	assert.equal(
+		buildPrompt(facts, DANISH, ENGLISH_MEANINGS),
+		[
+			"You help someone who speaks English read Danish.",
+			"",
+			"Word: står",
+			"Sentence: Han står tidligt op.",
+			"",
+			"Give the one meaning of the word that fits this sentence, in English.",
+			"- Keep it short, like a dictionary entry: usually 1 to 4 English words.",
+			"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
+			"- If the word is a name, give its usual English name, then its kind in brackets: person, place or organization. Like this: Martha (person), Copenhagen (place)",
+			"- The book is in Danish, but it may have words or sentences in other languages. A word in another language still gets its meaning in English, and no Danish word.",
+			'- If the word is part of a Danish particle verb (a verb with a small word such as op, ud, med, af, which may stand apart in the sentence, like "står … op"), give the meaning of the whole verb, then the whole verb in brackets, like this: … (stå op)',
+			"- If the word is a Danish compound word, give its parts in brackets after the meaning, like this: … (sommer + hus)",
+			"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
+			"",
+			'Reply with JSON only, like this: {"pos": "vt.", "meaning": "…", "language": "en"}',
+			'"language" is the two-letter code (ISO 639-1) of the language the word is in, in this sentence.',
+		].join("\n"),
+	);
+	// The Danish lines name no Meaning language: with Chinese Meanings they're the same.
+	assert.ok(buildPrompt(facts, DANISH, CHINESE_MEANINGS).includes(DANISH.askAiTips.join("\n")));
+	assert.ok(DANISH.askAiTips.every((line) => !/Chinese|English|German|[\u4e00-\u9fff]/.test(line)));
+	// German's prompt has German's lines only.
+	assert.ok(!buildPrompt(facts, GERMAN, ENGLISH_MEANINGS).includes("Danish"));
+});
+
+test("🌐's default prompt for a Danish sentence with English Meanings", () => {
+	const facts = { word: "huset", sentence: "Huset er gammelt.", context: "Vi bor her. Huset er gammelt.", bookName: null };
+	assert.equal(
+		buildTranslatePrompt(facts, DANISH, ENGLISH_MEANINGS),
+		[
+			"You help someone who speaks English read Danish.",
+			"",
+			"Context:",
+			"Vi bor her. Huset er gammelt.",
+			"",
+			"Translate only this sentence into English, so that it fits the context:",
+			"Huset er gammelt.",
+			"",
+			"- Translate the meaning naturally, not word by word.",
+			"- Give names their usual English names.",
+			"- Reply with the translation only: no quote marks, no notes, no Danish.",
 		].join("\n"),
 	);
 });

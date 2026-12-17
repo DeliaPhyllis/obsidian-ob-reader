@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, noDictionary, type HasWord, type WordRules } from "../src/words/tokenizer.ts";
-import { ENGLISH, GERMAN } from "../src/language-records.ts";
+import { DANISH, ENGLISH, GERMAN } from "../src/language-records.ts";
 
 // A tiny pretend Dictionary for the rules that ask it (the real one comes in step 9).
 const smallDictionary: HasWord = (word) => ["it's", "let's", "well-known", "twenty-one"].includes(word);
@@ -186,4 +186,59 @@ test("English is unchanged by German's apostrophe rule: don't, teacher's stay as
 	assert.deepEqual(pieces("Don't take the teacher's hat'"), [
 		"Don't=don't", " ", "take=take", " ", "the=the", " ", "teacher's=teacher", " ", "hat=hat", "'",
 	]);
+});
+
+// --- Stage 11.1 step 2 (spec §5): letters with dots inside, and Danish ---
+
+// A pretend Dictionary with short forms that have dots inside, written as the real ones write their keys.
+const dottedDictionary: HasWord = (word) => ["f.eks.", "bl.a.", "el.lign.", "osv.", "ph.d."].includes(word);
+
+// Helper: the pieces of a Danish text, as "written=word" (or just "written" for plain text).
+function danishPieces(text: string, hasWord: HasWord = dottedDictionary): string[] {
+	return tokenize(text, hasWord, DANISH.wordRules).map((token) => (token.word === null ? token.text : `${token.text}=${token.word}`));
+}
+
+test("letters with dots inside are one Word when the Dictionary has them: f.eks., bl.a.", () => {
+	assert.deepEqual(danishPieces("Frugt, f.eks. æbler, bl.a. røde."), [
+		"Frugt=frugt", ", ", "f.eks.=f.eks.", " ", "æbler=æbler", ", ", "bl.a.=bl.a.", " ", "røde=røde", ".",
+	]);
+	// The longest the Dictionary has: "el.lign." is two pieces with dots.
+	assert.deepEqual(wordsWith("Æbler el.lign. er godt.", DANISH.wordRules, dottedDictionary), ["æbler", "el.lign.", "er", "godt"]);
+	// Capitals don't matter: "F.eks." at a sentence start is the same Word.
+	assert.deepEqual(wordsWith("F.eks. her.", DANISH.wordRules, dottedDictionary), ["f.eks.", "her"]);
+});
+
+test("letters with dots inside: not in the Dictionary (or no Dictionary yet) → cut as before", () => {
+	assert.deepEqual(danishPieces("Han kom.Hun gik."), ["Han=han", " ", "kom=kom", ".", "Hun=hun", " ", "gik=gik", "."]);
+	assert.deepEqual(danishPieces("f.eks. her", noDictionary), ["f=f", ".", "eks=eks", ". ", "her=her"]);
+	// A sentence end followed by a short form: "kom." isn't joined to "f.eks.".
+	assert.deepEqual(wordsWith("Han kom.f.eks. her", DANISH.wordRules, dottedDictionary), ["han", "kom", "f.eks.", "her"]);
+});
+
+test("the dots rule is for every language: English Ph.D. is one Word when the Dictionary has it", () => {
+	assert.deepEqual(words("She has a Ph.D. now.", dottedDictionary), ["she", "has", "a", "ph.d.", "now"]);
+	// Without the Dictionary: as before 1.11.0.
+	assert.deepEqual(words("She has a Ph.D. now."), ["she", "has", "a", "ph", "d", "now"]);
+	assert.deepEqual(wordsWith("Ein Ph.D. usw.", GERMAN.wordRules, dottedDictionary), ["ein", "ph.d.", "usw."]);
+});
+
+test("Danish: æ ø å inside Words, »…« „…“ and numbers plain, short forms with a dot", () => {
+	assert.deepEqual(danishPieces("»Øl!« sagde hun. Kl. 8"), ["»", "Øl=øl", "!« ", "sagde=sagde", " ", "hun=hun", ". ", "Kl.=kl.", " 8"]);
+	assert.deepEqual(wordsWith("»Øl!« sagde hun. Kl. 8 i nr. 3, osv. dvs. ca. 5 kr.", DANISH.wordRules), [
+		"øl", "sagde", "hun", "kl.", "i", "nr.", "osv.", "dvs.", "ca.", "kr.",
+	]);
+	assert.deepEqual(wordsWith("Blåbær på Ærø", DANISH.wordRules), ["blåbær", "på", "ærø"]);
+	// "Mia." is a name: its dot stays out (it may end a sentence). "d.v.s." is single letters with dots.
+	assert.deepEqual(wordsWith("Han så Mia. Det var d.v.s. godt.", DANISH.wordRules), ["han", "så", "mia", "det", "var", "d.v.s.", "godt"]);
+});
+
+test("Danish: no owning 's, and ta'r stays one Word", () => {
+	assert.deepEqual(wordsWith("Peters bog og Jens' hus", DANISH.wordRules), ["peters", "bog", "og", "jens", "hus"]);
+	assert.deepEqual(danishPieces("Han ta'r den."), ["Han=han", " ", "ta'r=ta'r", " ", "den=den", "."]);
+});
+
+test("Danish: nothing is lost", () => {
+	const text = "„Hej!“ sagde han, f.eks. kl. 8 – bl.a. i Ærø's by. Han står tidligt op.";
+	assert.equal(tokenize(text, dottedDictionary, DANISH.wordRules).map((token) => token.text).join(""), text);
+	assert.equal(tokenize(text, noDictionary, DANISH.wordRules).map((token) => token.text).join(""), text);
 });
