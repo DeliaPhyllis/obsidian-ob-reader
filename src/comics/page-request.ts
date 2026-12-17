@@ -32,13 +32,14 @@ export function comicReaderReady(app: App, settings: ComicReaderSettings): boole
 }
 
 // Read one page's picture. Never throws: every failure comes back as a problem.
-export async function readPicture(app: App, settings: ComicReaderSettings, picture: Blob): Promise<PageResult> {
+// "languageName" (stage 11 step 6): the comic's language for the prompt ("English", "German").
+export async function readPicture(app: App, settings: ComicReaderSettings, picture: Blob, languageName: string): Promise<PageResult> {
 	const facts = engineFacts(settings);
 	const sent = await sendPicture(
 		app,
 		settings,
 		picture,
-		(key, address) => buildPageRequest(settings, key, address),
+		(key, address) => buildPageRequest(settings, key, address, languageName),
 		(status, body) => readPageReply(status, body, facts.boxOrder),
 	);
 	return sent.ok ? { ok: true, bubbles: sent.value.bubbles, size: sent.size } : sent;

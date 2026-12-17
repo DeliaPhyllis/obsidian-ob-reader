@@ -278,14 +278,16 @@ export const ZH: Texts = {
 	} as Record<AskAiButton, string>,
 	settingsSendBookName: "问 AI 时发送书名",
 	settingsSendBookNameHelp: "对于 EPUB 格式的文件发送其书名；其他文件格式和笔记则发送文件名。",
+	settingsMeaningLanguage: "释义语言",
+	settingsMeaningLanguageHelp: "“✨ 问 AI”和“🌐 翻译”回答所用的语言，适用于所有书籍。本地词典不受影响：英语 → 中文，德语 → 英语。",
 	// Stage 7 (spec §5, §7): the two editable prompts
 	settingsWordPrompt: "释义提示词",
 	settingsWordPromptHelp:
-		"“✨ 问 AI”发送的提问。可以使用 {word} {sentence} {context} {book} {language}。不发送书名时，含 {book} 的那一行会被省略。",
+		"“✨ 问 AI”发送的提问。可以使用 {word} {sentence} {context} {book} {language} {text language} {text language tips} {name kinds}。{language} 是上面选择的释义语言，{text language} 是书的语言，{text language tips} 是该语言的附加说明（德语：可分动词、复合词、冠词），{name kinds} 是用释义语言标注专名类别的方式。不发送书名时，含 {book} 的那一行会被省略；该语言没有附加说明时（英语），含 {text language tips} 的那一行会被省略。",
 	settingsPromptJsonNote: "要求以 JSON 格式回复的那一行会自动加在末尾。",
 	settingsSentencePrompt: "句子翻译提示词",
 	settingsSentencePromptHelp:
-		"“🌐 翻译”发送的提问。可以使用 {word} {sentence} {context} {book} {language}。不发送书名时，含 {book} 的那一行会被省略。",
+		"“🌐 翻译”发送的提问。可以使用 {word} {sentence} {context} {book} {language} {text language}。{language} 是上面选择的释义语言，{text language} 是书的语言。不发送书名时，含 {book} 的那一行会被省略。",
 	settingsPromptReset: "恢复默认",
 
 	// Step 17: Export for Anki (spec §10, §12)

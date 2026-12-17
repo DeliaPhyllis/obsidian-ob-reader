@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { buildTranslatePrompt, contextAround, readTranslation, translateKey } from "../src/tools/translate.ts";
 import { KeptAnswers } from "../src/tools/ask-ai-memory.ts";
 import type { TranslateState } from "../src/tools/translate.ts";
-import { CHINESE_MEANINGS } from "../src/language-records.ts";
+import { CHINESE_MEANINGS, ENGLISH, meaningLanguageOf } from "../src/language-records.ts";
 
 // A reply the way DeepSeek writes it, with this text as the AI's own words.
 function reply(content: string): string {
@@ -81,12 +81,13 @@ test("a sentence longer than the limit is its own context; one not found gets th
 test("the translation prompt, without a book name", () => {
 	const prompt = buildTranslatePrompt(
 		{ sentence: "They run a small shop.", context: "In the town. They run a small shop.", word: "run", bookName: null },
+		ENGLISH,
 		CHINESE_MEANINGS,
 	);
 	assert.equal(
 		prompt,
 		[
-			"You help a Chinese speaker read English.",
+			"You help someone who speaks Simplified Chinese read English.",
 			"",
 			"Context:",
 			"In the town. They run a small shop.",
@@ -95,7 +96,7 @@ test("the translation prompt, without a book name", () => {
 			"They run a small shop.",
 			"",
 			"- Translate the meaning naturally, not word by word.",
-			"- Give names their usual Chinese names.",
+			"- Give names their usual Simplified Chinese names.",
 			"- Reply with the translation only: no quote marks, no notes, no English.",
 		].join("\n"),
 	);
@@ -104,6 +105,7 @@ test("the translation prompt, without a book name", () => {
 test("the translation prompt, with a book name: one Book line", () => {
 	const prompt = buildTranslatePrompt(
 		{ sentence: "Hello.", context: "Hello.", word: "hello", bookName: " The Wind in the Willows " },
+		ENGLISH,
 		CHINESE_MEANINGS,
 	);
 	assert.ok(
@@ -113,20 +115,16 @@ test("the translation prompt, with a book name: one Book line", () => {
 		prompt,
 	);
 	// An empty name is no name.
-	const none = buildTranslatePrompt({ sentence: "Hello.", context: "Hello.", word: "hello", bookName: "  " }, CHINESE_MEANINGS);
+	const none = buildTranslatePrompt({ sentence: "Hello.", context: "Hello.", word: "hello", bookName: "  " }, ENGLISH, CHINESE_MEANINGS);
 	assert.ok(!none.includes("Book:"));
 });
 
-test("the prompt follows the Meaning language record", () => {
-	const english = {
-		...CHINESE_MEANINGS,
-		askAiName: "English",
-		askAi: { ...CHINESE_MEANINGS.askAi, reader: "a learner", translateNameLine: "- Keep names as they are." },
-	};
-	const prompt = buildTranslatePrompt({ sentence: "Hi.", context: "Hi.", word: "hi", bookName: null }, english);
-	assert.ok(prompt.startsWith("You help a learner read English."));
-	assert.ok(prompt.includes("into English, so that"));
-	assert.ok(prompt.includes("- Keep names as they are."));
+test("the prompt follows the Meaning language setting (stage 11 step 6)", () => {
+	const facts = { sentence: "Hi.", context: "Hi.", word: "hi", bookName: null };
+	const prompt = buildTranslatePrompt(facts, ENGLISH, meaningLanguageOf("fr"));
+	assert.ok(prompt.startsWith("You help someone who speaks French read English."));
+	assert.ok(prompt.includes("into French, so that"));
+	assert.ok(prompt.includes("- Give names their usual French names."));
 });
 
 // --- Reading the reply (spec §4.3) ---

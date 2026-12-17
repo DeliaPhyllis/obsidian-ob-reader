@@ -13,7 +13,7 @@ import {
 	promptLanguageName,
 	readPageTextReply,
 } from "../src/pdf/page-text-prompt.ts";
-import { PAGE_PROMPT, buildPageRequest } from "../src/comics/page-reading.ts";
+import { buildPageRequest, pagePrompt } from "../src/comics/page-reading.ts";
 import { type ComicReaderSettings, defaultComicReader } from "../src/comics/engines.ts";
 
 const PICTURE = "data:image/jpeg;base64,AAAA";
@@ -96,11 +96,11 @@ test("an engine set to Answer shape \"JSON object\": json_object, and the shape 
 });
 
 test("comics still send exactly their own prompt (the shared request code changed nothing)", () => {
-	const body = JSON.parse(buildPageRequest(defaultComicReader("gemini"), null, PICTURE).body) as {
+	const body = JSON.parse(buildPageRequest(defaultComicReader("gemini"), null, PICTURE, "English").body) as {
 		messages: { content: { text?: string }[] }[];
 		response_format: { json_schema: { name: string } };
 	};
-	assert.equal(body.messages[0]?.content[0]?.text, PAGE_PROMPT);
+	assert.equal(body.messages[0]?.content[0]?.text, pagePrompt("English"));
 	assert.equal(body.response_format.json_schema.name, "bubbles");
 });
 

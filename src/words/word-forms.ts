@@ -48,9 +48,10 @@ export type FormKind = (typeof FORM_KINDS)[number];
 export function formKindsText(
 	kinds: readonly FormKind[],
 	interfaceNames: Record<FormKind, string>,
-	meaningNames: Record<FormKind, string>,
+	meaningNames: Record<FormKind, string> | null, // null: a Meaning language with no names (stage 11 step 6)
 ): string {
 	const first = kinds.map((kind) => interfaceNames[kind]).join(", ");
+	if (meaningNames === null) return first;
 	const second = kinds.map((kind) => meaningNames[kind]).join(", ");
 	return second === first ? first : `${first} · ${second}`;
 }

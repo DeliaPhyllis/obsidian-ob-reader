@@ -11,36 +11,36 @@
 // Dictionary pair. And V1_KIND in records/reading-log.ts, which describes old v1 rows and must never
 // change.
 //
-// The Meaning language record (释义语言档案, stage 3.5, spec §7) lives here too: what belongs to the
-// language Meanings are written in (Chinese today). A Language record links to its Meaning
-// language's record. Left out on purpose (spec §7): splitting Dictionary meanings at ，；and the
-// "run的过去式" notes (words/meanings.ts): they follow what the Dictionary writes, so they belong
-// to the Dictionary pair.
+// The Meaning language record (释义语言档案, stage 3.5, spec §7) lives here too: the few words of
+// the AI prompts that are written in the language ✨ and 🌐 answer in. Since stage 11 step 6 it's
+// chosen in Settings (one for every book), not linked from a Language record. Left out on purpose
+// (spec §7): splitting Dictionary meanings at ，；and the "run的过去式" notes (words/meanings.ts):
+// they follow what the Dictionary writes, so they belong to the Dictionary pair.
 //
 // No Obsidian here, so the tests can check it (tests/language-records.test.ts).
 
 import type { FormKind } from "./words/word-forms.ts";
 import type { WordRules } from "./words/tokenizer.ts";
 
+// Stage 11 step 6 (the human's decision): the Meaning language is ONE setting for every book
+// (Settings → ✨ Ask AI → Meaning language, saved as a code: "zh"). ✨ Ask AI and 🌐 Translate
+// answer in it; the local Dictionaries don't change (English → Chinese, German → English). The
+// prompts say no language by hand: they use placeholders, filled from this record.
 export interface MeaningLanguageRecord {
 	code: string; // "zh"
-	askAiName: string; // "Simplified Chinese": the name Ask AI is told ("…, in Simplified Chinese.")
-	// The Word-form kinds in this language: the second name on the Word card's "→" line (spec §8).
-	formKindNames: Record<FormKind, string>;
-	// Its lines in the Ask AI prompt (tools/ask-ai.ts puts them in their places).
-	askAi: {
-		reader: string; // "a Chinese speaker": "You help {reader} read English."
-		meaningSize: string; // "1 to 4 Chinese words": "usually {meaningSize}."
-		nameLine: string; // how to give a name (人名, 地名, 机构名), with examples
-		// Stage 7: the name line of 🌐 Translate's prompt (tools/translate.ts), shorter: a sentence's
-		// names are translated in place, without their kind in brackets.
-		translateNameLine: string; // "- Give names their usual Chinese names."
-	};
+	askAiName: string; // "Simplified Chinese": the name Ask AI is told ({language})
+	// {name kinds}: how ✨ names the kind of a name, with examples in this language.
+	nameKinds: string;
+	// The Word-form kinds in this language: the second name on the Word card's "→" line
+	// ("past tense · 过去式"). null: none (a language not in MEANING_LANGUAGES): the "→" line shows
+	// only the interface's names.
+	formKindNames: Record<FormKind, string> | null;
 }
 
 export const CHINESE_MEANINGS: MeaningLanguageRecord = {
 	code: "zh",
 	askAiName: "Simplified Chinese",
+	nameKinds: "人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
 	formKindNames: {
 		"past-tense": "过去式",
 		"past-participle": "过去分词",
@@ -55,14 +55,51 @@ export const CHINESE_MEANINGS: MeaningLanguageRecord = {
 		comparative: "比较级",
 		superlative: "最高级",
 	},
-	askAi: {
-		reader: "a Chinese speaker",
-		meaningSize: "1 to 4 Chinese words",
-		nameLine:
-			"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
-		translateNameLine: "- Give names their usual Chinese names.",
+};
+
+export const ENGLISH_MEANINGS: MeaningLanguageRecord = {
+	code: "en",
+	askAiName: "English",
+	nameKinds: "person, place or organization. Like this: Martha (person), Copenhagen (place)",
+	formKindNames: {
+		"past-tense": "past tense",
+		"past-participle": "past participle",
+		"present-tense": "present tense",
+		subjunctive: "subjunctive",
+		imperative: "imperative",
+		"ing-form": "-ing form",
+		"s-form": "-s form",
+		plural: "plural",
+		"case-form": "case form",
+		"inflected-form": "inflected form",
+		comparative: "comparative",
+		superlative: "superlative",
 	},
 };
+
+// The Meaning languages with their own words. Any other language works too (meaningLanguageOf).
+export const MEANING_LANGUAGES: readonly MeaningLanguageRecord[] = [CHINESE_MEANINGS, ENGLISH_MEANINGS];
+
+// The Meaning language when none is chosen: Chinese, as before stage 11.
+export const DEFAULT_MEANING_LANGUAGE = CHINESE_MEANINGS.code;
+
+// The record for the chosen code. A language not in MEANING_LANGUAGES gets its English name from
+// the browser ("ja" → "Japanese"), general name kinds, and no Word-form names.
+export function meaningLanguageOf(code: string): MeaningLanguageRecord {
+	const known = MEANING_LANGUAGES.find((language) => language.code === code);
+	if (known) return known;
+	const name = englishNameOf(code);
+	return { code, askAiName: name, nameKinds: `person, place or organization, in ${name}`, formKindNames: null };
+}
+
+// "ja" → "Japanese" (the browser's own list of names); a code it doesn't know stays as it is.
+function englishNameOf(code: string): string {
+	try {
+		return new Intl.DisplayNames(["en"], { type: "language", fallback: "code" }).of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
 
 // The Dictionary's file name, from its Dictionary pair (stage 3.5, spec §9.4): the language you learn
 // + the Meaning language, so English with English Meanings can later be "dictionary-en-en.tsv".
@@ -122,11 +159,10 @@ export interface LanguageRecord {
 	// English's was "Anki export.csv"; Anki matches cards by the first field and the deck, not the file).
 	ankiFile: string;
 	dictionary: DictionaryRecord; // its Dictionary pair: English → Chinese (ECDICT)
-	meaningLanguage: MeaningLanguageRecord; // the language its Meanings are written in (Chinese)
-	// Stage 11 step 2 (spec §4.1): filled for English so that nothing changes. Step 6 puts the two
-	// Ask AI fields into the default prompts ({text language}, {text language tips}).
+	// Stage 11 step 2 (spec §4.1): filled for English so that nothing changes. Since step 6 the
+	// prompts use them: {text language} and {text language tips} (tools/ai-prompts.ts).
 	askAiName: string; // "English": the name Ask AI is told ("You help … read English.")
-	askAiTips: readonly string[]; // ✨'s extra lines for this language (none for English)
+	askAiTips: readonly string[]; // ✨'s extra lines for this language, each starting "- " (none for English)
 	wordRules: WordRules; // how the tokenizer cuts its Texts into Words (spec §5)
 }
 
@@ -151,7 +187,6 @@ export const ENGLISH: LanguageRecord = {
 	ankiDeck: "Ob Reader English",
 	ankiFile: "Anki export English.csv",
 	dictionary: ECDICT_EN_ZH,
-	meaningLanguage: CHINESE_MEANINGS,
 	askAiName: "English",
 	askAiTips: [],
 	wordRules: ENGLISH_WORD_RULES,
@@ -176,7 +211,8 @@ export const GERMAN_WORD_RULES: WordRules = {
 	apostropheShortForms: true,
 };
 
-// Stage 11 step 4 (spec §4.1): German. Its Meanings are Chinese (✨, 🌐) or the Dictionary's English.
+// Stage 11 step 4 (spec §4.1): German. Its Dictionary is German → English; ✨ and 🌐 answer in the
+// Meaning language setting (step 6).
 export const GERMAN: LanguageRecord = {
 	code: "de",
 	vocabularyFile: "German Vocabulary.csv",
@@ -184,9 +220,18 @@ export const GERMAN: LanguageRecord = {
 	ankiDeck: "Ob Reader German",
 	ankiFile: "Anki export German.csv",
 	dictionary: WIKTIONARY_DE_EN,
-	meaningLanguage: CHINESE_MEANINGS,
 	askAiName: "German",
-	askAiTips: [], // step 6 adds ✨'s three German lines (separable verb, compound parts, article)
+	// Stage 11 step 6 (spec §8.2): ✨'s three German lines, put in by {text language tips}. They
+	// name no Meaning language: "…" stands for the meaning, in whatever language is chosen. The answer
+	// stays one meaning, so these go inside it. (Danish can reuse the first two; the article line is
+	// German only.)
+	// Each line says "German", so a word in another language ("use" in an English sentence) doesn't
+	// get a German article.
+	askAiTips: [
+		'- If the word is part of a German separable verb (its other part is elsewhere in the sentence, like "fängt … an"), give the meaning of the whole verb, then the whole verb in brackets, like this: … (anfangen)',
+		"- If the word is a German compound word, give its parts in brackets after the meaning, like this: … (Donau + Dampf + Schiff)",
+		"- If the word is a German noun, start the meaning with its article and the noun, like this: das Haus: …",
+	],
 	wordRules: GERMAN_WORD_RULES,
 };
 

@@ -22,7 +22,8 @@ import { ankiExportLanguageFrom } from "./tools/anki-export";
 import { type GoodCounts, type WaitingClick, goodCountsFrom, waitingClicksFrom } from "./records/vocabulary-data";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
-import { defaultSentencePrompt, defaultWordPrompt, promptToSave } from "./tools/ai-prompts";
+import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./tools/ai-prompts";
+import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { buttonText, stateLine } from "./words/dictionary-download";
@@ -686,21 +687,49 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				}),
 			);
 
+		// Stage 11 step 6 (the human's decision): ONE Meaning language for every book, any language of
+		// the list. The kept answers are forgotten when it changes, so no answer in the old language shows.
+		// A typing box with the list under it, as in the box that asks a book's language
+		// (modals/language-modal.ts): pick a line, or type a whole name and leave the box.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsMeaningLanguage)
+			.setDesc(TEXTS.settingsMeaningLanguageHelp)
+			.addText((text) => {
+				const languages = this.plugin.languages;
+				const shown = () => languages.labelOf(askAi.meaningLanguage);
+				const choose = async (code: string) => {
+					if (code === askAi.meaningLanguage) return;
+					askAi.meaningLanguage = code;
+					this.plugin.askAnswers.clear();
+					this.plugin.translations.clear();
+					await changed();
+				};
+				text.setValue(shown());
+				// A click selects the name, so typing starts a new search.
+				text.inputEl.addEventListener("focus", () => text.inputEl.select());
+				new LanguageSuggest(this.app, text.inputEl, languages, (language) => void choose(language.code));
+				// Leaving the box: a whole name typed counts; anything else goes back to the saved language.
+				text.inputEl.addEventListener("blur", () => {
+					const typed = languages.find(text.getValue());
+					if (typed) void choose(typed.code);
+					text.setValue(shown());
+				});
+			});
+
 		// Stage 7 (spec §5): the two editable prompts, after "Send the book name". The JSON line isn't
 		// in the Word-meaning box: Ob Reader adds it at the end by itself.
 		this.addPromptSetting(containerEl, {
 			name: TEXTS.settingsWordPrompt,
 			help: [TEXTS.settingsWordPromptHelp, TEXTS.settingsPromptJsonNote],
-			// Stage 11 step 2: every language's Meanings are Chinese, so English's record gives the
-			// default (step 6 makes the defaults say {text language}).
-			defaultText: defaultWordPrompt(ENGLISH.meaningLanguage),
+			// Stage 11 step 6: the default has only placeholders, so it serves every book and Meaning language.
+			defaultText: DEFAULT_WORD_PROMPT,
 			saved: () => askAi.wordPrompt,
 			save: (text) => (askAi.wordPrompt = text),
 		});
 		this.addPromptSetting(containerEl, {
 			name: TEXTS.settingsSentencePrompt,
 			help: [TEXTS.settingsSentencePromptHelp],
-			defaultText: defaultSentencePrompt(ENGLISH.meaningLanguage),
+			defaultText: DEFAULT_SENTENCE_PROMPT,
 			saved: () => askAi.sentencePrompt,
 			save: (text) => (askAi.sentencePrompt = text),
 		});

@@ -14,16 +14,15 @@ import {
 	isSetUp,
 	needsAskAiUpgrade,
 	readReply,
+	withWordLanguage,
 	wordAsWritten,
 } from "../src/tools/ask-ai.ts";
-import { CHINESE_MEANINGS } from "../src/language-records.ts";
+import { CHINESE_MEANINGS, ENGLISH, ENGLISH_MEANINGS, type MeaningLanguageRecord } from "../src/language-records.ts";
 
-// A made-up Meaning language record, to show the language is not fixed in the code.
-const ENGLISH_MEANINGS = { ...CHINESE_MEANINGS, askAiName: "English" };
-
-// The default ✨ prompt for a Word in a sentence (stage 7: buildPrompt takes the facts in one object).
-function prompt(word: string, sentence: string, meaning = CHINESE_MEANINGS, bookName: string | null = null): string {
-	return buildPrompt({ word, sentence, context: sentence, bookName }, meaning);
+// The default ✨ prompt for a Word in an English sentence (stage 7: buildPrompt takes the facts in one
+// object; stage 11 step 6: and the Meaning language, Chinese unless said).
+function prompt(word: string, sentence: string, meaning: MeaningLanguageRecord = CHINESE_MEANINGS, bookName: string | null = null): string {
+	return buildPrompt({ word, sentence, context: sentence, bookName }, ENGLISH, meaning);
 }
 
 const SETTINGS: AskAiSettings = {
@@ -34,6 +33,7 @@ const SETTINGS: AskAiSettings = {
 	model: "deepseek-chat",
 	wordPrompt: "",
 	sentencePrompt: "",
+	meaningLanguage: "zh",
 };
 
 // A fake reply in the "chat completions" shape, with this text as the AI's answer.
@@ -50,13 +50,13 @@ function reply(content: string): string {
 // --- Settings ---
 
 test("settings: missing or broken values get the default, Ask when I click, book name off", () => {
-	const empty = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "", wordPrompt: "", sentencePrompt: "" };
+	const empty = { button: "click", sendBookName: false, apiAddress: "", secretName: "", model: "", wordPrompt: "", sentencePrompt: "", meaningLanguage: "zh" };
 	assert.deepEqual(askAiSettingsFrom(undefined), empty);
 	assert.deepEqual(askAiSettingsFrom(null), empty);
 	assert.deepEqual(askAiSettingsFrom({ button: "always", sendBookName: "yes", apiAddress: 5, model: null }), empty);
 	assert.deepEqual(
 		askAiSettingsFrom({ button: "newWords", sendBookName: true, apiAddress: " https://api.deepseek.com ", secretName: "deepseek", model: "deepseek-chat" }),
-		{ button: "newWords", sendBookName: true, apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat", wordPrompt: "", sentencePrompt: "" },
+		{ button: "newWords", sendBookName: true, apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat", wordPrompt: "", sentencePrompt: "", meaningLanguage: "zh" },
 	);
 });
 
@@ -69,11 +69,21 @@ test("settings: the two prompts (stage 7 §5.4): missing, not text or blank = \"
 	assert.equal(askAiSettingsFrom({ wordPrompt: mine }).wordPrompt, mine);
 });
 
+test("settings: the Meaning language (stage 11 step 6): a two-letter code; missing or unknown = zh, as before", () => {
+	assert.equal(askAiSettingsFrom({}).meaningLanguage, "zh", "data.json from before 1.10.0");
+	assert.equal(askAiSettingsFrom({ meaningLanguage: "en" }).meaningLanguage, "en");
+	assert.equal(askAiSettingsFrom({ meaningLanguage: "ja" }).meaningLanguage, "ja");
+	assert.equal(askAiSettingsFrom({ meaningLanguage: "English" }).meaningLanguage, "zh");
+	assert.equal(askAiSettingsFrom({ meaningLanguage: 5 }).meaningLanguage, "zh");
+	// Nothing to upgrade: a missing value just means Chinese.
+	assert.equal(needsAskAiUpgrade({ apiAddress: "x" }), false);
+});
+
 test("settings upgrade: v1's Show Ask AI becomes the ✨ Ask AI button, once", () => {
 	const v1 = { apiAddress: "https://api.deepseek.com", secretName: "deepseek", model: "deepseek-chat" };
 	// "Show Ask AI" on → Ask when I click; off → Hide. The address, key name and model stay.
-	assert.deepEqual(askAiSettingsFrom({ show: true, ...v1 }), { button: "click", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "" });
-	assert.deepEqual(askAiSettingsFrom({ show: false, ...v1 }), { button: "hide", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "" });
+	assert.deepEqual(askAiSettingsFrom({ show: true, ...v1 }), { button: "click", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "", meaningLanguage: "zh" });
+	assert.deepEqual(askAiSettingsFrom({ show: false, ...v1 }), { button: "hide", sendBookName: false, ...v1, wordPrompt: "", sentencePrompt: "", meaningLanguage: "zh" });
 	// A broken old value → the default.
 	assert.equal(askAiSettingsFrom({ show: "no" }).button, "click");
 	// "show" is gone from the result, so after the next save the upgrade can't run again …
@@ -92,7 +102,7 @@ test("settings upgrade: v1's Show Ask AI becomes the ✨ Ask AI button, once", (
 test("settings: only the secret's name is kept, never a key", () => {
 	// Whatever else is in data.json, only these fields come out.
 	const settings = askAiSettingsFrom({ ...SETTINGS, key: "sk-should-not-be-here" });
-	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "button", "model", "secretName", "sendBookName", "sentencePrompt", "wordPrompt"]);
+	assert.deepEqual(Object.keys(settings).sort(), ["apiAddress", "button", "meaningLanguage", "model", "secretName", "sendBookName", "sentencePrompt", "wordPrompt"]);
 });
 
 test("set up: all three settings and an existing secret are needed", () => {
@@ -116,17 +126,19 @@ test("prompt: the approved draft, with the Word, the sentence and the Meaning la
 	assert.equal(
 		prompt("run", "They run a small shop."),
 		[
-			"You help a Chinese speaker read English.",
+			"You help someone who speaks Simplified Chinese read English.",
 			"",
 			"Word: run",
 			"Sentence: They run a small shop.",
 			"",
 			"Give the one meaning of the word that fits this sentence, in Simplified Chinese.",
-			"- Keep it short, like a dictionary entry: usually 1 to 4 Chinese words.",
+			"- Keep it short, like a dictionary entry: usually 1 to 4 Simplified Chinese words.",
 			"- Add its part of speech. Use one of: n. vi. vt. adj. adv. prep. conj. pron. num. int.",
-			"- If the word is a name, give its usual Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+			"- If the word is a name, give its usual Simplified Chinese name, then its kind in brackets: 人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）",
+			"- The book is in English, but it may have words or sentences in other languages. A word in another language still gets its meaning in Simplified Chinese, and no English word.",
 			"",
-			'Reply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+			'Reply with JSON only, like this: {"pos": "vt.", "meaning": "…", "language": "en"}',
+			'"language" is the two-letter code (ISO 639-1) of the language the word is in, in this sentence.',
 		].join("\n"),
 	);
 	// The language isn't fixed in the code.
@@ -156,11 +168,11 @@ test("prompt: the book name adds one line after the sentence (stage 3 §13.1; on
 test("prompt: your Word-meaning prompt is used, with the JSON line added after a blank line (stage 7 §5.3)", () => {
 	const facts = { word: "Toad", sentence: "Toad was rich.", context: "Toad Hall. Toad was rich.", bookName: null };
 	assert.equal(
-		buildPrompt(facts, CHINESE_MEANINGS, "Meaning of {word} here: {context}\n"),
-		'Meaning of Toad here: Toad Hall. Toad was rich.\n\nReply with JSON only, like this: {"pos": "vt.", "meaning": "经营"}',
+		buildPrompt(facts, ENGLISH, CHINESE_MEANINGS, "Meaning of {word} here: {context}\n"),
+		'Meaning of Toad here: Toad Hall. Toad was rich.\n\nReply with JSON only, like this: {"pos": "vt.", "meaning": "…", "language": "en"}\n"language" is the two-letter code (ISO 639-1) of the language the word is in, in this sentence.',
 	);
 	// "" or only spaces = the default.
-	assert.equal(buildPrompt(facts, CHINESE_MEANINGS, "  "), buildPrompt(facts, CHINESE_MEANINGS));
+	assert.equal(buildPrompt(facts, ENGLISH, CHINESE_MEANINGS, "  "), buildPrompt(facts, ENGLISH, CHINESE_MEANINGS));
 });
 
 test("the Word is sent as written in the sentence", () => {
@@ -212,6 +224,36 @@ test("reply: JSON in a ```json block, or with words around it, still works", () 
 		ok: true,
 		answer: { pos: "vt.", meaning: "管理" },
 	});
+});
+
+test("reply: the word's language (stage 11 step 6): a two-letter code, small; anything else left out", () => {
+	const language = (value: unknown) => {
+		const result = readReply(200, reply(JSON.stringify({ pos: "n.", meaning: "这", language: value })));
+		return result.ok ? result.answer.language : "failed";
+	};
+	assert.equal(language("en"), "en");
+	assert.equal(language(" EN "), "en");
+	assert.equal(language("English"), undefined);
+	assert.equal(language("eng"), undefined);
+	assert.equal(language(5), undefined);
+	assert.deepEqual(readReply(200, reply('{"pos": "pron.", "meaning": "这", "language": "en"}')), {
+		ok: true,
+		answer: { pos: "pron.", meaning: "这", language: "en" },
+	});
+});
+
+test("a word in another language gets its language's name, in the Meaning language (stage 11 step 6)", () => {
+	const the = { pos: "art.", meaning: "这", language: "en" };
+	// "the" in a German book, 简体中文 Meanings: full-width brackets.
+	assert.deepEqual(withWordLanguage(the, "de", "zh"), { ...the, meaning: "这（英语）" });
+	// English Meanings: "this (English)".
+	assert.equal(withWordLanguage({ ...the, meaning: "this" }, "de", "en").meaning, "this (English)");
+	// A German word in a German book, or no language in the reply: as it is.
+	const haus = { pos: "n.", meaning: "das Haus: 房子", language: "de" };
+	assert.deepEqual(withWordLanguage(haus, "de", "zh"), haus);
+	assert.deepEqual(withWordLanguage({ pos: "n.", meaning: "房子" }, "de", "zh"), { pos: "n.", meaning: "房子" });
+	// The saved Meaning has the label too.
+	assert.equal(answerMeaning(withWordLanguage(the, "de", "zh")), "art. 这（英语）");
 });
 
 test("reply: the part of speech is made to look like the Dictionary's", () => {

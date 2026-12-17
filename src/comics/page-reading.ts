@@ -13,9 +13,13 @@
 import { type AskProblem, type AskRequest, chatAddress, replyProblem } from "../tools/ask-ai.ts";
 import { type BoxOrder, type ComicReaderSettings, engineFacts } from "./engines.ts";
 
-// Step 1's prompt-2 (stage-4/ocr-test/prompt-2.txt in the planning folder), letter for letter.
-export const PAGE_PROMPT = [
-	"This is one page of an English comic. Copy the text of every speech bubble, thought bubble and caption box on it.",
+// Step 1's prompt-2 (stage-4/ocr-test/prompt-2.txt in the planning folder), letter for letter for an
+// English comic. Stage 11 step 6 (spec §8.4): the comic's language is put in ("a German comic"), the
+// name Ask AI is told (the Language record's askAiName). The hyphen examples stay English's.
+export function pagePrompt(languageName: string): string {
+	const article = /^[AEIOU]/.test(languageName) ? "an" : "a";
+	return [
+	`This is one page of ${article} ${languageName} comic. Copy the text of every speech bubble, thought bubble and caption box on it.`,
 	"",
 	"Rules:",
 	"- Give them in reading order: panel by panel, left to right and top to bottom, and inside a panel in the order a reader reads them.",
@@ -26,7 +30,8 @@ export const PAGE_PROMPT = [
 	'- Leave out sound effects drawn in the picture outside bubbles (like "KRAKOOM!"), signs, newspapers and other text drawn in the picture, titles, date headings, credits and page numbers.',
 	"- For each bubble give its box_2d: [ymin, xmin, ymax, xmax] on a 0-1000 scale of the page.",
 	"- If the page has no bubbles or captions, give an empty list.",
-].join("\n");
+	].join("\n");
+}
 
 // Stage 4.1 (spec §5): the line added for Answer shape "JSON object", as research 10 Part 3 used
 // it with DeepSeek. Its box order is the prompt's own: the Box order setting says how the model
@@ -73,9 +78,10 @@ export type ComicProblem =
 export type PageReply = { ok: true; bubbles: Bubble[] } | { ok: false; problem: AskProblem };
 
 // The request for one page. "picture": the page as a data: address. "key": null = no key line
-// (an engine that needs none, with the Key left empty).
-export function buildPageRequest(settings: ComicReaderSettings, key: string | null, picture: string): AskRequest {
-	return buildPictureRequest(settings, key, picture, { prompt: PAGE_PROMPT, shapeLine: SHAPE_LINE, schema: BUBBLES_SCHEMA });
+// (an engine that needs none, with the Key left empty). "languageName": the comic's language for
+// the prompt ("English").
+export function buildPageRequest(settings: ComicReaderSettings, key: string | null, picture: string, languageName: string): AskRequest {
+	return buildPictureRequest(settings, key, picture, { prompt: pagePrompt(languageName), shapeLine: SHAPE_LINE, schema: BUBBLES_SCHEMA });
 }
 
 // What a picture request asks (stage 4.7: comics ask for Bubbles, Page text for paragraphs). "shapeLine"

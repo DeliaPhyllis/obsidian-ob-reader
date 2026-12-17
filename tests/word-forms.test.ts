@@ -195,7 +195,7 @@ test("the → line names the kinds in English, then in the Meaning language (Chi
 });
 
 test("the → line names a kind only once when both names are the same (stage 3.5 spec §8)", () => {
-	const chinese = CHINESE_MEANINGS.formKindNames;
+	const chinese = CHINESE_MEANINGS.formKindNames ?? TEXTS.formKinds;
 	// 简体中文 interface (its names are the same as the Meaning language's), Chinese Meanings.
 	assert.equal(formKindsText(["past-tense"], chinese, chinese), "过去式");
 	assert.equal(formKindsText(["past-tense", "past-participle"], chinese, chinese), "过去式, 过去分词");
@@ -210,6 +210,8 @@ test("the → line names a kind only once when both names are the same (stage 3.
 		"past tense, past participle · past tense, 过去分词",
 	);
 	assert.equal(formKindsText([], TEXTS.formKinds, chinese), "");
+	// Stage 11 step 6: a Meaning language with no names (not Chinese or English): the interface's only.
+	assert.equal(formKindsText(["past-tense"], TEXTS.formKinds, null), "past tense");
 });
 
 // --- Stage 11 step 5: German Word forms (spec §7) ---
@@ -258,7 +260,7 @@ function germanLine(written: string, texts = TEXTS): string | null {
 	const entry = germanLookUp(word);
 	assert.ok(entry, `${word} is in the test German Dictionary`);
 	const form = findWordForm(word, entry, germanLookUp, { written, shape });
-	return form ? texts.formLine(word, form.base, formKindsText(form.kinds, texts.formKinds, GERMAN.meaningLanguage.formKindNames)) : null;
+	return form ? texts.formLine(word, form.base, formKindsText(form.kinds, texts.formKinds, CHINESE_MEANINGS.formKindNames)) : null;
 }
 
 test("readExchange: German's new letters n k m c f, and the w: spelling", () => {
@@ -284,7 +286,6 @@ test("the five new kinds have names in both text sets and in the Meaning languag
 		["现在时", "虚拟式", "命令式", "变格形式", "词尾变化"],
 	);
 	assert.deepEqual(TEXT_SETS.zh.formKinds, CHINESE_MEANINGS.formKindNames);
-	assert.equal(GERMAN.meaningLanguage, CHINESE_MEANINGS);
 });
 
 test("German: the step 5 check list (spec §7's table)", () => {

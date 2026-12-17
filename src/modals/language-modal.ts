@@ -174,20 +174,21 @@ class LanguageModal extends Modal {
 }
 
 // The list under the box: click the empty box → every language (English first); type → only
-// those that fit. A click (or Enter) on a line puts it into the box.
-class LanguageSuggest extends AbstractInputSuggest<Language> {
+// those that fit. A click (or Enter) on a line puts it into the box. Stage 11 step 6: Settings →
+// Meaning language uses it too ("picked" gets the language).
+export class LanguageSuggest extends AbstractInputSuggest<Language> {
 	constructor(
 		app: App,
 		inputEl: HTMLInputElement,
 		private readonly languages: Languages,
-		picked: () => void,
+		picked: (language: Language) => void,
 	) {
 		super(app, inputEl);
 		this.limit = 0; // the whole list (about 180 lines), with a scroll bar
 		this.onSelect((language) => {
 			this.setValue(language.label);
 			this.close();
-			picked();
+			picked(language);
 		});
 	}
 

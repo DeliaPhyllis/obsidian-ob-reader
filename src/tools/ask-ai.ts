@@ -18,8 +18,9 @@
 // So another company works by changing the three settings: address, key and model name (spec §6).
 
 import { meaningText } from "../words/meanings.ts";
-import type { MeaningLanguageRecord } from "../language-records.ts";
-import { type PromptFacts, WORD_JSON_LINE, defaultWordPrompt, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
+import { DEFAULT_MEANING_LANGUAGE, type LanguageRecord, type MeaningLanguageRecord } from "../language-records.ts";
+import { LANGUAGE_CODES } from "../languages.ts";
+import { DEFAULT_WORD_PROMPT, type PromptFacts, WORD_JSON_LINE, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
 
 // The "✨ Ask AI button" drop-down (stage 3, spec §13.2), saved as a short code:
 //   "hide"     → Hide: no ✨ button on any card
@@ -38,6 +39,9 @@ export interface AskAiSettings {
 	model: string; // "deepseek-chat"
 	wordPrompt: string; // stage 7 (spec §5.4): the Word-meaning prompt you edited; "" = the default
 	sentencePrompt: string; // stage 7: the Sentence-translation prompt you edited; "" = the default
+	// Stage 11 step 6: the Meaning language ✨ and 🌐 answer in, for every book: a two-letter code
+	// ("zh", "en"). Missing (before 1.10.0) or not a known code → "zh", as before.
+	meaningLanguage: string;
 }
 
 export const DEFAULT_ASK_AI: AskAiSettings = {
@@ -48,6 +52,7 @@ export const DEFAULT_ASK_AI: AskAiSettings = {
 	model: "",
 	wordPrompt: "",
 	sentencePrompt: "",
+	meaningLanguage: DEFAULT_MEANING_LANGUAGE,
 };
 
 // The Word and sentence the Test button in Settings asks about (spec §12).
@@ -75,7 +80,13 @@ export function askAiSettingsFrom(saved: unknown): AskAiSettings {
 		model: text(data.model),
 		wordPrompt: prompt(data.wordPrompt),
 		sentencePrompt: prompt(data.sentencePrompt),
+		meaningLanguage: meaningLanguageFrom(data.meaningLanguage),
 	};
+}
+
+// The saved Meaning language, or "zh" when it's missing or not one of the two-letter codes.
+function meaningLanguageFrom(saved: unknown): string {
+	return typeof saved === "string" && LANGUAGE_CODES.includes(saved) ? saved : DEFAULT_MEANING_LANGUAGE;
 }
 
 // Does data.json still have v1's "show"? Then the plugin saves once at start, so the upgrade is
@@ -121,9 +132,16 @@ export function chatAddress(apiAddress: string): string {
 // shows (the book's title, or the file's or note's name). null → the Book line is left out (the
 // switch is off, and always for the Test button).
 // "template": the saved Word-meaning prompt; "" = the default.
-export function buildPrompt(facts: PromptFacts, meaning: MeaningLanguageRecord, template: string = ""): string {
-	const prompt = promptOrDefault(template, defaultWordPrompt(meaning));
-	return `${fillPrompt(prompt, facts, meaning)}\n\n${WORD_JSON_LINE}`;
+// Stage 11 step 6: "text" is the book's Language record (its name and tips go into the prompt);
+// "meaning" is the Meaning language of the setting, the language of the answer.
+export function buildPrompt(
+	facts: PromptFacts,
+	text: LanguageRecord,
+	meaning: MeaningLanguageRecord,
+	template: string = "",
+): string {
+	const prompt = promptOrDefault(template, DEFAULT_WORD_PROMPT);
+	return `${fillPrompt(prompt, facts, text, meaning)}\n\n${WORD_JSON_LINE}`;
 }
 
 // The Word as it's written in the sentence. The card's Word is saved in small letters ("peter",
@@ -171,6 +189,28 @@ export function buildRequest(settings: AskAiSettings, key: string, prompt: strin
 export interface AskAnswer {
 	pos: string; // "vt."
 	meaning: string; // "经营"
+	// Stage 11 step 6: the word's language as the AI saw it ("en"); missing when the reply had none
+	// or not a two-letter code.
+	language?: string;
+}
+
+// Stage 11 step 6 (the human's wish): a word in another language than the book's ("the" in a German
+// book) gets that language's name after its meaning, in the Meaning language: "这（英语）",
+// "this (English)". Chinese and Japanese write full-width brackets, as the language box does.
+// Same language, or no language in the reply → the answer as it is.
+export function withWordLanguage(answer: AskAnswer, bookLanguage: string, meaningLanguage: string): AskAnswer {
+	const language = answer.language;
+	if (language === undefined || language === bookLanguage) return answer;
+	let name: string | undefined;
+	try {
+		name = new Intl.DisplayNames([meaningLanguage], { type: "language", fallback: "none" }).of(language);
+	} catch {
+		name = undefined;
+	}
+	if (name === undefined || name === "") return answer;
+	const fullWidth = /^(zh|ja)\b/i.test(meaningLanguage);
+	const meaning = fullWidth ? `${answer.meaning}（${name}）` : `${answer.meaning} (${name})`;
+	return { ...answer, meaning };
 }
 
 // Why asking didn't work. The card and the Test button turn each kind into a short message.
@@ -240,7 +280,8 @@ function answerFrom(body: string): AskAnswer | null {
 		const found = parseJson(piece);
 		const meaning = cleanMeaning(field(found, "meaning"));
 		if (meaning === "") continue;
-		return { pos: cleanPos(field(found, "pos")), meaning };
+		const language = cleanLanguage(field(found, "language"));
+		return language === null ? { pos: cleanPos(field(found, "pos")), meaning } : { pos: cleanPos(field(found, "pos")), meaning, language };
 	}
 	return null;
 }
@@ -253,6 +294,13 @@ function cleanPos(value: unknown): string {
 	if (pos !== "" && !pos.endsWith(".")) pos += ".";
 	pos = POS_NAMES[pos] ?? pos;
 	return PARTS_OF_SPEECH.has(pos) ? pos : "";
+}
+
+// "EN" → "en"; anything but a two-letter code → null (stage 11 step 6).
+function cleanLanguage(value: unknown): string | null {
+	if (typeof value !== "string") return null;
+	const code = value.trim().toLowerCase();
+	return /^[a-z]{2}$/.test(code) ? code : null;
 }
 
 // The Meaning without spaces around it and without an end mark ("经营。" → "经营").

@@ -60,6 +60,12 @@ export class KeptAnswers<State = AskState> {
 	get size(): number {
 		return this.states.size;
 	}
+
+	// Forget everything (stage 11 step 6: after the Meaning language changes, an old answer in the
+	// other language must not show).
+	clear(): void {
+		this.states.clear();
+	}
 }
 
 // Should the card ask by itself for this Word? (spec §13.3)

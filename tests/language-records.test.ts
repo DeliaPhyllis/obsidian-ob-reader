@@ -6,12 +6,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
 	CHINESE_MEANINGS,
+	DEFAULT_MEANING_LANGUAGE,
 	DICTIONARIES,
 	ECDICT_EN_ZH,
 	ENGLISH,
+	ENGLISH_MEANINGS,
 	ENGLISH_WORD_RULES,
 	GERMAN,
 	GERMAN_WORD_RULES,
+	MEANING_LANGUAGES,
 	READER_LANGUAGES,
 	WIKTIONARY_DE_EN,
 	languageRecordFor,
@@ -30,7 +33,6 @@ test("the English record", () => {
 		ankiDeck: "Ob Reader English",
 		ankiFile: "Anki export English.csv", // stage 11 step 4: renamed, the human's choice
 		dictionary: ECDICT_EN_ZH,
-		meaningLanguage: CHINESE_MEANINGS,
 		askAiName: "English",
 		askAiTips: [],
 		wordRules: ENGLISH_WORD_RULES,
@@ -57,9 +59,13 @@ test("the German record", () => {
 		ankiDeck: "Ob Reader German",
 		ankiFile: "Anki export German.csv",
 		dictionary: WIKTIONARY_DE_EN,
-		meaningLanguage: CHINESE_MEANINGS,
 		askAiName: "German",
-		askAiTips: [],
+		// Stage 11 step 6 (spec §8.2): ✨'s three German lines, in no Meaning language ("…").
+		askAiTips: [
+			'- If the word is part of a German separable verb (its other part is elsewhere in the sentence, like "fängt … an"), give the meaning of the whole verb, then the whole verb in brackets, like this: … (anfangen)',
+			"- If the word is a German compound word, give its parts in brackets after the meaning, like this: … (Donau + Dampf + Schiff)",
+			"- If the word is a German noun, start the meaning with its article and the noun, like this: das Haus: …",
+		],
 		wordRules: GERMAN_WORD_RULES,
 	});
 	assert.equal(backupName("2026-12-17", GERMAN.vocabularyBackup), "German Vocabulary 2026-12-17.csv");
@@ -139,9 +145,21 @@ test("the Chinese Meaning language record (spec §7)", () => {
 		comparative: "比较级",
 		superlative: "最高级",
 	});
-	// (Its Ask AI lines are checked letter for letter in tests/ask-ai-prompt.test.ts.)
-	// Stage 7: 🌐 Translate's name line (its whole prompt is checked in tests/translate.test.ts).
-	assert.equal(CHINESE_MEANINGS.askAi.translateNameLine, "- Give names their usual Chinese names.");
+	// Stage 11 step 6: the only Chinese words left in the prompts ({name kinds}); the whole prompt is
+	// checked letter for letter in tests/ask-ai-prompt.test.ts.
+	assert.equal(CHINESE_MEANINGS.nameKinds, "人名, 地名 or 机构名. Like this: 玛莎（人名）, 哥本哈根（地名）");
+});
+
+// Stage 11 step 6 (the human's decision): the Meaning language is one setting; English has its own
+// words too, and any other language works with general ones (tests/ai-prompts.test.ts).
+test("the English Meaning language record", () => {
+	assert.equal(ENGLISH_MEANINGS.code, "en");
+	assert.equal(ENGLISH_MEANINGS.askAiName, "English");
+	assert.equal(ENGLISH_MEANINGS.nameKinds, "person, place or organization. Like this: Martha (person), Copenhagen (place)");
+	// Its Word-form names are the English interface's.
+	assert.deepEqual(ENGLISH_MEANINGS.formKindNames, EN.formKinds);
+	assert.deepEqual(MEANING_LANGUAGES, [CHINESE_MEANINGS, ENGLISH_MEANINGS]);
+	assert.equal(DEFAULT_MEANING_LANGUAGE, "zh");
 });
 
 // Stage 11 step 3 (spec §4.2): no place keeps a fixed English value any more (VOCABULARY_FILE,

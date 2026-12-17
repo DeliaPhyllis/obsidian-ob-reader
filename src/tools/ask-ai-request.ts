@@ -22,10 +22,11 @@ import {
 	buildRequest,
 	isSetUp,
 	readReply,
+	withWordLanguage,
 	wordAsWritten,
 } from "./ask-ai";
 import { type TranslateResult, buildTranslatePrompt, readTranslation } from "./translate";
-import type { LanguageRecord } from "../language-records";
+import { type LanguageRecord, meaningLanguageOf } from "../language-records";
 
 // How long to wait for a reply before giving up, in milliseconds.
 const TIME_LIMIT_MS = 30 * 1000;
@@ -40,7 +41,8 @@ export function askAiReady(app: App, settings: AskAiSettings): boolean {
 // "bookName": the book's name for the prompt (stage 3 spec §13.1), or null = none (the switch is
 // off, or the Test button). "context" (stage 7): the paragraph or the page's Bubbles, for {context}
 // in your Word-meaning prompt; none → the sentence. The prompt is yours from Settings, or the default.
-// "language" (stage 11 step 2): the Text's Language record; its Meaning language is asked for.
+// "language" (stage 11 step 2): the Text's Language record; since step 6 its name and ✨ tips go
+// into the prompt, and the answer is in the Meaning language of the setting (settings.meaningLanguage).
 export async function askAi(
 	app: App,
 	settings: AskAiSettings,
@@ -55,10 +57,13 @@ export async function askAi(
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
 	const facts = { word: wordAsWritten(word, sentence), sentence, context, bookName };
-	const prompt = buildPrompt(facts, language.meaningLanguage, settings.wordPrompt);
+	const meaning = meaningLanguageOf(settings.meaningLanguage);
+	const prompt = buildPrompt(facts, language, meaning, settings.wordPrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
-	return readReply(sent.status, sent.body);
+	const result = readReply(sent.status, sent.body);
+	// Stage 11 step 6: a word in another language gets its language's name ("这（英语）").
+	return result.ok ? { ok: true, answer: withWordLanguage(result.answer, language.code, meaning.code) } : result;
 }
 
 // Stage 7 (spec §4.1): 🌐 Translate. The same service, key, model and 30 s as ✨; the question is the
@@ -79,7 +84,7 @@ export async function translateSentence(
 	if (key === null) return { ok: false, problem: { kind: "not-set-up" } };
 
 	const facts = { sentence, context, word: wordAsWritten(word, sentence), bookName };
-	const prompt = buildTranslatePrompt(facts, language.meaningLanguage, settings.sentencePrompt);
+	const prompt = buildTranslatePrompt(facts, language, meaningLanguageOf(settings.meaningLanguage), settings.sentencePrompt);
 	const sent = await sendRequest(buildRequest(settings, key, prompt), TIME_LIMIT_MS);
 	if ("problem" in sent) return { ok: false, problem: sent.problem };
 	return readTranslation(sent.status, sent.body);

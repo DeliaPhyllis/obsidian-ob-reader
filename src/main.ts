@@ -47,8 +47,10 @@ import {
 	type DictionaryRecord,
 	ENGLISH,
 	type LanguageRecord,
+	type MeaningLanguageRecord,
 	READER_LANGUAGES,
 	languageRecordFor,
+	meaningLanguageOf,
 } from "./language-records";
 import { patchOpening } from "./views/last-view-patch";
 import { askSync } from "./reader/sync-modal";
@@ -673,6 +675,11 @@ export default class ObReaderPlugin extends Plugin {
 
 	// --- The Dictionary (step 9) ---
 
+	// Stage 11 step 6: the Meaning language ✨ and 🌐 answer in (Settings → ✨ Ask AI), for every book.
+	meaningLanguage(): MeaningLanguageRecord {
+		return meaningLanguageOf(this.settings.askAi.meaningLanguage);
+	}
+
 	// Stage 11 step 2 (spec §4.1): the Language record of a Text in the Reader, from the language saved
 	// in Files.json. The Reader opens only Texts in its languages; a Text with no language saved (or
 	// one the Reader can't read, while it's still open) is read as English, as before stage 11.
@@ -810,7 +817,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Stage 4 (spec §4): Settings → Comics in the Reader → Test. Reads the small built-in picture.
 	async testComicReader(): Promise<PageResult> {
 		try {
-			return await readPicture(this.app, this.settings.comics.reader, await testPicture());
+			return await readPicture(this.app, this.settings.comics.reader, await testPicture(), ENGLISH.askAiName); // English bubbles
 		} catch (error) {
 			console.warn("Ob Reader couldn't draw the test picture", error);
 			return { ok: false, problem: { kind: "strange-reply" } };

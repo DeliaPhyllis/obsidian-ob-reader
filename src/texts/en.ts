@@ -280,14 +280,18 @@ export const EN = {
 	askAiButtonNames: { hide: "Hide", click: "Ask when I click", newWords: "Ask by itself for New Words" } as Record<AskAiButton, string>,
 	settingsSendBookName: "Send the book name to Ask AI",
 	settingsSendBookNameHelp: "For an EPUB, its title; for other files and notes, the file name.",
+	// Stage 11 step 6: the one Meaning language setting
+	settingsMeaningLanguage: "Meaning language",
+	settingsMeaningLanguageHelp:
+		"The language ✨ Ask AI and 🌐 Translate answer in, for every book. The local Dictionaries don't change: English → Chinese, German → English.",
 	// Stage 7 (spec §5, §7): the two editable prompts
 	settingsWordPrompt: "Word meaning prompt",
 	settingsWordPromptHelp:
-		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language}. A line with {book} is left out when the book name isn't sent.",
+		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language} {text language} {text language tips} {name kinds}. {language} is the Meaning language above, {text language} the book's language, {text language tips} the book language's extra lines (German: separable verbs, compound words, articles), and {name kinds} how to name a name's kind in the Meaning language. A line with {book} is left out when the book name isn't sent; a line with {text language tips} is left out when the language has none (English).",
 	settingsPromptJsonNote: "The line asking for a JSON reply is added at the end by itself.",
 	settingsSentencePrompt: "Sentence translation prompt",
 	settingsSentencePromptHelp:
-		"What 🌐 Translate asks. You can use {word} {sentence} {context} {book} {language}. A line with {book} is left out when the book name isn't sent.",
+		"What 🌐 Translate asks. You can use {word} {sentence} {context} {book} {language} {text language}. {language} is the Meaning language above, {text language} the book's language. A line with {book} is left out when the book name isn't sent.",
 	settingsPromptReset: "Reset to default",
 
 	// Step 17: Export for Anki (spec §10, §12)

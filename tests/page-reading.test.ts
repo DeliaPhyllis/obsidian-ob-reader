@@ -5,11 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-	PAGE_PROMPT,
 	SHAPE_LINE,
 	boxFrom,
 	buildPageRequest,
 	cleanBubbleText,
+	pagePrompt,
 	engineProblem,
 	readPageReply,
 } from "../src/comics/page-reading.ts";
@@ -24,6 +24,26 @@ import {
 
 const PICTURE = "data:image/jpeg;base64,AAAA";
 
+// Step 1's prompt-2 (stage-4/ocr-test/prompt-2.txt), as PAGE_PROMPT held it before stage 11 step 6:
+// an English comic's prompt must stay this, letter for letter.
+const PAGE_PROMPT = [
+	"This is one page of an English comic. Copy the text of every speech bubble, thought bubble and caption box on it.",
+	"",
+	"Rules:",
+	"- Give them in reading order: panel by panel, left to right and top to bottom, and inside a panel in the order a reader reads them.",
+	'- Copy each one exactly as written: keep capital letters, spelling, slang, "--" and "...". Never correct, change, complete or translate a word.',
+	"- Join the lines of one bubble with single spaces.",
+	'- When a line ends with a hyphen, join it to the next line with no space. Drop the hyphen if it only cuts a word ("UNBELIEV-" + "ABLE" = "UNBELIEVABLE"); keep it if the word really has one ("ARCH-" + "ENEMY" = "ARCH-ENEMY", "SPIDER-MAN").',
+	'- Words inside a speech bubble are speech, even short noises like "BANG!" or "HA HA": keep them.',
+	'- Leave out sound effects drawn in the picture outside bubbles (like "KRAKOOM!"), signs, newspapers and other text drawn in the picture, titles, date headings, credits and page numbers.',
+	"- For each bubble give its box_2d: [ymin, xmin, ymax, xmax] on a 0-1000 scale of the page.",
+	"- If the page has no bubbles or captions, give an empty list.",
+].join("\n");
+
+test("an English comic's prompt is still prompt-2, letter for letter", () => {
+	assert.equal(pagePrompt("English"), PAGE_PROMPT);
+});
+
 // A reply the way the OpenAI-style address answers: the model's text is a JSON string.
 function reply(content: unknown): string {
 	return JSON.stringify({ choices: [{ message: { role: "assistant", content: typeof content === "string" ? content : JSON.stringify(content) } }] });
@@ -31,7 +51,7 @@ function reply(content: unknown): string {
 
 test("Gemini's request: the address, the key, low thinking, the prompt, the picture and the schema", () => {
 	const settings: ComicReaderSettings = { ...defaultComicReader("gemini"), secretName: "gemini" };
-	const request = buildPageRequest(settings, "made-up-key", PICTURE);
+	const request = buildPageRequest(settings, "made-up-key", PICTURE, "English");
 	assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
 	assert.deepEqual(request.headers, { Authorization: "Bearer made-up-key" });
 	const body = JSON.parse(request.body) as Record<string, unknown>;
@@ -47,7 +67,7 @@ test("Gemini's request: the address, the key, low thinking, the prompt, the pict
 });
 
 test("Ollama's request: no key line, thinking off (reasoning_effort none, think false), temperature 0", () => {
-	const request = buildPageRequest(defaultComicReader("ollama"), null, PICTURE);
+	const request = buildPageRequest(defaultComicReader("ollama"), null, PICTURE, "English");
 	assert.equal(request.url, "http://localhost:11434/v1/chat/completions");
 	assert.deepEqual(request.headers, {});
 	const body = JSON.parse(request.body) as Record<string, unknown>;
@@ -55,6 +75,16 @@ test("Ollama's request: no key line, thinking off (reasoning_effort none, think 
 	assert.equal(body.think, false);
 	assert.equal(body.temperature, 0);
 	assert.equal(body.reasoning_effort, "none"); // the switch Ollama's OpenAI-style address obeys
+});
+
+test("the prompt names the comic's language; nothing else changes (stage 11 step 6, spec §8.4)", () => {
+	assert.ok(pagePrompt("German").startsWith("This is one page of a German comic. Copy the text"));
+	assert.equal(pagePrompt("German"), PAGE_PROMPT.replace("an English comic", "a German comic"));
+	assert.ok(pagePrompt("Italian").startsWith("This is one page of an Italian comic."));
+	const body = JSON.parse(buildPageRequest(defaultComicReader("gemini"), null, PICTURE, "German").body) as {
+		messages: { content: { text?: string }[] }[];
+	};
+	assert.equal(body.messages[0]?.content[0]?.text, pagePrompt("German"));
 });
 
 test("the prompt is step 1's prompt-2", () => {
@@ -260,7 +290,7 @@ test("the engine's facts: Gemini and Ollama from their rows with a JSON schema; 
 });
 
 test("Other's request, JSON schema: the typed address and model, no extras, the plain prompt, no key line when the Key is empty", () => {
-	const request = buildPageRequest(OTHER, null, PICTURE);
+	const request = buildPageRequest(OTHER, null, PICTURE, "English");
 	assert.equal(request.url, "https://api.example.com/chat/completions");
 	assert.deepEqual(request.headers, {});
 	const body = JSON.parse(request.body) as Record<string, unknown>;
@@ -271,11 +301,11 @@ test("Other's request, JSON schema: the typed address and model, no extras, the 
 	]);
 	assert.equal((body.response_format as { type: string }).type, "json_schema");
 	// With a key: the usual line.
-	assert.deepEqual(buildPageRequest(OTHER, "made-up-key", PICTURE).headers, { Authorization: "Bearer made-up-key" });
+	assert.deepEqual(buildPageRequest(OTHER, "made-up-key", PICTURE, "English").headers, { Authorization: "Bearer made-up-key" });
 });
 
 test("Other's request, JSON object: response_format json_object and the shape line after the prompt", () => {
-	const body = JSON.parse(buildPageRequest({ ...OTHER, answerShape: "object" }, null, PICTURE).body) as Record<string, unknown>;
+	const body = JSON.parse(buildPageRequest({ ...OTHER, answerShape: "object" }, null, PICTURE, "English").body) as Record<string, unknown>;
 	assert.deepEqual(body.response_format, { type: "json_object" });
 	const content = (body.messages as { content: { type: string; text?: string }[] }[])[0]?.content[0];
 	assert.equal(content?.text, `${PAGE_PROMPT}\n${SHAPE_LINE}`);

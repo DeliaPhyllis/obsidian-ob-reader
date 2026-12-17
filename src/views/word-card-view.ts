@@ -429,9 +429,10 @@ export class WordCardView extends ItemView {
 	//
 	//   saw → see (past tense · 过去式)
 	//   see: Learning 2 · vt. 看见        (grey, only when you saved "see")
-	// "language": the Text's Language record; its Meaning language gives the second names (过去式).
+	// "language": the Text's Language record. The Meaning language setting gives the second names
+	// (过去式; stage 11 step 6).
 	private drawFormLines(card: HTMLElement, word: string, form: WordForm, language: LanguageRecord): void {
-		const kinds = formKindsText(form.kinds, TEXTS.formKinds, language.meaningLanguage.formKindNames);
+		const kinds = formKindsText(form.kinds, TEXTS.formKinds, this.plugin.meaningLanguage().formKindNames);
 		card.createDiv({ text: TEXTS.formLine(word, form.base, kinds), cls: "ob-reader-card-form" });
 
 		const status = this.plugin.statusOf(form.base, language);

@@ -11,8 +11,8 @@
 // The request itself is sent by ask-ai-request.ts (translateSentence). Tests: tests/translate.test.ts.
 
 import { type AskProblem, replyProblem, replyText } from "./ask-ai.ts";
-import type { MeaningLanguageRecord } from "../language-records.ts";
-import { type PromptFacts, defaultSentencePrompt, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
+import type { LanguageRecord, MeaningLanguageRecord } from "../language-records.ts";
+import { DEFAULT_SENTENCE_PROMPT, type PromptFacts, fillPrompt, promptOrDefault } from "./ai-prompts.ts";
 
 // About how many characters of context are sent at most (spec §4.2). Some .txt books have a whole
 // chapter as one paragraph; the AI doesn't need all of it to understand one sentence.
@@ -57,8 +57,15 @@ export type TranslateFacts = PromptFacts;
 // The question sent to the AI (spec §5): your Sentence-translation prompt from Settings, or the
 // default (tools/ai-prompts.ts, step 1's draft made from the Meaning language record), with its
 // placeholders filled in. No book name → no Book line. "template": the saved prompt; "" = the default.
-export function buildTranslatePrompt(facts: TranslateFacts, meaning: MeaningLanguageRecord, template: string = ""): string {
-	return fillPrompt(promptOrDefault(template, defaultSentencePrompt(meaning)), facts, meaning);
+// Stage 11 step 6: "text" is the book's Language record ({text language}); "meaning" the Meaning
+// language of the setting, the language of the translation.
+export function buildTranslatePrompt(
+	facts: TranslateFacts,
+	text: LanguageRecord,
+	meaning: MeaningLanguageRecord,
+	template: string = "",
+): string {
+	return fillPrompt(promptOrDefault(template, DEFAULT_SENTENCE_PROMPT), facts, text, meaning);
 }
 
 // The translation, or why there's none. Problems are ✨'s kinds, with ✨'s messages.

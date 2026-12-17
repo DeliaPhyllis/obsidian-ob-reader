@@ -119,7 +119,8 @@ async function sendPage(
 ): Promise<PageReading> {
 	try {
 		const settings = plugin.settings.comics.reader;
-		const result = await readPicture(plugin.app, settings, await picture());
+		const languageName = plugin.languageRecordOf(comic.path).askAiName; // stage 11 step 6: "German"
+		const result = await readPicture(plugin.app, settings, await picture(), languageName);
 		if (!result.ok) return { number, kind: "failed", problem: result.problem };
 		const page = savedPage(settings.model, minuteStamp(new Date()), result.size, result.bubbles);
 		try {
