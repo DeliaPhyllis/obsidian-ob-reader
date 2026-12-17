@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { Dictionary } from "../src/words/dictionary.ts";
 import { normalize } from "../src/words/tokenizer.ts";
-import { type FormKind, findWordForm, formKindsText, meaningSections, readExchange, readNote } from "../src/words/word-forms.ts";
-import { CHINESE_MEANINGS, ENGLISH, GERMAN } from "../src/language-records.ts";
+import { type FormKind, type WordForm, findWordForms, formKindsText, meaningSections, readExchange, readMoreBaseForms, readNote } from "../src/words/word-forms.ts";
+import { CHINESE_MEANINGS, DANISH, ENGLISH, ENGLISH_MEANINGS, GERMAN } from "../src/language-records.ts";
 import { TEXTS, TEXT_SETS } from "../src/texts.ts";
 
 // word, translation (meaning lines parted by \n), exchange
@@ -54,7 +54,9 @@ const lookUp = (word: string) => dictionary.lookup(word);
 function arrow(word: string): string | null {
 	const entry = lookUp(word);
 	assert.ok(entry, `${word} is in the test Dictionary`);
-	const form = findWordForm(word, entry, lookUp);
+	const forms = findWordForms(word, entry, lookUp);
+	assert.ok(forms.length <= 1, `${word}: ECDICT has one Base form at most`);
+	const [form] = forms;
 	return form ? `${word} → ${form.base} (${form.kinds.join(", ")})` : null;
 }
 
@@ -117,12 +119,14 @@ test("layout C: the Base form's buttons, then the Word's own meanings", () => {
 	const sections = (word: string) => {
 		const entry = lookUp(word);
 		assert.ok(entry);
-		return meaningSections(entry, findWordForm(word, entry, lookUp), lookUp);
+		return meaningSections(entry, findWordForms(word, entry, lookUp), lookUp);
 	};
 
 	// saw: see's buttons, then saw's own (锯子 …). The note "see的过去式" is gone.
 	const saw = sections("saw");
-	assert.deepEqual(saw.map((section) => section.key), ["base", "own"]);
+	assert.deepEqual(saw.map((section) => section.key), ["base:see", "own"]);
+	assert.deepEqual(saw[0]?.form, { base: "see", kinds: ["past-tense"] });
+	assert.equal(saw[1]?.form, null);
 	assert.deepEqual(saw[0]?.meanings.lines.map((line) => line.label), ["vt.", "vi.", "n."]);
 	assert.deepEqual(saw[1]?.meanings.lines[0], { label: "n.", pieces: ["锯子", "谚语"] });
 	assert.deepEqual(saw[1]?.meanings.notes, []);
@@ -130,7 +134,7 @@ test("layout C: the Base form's buttons, then the Word's own meanings", () => {
 	// ran: only a note of its own, so only run's buttons. run's own note
 	// ("run的过去式和过去分词") isn't shown either; run's [计] line still goes under More.
 	const ran = sections("ran");
-	assert.deepEqual(ran.map((section) => section.key), ["base"]);
+	assert.deepEqual(ran.map((section) => section.key), ["base:run"]);
 	assert.deepEqual(ran[0]?.meanings.notes, []);
 	assert.deepEqual(ran[0]?.meanings.more, [{ label: "[计]", pieces: ["运行"] }]);
 
@@ -160,7 +164,7 @@ test("the real Dictionary: the step 11 test list", { skip: !existsSync(REAL_FILE
 	const realLookUp = (word: string) => real.lookup(word);
 	const base = (word: string) => {
 		const entry = real.lookup(word);
-		return entry ? findWordForm(word, entry, realLookUp)?.base : undefined;
+		return entry ? findWordForms(word, entry, realLookUp)[0]?.base : undefined;
 	};
 	const expected: Record<string, string> = {
 		ran: "run",
@@ -259,7 +263,8 @@ function germanLine(written: string, texts = TEXTS): string | null {
 	const word = normalize(written);
 	const entry = germanLookUp(word);
 	assert.ok(entry, `${word} is in the test German Dictionary`);
-	const form = findWordForm(word, entry, germanLookUp, { written, shape });
+	const [form, ...more] = findWordForms(word, entry, germanLookUp, { written, shape });
+	assert.equal(more.length, 0, `${written}: one Base form in these rows`);
 	return form ? texts.formLine(word, form.base, formKindsText(form.kinds, texts.formKinds, CHINESE_MEANINGS.formKindNames)) : null;
 }
 
@@ -327,8 +332,8 @@ test("German w: the → line only for the spelling the Dictionary names", () => 
 	const haus = germanLookUp("haus");
 	const ging = germanLookUp("ging");
 	assert.ok(haus && ging);
-	assert.equal(findWordForm("haus", haus, germanLookUp, { shape }), null);
-	assert.equal(findWordForm("ging", ging, germanLookUp, { shape })?.base, "gehen");
+	assert.deepEqual(findWordForms("haus", haus, germanLookUp, { shape }), []);
+	assert.equal(findWordForms("ging", ging, germanLookUp, { shape })[0]?.base, "gehen");
 });
 
 test("German layout C: the Base form's buttons (cut the Wiktionary way), then the Word's own", () => {
@@ -336,17 +341,17 @@ test("German layout C: the Base form's buttons (cut the Wiktionary way), then th
 		const word = normalize(written);
 		const entry = germanLookUp(word);
 		assert.ok(entry);
-		return meaningSections(entry, findWordForm(word, entry, germanLookUp, { written, shape }), germanLookUp, shape);
+		return meaningSections(entry, findWordForms(word, entry, germanLookUp, { written, shape }), germanLookUp, shape);
 	};
 	// ging (no meanings of its own): only gehen's buttons, one per meaning.
 	const ging = sections("ging");
-	assert.deepEqual(ging.map((section) => section.key), ["base"]);
+	assert.deepEqual(ging.map((section) => section.key), ["base:gehen"]);
 	assert.deepEqual(ging[0]?.meanings.lines[0]?.pieces, ["to go, to walk", "to leave"]);
 	// fängt: no longer an empty card.
 	assert.deepEqual(sections("fängt")[0]?.meanings.lines[0]?.pieces, ["to catch"]);
 	// schönen: schön's buttons, then its own "to massage".
 	const schoenen = sections("schönen");
-	assert.deepEqual(schoenen.map((section) => section.key), ["base", "own"]);
+	assert.deepEqual(schoenen.map((section) => section.key), ["base:schön", "own"]);
 	assert.equal(schoenen[0]?.meanings.lines[0]?.label, "adj.");
 	assert.deepEqual(schoenen[1]?.meanings.lines[0]?.pieces, ["to massage"]);
 	// Haus: its own buttons only, with the article.
@@ -359,13 +364,13 @@ test("a German-looking exchange in the English Dictionary changes nothing for En
 	// English's card passes the ECDICT shape (or none): the Chinese notes are still read.
 	const was = lookUp("was");
 	assert.ok(was);
-	assert.equal(findWordForm("was", was, lookUp, { written: "Was", shape: ENGLISH.dictionary.meaningShape })?.base, "be");
+	assert.equal(findWordForms("was", was, lookUp, { written: "Was", shape: ENGLISH.dictionary.meaningShape })[0]?.base, "be");
 	// "Saw" at a sentence start: ECDICT has no "w:", so the capital doesn't matter.
 	const saw = lookUp("saw");
 	assert.ok(saw);
-	assert.equal(findWordForm("saw", saw, lookUp, { written: "Saw", shape: ENGLISH.dictionary.meaningShape })?.base, "see");
+	assert.equal(findWordForms("saw", saw, lookUp, { written: "Saw", shape: ENGLISH.dictionary.meaningShape })[0]?.base, "see");
 	// The German shape reads no Chinese notes: "was" (only a note) has no "→" line then.
-	assert.equal(findWordForm("was", was, lookUp, { written: "was", shape }), null);
+	assert.deepEqual(findWordForms("was", was, lookUp, { written: "was", shape }), []);
 });
 
 // The real German Dictionary isn't in Git either (step 1 makes it); skipped where it isn't there.
@@ -377,7 +382,7 @@ test("the real German Dictionary: the step 5 check list", { skip: !existsSync(RE
 		const word = normalize(written);
 		const entry = real.lookup(word);
 		assert.ok(entry, `${word} is in the German Dictionary`);
-		const form = findWordForm(word, entry, realLookUp, { written, shape });
+		const [form] = findWordForms(word, entry, realLookUp, { written, shape });
 		return form ? `${form.base} (${form.kinds.join(", ")})` : null;
 	};
 	const expected: Record<string, string | null> = {
@@ -404,4 +409,260 @@ test("the real German Dictionary: the step 5 check list", { skip: !existsSync(RE
 		schön: null,
 	};
 	for (const [written, line] of Object.entries(expected)) assert.equal(arrowOf(written), line, written);
+});
+
+// --- Stage 11.1 step 3: Danish Word forms, and every Base form on the card (spec §6) ---
+//
+// Rows copied from the real Danish Dictionary (dictionary-da-en.tsv, made in step 1), shortened.
+// "b" = definite form, "v" = passive (new); "+:<Base form>:<letters>:<written>" = one more Base form.
+const DANISH_ROWS: [string, string, string][] = [
+	["hus", "n. et | house | building | shell", "0:huse/1:m"], // also the imperative of huse
+	["huse", "v. | house, harbour", "0:hus/1:s"], // also the plural of hus
+	["huset", "", "0:hus/1:b/+:huse:d"],
+	["husene", "", "0:hus/1:sb"],
+	["husets", "", "0:hus/1:bc"],
+	["bil", "n. en | car, automobile | axe, broadaxe", ""],
+	["bilen", "", "0:bil/1:b"],
+	["spise", "n. en | food | dish\nv. | to eat", ""],
+	["spises", "", "0:spise/1:vc"],
+	["spistes", "", "0:spise/1:pv"],
+	["smuk", "adj. | beautiful, handsome, good-looking | fine | noble", ""],
+	["smukke", "", "0:smuk/1:f"],
+	["stor", "adj. | large (of a great size) | great; magnificent; important", ""],
+	["største", "", "0:stor/1:ft"],
+	["læse", "v. | to read | to study formally", ""],
+	["læst", "n. en | last (piece of wood used for shaping shoes)", "0:læse/1:d"],
+	["læste", "", "0:læse/1:pd/+:læst:s"],
+	["lave", "v. | to make, create, construct, produce | to cook, prepare | to do", "0:lag/1:c/+:lav:f"],
+	["lag", "n. et | layer", ""],
+	["lav", "adj. | low (all senses)\nn. et | guild", "0:lave/1:m"],
+	["laver", "", "0:lave/1:n/+:lav:s"],
+	["afgøre", "v. | to decide, determine, settle", ""],
+	["afgørende", "adj. | decisive | critical, crucial, key", "0:afgøre"], // a present participle: no kind
+	["en", "art. | a, an\nnum. | one\npron. | one", ""],
+	["ene", "adj. | alone | lonely\nn. en | juniper", "0:en"],
+	["ét", "", "0:en"],
+	// Made up: a "+:" Base form that isn't in the Dictionary, one that is the Word itself, a repeat.
+	["huslig", "adj. | domestic", "0:hus/+:huslig:f/+:husl:f/+:hus:s"],
+];
+const danish = new Dictionary(
+	["word\tphonetic\ttranslation\ttag\texchange\tbnc\tfrq", ...DANISH_ROWS.map(([w, tr, ex]) => `${w}\t\t${tr.replace(/\n/g, "\\n")}\t\t${ex}\t\t`)].join("\n"),
+);
+const danishLookUp = (word: string) => danish.lookup(word);
+const danishShape = DANISH.dictionary.meaningShape;
+
+// Every "→" line of a Danish Word, as the card draws them (English interface, the given Meaning names).
+function danishLines(written: string, texts = TEXTS, meaningNames = CHINESE_MEANINGS.formKindNames): string[] {
+	const word = normalize(written);
+	const entry = danishLookUp(word);
+	assert.ok(entry, `${word} is in the test Danish Dictionary`);
+	return findWordForms(word, entry, danishLookUp, { written, shape: danishShape }).map((form) =>
+		texts.formLine(word, form.base, formKindsText(form.kinds, texts.formKinds, meaningNames)),
+	);
+}
+
+test("readExchange: Danish's new letters b (definite form) and v (passive)", () => {
+	assert.deepEqual(readExchange("0:hus/1:b"), { base: "hus", kinds: ["definite-form"], written: null });
+	// The kinds in FORM_KINDS order: passive after imperative, definite form after plural.
+	assert.deepEqual(readExchange("0:hus/1:sb").kinds, ["plural", "definite-form"]);
+	assert.deepEqual(readExchange("0:hus/1:bc").kinds, ["definite-form", "case-form"]);
+	assert.deepEqual(readExchange("0:spise/1:vc").kinds, ["passive", "case-form"]);
+	assert.deepEqual(readExchange("0:spise/1:pv").kinds, ["past-tense", "passive"]);
+	assert.deepEqual(readExchange("0:x/1:mv").kinds, ["imperative", "passive"]);
+	// readExchange reads the first Base form only; the "+:" parts are readMoreBaseForms's.
+	assert.deepEqual(readExchange("0:læse/1:pd/+:læst:s"), { base: "læse", kinds: ["past-tense", "past-participle"], written: null });
+});
+
+test("readMoreBaseForms: every '+:' part, its kinds and its own w:", () => {
+	assert.deepEqual(readMoreBaseForms("0:læse/1:pd/+:læst:s"), [{ base: "læst", kinds: ["plural"], written: null }]);
+	assert.deepEqual(readMoreBaseForms("0:hus/1:b/+:huse:d"), [{ base: "huse", kinds: ["past-participle"], written: null }]);
+	// The empty end left out: no kinds, no w:.
+	assert.deepEqual(readMoreBaseForms("0:anfing/+:anfangen"), [{ base: "anfangen", kinds: [], written: null }]);
+	assert.deepEqual(readMoreBaseForms("+:hausen::haus"), [{ base: "hausen", kinds: [], written: "haus" }]);
+	// German liebe, and lieben with two more (the file keeps the Base forms' capitals small).
+	assert.deepEqual(readMoreBaseForms("0:lieb/1:f/w:liebe/+:lieben:nkm:liebe"), [
+		{ base: "lieben", kinds: ["present-tense", "subjunctive", "imperative"], written: "liebe" },
+	]);
+	assert.deepEqual(
+		readMoreBaseForms("0:lieb/1:f/+:liebe:s:Lieben/+:lieber:s:Lieben").map((more) => more.base),
+		["liebe", "lieber"],
+	);
+	// A row without "+:", and ECDICT's rows, have none.
+	assert.deepEqual(readMoreBaseForms("0:hus/1:sb"), []);
+	assert.deepEqual(readMoreBaseForms("0:see/1:p/i:sawing/s:saws/d:sawn/p:sawed/3:saws"), []);
+	assert.deepEqual(readMoreBaseForms(""), []);
+});
+
+test("the two new kinds have names in both text sets and in both Meaning language records", () => {
+	assert.equal(TEXT_SETS.en.formKinds["definite-form"], "definite form");
+	assert.equal(TEXT_SETS.en.formKinds.passive, "passive");
+	assert.equal(TEXT_SETS.zh.formKinds["definite-form"], "定指形式");
+	assert.equal(TEXT_SETS.zh.formKinds.passive, "被动式");
+	assert.deepEqual(TEXT_SETS.zh.formKinds, CHINESE_MEANINGS.formKindNames);
+	assert.deepEqual(TEXT_SETS.en.formKinds, ENGLISH_MEANINGS.formKindNames);
+});
+
+test("Danish: the step 3 check list (spec §6.1)", () => {
+	assert.deepEqual(danishLines("huset"), ["huset → hus (definite form · 定指形式)", "huset → huse (past participle · 过去分词)"]);
+	assert.deepEqual(danishLines("husene"), ["husene → hus (plural, definite form · 复数, 定指形式)"]);
+	assert.deepEqual(danishLines("husets"), ["husets → hus (definite form, case form · 定指形式, 变格形式)"]);
+	assert.deepEqual(danishLines("bilen"), ["bilen → bil (definite form · 定指形式)"]);
+	assert.deepEqual(danishLines("spises"), ["spises → spise (passive, case form · 被动式, 变格形式)"]);
+	assert.deepEqual(danishLines("spistes"), ["spistes → spise (past tense, passive · 过去式, 被动式)"]);
+	assert.deepEqual(danishLines("smukke"), ["smukke → smuk (inflected form · 词尾变化)"]);
+	assert.deepEqual(danishLines("største"), ["største → stor (inflected form, superlative · 词尾变化, 最高级)"]);
+	assert.deepEqual(danishLines("afgørende"), ["afgørende → afgøre"]);
+	// A sentence start: Danish has no "w:", so the capital doesn't matter.
+	assert.deepEqual(danishLines("Huset"), ["huset → hus (definite form · 定指形式)", "huset → huse (past participle · 过去分词)"]);
+});
+
+test("Danish: two Base forms, each its own → line, in the file's order", () => {
+	assert.deepEqual(danishLines("læste"), ["læste → læse (past tense, past participle · 过去式, 过去分词)", "læste → læst (plural · 复数)"]);
+	assert.deepEqual(danishLines("laver"), ["laver → lave (present tense · 现在时)", "laver → lav (plural · 复数)"]);
+	// A Base form not in the Dictionary, the Word itself, or one already shown: no line.
+	assert.deepEqual(danishLines("huslig"), ["huslig → hus"]);
+});
+
+test("Danish: the article rule is checked for each Base form (ene, ét)", () => {
+	assert.deepEqual(danishLines("ene"), []);
+	assert.deepEqual(danishLines("ét"), []);
+});
+
+test("Danish with the 简体中文 interface, and with English Meanings", () => {
+	assert.deepEqual(danishLines("huset", TEXT_SETS.zh)[0], "huset → hus (定指形式)");
+	assert.deepEqual(danishLines("spises", TEXT_SETS.zh), ["spises → spise (被动式, 变格形式)"]);
+	assert.deepEqual(danishLines("huset", TEXT_SETS.en, ENGLISH_MEANINGS.formKindNames)[0], "huset → hus (definite form)");
+});
+
+test("German: every Base form (liebe), each with its own w:", () => {
+	const rows: [string, string, string][] = [
+		["lieb", "adj. | dear | good", "0:lieben/1:nm"],
+		["liebe", "n. die | love", "0:lieb/1:f/w:liebe/+:lieben:nkm:liebe"],
+		["lieben", "v. | to love", "0:lieb/1:f/+:liebe:s:Lieben/+:lieber:s:Lieben"],
+		["lieber", "adv. | rather", "0:lieb/1:fr"],
+		["laufen", "v. | to run", ""],
+		["lauf", "n. der | run, race", "0:laufen/1:nm/w:lauf"],
+		["laufe", "", "0:laufen/1:nkm/+:lauf:c"],
+		["ein", "num. | one\nart. | a, an", ""],
+		["einer", "pron. | one | someone, somebody", "0:ein"],
+		["eine", "", "0:ein/+:einer"],
+		["er", "pron. | he | it", ""],
+		["es", "pron. | it\nart. | alternative form of das", ""],
+		["ihm", "", "0:er/+:es"],
+	];
+	const dictionary = new Dictionary(
+		["word\tphonetic\ttranslation\ttag\texchange\tbnc\tfrq", ...rows.map(([w, tr, ex]) => `${w}\t\t${tr.replace(/\n/g, "\\n")}\t\t${ex}\t\t`)].join("\n"),
+	);
+	const look = (word: string) => dictionary.lookup(word);
+	const bases = (written: string) => {
+		const word = normalize(written);
+		const entry = look(word);
+		assert.ok(entry);
+		return findWordForms(word, entry, look, { written, shape }).map((form) => `${form.base} (${form.kinds.join(", ")})`);
+	};
+	assert.deepEqual(bases("liebe"), ["lieb (inflected-form)", "lieben (present-tense, subjunctive, imperative)"]);
+	assert.deepEqual(bases("Liebe"), []); // the noun: its own meanings only, as in 1.10.0
+	assert.deepEqual(bases("lieben"), ["lieb (inflected-form)"]);
+	// "Lieben": lieb has no w:, so it's shown for every spelling (as in 1.10.0); then the two nouns.
+	assert.deepEqual(bases("Lieben"), ["lieb (inflected-form)", "liebe (plural)", "lieber (plural)"]);
+	assert.deepEqual(bases("laufe"), ["laufen (present-tense, subjunctive, imperative)", "lauf (case-form)"]);
+	// An article form: no "→" line at all, not even to its pronoun (as in 1.10.0).
+	assert.deepEqual(bases("eine"), []);
+	// The first Base form isn't an article: it stays; the article one ("+:es") is hidden.
+	assert.deepEqual(bases("ihm"), ["er ()"]);
+});
+
+test("the meaning sections: each Base form's buttons under its own → line, then the Word's own", () => {
+	const sections = (written: string) => {
+		const word = normalize(written);
+		const entry = danishLookUp(word);
+		assert.ok(entry);
+		return meaningSections(entry, findWordForms(word, entry, danishLookUp, { written, shape: danishShape }), danishLookUp, danishShape);
+	};
+	// læste: læse's buttons, then læst's; no own meanings.
+	const laeste = sections("læste");
+	assert.deepEqual(laeste.map((section) => section.key), ["base:læse", "base:læst"]);
+	assert.deepEqual(laeste.map((section) => section.form?.base), ["læse", "læst"]);
+	assert.deepEqual(laeste[0]?.meanings.lines[0]?.pieces, ["to read", "to study formally"]);
+	assert.equal(laeste[1]?.meanings.lines[0]?.article, "en");
+	// huset: hus's buttons, then huse's.
+	assert.deepEqual(sections("huset").map((section) => section.key), ["base:hus", "base:huse"]);
+	// A normal Word: its own buttons only.
+	assert.deepEqual(sections("bil").map((section) => section.key), ["own"]);
+});
+
+// Step 1 report §7, question 2: a Word with meanings of its own AND a "→" line. The human tried three
+// layouts on real cards and chose D: own meanings first only when every → line is weak (an
+// imperative only, or no kind); otherwise layout C, the → lines first. English always C.
+test("layout D: own meanings first when every → line is an imperative only or has no kind", () => {
+	const keys = (written: string) => {
+		const word = normalize(written);
+		const entry = danishLookUp(word);
+		assert.ok(entry);
+		const forms: WordForm[] = findWordForms(word, entry, danishLookUp, { written, shape: danishShape });
+		return meaningSections(entry, forms, danishLookUp, danishShape).map((section) => section.key);
+	};
+	// hus: → huse (imperative only): hus's own "house" first.
+	assert.deepEqual(keys("hus"), ["own", "base:huse"]);
+	// afgørende: → afgøre (no kind): its own "decisive" first.
+	assert.deepEqual(keys("afgørende"), ["own", "base:afgøre"]);
+	// lave: → lag (case form), → lav (inflected form): the → lines first (layout C).
+	assert.deepEqual(keys("lave"), ["base:lag", "base:lav", "own"]);
+	// huse: → hus (plural): the → line first.
+	assert.deepEqual(keys("huse"), ["base:hus", "own"]);
+	// No own meanings (læste): only the → lines.
+	assert.deepEqual(keys("læste"), ["base:læse", "base:læst"]);
+});
+
+test("English stays layout C (saw → see, then saw's own), even for a form with no kind", () => {
+	const saw = lookUp("saw");
+	assert.ok(saw);
+	const sections = meaningSections(saw, findWordForms("saw", saw, lookUp), lookUp, ENGLISH.dictionary.meaningShape);
+	assert.deepEqual(sections.map((section) => section.key), ["base:see", "own"]);
+	// A made-up ECDICT form with no kind and own meanings: still the → line first.
+	const sections2 = meaningSections(saw, [{ base: "see", kinds: [] }], lookUp, ENGLISH.dictionary.meaningShape);
+	assert.deepEqual(sections2.map((section) => section.key), ["base:see", "own"]);
+});
+
+test("German with layout D: schönen keeps schön first; a present participle with its own meanings doesn't", () => {
+	const sections = (written: string) => {
+		const word = normalize(written);
+		const entry = germanLookUp(word);
+		assert.ok(entry);
+		return meaningSections(entry, findWordForms(word, entry, germanLookUp, { written, shape }), germanLookUp, shape).map((section) => section.key);
+	};
+	assert.deepEqual(sections("schönen"), ["base:schön", "own"]);
+	assert.deepEqual(sections("haus"), ["base:hausen", "own"]); // present tense + imperative: not weak
+	assert.deepEqual(sections("Haus"), ["own"]);
+});
+
+// The real Danish Dictionary isn't in Git either (step 1 makes it); skipped where it isn't there.
+const REAL_DANISH_FILE = new URL("../dictionaries/dictionary-da-en.tsv", import.meta.url);
+test("the real Danish Dictionary: the step 3 check list", { skip: !existsSync(REAL_DANISH_FILE) }, () => {
+	const real = new Dictionary(readFileSync(REAL_DANISH_FILE, "utf8"));
+	const realLookUp = (word: string) => real.lookup(word);
+	const arrowsOf = (word: string) => {
+		const entry = real.lookup(word);
+		assert.ok(entry, `${word} is in the Danish Dictionary`);
+		return findWordForms(word, entry, realLookUp, { written: word, shape: danishShape }).map((form) => `${form.base} (${form.kinds.join(", ")})`);
+	};
+	const expected: Record<string, string[]> = {
+		huset: ["hus (definite-form)", "huse (past-participle)"],
+		husene: ["hus (plural, definite-form)"],
+		husets: ["hus (definite-form, case-form)"],
+		bilen: ["bil (definite-form)"],
+		børn: ["barn (plural)"],
+		gik: ["gå (past-tense)"],
+		spises: ["spise (passive, case-form)"],
+		smukke: ["smuk (inflected-form)"],
+		største: ["stor (inflected-form, superlative)"],
+		læste: ["læse (past-tense, past-participle)", "læst (plural)"],
+		laver: ["lave (present-tense)", "lav (plural)"],
+		taget: ["tag (definite-form)", "tage (past-participle)"],
+		hus: ["huse (imperative)"],
+		ene: [],
+		ét: [],
+		bil: [],
+	};
+	for (const [word, lines] of Object.entries(expected)) assert.deepEqual(arrowsOf(word), lines, word);
 });

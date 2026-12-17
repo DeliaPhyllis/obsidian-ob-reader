@@ -186,13 +186,14 @@ test("a Base form with / or : in it is never written (it would break the exchang
 	assert.equal(trim(odd, form).rows.has("abs"), false);
 });
 
-test("1.10.0's readExchange reads the first Base form of a new row and skips the rest", () => {
-	// The plugin's reader before stage 11.1 step 3 (src/words/word-forms.ts, unchanged in step 1):
-	// a German file made with every Base form must still work in 1.10.0.
+test("readExchange reads the first Base form of a new row and skips the rest, as 1.10.0's did", () => {
+	// 1.10.0's reader (src/words/word-forms.ts before stage 11.1 step 3) read the "0:" "1:" "w:"
+	// parts the same way: a German file made with every Base form still works in 1.10.0.
+	// (Since step 3 the "+:" parts are readMoreBaseForms's: tests/word-forms.test.ts.)
 	assert.deepEqual(readExchange("0:lieben/1:n/+:lieb:f"), { base: "lieben", kinds: ["present-tense"], written: null });
 	assert.deepEqual(readExchange("0:hauen/w:haus/+:hausen:m:haus"), { base: "hauen", kinds: [], written: "haus" });
-	// Danish's new letters (b, v) are unknown to 1.10.0 and skipped: never a wrong kind.
-	assert.deepEqual(readExchange("0:spise/1:vc"), { base: "spise", kinds: ["case-form"], written: null });
+	// Danish's new letters (b, v): 1.10.0 skipped them (never a wrong kind); since step 3 they're read.
+	assert.deepEqual(readExchange("0:spise/1:vc"), { base: "spise", kinds: ["passive", "case-form"], written: null });
 });
 
 // --- Danish (stage 11.1) ---

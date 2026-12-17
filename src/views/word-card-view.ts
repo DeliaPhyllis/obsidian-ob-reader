@@ -23,7 +23,7 @@ import {
 } from "../words/meanings";
 import type { ClickedWord } from "../words/sentences";
 import { addState, renamedPath, sameSentence, textName } from "../words/sentence-list";
-import { type MeaningSection, type WordForm, findWordForm, formKindsText, meaningSections } from "../words/word-forms";
+import { type MeaningSection, type WordForm, findWordForms, formKindsText, meaningSections } from "../words/word-forms";
 import type { LanguageRecord } from "../language-records";
 import { answerMeaning } from "../tools/ask-ai";
 import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
@@ -247,18 +247,21 @@ export class WordCardView extends ItemView {
 			// 5. A Word form ("saw"): the "→" line, and see's saved Status and Meanings (step 11).
 			// Stage 11 step 5: German too. The Word as written decides the "w:" mark ("haus → hausen",
 			// but "Haus" has no "→" line), and the Dictionary's shape says whether to read Chinese notes.
-			const form = findWordForm(word, entry, lookUp, { written: clicked.written, shape: language.dictionary.meaningShape });
-			if (form) this.drawFormLines(card, word, form, language);
+			// Stage 11.1 step 3 (spec §6.3): a Word form can have more than one Base form ("læste": læse,
+			// læst); each gets its own "→" line with its buttons under it.
+			const forms = findWordForms(word, entry, lookUp, { written: clicked.written, shape: language.dictionary.meaningShape });
 
-			// 6. The Dictionary's meaning buttons. For a Word form: see's buttons, then
+			// 6. The Dictionary's meaning buttons. For a Word form: see's "→" line and buttons, then
 			//    "saw's own meanings" (layout C, spec §5.2). Every button saves "saw", the Word you clicked.
 			// Stage 11 step 4: each Dictionary pair's lines are cut its own way (German: one button per meaning).
-			for (const section of meaningSections(entry, form, lookUp, language.dictionary.meaningShape)) {
-				if (form && section.key === "own") {
-					card.createDiv({ text: TEXTS.ownMeanings(word), cls: "ob-reader-card-own-heading" });
-				}
+			// Stage 11.1 step 3: a Word whose "→" lines are weak shows its own buttons first, with no
+			// heading ("hus", then "hus → huse (imperative)"): layout D, words/word-forms.ts.
+			const sections = meaningSections(entry, forms, lookUp, language.dictionary.meaningShape);
+			sections.forEach((section, index) => {
+				if (section.form) this.drawFormLines(card, word, section.form, language);
+				else if (index > 0) card.createDiv({ text: TEXTS.ownMeanings(word), cls: "ob-reader-card-own-heading" });
 				for (const text of this.drawMeaningButtons(card, section, clicked, saved)) fromDictionary.add(text);
-			}
+			});
 		} else {
 			// "cryptocurrency", a typo, a rare name. You can still type a Meaning.
 			card.createEl("p", { text: TEXTS.notInDictionary(this.plugin.settings.askAi.button !== "hide"), cls: "ob-reader-card-not-found" });
@@ -464,7 +467,7 @@ export class WordCardView extends ItemView {
 		saved: string[],
 	): Set<string> {
 		const meanings = section.meanings;
-		const set = section.key; // "base" or "own": keeps the two sets' fold state apart
+		const set = section.key; // "base:see" or "own": keeps the sets' fold state apart
 		const moreOpen = this.moreOpen.has(set);
 		const box = card.createDiv({ cls: "ob-reader-card-meanings" });
 		const hasPick = (line: MeaningLine) => line.pieces.some((piece) => saved.includes(meaningText(line.label, piece)));

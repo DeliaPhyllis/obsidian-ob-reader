@@ -182,16 +182,18 @@ test("the Chinese Meaning language record (spec §7)", () => {
 	assert.equal(CHINESE_MEANINGS.code, "zh");
 	assert.equal(CHINESE_MEANINGS.askAiName, "Simplified Chinese");
 	// The Word-form names that were formKindsMeaningLanguage in texts.ts before 3.5,
-	// and German's five new ones (stage 11 step 5, spec §7).
+	// German's five new ones (stage 11 step 5, spec §7), and Danish's two (stage 11.1 step 3, spec §6.1).
 	assert.deepEqual(CHINESE_MEANINGS.formKindNames, {
 		"past-tense": "过去式",
 		"past-participle": "过去分词",
 		"present-tense": "现在时",
 		subjunctive: "虚拟式",
 		imperative: "命令式",
+		passive: "被动式",
 		"ing-form": "现在分词",
 		"s-form": "第三人称单数",
 		plural: "复数",
+		"definite-form": "定指形式",
 		"case-form": "变格形式",
 		"inflected-form": "词尾变化",
 		comparative: "比较级",
