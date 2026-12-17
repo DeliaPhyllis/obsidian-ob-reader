@@ -4,7 +4,6 @@
 
 import { App, Modal, Setting } from "obsidian";
 import { TEXTS } from "../texts";
-import { VOCABULARY_FILE } from "../words/vocabulary-file";
 
 // What you chose:
 // - "use-file": take the file as it is now (you deleted those Words on purpose).
@@ -13,6 +12,7 @@ import { VOCABULARY_FILE } from "../words/vocabulary-file";
 export type DropChoice = "use-file" | "keep-mine" | "later";
 
 export interface DropQuestion {
+	file: string; // which Vocabulary file (stage 11 step 3: one per language): "English Vocabulary.csv"
 	fileWords: number; // how many Words the file has now
 	goodWords: number; // how many it had when Ob Reader last saved it
 	keepWords: number | null; // how many Ob Reader has in memory, or null when it doesn't have them either
@@ -35,9 +35,9 @@ class DropModal extends Modal {
 	}
 
 	onOpen(): void {
-		const { fileWords, goodWords, keepWords } = this.question;
+		const { file, fileWords, goodWords, keepWords } = this.question;
 		this.setTitle(TEXTS.dropTitle);
-		this.contentEl.createEl("p", { text: TEXTS.dropText(VOCABULARY_FILE, fileWords, goodWords) });
+		this.contentEl.createEl("p", { text: TEXTS.dropText(file, fileWords, goodWords) });
 		const buttons = new Setting(this.contentEl);
 		if (keepWords !== null) {
 			buttons.addButton((button) =>

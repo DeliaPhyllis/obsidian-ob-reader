@@ -727,7 +727,7 @@ export class ReaderView extends FileView {
 		if (part) marked.push(part);
 		// Stage 3.5 (spec §11): ✓ on the lines read with 0 New Words, before the Bookmark (the Text on
 		// screen: its Bookmark is saved after every move), or every one on the book's last Page.
-		const hasNew = this.bookWords.map((words) => hasNewWord(words, (word) => this.plugin.statusOf(word)));
+		const hasNew = this.bookWords.map((words) => hasNewWord(words, (word) => this.plugin.statusOf(word, this.language)));
 		const done = doneItems(book, doneTexts(hasNew, this.textIndex, isEndOfAll(this.place())));
 		drawContents(panelEl, { items: book.contents, current: null, marked, done }, (item) => {
 			this.contentsPanel.close();
@@ -751,7 +751,7 @@ export class ReaderView extends FileView {
 			if (!page) return null;
 			return bubbleBlocks(page).flatMap((block) => this.tokensOf(block.text).flatMap((token) => token.word ?? []));
 		});
-		const doneList = donePages(pageWords, (word) => this.plugin.statusOf(word), this.textIndex, isEndOfAll(this.place()));
+		const doneList = donePages(pageWords, (word) => this.plugin.statusOf(word, this.language), this.textIndex, isEndOfAll(this.place()));
 		const done = new Set(items.filter((_item, index) => doneList[index]));
 		const current = items[this.textIndex] ?? null;
 		drawContents(panelEl, { items, current, done }, (item) => {
@@ -900,10 +900,10 @@ export class ReaderView extends FileView {
 	private finishPage(): void {
 		const file = this.file;
 		if (!file) return;
-		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word));
+		const words = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word, this.language));
 		// Stage 3: Undo reopens this Chapter or Part. Stage 4: or this comic page.
 		const text = this.book || this.comic ? this.textIndex : undefined;
-		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage(), text });
+		this.plugin.finishPage(words, { path: file.path, block: this.firstBlockOnPage(), text }, this.language);
 		// Stage 3 (spec §6.2): a Chapter's last Page turns to the next Chapter, like →.
 		if (!isEndOfAll(this.place())) this.move(1);
 		else this.logPageRead(); // the last Page: Finish page doesn't turn it, but you read it
@@ -1263,7 +1263,7 @@ export class ReaderView extends FileView {
 	private updateFinishButton(): void {
 		const button = this.finishButtonEl;
 		if (!button) return;
-		const newCount = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word)).length;
+		const newCount = newWordsOnPage(this.tokensOnPage(), (word) => this.plugin.statusOf(word, this.language)).length;
 		const atEnd = isEndOfAll(this.place());
 		// Stage 4: a comic page is one Page (Reader), so its "next" is always a page.
 		const lastPageOfText = this.pageIndex === this.pageStarts.length - 1 && !this.comic;
@@ -1282,7 +1282,7 @@ export class ReaderView extends FileView {
 		const barEl = this.countBarEl;
 		if (!barEl) return;
 		barEl.empty();
-		const { counts, total, knownPercent } = countStatuses(this.textWords, (word) => this.plugin.statusOf(word));
+		const { counts, total, knownPercent } = countStatuses(this.textWords, (word) => this.plugin.statusOf(word, this.language));
 
 		// The colored bar. Each part is as wide as its share of the Words:
 		// styles.css reads the number from --ob-reader-share. A Status with 0 Words has no part.
@@ -1310,7 +1310,7 @@ export class ReaderView extends FileView {
 		}
 		barEl.createDiv({ text: TEXTS.countSummary(this.textWordCount, total, knownPercent), cls: "ob-reader-count-summary" });
 		if (this.textWordCount > 0) {
-			const statusOf = (word: string) => this.plugin.statusOf(word);
+			const statusOf = (word: string) => this.plugin.statusOf(word, this.language);
 			const newCount = wordsWithStatus(this.blockTokens, statusOf, NEW_ONLY);
 			barEl.createDiv({ text: TEXTS.newShare(newWordShare(newCount, this.textWordCount)), cls: "ob-reader-count-summary" });
 			// Release 1.9.1 (spec §2.2): New and Learning 1–3 together; left out when the Text has
@@ -1377,7 +1377,7 @@ export class ReaderView extends FileView {
 			if (token.word === null) {
 				blockEl.appendText(token.text);
 			} else {
-				const status = this.plugin.statusOf(token.word);
+				const status = this.plugin.statusOf(token.word, this.language);
 				const wordEl = blockEl.createSpan({ text: token.text, cls: ["ob-reader-word", statusClass(status)] });
 				// Remember which Word this box belongs to ("Teacher's" → "teacher"),
 				// and where it is (block and token number), to find its sentence (step 10).
@@ -1399,7 +1399,7 @@ export class ReaderView extends FileView {
 			const word = wordEl.dataset.word;
 			if (!word) return;
 			wordEl.removeClasses(STATUS_CLASSES);
-			wordEl.addClass(statusClass(this.plugin.statusOf(word)));
+			wordEl.addClass(statusClass(this.plugin.statusOf(word, this.language)));
 		});
 	}
 

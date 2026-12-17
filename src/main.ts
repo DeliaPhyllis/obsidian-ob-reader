@@ -26,6 +26,8 @@ import { textName } from "./words/sentence-list";
 import { askAi, askAiReady, translateSentence } from "./tools/ask-ai-request";
 import { type TranslateState, translateKey } from "./tools/translate";
 import { AnkiExportFile } from "./tools/anki-export-file";
+import { ankiExportLanguages } from "./tools/anki-export";
+import { needsVocabularyDataUpgrade } from "./records/vocabulary-data";
 import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./shelf/shelf";
 import { VIEWS, readingKind } from "./records/reading-log";
@@ -40,7 +42,14 @@ import { ShelfView, VIEW_TYPE_SHELF } from "./shelf/shelf-view";
 import { CoversFile } from "./shelf/covers-file";
 import { type BookReading, addUpReading } from "./shelf/shelf-numbers";
 import { isBookPath } from "./records/last-view";
-import { type DictionaryPair, type DictionaryRecord, ENGLISH, type LanguageRecord, languageRecordFor } from "./language-records";
+import {
+	type DictionaryPair,
+	type DictionaryRecord,
+	ENGLISH,
+	type LanguageRecord,
+	READER_LANGUAGES,
+	languageRecordFor,
+} from "./language-records";
 import { patchOpening } from "./views/last-view-patch";
 import { askSync } from "./reader/sync-modal";
 import { progressPercent } from "./books/plain-moving";
@@ -74,6 +83,7 @@ interface FinishedPage {
 
 // What Undo needs to put an action back (step 8, spec §7).
 interface UndoAction {
+	language: LanguageRecord; // stage 11 step 3: whose Vocabulary the Words are in
 	picture: BeforePicture; // the before picture of the Words the action changed
 	page: FinishedPage | null; // Finish page: the Page you were on
 }
@@ -87,11 +97,19 @@ export default class ObReaderPlugin extends Plugin {
 	// The Vocabulary, in memory, and its file _Ob Reader/English Vocabulary.csv (step 6).
 	// It gets the whole plugin (step 13): it keeps waiting clicks in the settings, and tells
 	// the plugin when the file changed on disk.
-	private vocabularyFile = new VocabularyFile(this);
+	// Stage 11 step 3 (spec §4.2): one per language the Reader reads, by its code ("en"), each with its
+	// own file ("German Vocabulary.csv"). All are read when Obsidian starts, as English's always was:
+	// a Vocabulary not read yet would look empty, and its first save would write over the file.
+	private vocabularies = new Map<string, VocabularyFile>(
+		READER_LANGUAGES.map((language) => [language.code, new VocabularyFile(this, language)]),
+	);
 	// The Reading log, _Ob Reader/Reading log.csv (step 14).
 	private readingLogFile = new ReadingLogFile(this);
-	// Export for Anki, _Ob Reader/Anki export.csv (step 17). Written only when you click the button.
-	private ankiExportFile = new AnkiExportFile(this);
+	// Export for Anki, Anki export.csv in Downloads (step 17). Written only when you click the button.
+	// Stage 11 step 3 (spec §4.2): one per language, by its code, each with its own file and deck.
+	private ankiExportFiles = new Map<string, AnkiExportFile>(
+		READER_LANGUAGES.map((language) => [language.code, new AnkiExportFile(this, language)]),
+	);
 	// Stage 2a: the File records and their Bookmarks, _Ob Reader/Files.json (spec §11).
 	readonly fileRecords = new FileRecordsFile(this);
 	// Stage 2b: the Shelf's cover pictures and EPUB titles, in the hidden _Ob Reader/.covers/ (spec §5).
@@ -144,7 +162,7 @@ export default class ObReaderPlugin extends Plugin {
 	// onload runs once, when Obsidian turns the plugin on.
 	async onload() {
 		// 0. Read data.json (if it exists yet), and add Ob Reader's page to Obsidian's Settings.
-		const saved = (await this.loadData()) as { askAi?: unknown } | null;
+		const saved = (await this.loadData()) as { askAi?: unknown; vocabularyWords?: unknown; waitingClicks?: unknown } | null;
 		this.settings = settingsFrom(saved);
 		//    Stage 3.5 (spec §2): choose the text set now, before any view, command, ribbon icon or
 		//    message is made. The Language box still understands names typed in Obsidian's language.
@@ -153,7 +171,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.languages = new Languages(this.interfaceLanguage, browserName, LANGUAGE_CODES, getLanguage());
 		//    Stage 3 (spec §13.2): v1's "Show Ask AI" became the "✨ Ask AI button". Save once now,
 		//    so the old "show" leaves data.json at the first start.
-		if (needsAskAiUpgrade(saved?.askAi)) await this.saveSettings();
+		//    Stage 11 step 3 (spec §4.3): the same for the Vocabulary's part of data.json: its old shape
+		//    (one number, clicks without a language) was read as English's; saved once in the new shape.
+		if (needsAskAiUpgrade(saved?.askAi) || needsVocabularyDataUpgrade(saved)) await this.saveSettings();
 		this.addSettingTab(new ObReaderSettingTab(this.app, this));
 		//    Stage 2a: read Files.json (the Bookmarks), before any Reader or book opens. v1's Reader
 		//    places move into it from data.json, once (spec §11.2).
@@ -167,9 +187,10 @@ export default class ObReaderPlugin extends Plugin {
 		await this.fileRecords.moveReadingPlaces();
 		this.app.workspace.onLayoutReady(() => this.fileRecords.watch());
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.
-		await this.vocabularyFile.load();
-		//    Step 13: notice when the file changes on disk (Excel, a backup put back).
-		this.app.workspace.onLayoutReady(() => this.vocabularyFile.watch());
+		//    Stage 11 step 3: every language's, one after the other (a missing file = no Words yet).
+		for (const vocabulary of this.vocabularies.values()) await vocabulary.load();
+		//    Step 13: notice when a file changes on disk (Excel, a backup put back).
+		this.app.workspace.onLayoutReady(() => this.vocabularies.forEach((vocabulary) => vocabulary.watch()));
 		//    The Reading log (step 14): sessions left over from last time (Obsidian quit or
 		//    crashed in the middle) become rows now, before any Reader opens.
 		await this.readingLogFile.start();
@@ -395,12 +416,12 @@ export default class ObReaderPlugin extends Plugin {
 		// Undo messages still on screen can't work any more: take them away.
 		this.undoMessages.forEach(({ notice }) => notice.hide());
 		this.undoMessages.clear();
-		// A save still waiting (you clicked less than a moment ago)? Do it now.
-		this.vocabularyFile.flush();
+		// A save still waiting (you clicked less than a moment ago)? Do it now. (Each language's.)
+		this.vocabularies.forEach((vocabulary) => vocabulary.flush());
 		// Step 13: stop trying again for Excel, and take its messages away.
-		this.vocabularyFile.close();
+		this.vocabularies.forEach((vocabulary) => vocabulary.close());
 		// Step 17: stop waiting for Excel to let go of Anki export.csv.
-		this.ankiExportFile.close();
+		this.ankiExportFiles.forEach((ankiExportFile) => ankiExportFile.close());
 		// Stage 2a: Bookmarks still waiting are saved now.
 		this.fileRecords.close();
 	}
@@ -732,16 +753,22 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The "Export for Anki" button in Settings comes here. The Words come from memory (with the
 	// clicks not saved yet), and the phonetics from the Dictionary now, so it waits for it.
-	// (Stage 11 step 2: English's only, as the Vocabulary is; build step 3 makes it one per language.)
+	// Stage 11 step 3 (spec §4.2): one file per language whose Vocabulary has Words, each from its own
+	// Vocabulary and Dictionary (none has Words → English's, as before: ankiExportLanguages).
 	async exportForAnki(): Promise<void> {
-		await this.dictionaryReady(ENGLISH);
-		this.ankiExportFile.export(
-			() => {
-				const vocabulary = this.vocabularyFile.vocabulary; // read again at each try
-				return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
-			},
-			(word) => this.lookUp(word, ENGLISH)?.phonetic ?? "",
-		);
+		const languages = ankiExportLanguages(READER_LANGUAGES, (language) => this.vocabularyOf(language).vocabulary.size);
+		for (const language of languages) {
+			const ankiExportFile = this.ankiExportFiles.get(language.code);
+			if (!ankiExportFile) continue; // never: there's one for each language in the list
+			await this.dictionaryReady(language);
+			ankiExportFile.export(
+				() => {
+					const vocabulary = this.vocabularyOf(language).vocabulary; // read again at each try
+					return vocabulary.words().flatMap((word) => vocabulary.entryOf(word) ?? []);
+				},
+				(word) => this.lookUp(word, language)?.phonetic ?? "",
+			);
+		}
 	}
 
 	// --- ✨ Ask AI (step 16, spec §6) ---
@@ -869,10 +896,22 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// --- Statuses and the Vocabulary (step 6) ---
+	// Stage 11 step 3 (spec §4.2): every question about a Word names its language, the open Text's
+	// (the Reader: its own "language"; the Word card: languageRecordOf(clicked.textPath)), because the
+	// same spelling can be two Words ("die" in English and in German). Each language has its own
+	// Vocabulary file.
 
-	// The Status of a Word: from the Vocabulary, or New if it isn't saved.
-	statusOf(word: string): Status {
-		return this.vocabularyFile.statusOf(word);
+	// This language's Vocabulary. There's one for every language the Reader reads (made with the
+	// plugin, read in onload); languageRecordOf only gives those.
+	private vocabularyOf(language: LanguageRecord): VocabularyFile {
+		const vocabulary = this.vocabularies.get(language.code);
+		if (!vocabulary) throw new Error(`Ob Reader has no Vocabulary for "${language.code}"`);
+		return vocabulary;
+	}
+
+	// The Status of a Word: from its language's Vocabulary, or New if it isn't saved.
+	statusOf(word: string, language: LanguageRecord): Status {
+		return this.vocabularyOf(language).statusOf(word);
 	}
 
 	// The Word card says "this Word now has this Status". Save it (the file follows a moment
@@ -882,28 +921,31 @@ export default class ObReaderPlugin extends Plugin {
 	// also saves that sentence, as Sentence 1 (step 10, spec §5.3).
 	// Since step 12 (your choice C), a saved Word with no Sentences that you move to Learning 1–3
 	// also gets that sentence (see statusSavesSentence in sentence-list.ts).
-	setStatus(word: string, status: Status, clicked: ClickedWord | null = null): void {
+	setStatus(word: string, status: Status, language: LanguageRecord, clicked: ClickedWord | null = null): void {
+		const vocabulary = this.vocabularyOf(language);
 		// Read these BEFORE the Status changes.
-		const savesSentence = statusSavesSentence(this.statusOf(word), status, this.sentencesOf(word).length);
+		const savesSentence = statusSavesSentence(vocabulary.statusOf(word), status, vocabulary.sentencesOf(word).length);
 		// Before a saved Word is removed, take its before picture: its whole row and its place.
-		const picture = status === "new" ? this.vocabularyFile.takePicture([word]) : null;
-		if (!this.vocabularyFile.setStatus(word, status)) return;
-		if (savesSentence) this.saveSentence(word, clicked);
-		this.wordChanged(word);
-		if (picture) this.offerUndo(TEXTS.removedMessage(word), { picture, page: null });
+		const picture = status === "new" ? vocabulary.takePicture([word]) : null;
+		if (!vocabulary.setStatus(word, status)) return;
+		if (savesSentence) this.saveSentence(word, clicked, language);
+		this.wordChanged(word, language);
+		if (picture) this.offerUndo(TEXTS.removedMessage(word), { language, picture, page: null });
 	}
 
 	// --- Meanings (step 10, spec §5.3) ---
 
 	// The Meanings saved with a Word, in the order you picked them. [] for a New Word.
-	meaningsOf(word: string): string[] {
-		return this.vocabularyFile.meaningsOf(word);
+	meaningsOf(word: string, language: LanguageRecord): string[] {
+		return this.vocabularyOf(language).meaningsOf(word);
 	}
 
 	// A meaning button was clicked ("vt. 经营"). Not picked yet → save it; picked (✓) → un-pick it.
+	// (The card's Word is in the language of the Text you clicked it in.)
 	pickMeaning(clicked: ClickedWord, meaning: string): void {
-		if (this.meaningsOf(clicked.word).includes(meaning)) {
-			if (this.vocabularyFile.removeMeaning(clicked.word, meaning)) this.wordChanged(clicked.word);
+		const language = this.languageRecordOf(clicked.textPath);
+		if (this.meaningsOf(clicked.word, language).includes(meaning)) {
+			this.removeMeaning(clicked.word, meaning, language);
 			return;
 		}
 		this.saveMeaning(clicked, meaning);
@@ -918,8 +960,8 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// × next to a typed Meaning.
-	removeMeaning(word: string, meaning: string): void {
-		if (this.vocabularyFile.removeMeaning(word, meaning)) this.wordChanged(word);
+	removeMeaning(word: string, meaning: string, language: LanguageRecord): void {
+		if (this.vocabularyOf(language).removeMeaning(word, meaning)) this.wordChanged(word, language);
 	}
 
 	// Save a Meaning. A New Word is saved first, as Learning 1, with the sentence you clicked it
@@ -928,73 +970,79 @@ export default class ObReaderPlugin extends Plugin {
 	// Returns false when nothing changed (the Word already had this Meaning).
 	private saveMeaning(clicked: ClickedWord, meaning: string): boolean {
 		const word = clicked.word;
-		const wasNew = this.statusOf(word) === "new";
+		const language = this.languageRecordOf(clicked.textPath);
+		const vocabulary = this.vocabularyOf(language);
+		const wasNew = vocabulary.statusOf(word) === "new";
 		if (wasNew) {
-			this.vocabularyFile.setStatus(word, "learning-1");
-			this.saveSentence(word, clicked);
+			vocabulary.setStatus(word, "learning-1");
+			this.saveSentence(word, clicked, language);
 		}
-		const added = this.vocabularyFile.addMeaning(word, meaning);
+		const added = vocabulary.addMeaning(word, meaning);
 		if (!wasNew && !added) return false;
-		this.wordChanged(word);
+		this.wordChanged(word, language);
 		return true;
 	}
 
 	// The first save of a Word from the card: the sentence you clicked it in becomes Sentence 1,
 	// next to its Text (spec §5.3). Finish page doesn't come here, so its Words get no Sentence.
-	private saveSentence(word: string, clicked: ClickedWord | null): void {
+	private saveSentence(word: string, clicked: ClickedWord | null, language: LanguageRecord): void {
 		if (!clicked || clicked.word !== normalize(word)) return;
-		this.vocabularyFile.addSentence(word, { sentence: clicked.sentence, text: clicked.textPath });
+		this.vocabularyOf(language).addSentence(word, { sentence: clicked.sentence, text: clicked.textPath });
 	}
 
 	// --- Sentences (step 12, spec §5.4) ---
 
 	// The Sentences saved with a Word, oldest first. [] for a New Word.
-	sentencesOf(word: string): SavedSentence[] {
-		return this.vocabularyFile.sentencesOf(word);
+	sentencesOf(word: string, language: LanguageRecord): SavedSentence[] {
+		return this.vocabularyOf(language).sentencesOf(word);
 	}
 
 	// "+ Add this sentence": save the sentence you're reading now, with its Text.
 	// (The card only shows the button when it can be added: not saved yet, fewer than 5.)
 	addThisSentence(clicked: ClickedWord): void {
 		const saved = { sentence: clicked.sentence, text: clicked.textPath };
-		if (this.vocabularyFile.addSentence(clicked.word, saved)) this.wordChanged(clicked.word);
+		const language = this.languageRecordOf(clicked.textPath);
+		if (this.vocabularyOf(language).addSentence(clicked.word, saved)) this.wordChanged(clicked.word, language);
 	}
 
 	// × on a Sentence: delete it at once, then the Undo message (spec §7). Undo puts the
 	// Word's row back as it was, so the Sentence comes back in its own place.
-	removeSentence(word: string, index: number): void {
-		const picture = this.vocabularyFile.takePicture([word]);
-		if (!this.vocabularyFile.removeSentence(word, index)) return;
-		this.wordChanged(word);
-		this.offerUndo(TEXTS.sentenceDeletedMessage(normalize(word)), { picture, page: null });
+	removeSentence(word: string, index: number, language: LanguageRecord): void {
+		const vocabulary = this.vocabularyOf(language);
+		const picture = vocabulary.takePicture([word]);
+		if (!vocabulary.removeSentence(word, index)) return;
+		this.wordChanged(word, language);
+		this.offerUndo(TEXTS.sentenceDeletedMessage(normalize(word)), { language, picture, page: null });
 	}
 
 	// A Word changed (its Status, Meanings or Sentences).
 	// - The safe rule (step 8): an older Undo that covers this Word turns grey, because it
 	//   would bring the Word back wrong (and lose the new Meaning).
 	// - Every open Reader repaints its Words, Count bar and Finish button, and the card redraws.
-	private wordChanged(word: string): void {
-		this.greyOut(this.undoList.touch([normalize(word)]));
+	// (Stage 11 step 3: only Undo buttons of the same language; English "die" isn't German "die".)
+	private wordChanged(word: string, language: LanguageRecord): void {
+		this.greyOut(this.undoList.touch(language.code, [normalize(word)]));
 		this.statusesChanged();
 	}
 
-	// The file changed on disk (step 13: you saved it in Excel, or put a backup back), and
+	// A language's file changed on disk (step 13: you saved it in Excel, or put a backup back), and
 	// these Words look different now. Like wordChanged: older Undo buttons for them turn grey
 	// (they'd bring back an old row), and everything repaints.
-	vocabularyChangedOnDisk(words: string[]): void {
-		this.greyOut(this.undoList.touch(words));
+	vocabularyChangedOnDisk(language: LanguageRecord, words: string[]): void {
+		this.greyOut(this.undoList.touch(language.code, words));
 		this.statusesChanged();
 	}
 
 	// Finish page (step 8, spec §3.4): the Reader says "mark these New Words Known".
-	// "page" is where you were, so Undo can bring you back to it.
+	// "page" is where you were, so Undo can bring you back to it. "language": the Reader's Text's.
 	// (The Reader turns the Page itself, after this.)
-	finishPage(words: string[], page: FinishedPage): void {
+	finishPage(words: string[], page: FinishedPage, language: LanguageRecord): void {
 		if (words.length === 0) return;
-		const picture = this.vocabularyFile.takePicture(words);
-		for (const word of words) this.vocabularyFile.setStatus(word, "known");
+		const vocabulary = this.vocabularyOf(language);
+		const picture = vocabulary.takePicture(words);
+		for (const word of words) vocabulary.setStatus(word, "known");
 		this.statusesChanged();
-		this.offerUndo(TEXTS.finishedMessage(words.length), { picture, page });
+		this.offerUndo(TEXTS.finishedMessage(words.length), { language, picture, page });
 	}
 
 	// Statuses changed: repaint every open Reader (Words, Count bar, Finish button), and the card.
@@ -1016,6 +1064,7 @@ export default class ObReaderPlugin extends Plugin {
 	private offerUndo(message: string, action: UndoAction): void {
 		const { id, blocked } = this.undoList.offer(
 			action,
+			action.language.code,
 			action.picture.rows.map((row) => row.word),
 		);
 		this.greyOut(blocked);
@@ -1055,7 +1104,7 @@ export default class ObReaderPlugin extends Plugin {
 		this.undoMessages.delete(id);
 		const action = this.undoList.take(id);
 		if (!action) return; // can't be undone: a newer change touched its Words, or its time was up
-		this.vocabularyFile.putBack(action.picture);
+		this.vocabularyOf(action.language).putBack(action.picture);
 		this.statusesChanged();
 		if (action.page) this.goBackToPage(action.page);
 	}
@@ -1268,7 +1317,13 @@ export default class ObReaderPlugin extends Plugin {
 			this.listening.rename(oldPath, file.path); // stage 4.5: the listening session's book
 		}
 
-		if (this.vocabularyFile.renameText(oldPath, file.path).length > 0) this.refreshWordCards();
+		// Stage 11 step 3: a Text's Sentences can be in any language's Vocabulary (its language may have
+		// changed since), so each one follows the rename.
+		let sentencesMoved = false;
+		for (const vocabulary of this.vocabularies.values()) {
+			if (vocabulary.renameText(oldPath, file.path).length > 0) sentencesMoved = true;
+		}
+		if (sentencesMoved) this.refreshWordCards();
 		// The Word on the card remembers where you clicked it: that Text has a new path now too.
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.textRenamed(oldPath, file.path);

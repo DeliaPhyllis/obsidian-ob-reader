@@ -13,8 +13,8 @@ import {
 	READER_LANGUAGES,
 	languageRecordFor,
 } from "../src/language-records.ts";
-import { VOCABULARY_BACKUP, backupName } from "../src/records/backups.ts";
-import { ANKI_DECK } from "../src/tools/anki-export.ts";
+import { backupName } from "../src/records/backups.ts";
+import { ankiExport } from "../src/tools/anki-export.ts";
 import { TEXTS } from "../src/texts.ts";
 import { ZH } from "../src/texts/zh.ts";
 
@@ -24,6 +24,7 @@ test("the English record", () => {
 		vocabularyFile: "English Vocabulary.csv",
 		vocabularyBackup: "English Vocabulary",
 		ankiDeck: "Ob Reader English",
+		ankiFile: "Anki export.csv",
 		dictionary: ECDICT_EN_ZH,
 		meaningLanguage: CHINESE_MEANINGS,
 		askAiName: "English",
@@ -89,13 +90,34 @@ test("the Chinese Meaning language record (spec §7)", () => {
 	assert.equal(CHINESE_MEANINGS.askAi.translateNameLine, "- Give names their usual Chinese names.");
 });
 
+// Stage 11 step 3 (spec §4.2): no place keeps a fixed English value any more (VOCABULARY_FILE,
+// VOCABULARY_BACKUP, ANKI_DECK are gone); each asks the record. For English they give today's values.
 test("each place gets today's value", () => {
-	assert.equal(VOCABULARY_BACKUP, "English Vocabulary");
-	assert.equal(backupName("2026-12-06"), "English Vocabulary 2026-12-06.csv");
-	assert.equal(ANKI_DECK, "Ob Reader English");
-	// VOCABULARY_PATH lives in a file that needs Obsidian; tsc checks it, and it reads
-	// ENGLISH.vocabularyFile, checked above. (Stage 11 step 2: the Dictionary file is no fixed value
-	// any more; each pair's comes from its record, ECDICT_EN_ZH.file, checked above.)
+	assert.equal(backupName("2026-12-06", ENGLISH.vocabularyBackup), "English Vocabulary 2026-12-06.csv");
+	assert.ok(ankiExport([], () => "", ENGLISH.ankiDeck).text.includes("#deck:Ob Reader English\r\n"));
+	// The Vocabulary's place (vocabulary-file.ts, which needs Obsidian) is "_Ob Reader/" + ENGLISH.vocabularyFile,
+	// and the Anki file's name is ENGLISH.ankiFile, both checked above. (Stage 11 step 2: the Dictionary
+	// file is no fixed value any more; each pair's comes from its record, ECDICT_EN_ZH.file, checked above.)
+});
+
+// Stage 11 step 3: the Anki export's messages take the file's name; English's read exactly as before.
+test("the Anki export messages read exactly as before", () => {
+	const file = ENGLISH.ankiFile;
+	assert.equal(TEXTS.ankiExported(file, 3, "C:\\Downloads"), "Exported 3 words to Anki export.csv in C:\\Downloads.");
+	assert.equal(TEXTS.ankiExported(file, 1, "C:\\Downloads"), "Exported 1 word to Anki export.csv in C:\\Downloads.");
+	assert.equal(
+		TEXTS.ankiExported(file, 0, "C:\\Downloads"),
+		"No Learning words to export yet: Anki export.csv in C:\\Downloads has no cards.",
+	);
+	assert.equal(TEXTS.ankiExportCloseExcel(file), "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.");
+	assert.equal(TEXTS.ankiExportFailed(file), "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.");
+	assert.equal(ZH.ankiExported(file, 3, "C:\\Downloads"), "已导出 3 个词到 C:\\Downloads 文件夹里的 Anki export.csv 文件。");
+	assert.equal(
+		ZH.ankiExported(file, 0, "C:\\Downloads"),
+		"没有状态为“学习中”的词可以导出：C:\\Downloads 文件夹里的 Anki export.csv 文件中没有卡片。",
+	);
+	assert.equal(ZH.ankiExportCloseExcel(file), "请在 Excel 中关闭 Anki export.csv 以导出你的词汇。Ob Reader 将自行重试。");
+	assert.equal(ZH.ankiExportFailed(file), "Ob Reader 无法写入 Anki export.csv。点击“导出到 Anki”重试。");
 });
 
 test("the Vocabulary messages read exactly as before", () => {

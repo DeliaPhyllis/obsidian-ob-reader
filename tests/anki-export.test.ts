@@ -2,7 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANKI_COLUMNS, ankiExport, withTextName } from "../src/tools/anki-export.ts";
+import { ANKI_COLUMNS, ankiExport, ankiExportLanguages, withTextName } from "../src/tools/anki-export.ts";
+import { ENGLISH } from "../src/language-records.ts";
 import { readCsv } from "../src/csv.ts";
 import type { VocabularyEntry } from "../src/words/vocabulary.ts";
 
@@ -36,7 +37,7 @@ function cardRows(text: string): string[][] {
 }
 
 test("the file starts with Anki's header lines, columns with their commas", () => {
-	const { text } = ankiExport([entry("run", "learning-1")], phoneticOf);
+	const { text } = ankiExport([entry("run", "learning-1")], phoneticOf, ENGLISH.ankiDeck);
 	assert.ok(text.startsWith(HEADER));
 	assert.deepEqual(ANKI_COLUMNS, ["Word", "Phonetics", "Meanings", "Sentences", "Status"]);
 });
@@ -51,6 +52,7 @@ test("only Learning 1, 2 and 3 Words, in the Vocabulary's order", () => {
 			entry("ran", "learning-3"),
 		],
 		phoneticOf,
+		ENGLISH.ankiDeck,
 	);
 	assert.equal(count, 3);
 	assert.deepEqual(
@@ -64,7 +66,7 @@ test("only Learning 1, 2 and 3 Words, in the Vocabulary's order", () => {
 });
 
 test("phonetics come from the Dictionary, between slashes; none = an empty cell", () => {
-	const { text } = ankiExport([entry("run", "learning-1"), entry("well-known", "learning-1")], phoneticOf);
+	const { text } = ankiExport([entry("run", "learning-1"), entry("well-known", "learning-1")], phoneticOf, ENGLISH.ankiDeck);
 	assert.deepEqual(
 		cardRows(text).map((row) => row[1]),
 		["/rʌn/", ""],
@@ -83,6 +85,7 @@ test("several Meanings and Sentences: one per line inside the cell, Text name af
 			}),
 		],
 		phoneticOf,
+		ENGLISH.ankiDeck,
 	);
 	assert.deepEqual(cardRows(text), [
 		[
@@ -106,6 +109,7 @@ test("commas and quote marks are kept safe by the CSV rule", () => {
 			}),
 		],
 		phoneticOf,
+		ENGLISH.ankiDeck,
 	);
 	assert.ok(text.includes('"v. 说, 讲"'));
 	assert.ok(text.includes('"He said ""hi"", then left. 📖 a"'));
@@ -113,7 +117,7 @@ test("commas and quote marks are kept safe by the CSV rule", () => {
 });
 
 test("html is off, so < and & are written as they are (Anki makes them safe itself)", () => {
-	const { text } = ankiExport([entry("lt", "learning-1", { meanings: ["<, less than & more"] })], phoneticOf);
+	const { text } = ankiExport([entry("lt", "learning-1", { meanings: ["<, less than & more"] })], phoneticOf, ENGLISH.ankiDeck);
 	assert.equal(cardRows(text)[0]?.[2], "<, less than & more");
 });
 
@@ -126,12 +130,13 @@ test("a line break inside one Meaning or Sentence (a hand edit) becomes a space"
 			}),
 		],
 		phoneticOf,
+		ENGLISH.ankiDeck,
 	);
 	assert.deepEqual(cardRows(text)[0]?.slice(2, 4), ["vt. 经营", "They run a shop. 📖 a"]);
 });
 
 test("no Learning Words: only the header lines", () => {
-	const { text, count } = ankiExport([entry("the", "known")], phoneticOf);
+	const { text, count } = ankiExport([entry("the", "known")], phoneticOf, ENGLISH.ankiDeck);
 	assert.equal(count, 0);
 	assert.equal(text, HEADER);
 });
@@ -143,4 +148,34 @@ test("a Sentence without a Text gets nothing added; a Sentence's own brackets st
 		withTextName("They bind proteins (TIM23, TIM44, and TOM20).", "test note.md"),
 		"They bind proteins (TIM23, TIM44, and TOM20). 📖 test note",
 	);
+});
+
+// Stage 11 step 3 (spec §4.2): one file per language, each with its own deck.
+test("English's file name and deck are the same as before 1.10.0", () => {
+	assert.equal(ENGLISH.ankiFile, "Anki export.csv");
+	assert.equal(ENGLISH.ankiDeck, "Ob Reader English"); // HEADER above has this deck
+});
+
+test("another language's export goes to its own deck", () => {
+	const { text } = ankiExport([entry("haus", "learning-1")], () => "haʊ̯s", "Ob Reader German");
+	assert.ok(text.includes("#deck:Ob Reader German\r\n"));
+	assert.ok(!text.includes("Ob Reader English"));
+	assert.ok(text.startsWith(HEADER.replace("Ob Reader English", "Ob Reader German")));
+	const rows = readCsv(text.slice(HEADER.length - "English".length + "German".length)).rows;
+	assert.deepEqual(rows, [["haus", "/haʊ̯s/", "", "", "Learning 1"]]);
+});
+
+test("which languages get a file: each one with Words; none with Words → the first (English), as before", () => {
+	const words: Record<string, number> = { en: 1890, de: 0 };
+	const languages = [{ code: "en" }, { code: "de" }];
+	const wordsOf = (language: { code: string }) => words[language.code] ?? 0;
+	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "en" }]);
+	words.de = 12;
+	assert.deepEqual(ankiExportLanguages(languages, wordsOf), languages);
+	words.en = 0;
+	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "de" }]);
+	// No Words anywhere: English's file is still written ("No Learning words to export yet"), as before.
+	words.de = 0;
+	assert.deepEqual(ankiExportLanguages(languages, wordsOf), [{ code: "en" }]);
+	assert.deepEqual(ankiExportLanguages([], wordsOf), []);
 });

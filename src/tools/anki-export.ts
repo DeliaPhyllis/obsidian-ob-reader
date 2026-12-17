@@ -27,6 +27,11 @@
 //   once in Anki (the README says how). If it doesn't exist, Anki ignores the line.
 // - Only Learning 1, 2 and 3 Words. Known, Ignored and New ones are left out.
 //
+// - Stage 11 step 3 (spec §4.2): one file per language that has Words, each from its own Vocabulary,
+//   to its own deck (the Language record's ankiFile and ankiDeck). English keeps "Anki export.csv"
+//   and "Ob Reader English", so your Anki import doesn't change; German gets "Anki export German.csv"
+//   and "Ob Reader German".
+//
 // Like csv.ts, this file knows nothing about Obsidian (tests/anki-export.test.ts).
 // anki-export-file.ts writes the text to the file.
 
@@ -34,12 +39,6 @@ import { formatCsv } from "../csv.ts";
 import { phoneticShown } from "../words/dictionary.ts";
 import { textName } from "../words/sentence-list.ts";
 import { STATUS_IN_FILE, type VocabularyEntry } from "../words/vocabulary.ts";
-import { ENGLISH } from "../language-records.ts";
-
-// The deck (牌组) Anki's import dialog picks first (your choice in build step 17). You can pick
-// another one there. If it doesn't exist yet, Anki makes it. Updated notes stay in their own deck.
-// Stage 11 step 2: still English's only; build step 3 makes it one per language (spec §4.2).
-export const ANKI_DECK = ENGLISH.ankiDeck;
 
 // The note type the import dialog picks first (see above). Its first field must be Word.
 export const ANKI_NOTETYPE = "Ob Reader";
@@ -54,9 +53,13 @@ const IN_CELL = "\n";
 // The whole file (without the BOM: the file writer adds it), and how many Words it holds.
 // phoneticOf: the Word's phonetics from the Dictionary at export time ("" when it has none).
 // They're written between slashes, like on the Word card: /rʌn/.
+// deck: the deck (牌组) Anki's import dialog picks first (your choice in build step 17), the Language
+// record's ankiDeck ("Ob Reader English"). You can pick another one there. If it doesn't exist yet,
+// Anki makes it. Updated notes stay in their own deck.
 export function ankiExport(
 	entries: Iterable<VocabularyEntry>,
 	phoneticOf: (word: string) => string,
+	deck: string,
 ): { text: string; count: number } {
 	const rows: string[][] = [];
 	for (const entry of entries) {
@@ -76,11 +79,20 @@ export function ankiExport(
 		"#separator:Comma",
 		"#html:false",
 		`#notetype:${ANKI_NOTETYPE}`,
-		`#deck:${ANKI_DECK}`,
+		`#deck:${deck}`,
 		"#if matches:update current",
 		`#columns:${ANKI_COLUMNS.join(",")}`,
 	];
 	return { text: header.map((line) => line + "\r\n").join("") + formatCsv(rows), count: rows.length };
+}
+
+// Which languages get a file when you click "Export for Anki" (stage 11 step 3, spec §4.2): each one
+// whose Vocabulary has Words, in the list's order. When none has any, the first (English) still gets
+// its file, as before 1.10.0 ("No Learning words to export yet"), so the button always says something.
+export function ankiExportLanguages<L>(languages: readonly L[], wordsIn: (language: L) => number): L[] {
+	const withWords = languages.filter((language) => wordsIn(language) > 0);
+	if (withWords.length > 0) return withWords;
+	return languages.slice(0, 1);
 }
 
 // A Sentence with the name of its Text after a 📖 (your choice in build step 17):

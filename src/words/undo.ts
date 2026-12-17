@@ -7,6 +7,8 @@
 //   Example: Finish page marks "cat" Known (A), then you pick New on "cat" (B).
 //   Undoing A now would bring "cat" back wrong, so A's Undo goes grey. B's Undo still works.
 // - Actions that share no Word with a newer change stay usable.
+// - Stage 11 step 3 (spec §4.2): each action knows its language ("en"), and a Word is a Word in one
+//   language: marking English "die" never greys out an undo of German "die".
 //
 // Each action gets a number (编号) when it's offered. Its message's Undo button remembers
 // that number. When the message's time is up, its action is "forgotten".
@@ -17,28 +19,29 @@
 export class UndoList<A> {
 	// Number → the action, the Words it changed, and whether a newer change blocked it.
 	// A Map (映射) keeps them in order, oldest first.
-	private actions = new Map<number, { action: A; words: Set<string>; blocked: boolean }>();
+	private actions = new Map<number, { action: A; language: string; words: Set<string>; blocked: boolean }>();
 	private lastId = 0;
 
-	// A new action that can be undone, and the Words it changed.
-	// Older actions that changed any of the same Words are blocked first.
+	// A new action that can be undone, the language of its Vocabulary ("en"), and the Words it changed.
+	// Older actions that changed any of the same Words in that language are blocked first.
 	// Returns the new action's number, and the numbers of the actions it blocked
 	// (so their buttons can turn grey).
-	offer(action: A, words: Iterable<string>): { id: number; blocked: number[] } {
+	offer(action: A, language: string, words: Iterable<string>): { id: number; blocked: number[] } {
 		const wordSet = new Set(words);
-		const blocked = this.touch(wordSet);
+		const blocked = this.touch(language, wordSet);
 		this.lastId += 1;
-		this.actions.set(this.lastId, { action, words: wordSet, blocked: false });
+		this.actions.set(this.lastId, { action, language, words: wordSet, blocked: false });
 		return { id: this.lastId, blocked };
 	}
 
-	// These Words just changed (by a new action, or by a Status button on the Word card).
-	// Every action that changed one of them is blocked. Returns the numbers newly blocked.
-	touch(words: Iterable<string>): number[] {
+	// These Words of this language just changed (by a new action, or by a Status button on the Word
+	// card). Every action that changed one of them in the same language is blocked. Returns the
+	// numbers newly blocked.
+	touch(language: string, words: Iterable<string>): number[] {
 		const wordSet = new Set(words);
 		const blocked: number[] = [];
 		for (const [id, entry] of this.actions) {
-			if (entry.blocked) continue;
+			if (entry.blocked || entry.language !== language) continue;
 			if ([...entry.words].some((word) => wordSet.has(word))) {
 				entry.blocked = true;
 				blocked.push(id);

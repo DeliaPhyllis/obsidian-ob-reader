@@ -1,4 +1,8 @@
 // The Vocabulary file: _Ob Reader/English Vocabulary.csv in your vault (spec §9).
+// Stage 11 step 3 (stage 11 spec §4.2): one per language. Each VocabularyFile is given its Language
+// record, and takes from it its file name ("German Vocabulary.csv"), its backups' names, and its own
+// part of data.json (its good count and its waiting clicks, records/vocabulary-data.ts). Everything
+// below works the same for each one, on its own.
 //
 // How it works:
 // - When Obsidian starts, the file is read once into memory (内存).
@@ -27,22 +31,21 @@ import { FileSystemAdapter, Notice, TAbstractFile, debounce } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import { BOM } from "../csv";
-import { ENGLISH } from "../language-records";
+import type { LanguageRecord } from "../language-records";
 import type { Status } from "./statuses";
 import { type BeforePicture, type SavedSentence, Vocabulary, todayString } from "./vocabulary";
 import type { DateOrder } from "../dates";
 import { type Change, applyChanges, changesBetween } from "../records/merge";
-import { BACKUP_FOLDER_NAME, backupName, backupsToDelete, needsBackup } from "../records/backups";
+import { BACKUPS_KEPT, BACKUP_FOLDER_NAME, backupName, backupsToDelete, needsBackup } from "../records/backups";
 import { dropsTooMany } from "../records/safety-stop";
+import { goodCountOf, waitingClicksOf, withGoodCount, withWaitingClicks } from "../records/vocabulary-data";
 import { type DropChoice, askAboutDrop } from "../modals/safety-stop-modal";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 
-// Where the file is (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
+// Where the files are (fixed in v1, spec §9.1). The "_" sorts the folder to the top of your file list.
+// Each language's file name is in its Language record: "English Vocabulary.csv".
 export const VOCABULARY_FOLDER = "_Ob Reader";
-// Stage 11 step 2: still English's only; build step 3 makes it one per language (spec §4.2).
-export const VOCABULARY_FILE = ENGLISH.vocabularyFile;
-export const VOCABULARY_PATH = `${VOCABULARY_FOLDER}/${VOCABULARY_FILE}`;
 
 // How long to wait after the last click before saving, in milliseconds (1000 = 1 second).
 const SAVE_DELAY_MS = 500;
@@ -72,6 +75,10 @@ type DiskRead =
 
 export class VocabularyFile {
 	private plugin: ObReaderPlugin;
+	// Stage 11 step 3: whose Vocabulary this is (English's), and so its file's name and place in the vault.
+	readonly language: LanguageRecord;
+	private readonly file: string; // "English Vocabulary.csv", for the messages
+	private readonly vaultPath: string; // "_Ob Reader/English Vocabulary.csv"
 	// The Vocabulary in memory: the file plus your clicks that aren't saved yet.
 	// Empty until load() has read the file.
 	vocabulary = new Vocabulary();
@@ -100,33 +107,37 @@ export class VocabularyFile {
 	// "Look at the file soon": after Obsidian says it changed, or when you come back to Obsidian.
 	private checkSoon = debounce(() => void this.enqueue(() => this.checkDisk()), CHECK_DELAY_MS, true);
 
-	constructor(plugin: ObReaderPlugin) {
+	constructor(plugin: ObReaderPlugin, language: LanguageRecord) {
 		this.plugin = plugin;
+		this.language = language;
+		this.file = language.vocabularyFile;
+		this.vaultPath = `${VOCABULARY_FOLDER}/${language.vocabularyFile}`;
 	}
 
 	// --- Starting and stopping ---
 
 	// Read the file into memory. No file yet = no Words yet (it's made at the first save).
 	async load(): Promise<void> {
-		this.goodCount = this.plugin.settings.vocabularyWords;
+		this.goodCount = goodCountOf(this.plugin.settings.vocabularyWords, this.language.code);
 		const disk = await this.readDisk();
 		if (disk.kind === "error") {
 			// Excel can hold the file so that Ob Reader can't even read it. Then the Words come
 			// in when you close Excel (Ob Reader looks again when you come back to Obsidian).
 			console.error(disk.error);
-			this.enterState("broken", isLockError(disk.error) ? TEXTS.closeExcelToRead(VOCABULARY_FILE) : TEXTS.vocabularyUnreadable(VOCABULARY_FILE));
+			this.enterState("broken", isLockError(disk.error) ? TEXTS.closeExcelToRead(this.file) : TEXTS.vocabularyUnreadable(this.file));
 		} else if (disk.kind === "read") {
 			this.known = disk.stat;
 			const { vocabulary, problems } = Vocabulary.fromCsv(disk.text, computerDateOrder());
 			this.saved = vocabulary;
 			const firstProblem = problems[0];
 			// Rule 6: the Words that could be read are shown, but the file is never written over.
-			if (firstProblem) this.enterState("broken", TEXTS.vocabularyProblem(VOCABULARY_FILE, firstProblem));
+			if (firstProblem) this.enterState("broken", TEXTS.vocabularyProblem(this.file, firstProblem));
 		}
 
 		// Clicks that couldn't be saved before Obsidian closed (Excel held the file, or it was
 		// broken) are in data.json: put them back in, the same way as after a hand edit.
-		const waiting = this.plugin.settings.waitingClicks;
+		// (Only this language's: each click carries its language.)
+		const waiting = waitingClicksOf(this.plugin.settings.waitingClicks, this.language.code);
 		this.vocabulary = this.saved.clone();
 		this.mergeClicks(waiting, null);
 		if (this.state === "broken") return; // the clicks stay in data.json until the file is fixed
@@ -150,7 +161,7 @@ export class VocabularyFile {
 	watch(): void {
 		const plugin = this.plugin;
 		const onEvent = (file: TAbstractFile, oldPath?: string) => {
-			if (file.path === VOCABULARY_PATH || oldPath === VOCABULARY_PATH) this.checkSoon();
+			if (file.path === this.vaultPath || oldPath === this.vaultPath) this.checkSoon();
 		};
 		plugin.registerEvent(plugin.app.vault.on("modify", (file) => onEvent(file)));
 		plugin.registerEvent(plugin.app.vault.on("create", (file) => onEvent(file)));
@@ -282,7 +293,7 @@ export class VocabularyFile {
 			await this.keepWaitingClicks();
 			if (isLockError(error)) return this.waitForExcel(writing);
 			console.error(error);
-			this.tell(TEXTS.vocabularyNotSaved(VOCABULARY_FILE));
+			this.tell(TEXTS.vocabularyNotSaved(this.file));
 			return;
 		}
 
@@ -294,7 +305,7 @@ export class VocabularyFile {
 			this.stopRetrying();
 			this.stateNotice?.hide();
 			this.stateNotice = null;
-			if (this.toldAboutExcel) this.tell(TEXTS.savedAfterExcel(VOCABULARY_FILE));
+			if (this.toldAboutExcel) this.tell(TEXTS.savedAfterExcel(this.file));
 			this.toldAboutExcel = false;
 		}
 		await this.rememberGoodVersion();
@@ -307,7 +318,7 @@ export class VocabularyFile {
 		this.state = "locked";
 		if (!this.toldAboutExcel && changesBetween(this.saved, writing).length > 0) {
 			this.stateNotice?.hide();
-			this.stateNotice = new Notice(TEXTS.closeExcel(VOCABULARY_FILE), 0); // 0 = it stays until Excel lets go
+			this.stateNotice = new Notice(TEXTS.closeExcel(this.file), 0); // 0 = it stays until Excel lets go
 			this.toldAboutExcel = true;
 		}
 		if (this.retryTimer === null) {
@@ -329,9 +340,10 @@ export class VocabularyFile {
 			await fs.mkdir(folder, { recursive: true });
 			const names = await fs.readdir(folder);
 			const today = todayString();
-			if (!needsBackup(names, today)) return;
-			await fs.copyFile(fullPath, path.join(folder, backupName(today)));
-			for (const name of backupsToDelete([...names, backupName(today)])) {
+			const base = this.language.vocabularyBackup; // "English Vocabulary": this language's own series
+			if (!needsBackup(names, today, base)) return;
+			await fs.copyFile(fullPath, path.join(folder, backupName(today, base)));
+			for (const name of backupsToDelete([...names, backupName(today, base)], BACKUPS_KEPT, base)) {
 				await fs.unlink(path.join(folder, name));
 			}
 		} catch (error) {
@@ -369,7 +381,7 @@ export class VocabularyFile {
 			// Excel can hold a file so that even reading waits. Try again at the next look.
 			if (isLockError(disk.error)) return;
 			console.error(disk.error);
-			this.enterState("broken", TEXTS.vocabularyUnreadable(VOCABULARY_FILE));
+			this.enterState("broken", TEXTS.vocabularyUnreadable(this.file));
 			return;
 		}
 
@@ -379,7 +391,7 @@ export class VocabularyFile {
 			// Rule 6: keep everything in memory as it is, and don't touch the file. Remember this
 			// version, so it isn't read again and again; the next change (your fix) is.
 			this.known = disk.stat;
-			this.enterState("broken", TEXTS.vocabularyProblem(VOCABULARY_FILE, firstProblem));
+			this.enterState("broken", TEXTS.vocabularyProblem(this.file, firstProblem));
 			await this.keepWaitingClicks();
 			return;
 		}
@@ -407,9 +419,9 @@ export class VocabularyFile {
 		if (this.notSaving()) {
 			// You fixed the file, or put a backup back.
 			this.leaveState();
-			this.tell(TEXTS.vocabularyFixed(VOCABULARY_FILE));
+			this.tell(TEXTS.vocabularyFixed(this.file));
 		} else if (changed > 0) {
-			this.tell(TEXTS.readAgain(VOCABULARY_FILE, changed));
+			this.tell(TEXTS.readAgain(this.file, changed));
 		}
 		// Write it back when there are clicks to add, or when Excel changed how it's written
 		// (its dates, rule 3). Otherwise the file is already right.
@@ -425,10 +437,10 @@ export class VocabularyFile {
 	private mergeClicks(clicks: Change[], before: Vocabulary | null): number {
 		const { vocabulary, handEditWon } = applyChanges(this.saved, clicks);
 		this.vocabulary = vocabulary;
-		if (handEditWon.length > 0) this.tell(TEXTS.handEditWon(VOCABULARY_FILE, handEditWon));
+		if (handEditWon.length > 0) this.tell(TEXTS.handEditWon(this.file, handEditWon));
 		if (before === null) return 0;
 		const changed = changesBetween(before, vocabulary).map((change) => change.word);
-		if (changed.length > 0) this.plugin.vocabularyChangedOnDisk(changed);
+		if (changed.length > 0) this.plugin.vocabularyChangedOnDisk(this.language, changed);
 		return changed.length;
 	}
 
@@ -438,13 +450,13 @@ export class VocabularyFile {
 	// "realClicks" are your own unsaved clicks: "Use the file" keeps those.
 	private async safetyStop(realClicks: Change[]): Promise<void> {
 		this.clicksAtStop = realClicks;
-		this.enterState("stopped", TEXTS.stoppedSaving(VOCABULARY_FILE));
+		this.enterState("stopped", TEXTS.stoppedSaving(this.file));
 		await this.keepWaitingClicks();
 		if (this.asking) return; // the question is already on screen
 		const goodWords = this.goodCount ?? 0;
 		// "Keep Ob Reader's Words" only when Ob Reader has them (not when it started with the short file).
 		const keepWords = dropsTooMany(goodWords, this.vocabulary.size) ? null : this.vocabulary.size;
-		const question = { fileWords: this.saved.size, goodWords, keepWords };
+		const question = { file: this.file, fileWords: this.saved.size, goodWords, keepWords };
 		this.asking = true;
 		this.plugin.app.workspace.onLayoutReady(() => {
 			void askAboutDrop(this.plugin.app, question).then((choice) => {
@@ -501,14 +513,17 @@ export class VocabularyFile {
 	}
 
 	// --- data.json: unsaved clicks, and the size of the last good version ---
+	// Stage 11 step 3: each language reads and writes only its own part (records/vocabulary-data.ts);
+	// the other languages' counts and clicks stay as they are.
 
 	// The file can't be saved now: keep your unsaved clicks in data.json, so they survive
 	// closing Obsidian.
 	private async keepWaitingClicks(): Promise<void> {
 		const clicks = changesBetween(this.saved, this.vocabulary);
 		const settings = this.plugin.settings;
-		if (JSON.stringify(clicks) === JSON.stringify(settings.waitingClicks)) return;
-		settings.waitingClicks = clicks;
+		const code = this.language.code;
+		if (JSON.stringify(clicks) === JSON.stringify(waitingClicksOf(settings.waitingClicks, code))) return;
+		settings.waitingClicks = withWaitingClicks(settings.waitingClicks, code, clicks);
 		await this.plugin.saveSettings();
 	}
 
@@ -517,9 +532,11 @@ export class VocabularyFile {
 	private async rememberGoodVersion(): Promise<void> {
 		this.goodCount = this.saved.size;
 		const settings = this.plugin.settings;
-		if (settings.vocabularyWords === this.goodCount && settings.waitingClicks.length === 0) return;
-		settings.vocabularyWords = this.goodCount;
-		settings.waitingClicks = [];
+		const code = this.language.code;
+		const noneWaiting = waitingClicksOf(settings.waitingClicks, code).length === 0;
+		if (goodCountOf(settings.vocabularyWords, code) === this.goodCount && noneWaiting) return;
+		settings.vocabularyWords = withGoodCount(settings.vocabularyWords, code, this.goodCount);
+		settings.waitingClicks = withWaitingClicks(settings.waitingClicks, code, []);
 		await this.plugin.saveSettings();
 	}
 
@@ -530,7 +547,7 @@ export class VocabularyFile {
 	private fullPath(): string | null {
 		const adapter = this.plugin.app.vault.adapter;
 		if (!(adapter instanceof FileSystemAdapter)) return null;
-		return path.join(adapter.getBasePath(), VOCABULARY_PATH);
+		return path.join(adapter.getBasePath(), this.vaultPath);
 	}
 
 	private async readDisk(): Promise<DiskRead> {

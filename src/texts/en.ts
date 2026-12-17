@@ -311,14 +311,15 @@ export const EN = {
 	settingsAnkiExportHelp:
 		'Writes "Anki export.csv" into your Downloads folder (into _Ob Reader if there\'s no Downloads folder), with your Learning 1, 2 and 3 words, for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
 	ankiExportButton: "Export for Anki",
-	ankiExported: (count: number, folder: string) =>
+	// Stage 11 step 3: "file" is the language's Anki file ("Anki export.csv" for English).
+	ankiExported: (file: string, count: number, folder: string) =>
 		count === 0
-			? `No Learning words to export yet: Anki export.csv in ${folder} has no cards.`
-			: `Exported ${count === 1 ? "1 word" : `${count} words`} to Anki export.csv in ${folder}.`,
+			? `No Learning words to export yet: ${file} in ${folder} has no cards.`
+			: `Exported ${count === 1 ? "1 word" : `${count} words`} to ${file} in ${folder}.`,
 	ankiShowFile: "Show file",
 	ankiShowFileFailed: (fullPath: string) => `Ob Reader couldn't open the folder. The file is here: ${fullPath}`,
-	ankiExportCloseExcel: "Close Anki export.csv in Excel to export your words. Ob Reader tries again by itself.",
-	ankiExportFailed: "Ob Reader couldn't write Anki export.csv. Click Export for Anki to try again.",
+	ankiExportCloseExcel: (file: string) => `Close ${file} in Excel to export your words. Ob Reader tries again by itself.`,
+	ankiExportFailed: (file: string) => `Ob Reader couldn't write ${file}. Click Export for Anki to try again.`,
 
 	// Step 6: the Vocabulary file (spec §9). "file" is its name, from the Language record
 	// ("English Vocabulary.csv", stage 3.5).

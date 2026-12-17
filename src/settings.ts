@@ -18,7 +18,7 @@ import {
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
 import { DICTIONARIES, ENGLISH } from "./language-records";
-import { type Change, changesFrom } from "./records/merge";
+import { type GoodCounts, type WaitingClick, goodCountsFrom, waitingClicksFrom } from "./records/vocabulary-data";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { defaultSentencePrompt, defaultWordPrompt, promptToSave } from "./tools/ai-prompts";
@@ -127,13 +127,14 @@ export interface ObReaderSettings {
 	// Since stage 2a they live in _Ob Reader/Files.json (file-records-file.ts): they move there once,
 	// and then this is gone from data.json. Only there until the move worked.
 	readingPlaces?: Record<string, number>;
-	// Step 13 (spec §9.4, §9.5), for keeping your words safe. You never set these yourself:
-	// - How many Words English Vocabulary.csv had when Ob Reader last saved it (for the safety
-	//   stop when Obsidian starts). null = never saved yet.
-	vocabularyWords: number | null;
-	// - Clicks that couldn't be saved yet, because Excel held the file or it was broken.
-	//   Kept here so they survive closing Obsidian. Usually empty.
-	waitingClicks: Change[];
+	// Step 13 (spec §9.4, §9.5), for keeping your words safe. You never set these yourself.
+	// Stage 11 step 3 (stage 11 spec §4.3): one Vocabulary per language, so (records/vocabulary-data.ts):
+	// - How many Words each language's Vocabulary file had when Ob Reader last saved it (for the
+	//   safety stop when Obsidian starts): { "en": 1890 }. A language not in it = never saved yet.
+	vocabularyWords: GoodCounts;
+	// - Clicks that couldn't be saved yet, because Excel held the file or it was broken, each with
+	//   its language. Kept here so they survive closing Obsidian. Usually empty.
+	waitingClicks: WaitingClick[];
 	// Step 14 (spec §11), for the Reading log. You never set this yourself: the reading sessions
 	// going on now (in case Obsidian crashes), and rows and renamed Texts that couldn't be written
 	// into Reading log.csv yet. Usually almost empty.
@@ -167,9 +168,9 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const examLabels = typeof data.examLabels === "boolean" ? data.examLabels : true;
 	const readingPlaces =
 		typeof data.readingPlaces === "object" && data.readingPlaces !== null ? data.readingPlaces : undefined;
-	const vocabularyWords =
-		typeof data.vocabularyWords === "number" && data.vocabularyWords >= 0 ? data.vocabularyWords : null;
-	const waitingClicks = changesFrom(data.waitingClicks);
+	// Stage 11 step 3: the old shape (one number, clicks without a language) is English's (the upgrade).
+	const vocabularyWords = goodCountsFrom(data.vocabularyWords);
+	const waitingClicks = waitingClicksFrom(data.waitingClicks);
 	const readingLog = readingLogDataFrom(data.readingLog);
 	const askAi = askAiSettingsFrom(data.askAi);
 	const books = bookSettingsFrom(data.books);

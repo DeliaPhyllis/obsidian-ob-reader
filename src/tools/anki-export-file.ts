@@ -1,5 +1,7 @@
 // Export for Anki (step 17, spec §10): writes "Anki export.csv" when you click
 // "Export for Anki" in Settings. anki-export.ts builds the text; this file only writes it.
+// Stage 11 step 3 (spec §4.2): one of these per language (main.ts), each writing its Language
+// record's ankiFile ("Anki export.csv" for English, "Anki export German.csv") to its deck.
 //
 // - Where (your choice in build step 17): your computer's Downloads folder (下载文件夹), because
 //   that's where people look for a file they just made. If there's no Downloads folder in your
@@ -24,23 +26,22 @@ import { ankiExport } from "./anki-export";
 import type { VocabularyEntry } from "../words/vocabulary";
 import { VOCABULARY_FOLDER, isLockError } from "../words/vocabulary-file";
 import type ObReaderPlugin from "../main";
+import type { LanguageRecord } from "../language-records";
 import { TEXTS } from "../texts";
-
-export const ANKI_EXPORT_NAME = "Anki export.csv";
-// Where it goes when there's no Downloads folder: inside the vault.
-export const ANKI_EXPORT_PATH = `${VOCABULARY_FOLDER}/${ANKI_EXPORT_NAME}`;
 
 // While Excel holds the file: how often to try again (the same as the other files).
 const RETRY_MS = 2000;
 
 export class AnkiExportFile {
 	private plugin: ObReaderPlugin;
+	private language: LanguageRecord; // its file name and deck
 	private retryTimer: number | null = null;
 	// "Close Anki export.csv in Excel …": stays on screen until Excel lets go.
 	private excelNotice: Notice | null = null;
 
-	constructor(plugin: ObReaderPlugin) {
+	constructor(plugin: ObReaderPlugin, language: LanguageRecord) {
 		this.plugin = plugin;
+		this.language = language;
 	}
 
 	// Write the file now, with the Words as they are now. Clicking again while Ob Reader waits
@@ -48,7 +49,7 @@ export class AnkiExportFile {
 	export(entries: () => VocabularyEntry[], phoneticOf: (word: string) => string): void {
 		const fullPath = this.fullPath();
 		if (fullPath === null) return; // only on the desktop app
-		const { text, count } = ankiExport(entries(), phoneticOf);
+		const { text, count } = ankiExport(entries(), phoneticOf, this.language.ankiDeck);
 		const tempPath = fullPath + ".tmp";
 		try {
 			fs.mkdirSync(path.dirname(fullPath), { recursive: true });
@@ -68,7 +69,7 @@ export class AnkiExportFile {
 			}
 			console.error(error);
 			this.stopWaiting();
-			new Notice(TEXTS.ankiExportFailed, this.plugin.settings.undoSeconds * 1000);
+			new Notice(TEXTS.ankiExportFailed(this.language.ankiFile), this.plugin.settings.undoSeconds * 1000);
 			return;
 		}
 		this.stopWaiting();
@@ -79,7 +80,7 @@ export class AnkiExportFile {
 	// laid out like the Undo messages (text on the left, the button on the right).
 	private tellExported(count: number, fullPath: string): void {
 		const fragment = document.createDocumentFragment();
-		fragment.createSpan({ text: TEXTS.ankiExported(count, path.dirname(fullPath)) });
+		fragment.createSpan({ text: TEXTS.ankiExported(this.language.ankiFile, count, path.dirname(fullPath)) });
 		const button = fragment.createEl("button", { text: TEXTS.ankiShowFile, cls: "ob-reader-undo-button" });
 		// The click also reaches the message, and Obsidian closes a clicked message.
 		button.addEventListener("click", () => showInExplorer(fullPath));
@@ -89,7 +90,7 @@ export class AnkiExportFile {
 
 	// Rule 1: Excel holds the file. Show the message (once), and try again every 2 seconds.
 	private waitForExcel(tryAgain: () => void): void {
-		if (this.excelNotice === null) this.excelNotice = new Notice(TEXTS.ankiExportCloseExcel, 0);
+		if (this.excelNotice === null) this.excelNotice = new Notice(TEXTS.ankiExportCloseExcel(this.language.ankiFile), 0);
 		if (this.retryTimer === null) {
 			this.retryTimer = this.plugin.registerInterval(window.setInterval(tryAgain, RETRY_MS));
 		}
@@ -113,8 +114,8 @@ export class AnkiExportFile {
 		const adapter = this.plugin.app.vault.adapter;
 		if (!(adapter instanceof FileSystemAdapter)) return null;
 		const downloads = path.join(os.homedir(), "Downloads");
-		if (isFolder(downloads)) return path.join(downloads, ANKI_EXPORT_NAME);
-		return path.join(adapter.getBasePath(), ANKI_EXPORT_PATH);
+		if (isFolder(downloads)) return path.join(downloads, this.language.ankiFile);
+		return path.join(adapter.getBasePath(), VOCABULARY_FOLDER, this.language.ankiFile);
 	}
 }
 

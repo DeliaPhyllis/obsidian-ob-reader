@@ -308,14 +308,14 @@ export const ZH: Texts = {
 	settingsAnkiExportHelp:
 		"把 “Anki export.csv” 写入你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），其中包括处于“学习中 1、2、3”状态的词，本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",
 	ankiExportButton: "导出到 Anki",
-	ankiExported: (count: number, folder: string) =>
+	ankiExported: (file: string, count: number, folder: string) =>
 		count === 0
-			? `没有状态为“学习中”的词可以导出：${folder} 文件夹里的 Anki export.csv 文件中没有卡片。`
-			: `已导出 ${count} 个词到 ${folder} 文件夹里的 Anki export.csv 文件。`,
+			? `没有状态为“学习中”的词可以导出：${folder} 文件夹里的 ${file} 文件中没有卡片。`
+			: `已导出 ${count} 个词到 ${folder} 文件夹里的 ${file} 文件。`,
 	ankiShowFile: "显示文件",
 	ankiShowFileFailed: (fullPath: string) => `Ob Reader 无法打开文件夹。文件地址：${fullPath}`,
-	ankiExportCloseExcel: "请在 Excel 中关闭 Anki export.csv 以导出你的词汇。Ob Reader 将自行重试。",
-	ankiExportFailed: "Ob Reader 无法写入 Anki export.csv。点击“导出到 Anki”重试。",
+	ankiExportCloseExcel: (file: string) => `请在 Excel 中关闭 ${file} 以导出你的词汇。Ob Reader 将自行重试。`,
+	ankiExportFailed: (file: string) => `Ob Reader 无法写入 ${file}。点击“导出到 Anki”重试。`,
 
 	// Step 6: the Vocabulary file (spec §9). "file" is its name, from the Language record
 	// ("English Vocabulary.csv", stage 3.5).

@@ -92,6 +92,9 @@ export interface LanguageRecord {
 	vocabularyFile: string; // "English Vocabulary.csv": its Vocabulary, in the _Ob Reader folder
 	vocabularyBackup: string; // "English Vocabulary": the start of its backups' names
 	ankiDeck: string; // "Ob Reader English": the Anki deck its export goes to
+	// Stage 11 step 3 (spec §4.2): its Anki export's file name, in Downloads. English keeps the name it
+	// always had ("Anki export.csv"), so your Anki import doesn't change; others: "Anki export German.csv".
+	ankiFile: string;
 	dictionary: DictionaryRecord; // its Dictionary pair: English → Chinese (ECDICT)
 	meaningLanguage: MeaningLanguageRecord; // the language its Meanings are written in (Chinese)
 	// Stage 11 step 2 (spec §4.1): filled for English so that nothing changes. Step 6 puts the two
@@ -119,6 +122,7 @@ export const ENGLISH: LanguageRecord = {
 	vocabularyFile: "English Vocabulary.csv",
 	vocabularyBackup: "English Vocabulary",
 	ankiDeck: "Ob Reader English",
+	ankiFile: "Anki export.csv",
 	dictionary: ECDICT_EN_ZH,
 	meaningLanguage: CHINESE_MEANINGS,
 	askAiName: "English",

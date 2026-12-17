@@ -139,7 +139,7 @@ export class WordCardView extends ItemView {
 			button: this.plugin.settings.askAi.button,
 			ready: this.plugin.askAiReady(),
 			byClick: true,
-			isNew: this.plugin.statusOf(clicked.word) === "new",
+			isNew: this.plugin.statusOf(clicked.word, this.languageOf(clicked)) === "new",
 			asked: this.plugin.askAnswers.has(askKey(clicked.word, clicked.sentence)),
 		});
 	}
@@ -226,7 +226,7 @@ export class WordCardView extends ItemView {
 		// 3. The six Status buttons.
 		this.drawStatusButtons(card.createDiv({ cls: "ob-reader-card-statuses" }), clicked);
 
-		const saved = this.plugin.meaningsOf(word);
+		const saved = this.plugin.meaningsOf(word, language);
 		const fromDictionary = new Set<string>();
 
 		// 4. The grey exam labels (考试标签): only when the Word has some and Settings has them on.
@@ -279,12 +279,19 @@ export class WordCardView extends ItemView {
 	// Clicking one saves it in the Vocabulary (step 6), through the plugin. A New Word's first
 	// save also keeps the sentence you clicked it in (step 10), so the card hands it over.
 	private drawStatusButtons(row: HTMLElement, clicked: ClickedWord): void {
-		const current = this.plugin.statusOf(clicked.word);
+		const language = this.languageOf(clicked);
+		const current = this.plugin.statusOf(clicked.word, language);
 		for (const status of STATUSES) {
 			const button = row.createEl("button", { text: TEXTS.statusNames[status], cls: "ob-reader-status-button" });
 			if (status === current) button.addClass("is-current");
-			button.onClickEvent(() => this.plugin.setStatus(clicked.word, status, clicked));
+			button.onClickEvent(() => this.plugin.setStatus(clicked.word, status, language, clicked));
 		}
+	}
+
+	// Stage 11 step 3 (spec §4.2): the Word on the card is a Word of the Text you clicked it in, so its
+	// Status, Meanings and Sentences are in that language's Vocabulary.
+	private languageOf(clicked: ClickedWord): LanguageRecord {
+		return this.plugin.languageRecordOf(clicked.textPath);
 	}
 
 	// --- ✨ Ask AI (step 16, spec §6) ---
@@ -424,10 +431,10 @@ export class WordCardView extends ItemView {
 		const kinds = formKindsText(form.kinds, TEXTS.formKinds, language.meaningLanguage.formKindNames);
 		card.createDiv({ text: TEXTS.formLine(word, form.base, kinds), cls: "ob-reader-card-form" });
 
-		const status = this.plugin.statusOf(form.base);
+		const status = this.plugin.statusOf(form.base, language);
 		if (status === "new") return;
 		const line = card.createDiv({
-			text: TEXTS.baseSaved(form.base, TEXTS.statusNames[status], this.plugin.meaningsOf(form.base)),
+			text: TEXTS.baseSaved(form.base, TEXTS.statusNames[status], this.plugin.meaningsOf(form.base, language)),
 			cls: "ob-reader-card-base-saved",
 		});
 		setTooltip(line, TEXTS.baseSavedHelp, { delay: 600 });
@@ -566,8 +573,9 @@ export class WordCardView extends ItemView {
 	// Only for a saved Word. A New Word has no Sentences yet: its first save stores the sentence
 	// you clicked in, as Sentence 1, by itself (step 10).
 	private drawSentences(card: HTMLElement, clicked: ClickedWord): void {
-		if (this.plugin.statusOf(clicked.word) === "new") return;
-		const sentences = this.plugin.sentencesOf(clicked.word);
+		const language = this.languageOf(clicked);
+		if (this.plugin.statusOf(clicked.word, language) === "new") return;
+		const sentences = this.plugin.sentencesOf(clicked.word, language);
 		const box = card.createDiv({ cls: "ob-reader-card-sentences" });
 		box.createDiv({ text: TEXTS.sentencesHeading, cls: "ob-reader-card-sentences-heading" });
 
@@ -585,7 +593,7 @@ export class WordCardView extends ItemView {
 			const remove = row.createEl("button", { text: TEXTS.removeMark, cls: "ob-reader-own-remove" });
 			setTooltip(remove, TEXTS.removeSentence);
 			// Deleted at once; the Undo message brings it back (spec §7).
-			remove.onClickEvent(() => this.plugin.removeSentence(clicked.word, index));
+			remove.onClickEvent(() => this.plugin.removeSentence(clicked.word, index, language));
 		});
 
 		// "+ Add this sentence": only when the sentence you're reading isn't saved yet.
@@ -611,7 +619,7 @@ export class WordCardView extends ItemView {
 			chip.createSpan({ text: meaning });
 			const remove = chip.createEl("button", { text: TEXTS.removeMark, cls: "ob-reader-own-remove" });
 			setTooltip(remove, TEXTS.removeMeaning);
-			remove.onClickEvent(() => this.plugin.removeMeaning(clicked.word, meaning));
+			remove.onClickEvent(() => this.plugin.removeMeaning(clicked.word, meaning, this.languageOf(clicked)));
 		}
 
 		const input = own.createEl("input", {
