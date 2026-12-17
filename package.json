@@ -1,7 +1,7 @@
 {
 	"name": "ob-reader",
-	"version": "1.9.1",
-	"description": "Ob Reader: a reader for learning English in Obsidian",
+	"version": "1.10.0",
+	"description": "Ob Reader: a reader for learning English and German in Obsidian",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
