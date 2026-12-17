@@ -4,13 +4,15 @@
 //
 //   npm run dictionary -- en-zh "<path to ecdict.csv>"
 //   npm run dictionary -- de-en "<path to kaikki.org-dictionary-German.jsonl or .jsonl.gz>"
+//   npm run dictionary -- da-en "<path to kaikki.org-dictionary-Danish.jsonl>"
 //   npm run dictionary -- "<path to ecdict.csv>"          (no pair = en-zh, as before stage 11)
 //
 // en-zh: reads ECDICT's ecdict.csv (66 MB), keeps what the rules in ecdict-trim.ts say, and writes
 // dictionaries/dictionary-en-zh.tsv (about 26 MB; before 1.4.0 it was dictionary.tsv next to main.js).
-// de-en (and later da-en): reads kaikki.org's Wiktionary file for that language, line by line
+// de-en, da-en: reads kaikki.org's Wiktionary file for that language, line by line
 // (逐行, a stream), so the 1 GB file never has to fit in memory. A ".gz" file is unpacked while
-// it's read. The rules are in wiktionary-trim.ts. It writes dictionaries/dictionary-de-en.tsv.
+// it's read. The rules are in wiktionary-trim.ts. It writes dictionaries/dictionary-de-en.tsv
+// (or dictionary-da-en.tsv).
 // The file name comes from the pair (dictionaryFileName in src/language-records.ts).
 //
 // Obsidian never runs this file: it isn't part of main.js. The Dictionary files are left out of
@@ -73,6 +75,10 @@ if (wiktionaryLanguage) {
 			);
 			console.log(`Shortened: ${n(report.meaningsShortened)} long meanings`);
 			console.log(`Word forms only when written so ("w:", haus → hausen but not Haus): ${n(report.formsBySpelling)}`);
+			console.log(
+				`Word forms of two or more Base forms (læste → læse, læst): ${n(report.rowsWithMoreBaseForms)}, ` +
+					`with ${n(report.moreBaseForms)} Base forms after the first ("+:")`,
+			);
 			console.log(
 				`Wrote ${n(report.rows)} words (${megabytes(text)} MB) to ${target}: ` +
 					`${n(report.rowsWithMeanings)} with meanings, ${n(report.formOnlyRows)} Word forms only`,

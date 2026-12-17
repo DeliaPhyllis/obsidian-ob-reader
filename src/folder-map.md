@@ -40,8 +40,8 @@ Not part of the plugin (Obsidian never runs them); you run them by hand with `np
 
 | Folder | What's in it | Files |
 |---|---|---|
-| `scripts/` | The Dictionary script and its trimming rules, one rules file per source | `make-dictionary.ts` (takes the Dictionary pair, `en-zh` or `de-en`, and the source's path; reads a big source line by line; writes `dictionaries/dictionary-<pair>.tsv`), `ecdict-trim.ts` (ECDICT's rules, for `en-zh`), `wiktionary-trim.ts` (stage 11: kaikki.org Wiktionary's rules for any language, `de-en` first; the 7 columns, the article, the Word forms' letters and `w:`) |
-| `dictionaries/` | The Dictionary files (left out of Git: the script makes them again) and their sources' licenses (in Git) | `dictionary-en-zh.tsv` + `ECDICT-LICENSE.txt`; `dictionary-de-en.tsv` + `WIKTIONARY-LICENSE.txt` (stage 11, CC BY-SA 4.0) |
+| `scripts/` | The Dictionary script and its trimming rules, one rules file per source | `make-dictionary.ts` (takes the Dictionary pair, `en-zh`, `de-en` or `da-en`, and the source's path; reads a big source line by line; writes `dictionaries/dictionary-<pair>.tsv`), `ecdict-trim.ts` (ECDICT's rules, for `en-zh`), `wiktionary-trim.ts` (stage 11: kaikki.org Wiktionary's rules for any language, `de-en` and `da-en`; the 7 columns, the article, the Word forms' letters, `w:`, and since stage 11.1 every Base form in `+:` parts) |
+| `dictionaries/` | The Dictionary files (left out of Git: the script makes them again) and their sources' licenses (in Git) | `dictionary-en-zh.tsv` + `ECDICT-LICENSE.txt`; `dictionary-de-en.tsv` and `dictionary-da-en.tsv` (stage 11.1) + one `WIKTIONARY-LICENSE.txt` for both (CC BY-SA 4.0) |
 
 ## Two patterns in the names
 

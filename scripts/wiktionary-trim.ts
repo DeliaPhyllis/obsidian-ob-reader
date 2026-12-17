@@ -17,6 +17,7 @@
 //   haus   haʊ̯s   n. das | house, building | home (in various phrases) | theatre     0:hausen/1:nm/w:haus
 //   ging   ɡɪŋ                     0:gehen/1:p
 //   essen  ˈɛsən  n. das | meal | food | groceries\nv. | to eat | to eat; to dine
+//   læste  lɛsd̥ə                   0:læse/1:pd/+:læst:s
 //
 // - The meaning column has one line per part of speech (and, for nouns, per article). A line is
 //   its label ("n."), for a noun its article ("das", "der/das"), then the English meanings,
@@ -26,6 +27,8 @@
 //   "1:" the kinds as letters (FORM_LETTERS). ECDICT's letters keep their meaning (p d s r t);
 //   the new kinds get new letters. A new "w:" part says the Word is a form only when written
 //   exactly so ("haus", small h, is a form of hausen; "Haus" is the noun): see formOf.
+//   A Word form of more than one Base form ("læste": læse, to read, and læst, a shoe last) writes
+//   the others in "+:" parts after the first (stage 11.1): see formOf.
 
 import { normalize } from "../src/words/tokenizer.ts";
 import { DICTIONARY_COLUMNS } from "./ecdict-trim.ts";
@@ -33,13 +36,24 @@ import { DICTIONARY_COLUMNS } from "./ecdict-trim.ts";
 // What belongs to one kaikki.org language. "code" is kaikki's lang_code ("de").
 // "articles": a noun's gender tag → the article shown for it, in the order they're written
 // ("der/das" for a noun that is masculine and neuter).
+// "definiteEnding": the language shows "the" by an ending on the noun (Danish hus → huset), so a
+// noun's "definite" tag is a kind of Word form (definite form). In German "definite" means
+// something else: a noun made from an adjective, after der/die/das ("der Geimpfte"); its ending
+// comes from the article, as an adjective's does, so it isn't a definite form.
+// "mostMeaningsFirst": a Word form of two or more Base forms puts the one with the most meanings
+// first (formOf). Danish yes: its common verb forms win ("læste": læse, to read, before læst, a
+// shoe last). German no, the file's order (as in 1.10.0): German verbs have many meanings in
+// Wiktionary, so rare subjunctives would win over common plurals ("Abstände": abstehen before
+// Abstand). Stage 11.1 step 1, the human's choice after the comparison.
 export interface WiktionaryLanguage {
 	code: string;
 	articles: [tag: string, article: string][];
+	definiteEnding?: boolean;
+	mostMeaningsFirst?: boolean;
 }
 
 // The languages the script can make a Dictionary for, by their code: "de-en" uses WIKTIONARY_LANGUAGES.de.
-// Danish (stage 11.1) adds { code: "da", articles: [["common-gender", "en"], ["neuter", "et"]] }.
+// kaikki.org writes Danish's two genders as "common-gender" (en-words: en bil) and "neuter" (et hus).
 export const WIKTIONARY_LANGUAGES: Record<string, WiktionaryLanguage> = {
 	de: {
 		code: "de",
@@ -49,19 +63,31 @@ export const WIKTIONARY_LANGUAGES: Record<string, WiktionaryLanguage> = {
 			["neuter", "das"],
 		],
 	},
+	da: {
+		code: "da",
+		articles: [
+			["common-gender", "en"],
+			["neuter", "et"],
+		],
+		definiteEnding: true,
+		mostMeaningsFirst: true,
+	},
 };
 
 // The kinds of Word form (spec §7), in the order the Word card names them, and the letter each
 // one has in the exchange column. p d s r t are ECDICT's own letters, with the same meaning.
 // The others are new (stage 11): n present, k subjunctive (German "Konjunktiv"), m imperative,
-// c case form, f inflected form (flexion).
+// c case form, f inflected form (flexion). Stage 11.1 (Danish): v passive (passive voice),
+// b definite form (Danish "bestemt form").
 export const FORM_LETTERS = [
 	["past-tense", "p"], // ging → gehen
 	["past-participle", "d"], // gegangen → gehen
 	["present-tense", "n"], // gehst, geht → gehen
 	["subjunctive", "k"], // ginge, gehe → gehen
 	["imperative", "m"], // geh → gehen
+	["passive", "v"], // spises → spise
 	["plural", "s"], // Häuser → Haus
+	["definite-form", "b"], // huset → hus
 	["case-form", "c"], // Hauses → Haus
 	["inflected-form", "f"], // schönen → schön
 	["comparative", "r"], // schöner → schön
@@ -102,7 +128,9 @@ const VERB_POS = new Set(["verb"]);
 const NOUN_POS = new Set(["noun", "name"]);
 const ADJECTIVE_POS = new Set(["adj", "adv"]);
 const CASES = ["genitive", "dative", "accusative", "vocative", "ablative", "instrumental", "locative"];
-const ADJECTIVE_ENDINGS = ["strong", "weak", "mixed"]; // German adjective endings: "schönen"
+// Tags that mean an adjective has an ending: German "strong" "weak" "mixed" (schönen); Danish
+// "neuter" (stort), "definite", "plural", "attributive" (smukke).
+const ADJECTIVE_ENDINGS = ["strong", "weak", "mixed", "neuter", "definite", "plural", "attributive"];
 
 // How much of a part of speech's meanings is kept (spec §3.2): the "+N" button on the card
 // shows the rest of the kept ones.
@@ -124,7 +152,9 @@ export interface WiktionaryReport {
 	formOnlyRows: number; // … of them a Word form only ("ging": no meanings, a Base form)
 	namesHidden: number; // keys whose name line ("a municipality of Styria") was left out for their common word
 	formsLost: number; // Word forms left out because their Base form isn't in the file
-	formsBySpelling: number; // Word forms with "w:", a form only when written so ("haus" → hausen)
+	formsBySpelling: number; // Word forms with "w:", a form only when written so ("haus" → hausen), for any of their Base forms
+	rowsWithMoreBaseForms: number; // Word forms of two or more Base forms ("læste": læse and læst)
+	moreBaseForms: number; // … their Base forms after the first, in "+:" parts
 	meaningsCut: number; // meanings past MAX_MEANINGS on a line, left out
 	meaningsShortened: number; // meanings longer than MAX_MEANING_LENGTH, shortened
 }
@@ -187,6 +217,8 @@ export class WiktionaryTrim {
 		namesHidden: 0,
 		formsLost: 0,
 		formsBySpelling: 0,
+		rowsWithMoreBaseForms: 0,
+		moreBaseForms: 0,
 		meaningsCut: 0,
 		meaningsShortened: 0,
 	};
@@ -238,7 +270,7 @@ export class WiktionaryTrim {
 			const formOf = Array.isArray(sense.form_of) ? sense.form_of : [];
 			if (formOf.length > 0) {
 				// "first/third-person singular preterite of gehen": not a meaning, a link to the Base form.
-				const kinds = kindsOf(pos, tags);
+				const kinds = kindsOf(pos, tags, this.language);
 				for (const target of formOf) {
 					if (typeof target.word === "string" && target.word.trim() !== "") {
 						data.links.push({ base: normalize(target.word.trim()), pos, spelling: written, kinds });
@@ -286,6 +318,7 @@ export class WiktionaryTrim {
 		const report = this.report;
 		report.rows = report.rowsWithMeanings = report.formOnlyRows = report.namesHidden = 0;
 		report.formsLost = report.formsBySpelling = report.meaningsCut = 0;
+		report.rowsWithMoreBaseForms = report.moreBaseForms = 0;
 		// Which keys have meanings of their own (a common word, or a name when there's nothing else).
 		const shownLines = new Map<string, MeaningLineData[]>();
 		for (const [key, data] of this.keys) {
@@ -296,10 +329,13 @@ export class WiktionaryTrim {
 			}
 		}
 		const hasMeanings = (key: string) => shownLines.has(key);
+		// How many meanings a key has for a part of speech (its label), to put Base forms in order.
+		const meaningCount = (key: string, label: string) =>
+			(shownLines.get(key) ?? []).filter((line) => line.label === label).reduce((sum, line) => sum + line.meanings.length, 0);
 
 		const rows: string[] = [];
 		for (const [key, data] of this.keys) {
-			const exchange = this.formOf(key, data, hasMeanings);
+			const exchange = this.formOf(key, data, hasMeanings, meaningCount);
 			let lines = shownLines.get(key) ?? [];
 			// A name only when the key is nothing else: "Deutschland" keeps its line; "Essen" the city
 			// doesn't (the word "Essen" has meanings), nor "Häusern" the village (a form of "Haus").
@@ -331,45 +367,95 @@ export class WiktionaryTrim {
 		return data;
 	}
 
-	// The Base form the card shows for this key, as the exchange column writes it, or "".
-	//   "0:gehen/1:p"          ging: a form of gehen, past tense
-	//   "0:anfangen"           anzufangen: a form of anfangen, of no kind the card names
-	//   "0:hausen/1:nm/w:haus" haus: a form of hausen ONLY when written "haus" (see "w:" below)
+	// The Base forms the card shows for this key, as the exchange column writes them, or "".
+	//   "0:gehen/1:p"             ging: a form of gehen, past tense
+	//   "0:anfangen"              anzufangen: a form of anfangen, of no kind the card names
+	//   "0:hausen/1:nm/w:haus"    haus: a form of hausen ONLY when written "haus" (see "w:" below)
+	//   "0:læse/1:pd/+:læst:s"    læste: a form of læse (past tense, past participle) and of læst (plural)
 	// A link is used only when:
 	//   - it names another key ("Essen" is the gerund of "essen": the same key, so no "→" line);
 	//   - that key has meanings in the file (else the card would have nothing to show);
 	//   - the same spelling has no meanings of its own for the same part of speech: the noun
-	//     "Essen" (meal) is also "plural of Esse" (chimney), but a reader means the meal.
-	// The first usable link in the file wins (spec §7: "liebe" → lieb, not lieben); its kinds are
-	// every kind any entry gives for the same Base form ("geht": present tense and imperative).
+	//     "Essen" (meal) is also "plural of Esse" (chimney), but a reader means the meal;
+	//   - its key has no "/" or ":" (the marks of the exchange column).
+	// Every usable Base form is written (stage 11.1 spec §3.3), each with its own kinds: every kind
+	// any entry gives for that Base form ("geht": present tense and imperative; "spises": passive,
+	// and the case form of the noun spise: one Base form, the kinds put together).
+	//
+	// Which comes first: in a language with mostMeaningsFirst (Danish), the Base form with the most
+	// meanings for the part of speech the form has ("læste": the verb læse has 2 verb meanings, the
+	// noun læst 1 noun meaning; so læse first, though the file lists læst first); as many: the
+	// file's order. Otherwise (German) the file's order, so the first one is the one 1.10.0 wrote.
+	//
+	// How: the first Base form in ECDICT's shape ("0:" "1:" "w:"), so the plugin before 1.11.0
+	// reads it as before; each other one in its own "+:" part: "+:<Base form>:<letters>:<written>",
+	// the empty end left out ("+:læst:s", "+:anfangen", "+:hausen::haus"). The plugin before 1.11.0
+	// skips parts it doesn't know (readExchange in src/words/word-forms.ts), so it shows one Base form.
 	//
 	// "w:" (written): German nouns start with a capital, so one lowercase key can hold two Words:
 	// "Haus" (house) and "haus" (a form of the verb hausen, to dwell); "Schöner" (a person from
 	// Schön) and "schöner" (the comparative of schön). When the key has meanings of its own and the
 	// Word form is written differently from every spelling that has them, "w:" says how the form is
-	// written, so the card can show the "→" line only for that spelling (stage 11 step 5).
-	// ECDICT has no "w:" part, and readExchange (src/words/word-forms.ts) skips parts it doesn't know.
-	private formOf(key: string, data: KeyData, hasMeanings: (key: string) => boolean): string {
+	// written, so the card can show the "→" line only for that spelling (stage 11 step 5). Each
+	// Base form has its own, from the first entry that names it.
+	// ECDICT has no "w:" or "+:" part, and readExchange skips parts it doesn't know.
+	private formOf(
+		key: string,
+		data: KeyData,
+		hasMeanings: (key: string) => boolean,
+		meaningCount: (key: string, label: string) => number,
+	): string {
 		const usable = data.links.filter(
-			(link) => link.base !== key && hasMeanings(link.base) && !data.lemmaSpellings.get(link.spelling)?.has(link.pos),
+			(link) =>
+				link.base !== key &&
+				!/[/:]/.test(link.base) &&
+				hasMeanings(link.base) &&
+				!data.lemmaSpellings.get(link.spelling)?.has(link.pos),
 		);
-		const first = usable[0];
-		if (!first) {
+		if (usable.length === 0) {
 			if (data.links.length > 0 && data.lemmaSpellings.size === 0) this.report.formsLost++;
 			return "";
 		}
-		const kinds = new Set<string>();
-		for (const link of usable) if (link.base === first.base) for (const kind of link.kinds) kinds.add(kind);
-		const letters = FORM_LETTERS.filter(([kind]) => kinds.has(kind))
-			.map(([, letter]) => letter)
-			.join("");
-		let exchange = `0:${first.base}`;
-		if (letters !== "") exchange += `/1:${letters}`;
-		if (data.lines.size > 0 && !data.lemmaSpellings.has(first.spelling)) {
-			exchange += `/w:${first.spelling}`;
-			this.report.formsBySpelling++;
+		// One group per Base form, in the file's order.
+		const groups = new Map<string, { spelling: string; kinds: Set<string>; labels: Set<string> }>();
+		for (const link of usable) {
+			let group = groups.get(link.base);
+			if (!group) {
+				group = { spelling: link.spelling, kinds: new Set(), labels: new Set() };
+				groups.set(link.base, group);
+			}
+			for (const kind of link.kinds) group.kinds.add(kind);
+			group.labels.add(POS_LABELS[link.pos] ?? "");
 		}
-		return exchange;
+		const meaningsOf = (base: string, labels: Set<string>) => [...labels].reduce((sum, label) => sum + meaningCount(base, label), 0);
+		// Most meanings first (Danish); Array.sort keeps the file's order for the same number.
+		// German: the file's order (mostMeaningsFirst, see WiktionaryLanguage).
+		const ordered = this.language.mostMeaningsFirst
+			? [...groups].sort(([baseA, a], [baseB, b]) => meaningsOf(baseB, b.labels) - meaningsOf(baseA, a.labels))
+			: [...groups];
+
+		const parts: string[] = [];
+		let anyWritten = false;
+		ordered.forEach(([base, group], index) => {
+			const letters = FORM_LETTERS.filter(([kind]) => group.kinds.has(kind))
+				.map(([, letter]) => letter)
+				.join("");
+			const written = data.lines.size > 0 && !data.lemmaSpellings.has(group.spelling) ? group.spelling : "";
+			if (written !== "") anyWritten = true;
+			if (index === 0) {
+				parts.push(`0:${base}`);
+				if (letters !== "") parts.push(`1:${letters}`);
+				if (written !== "") parts.push(`w:${written}`);
+			} else {
+				parts.push(`+:${[base, letters, written].join(":").replace(/:+$/, "")}`);
+			}
+		});
+		if (anyWritten) this.report.formsBySpelling++;
+		if (ordered.length > 1) {
+			this.report.rowsWithMoreBaseForms++;
+			this.report.moreBaseForms += ordered.length - 1;
+		}
+		return parts.join("/");
 	}
 
 	// One meaning line: "n. das | house, building | home". At most MAX_MEANINGS meanings.
@@ -404,13 +490,16 @@ export class WiktionaryTrim {
 //         "present"                 → present tense  (gehst)
 //         "subjunctive-i/-ii"       → subjunctive    (ginge, gehe)
 //         "imperative"              → imperative     (geh)
-//   noun  "plural"                  → plural         (Häuser)
-//         a case, but not nominative → case form     (Hauses, Häusern; Häuser is nominative too)
+//         "passive"                 → passive        (Danish spises; "passive past" spistes: past tense too)
+//   noun  "plural"                  → plural         (Häuser, Danish huse)
+//         "definite"                → definite form  (Danish huset; husene: plural too), only in a
+//                                     language with definiteEnding (not German "der Geimpfte")
+//         a case, but not nominative → case form     (Hauses, Häusern; Häuser is nominative too; Danish husets)
 //   adj   "comparative"/"superlative"
-//         an ending or a case       → inflected form (schönen)
+//         an ending or a case       → inflected form (schönen; Danish stort, smukke)
 // Anything else (a zu-infinitive "anzufangen", a diminutive) has no kind: the card shows only
 // the Base form ("anzufangen → anfangen").
-export function kindsOf(pos: string, tags: readonly string[]): FormKindName[] {
+export function kindsOf(pos: string, tags: readonly string[], language?: WiktionaryLanguage): FormKindName[] {
 	const has = (tag: string) => tags.includes(tag);
 	const kinds: FormKindName[] = [];
 	if (VERB_POS.has(pos)) {
@@ -419,8 +508,10 @@ export function kindsOf(pos: string, tags: readonly string[]): FormKindName[] {
 		else if (has("preterite") || has("past")) kinds.push("past-tense");
 		else if (has("present")) kinds.push("present-tense");
 		if (has("imperative")) kinds.push("imperative");
+		if (has("passive")) kinds.push("passive");
 	} else if (NOUN_POS.has(pos)) {
 		if (has("plural")) kinds.push("plural");
+		if (has("definite") && language?.definiteEnding) kinds.push("definite-form");
 		if (!has("nominative") && CASES.some(has)) kinds.push("case-form");
 	} else if (ADJECTIVE_POS.has(pos)) {
 		if (has("comparative")) kinds.push("comparative");

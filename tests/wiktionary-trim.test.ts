@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_MEANINGS, WIKTIONARY_LANGUAGES, WiktionaryTrim, kindsOf } from "../scripts/wiktionary-trim.ts";
+import { readExchange } from "../src/words/word-forms.ts";
 
 const GERMAN = WIKTIONARY_LANGUAGES.de!;
 
@@ -156,14 +157,147 @@ test("a Word form whose Base form isn't in the file is left out", () => {
 	assert.equal(trimmer.finish().report.formsLost, 1);
 });
 
-test("a form of two Base forms: the first one in the file", () => {
+test("a form of two Base forms: both, the second in a '+:' part; German keeps the file's order", () => {
 	const liebe = [
 		entry("liebe", "adj", [formOf("lieb", ["feminine", "nominative", "strong"])]),
 		entry("liebe", "verb", [formOf("lieben", ["first-person", "present"])]),
 		entry("lieb", "adj", [{ glosses: ["dear"] }]),
-		entry("lieben", "verb", [{ glosses: ["to love"] }]),
+		// More meanings than lieb, but German doesn't sort by meanings: lieb stays first, as in 1.10.0.
+		entry("lieben", "verb", [{ glosses: ["to love"] }, { glosses: ["to like"] }, { glosses: ["to make love"] }]),
 	];
-	assert.equal(trim(...liebe).rows.get("liebe")?.[4], "0:lieb/1:f");
+	const { rows, trimmer } = trim(...liebe);
+	assert.equal(rows.get("liebe")?.[4], "0:lieb/1:f/+:lieben:n");
+	assert.equal(trimmer.finish().report.rowsWithMoreBaseForms, 1);
+});
+
+test("every Base form gets its own w: (the second at the end of its '+:' part)", () => {
+	const hausen = entry("hausen", "verb", [{ glosses: ["to dwell"] }]);
+	const hauen = entry("hauen", "verb", [{ glosses: ["to hit"] }, { glosses: ["to chop"] }]);
+	const haus = [entry("haus", "verb", [formOf("hausen", ["imperative", "singular"])]), entry("haus", "verb", [formOf("hauen", ["dialectal"])])];
+	assert.equal(trim(HAUS, hausen, hauen, ...haus).rows.get("haus")?.[4], "0:hausen/1:m/w:haus/+:hauen::haus");
+	// No kinds but a w: → the empty kinds place stays: "+:hausen::haus".
+	const plain = [entry("haus", "verb", [formOf("hauen", ["dialectal"])]), entry("haus", "verb", [formOf("hausen", ["dialectal"])])];
+	assert.equal(trim(HAUS, hausen, hauen, ...plain).rows.get("haus")?.[4], "0:hauen/w:haus/+:hausen::haus");
+});
+
+test("a Base form with / or : in it is never written (it would break the exchange column)", () => {
+	const odd = entry("a/b", "noun", [{ glosses: ["odd"] }]);
+	const form = entry("abs", "noun", [formOf("a/b", ["plural"])]);
+	assert.equal(trim(odd, form).rows.has("abs"), false);
+});
+
+test("1.10.0's readExchange reads the first Base form of a new row and skips the rest", () => {
+	// The plugin's reader before stage 11.1 step 3 (src/words/word-forms.ts, unchanged in step 1):
+	// a German file made with every Base form must still work in 1.10.0.
+	assert.deepEqual(readExchange("0:lieben/1:n/+:lieb:f"), { base: "lieben", kinds: ["present-tense"], written: null });
+	assert.deepEqual(readExchange("0:hauen/w:haus/+:hausen:m:haus"), { base: "hauen", kinds: [], written: "haus" });
+	// Danish's new letters (b, v) are unknown to 1.10.0 and skipped: never a wrong kind.
+	assert.deepEqual(readExchange("0:spise/1:vc"), { base: "spise", kinds: ["case-form"], written: null });
+});
+
+// --- Danish (stage 11.1) ---
+
+const DANISH = WIKTIONARY_LANGUAGES.da!;
+
+function danishEntry(word: string, pos: string, senses: Sense[], extra: Record<string, unknown> = {}): string {
+	return JSON.stringify({ word, pos, lang_code: "da", lang: "Danish", senses, ...extra });
+}
+function trimDanish(...lines: string[]): Map<string, string[]> {
+	const trimmer = new WiktionaryTrim(DANISH);
+	for (const line of lines) trimmer.addLine(line);
+	const rows = new Map<string, string[]>();
+	for (const line of trimmer.finish().text.split("\n").slice(1)) {
+		if (line === "") continue;
+		const columns = line.split("\t");
+		rows.set(columns[0] ?? "", columns);
+	}
+	return rows;
+}
+
+const HUS = danishEntry("hus", "noun", [{ glosses: ["house"], tags: ["neuter"] }, { glosses: ["building"], tags: ["neuter"] }]);
+const SPISE = [danishEntry("spise", "noun", [{ glosses: ["food"], tags: ["common-gender"] }]), danishEntry("spise", "verb", [{ glosses: ["to eat"] }])];
+
+test("Danish: en / et for common gender / neuter, en/et for both; other languages' lines left out", () => {
+	const rows = trimDanish(
+		HUS,
+		danishEntry("bil", "noun", [{ glosses: ["car, automobile"], tags: ["common-gender"] }]),
+		danishEntry("lav", "noun", [{ glosses: ["lichen"], tags: ["common-gender", "neuter"] }]),
+		entry("Haus", "noun", [{ glosses: ["house"], tags: ["neuter"] }]),
+	);
+	assert.equal(rows.get("hus")?.[2], "n. et | house | building");
+	assert.equal(rows.get("bil")?.[2], "n. en | car, automobile");
+	assert.equal(rows.get("lav")?.[2], "n. en/et | lichen");
+	assert.equal(rows.has("haus"), false);
+});
+
+test("Danish nouns: definite form, plural, case form, and together", () => {
+	const rows = trimDanish(
+		HUS,
+		danishEntry("huset", "noun", [formOf("hus", ["definite", "neuter", "singular"])]),
+		danishEntry("huse", "noun", [formOf("hus", ["indefinite", "neuter", "plural"])]),
+		danishEntry("husene", "noun", [formOf("hus", ["definite", "plural"])]),
+		danishEntry("husets", "noun", [formOf("hus", ["definite", "genitive", "neuter", "singular"])]),
+	);
+	assert.equal(rows.get("huset")?.[4], "0:hus/1:b");
+	assert.equal(rows.get("huse")?.[4], "0:hus/1:s");
+	assert.equal(rows.get("husene")?.[4], "0:hus/1:sb");
+	assert.equal(rows.get("husets")?.[4], "0:hus/1:bc");
+});
+
+test("Danish verbs: passive; a form of the same Base form as a noun and a verb is one Base form", () => {
+	assert.deepEqual(kindsOf("verb", ["passive"]), ["passive"]);
+	assert.deepEqual(kindsOf("verb", ["passive", "present"]), ["present-tense", "passive"]);
+	assert.deepEqual(kindsOf("verb", ["passive", "past"]), ["past-tense", "passive"]);
+	assert.deepEqual(kindsOf("verb", ["infinitive", "passive"]), ["passive"]);
+	assert.deepEqual(kindsOf("verb", ["definite", "participle", "past", "singular"]), ["past-participle"]);
+	const rows = trimDanish(
+		...SPISE,
+		danishEntry("spises", "noun", [formOf("spise", ["common-gender", "genitive", "indefinite", "singular"])]),
+		danishEntry("spises", "verb", [formOf("spise", ["passive"])]),
+		danishEntry("spiser", "noun", [formOf("spise", ["common-gender", "indefinite", "plural"])]),
+		danishEntry("spiser", "verb", [formOf("spise", ["present"])]),
+	);
+	assert.equal(rows.get("spises")?.[4], "0:spise/1:vc");
+	assert.equal(rows.get("spiser")?.[4], "0:spise/1:ns");
+});
+
+test("a noun's definite tag is a definite form only in a language that shows 'the' by an ending", () => {
+	assert.deepEqual(kindsOf("noun", ["definite", "neuter", "singular"], DANISH), ["definite-form"]); // huset
+	// German "der Geimpfte" (a noun made from an adjective): no new kind, as in 1.10.0.
+	assert.deepEqual(kindsOf("noun", ["definite", "masculine", "nominative", "singular"], GERMAN), []);
+	assert.deepEqual(kindsOf("noun", ["definite", "plural"], GERMAN), ["plural"]);
+});
+
+test("Danish adjectives: neuter, definite, plural, attributive → inflected form", () => {
+	assert.deepEqual(kindsOf("adj", ["neuter", "singular"]), ["inflected-form"]); // stort
+	assert.deepEqual(kindsOf("adj", ["attributive", "definite", "plural", "singular"]), ["inflected-form"]); // smukke
+	assert.deepEqual(kindsOf("adj", ["plural"]), ["inflected-form"]);
+	assert.deepEqual(kindsOf("adj", ["definite", "singular", "superlative"]), ["superlative", "inflected-form"]); // største
+	assert.deepEqual(kindsOf("adj", ["comparative"]), ["comparative"]); // større
+});
+
+test("Danish læste: læse (2 meanings) before læst (1), though the file lists læst first", () => {
+	const rows = trimDanish(
+		danishEntry("læste", "noun", [formOf("læst", ["common-gender", "indefinite", "plural"])]),
+		danishEntry("læste", "verb", [formOf("læse", ["past"]), formOf("læse", ["definite", "participle", "past", "singular"])]),
+		danishEntry("læst", "noun", [{ glosses: ["last (piece of wood used for shaping shoes)"], tags: ["common-gender"] }]),
+		danishEntry("læse", "verb", [{ glosses: ["to read"] }, { glosses: ["to study formally"] }]),
+	);
+	assert.equal(rows.get("læste")?.[4], "0:læse/1:pd/+:læst:s");
+});
+
+test("Danish: only the meanings for the form's part of speech count; as many: the file's order", () => {
+	const laver = [
+		danishEntry("laver", "noun", [formOf("lav", ["common-gender", "indefinite", "plural"])]),
+		danishEntry("laver", "verb", [formOf("lave", ["present"])]),
+		// lav has 3 meanings in all, but only 1 as a noun; lave has 2 as a verb: lave first.
+		danishEntry("lav", "noun", [{ glosses: ["lichen"], tags: ["common-gender"] }]),
+		danishEntry("lav", "adj", [{ glosses: ["low"] }, { glosses: ["base"] }]),
+		danishEntry("lave", "verb", [{ glosses: ["to make"] }, { glosses: ["to do"] }]),
+	];
+	assert.equal(trimDanish(...laver).get("laver")?.[4], "0:lave/1:n/+:lav:s");
+	const tie = [...laver.slice(0, 2), danishEntry("lav", "noun", [{ glosses: ["lichen"] }, { glosses: ["guild"] }]), laver[4]!];
+	assert.equal(trimDanish(...tie).get("laver")?.[4], "0:lav/1:s/+:lave:n");
 });
 
 test("w: a form that is written differently from the key's own Word (capitals)", () => {
