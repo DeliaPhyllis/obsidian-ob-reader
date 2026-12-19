@@ -32,7 +32,8 @@ export const BREAK_MS = 10 * 60 * 1000;
 export interface LogRow {
 	date: string; // "2026-11-26": the day the session started
 	start: string; // "20:15": when it started
-	minutes: number; // only the time you were really reading
+	minutes: number; // only the time you were really reading, rounded to whole minutes
+	seconds: number; // the same time in whole seconds (stage 11.5: a 20-second session isn't 0)
 	file: string; // "Reading/BBC shops.md": the file's path in the vault (the File column, stage 2a)
 	view: string; // "Reader" (Learning time) or "Plain view" (Reading time, stage 2a). Step 15.
 	language: string; // "English", "Deutsch": the language's own name. Step 15; stage 2a for other languages.
@@ -41,6 +42,10 @@ export interface LogRow {
 	// the Words on those Pages, repeats too (with "No pages": the Words you scrolled past).
 	// null = not counted (a comic in Plain view): the cell stays empty (stage 2a spec §12.1).
 	words: number | null;
+	// Words guessed, not counted (stage 11.5 spec §4: a scanned PDF page, a comic page no Engine
+	// has read). Kept apart from words, never added to it. null = nothing guessed: the cell is empty.
+	// (Always null until stage 11.5 step 3.)
+	wordsEstimated: number | null;
 }
 
 // A session that's still going, as it's kept in data.json (every 15 seconds or so).
@@ -254,25 +259,31 @@ function blockKey(index: number, text?: string): number | string {
 
 // A session (ended, or found in data.json after a crash) → its row in the Reading log.
 // Minutes are rounded (四舍五入): 1 minute 29 seconds → 1, 1 minute 30 seconds → 2.
+// Seconds are rounded the same way (stage 11.5): 40.4 seconds → 40, 40.5 → 41.
+// Every row is made here (the Reader, Plain view, PDFs, Audio), so every View gets Seconds.
 export function rowFrom(snapshot: SessionSnapshot): LogRow {
 	const start = new Date(snapshot.startMs);
 	return {
 		date: todayString(start),
 		start: timeString(start),
 		minutes: Math.round(snapshot.activeMs / 60000),
+		seconds: Math.round(snapshot.activeMs / 1000),
 		file: snapshot.file,
 		view: snapshot.view,
 		language: snapshot.language,
 		languageCode: snapshot.languageCode,
 		pages: snapshot.pages,
 		words: snapshot.words,
+		wordsEstimated: null,
 	};
 }
 
-// Is this row worth writing? Not when it says nothing: 0 minutes, and no Page or Word read
+// Is this row worth writing? Not when it says nothing: 0 seconds, and no Page or Word read
 // (for example, you opened a Text and closed it at once, or left it alone).
+// Stage 11.5 spec §2.2: a session under a minute is written too (Minutes 0, Seconds 20). Before,
+// it was written only with a Page or Word read; its time is real, and Seconds now counts it right.
 export function worthKeeping(row: LogRow): boolean {
-	return row.minutes > 0 || row.pages > 0 || (row.words ?? 0) > 0;
+	return row.seconds > 0 || row.pages > 0 || (row.words ?? 0) > 0;
 }
 
 // 20:15 (the 24-hour clock, like the dates: the same on every computer).

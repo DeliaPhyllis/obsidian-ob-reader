@@ -25,12 +25,14 @@ test("play 3 minutes, pause, close the tab: one Audio row of 3 minutes, Pages 0,
 			date: "2026-12-12",
 			start: "20:15",
 			minutes: 3,
+			seconds: 180,
 			file: WIND,
 			view: "Audio",
 			language: "English",
 			languageCode: "en",
 			pages: 0,
 			words: null,
+			wordsEstimated: null,
 		},
 	]);
 	assert.equal(tracker.bookPath, null);
@@ -106,14 +108,20 @@ test("the snapshot for data.json counts the playing time up to now; after a cras
 	assert.equal(snapshot?.pages, 0);
 	assert.equal(snapshot?.words, null);
 	assert.equal(snapshot && rowFrom(snapshot).minutes, 8); // rounded, like reading rows
+	assert.equal(snapshot && rowFrom(snapshot).seconds, 450); // stage 11.5
 	tracker.stopped(at(8));
 	assert.equal(tracker.snapshot(at(9))?.activeMs, 8 * 60000); // paused: no more time
 });
 
-test("under half a minute of playing: no row (nothing worth keeping)", () => {
+test("under half a minute of playing: a row of 0 minutes, 20 seconds (stage 11.5; before, no row)", () => {
 	const tracker = new ListeningTracker();
 	tracker.started(at(0), WIND, ENGLISH);
-	assert.deepEqual(tracker.end(at(0, 20)), []);
+	const rows = tracker.end(at(0, 20));
+	assert.deepEqual(rows.map((row) => [row.minutes, row.seconds, row.view]), [[0, 20, "Audio"]]);
+	// Stopped at once (under half a second): still no row.
+	const atOnce = new ListeningTracker();
+	atOnce.started(at(0), WIND, ENGLISH);
+	assert.deepEqual(atOnce.end(at(0) + 300), []);
 });
 
 test("stopped or ended with no session: nothing happens", () => {

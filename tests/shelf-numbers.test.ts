@@ -20,7 +20,7 @@ const LOG = csv(
 );
 
 function waitingRow(row: Partial<LogRow>): LogRow {
-	return { date: "2026-12-04", start: "10:00", minutes: 1, file: "x", view: "Plain view", language: "English", languageCode: "en", pages: 1, words: 1, ...row };
+	return { date: "2026-12-04", start: "10:00", minutes: 1, seconds: 60, file: "x", view: "Plain view", language: "English", languageCode: "en", pages: 1, words: 1, wordsEstimated: null, ...row };
 }
 
 function numbers(text: string | null, waiting: LogRow[] = [], renames: { oldPath: string; newPath: string }[] = [], open: SessionSnapshot[] = []) {

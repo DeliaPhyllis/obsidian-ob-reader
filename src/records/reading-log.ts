@@ -1,14 +1,16 @@
 // The Reading log file's table: _Ob Reader/Reading log.csv (step 14, spec §11; stage 2a spec §12).
 //
-//   Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
-//   2026-11-26,20:15,23,Reading/BBC shops.md,Reader,English,en,3,270
+//   Date,Start,Minutes,Seconds,File,View,Language,Language code,Pages read,Words read,Words estimated
+//   2026-11-26,20:15,23,1384,Reading/BBC shops.md,Reader,English,en,3,270,
 //
-// The file has been upgraded (文件升级) twice. Each upgrade happens when Ob Reader starts. An older
-// file is upgraded, not called broken. No row is lost, and your own columns stay.
+// The file has been upgraded (文件升级) three times. Each upgrade happens when Ob Reader starts. An
+// older file is upgraded, not called broken. No row is lost, and your own columns stay.
 // - Step 15 (v1): View and Language go in after Text. The old rows say Reader and English.
 // - Stage 2a step 11: Text is renamed File (a book file isn't a "Text"), and Language code goes in
 //   after Language. The old rows say en (v1 read only English).
-// A file from step 14 gets both upgrades at once.
+// - Stage 11.5 step 1: Seconds goes in after Minutes, Words estimated after Words read. Each old
+//   row's Seconds is its own Minutes × 60 (5 → 300); its Words estimated stays empty.
+// A file from step 14 gets all three upgrades at once.
 //
 // Ob Reader never keeps the whole log in memory. Each time it writes, it reads the file again,
 // changes it, and writes it back (reading-log-file.ts). So anything you changed by hand is
@@ -29,17 +31,19 @@ import { renamedPath } from "../words/sentence-list.ts";
 import type { Languages } from "../languages";
 import type { LogRow, SessionSnapshot } from "./reading-session";
 
-// The nine columns, in this order (stage 2a spec §12.1).
+// The eleven columns, in this order (stage 2a spec §12.1; Seconds and Words estimated: stage 11.5 spec §2.1).
 export const LOG_COLUMNS = [
 	"Date",
 	"Start",
 	"Minutes",
+	"Seconds",
 	"File",
 	"View",
 	"Language",
 	"Language code",
 	"Pages read",
 	"Words read",
+	"Words estimated",
 ] as const;
 
 // The words in the View column (step 15). They're words in the file, like the column names, not
@@ -61,17 +65,30 @@ export interface ReadingKind {
 // Old rows get the cells they don't have yet from here.
 export const V1_KIND: ReadingKind = { view: VIEWS.reader, language: "English", languageCode: "en" };
 
-// The columns each upgrade puts in: where each one goes, and what the old rows get.
+// The columns each upgrade puts in: where each one goes, and what the old rows get: the same text
+// for every row, or worked out from each row's own cells ("cell" gives a cell by its column name).
 interface NewColumn {
 	column: string;
 	after: string;
-	oldRows: string;
+	oldRows: string | ((cell: (column: string) => string) => string);
 }
 const ADDED_IN_STEP_15: NewColumn[] = [
 	{ column: "View", after: "Text", oldRows: V1_KIND.view },
 	{ column: "Language", after: "View", oldRows: V1_KIND.language },
 ];
 const ADDED_IN_2A: NewColumn[] = [{ column: "Language code", after: "Language", oldRows: V1_KIND.languageCode }];
+const ADDED_IN_11_5: NewColumn[] = [
+	{ column: "Seconds", after: "Minutes", oldRows: (cell) => secondsFromMinutes(cell("Minutes")) },
+	{ column: "Words estimated", after: "Words read", oldRows: "" },
+];
+
+// An old row's Seconds: its Minutes × 60 ("5" → "300"). A Minutes cell that isn't a number (changed
+// by hand) gives an empty Seconds: the statistics then use Minutes × 60 themselves (readLogRows).
+export function secondsFromMinutes(minutes: string): string {
+	const number = Number(minutes.trim());
+	if (minutes.trim() === "" || !Number.isFinite(number)) return "";
+	return String(Math.round(number * 60));
+}
 
 // The Language and Language code cells for a file's saved language (stage 2a spec §12.1):
 // "de" → Deutsch, de; "zh" → 中文, zh. The name is the language's own name, from the browser
@@ -157,6 +174,7 @@ export function updateLog(
 		cells[columns.date] = row.date;
 		cells[columns.start] = row.start;
 		cells[columns.minutes] = String(row.minutes);
+		cells[columns.seconds] = String(row.seconds);
 		cells[columns.file] = row.file;
 		cells[columns.view] = row.view;
 		cells[columns.language] = row.language;
@@ -164,6 +182,8 @@ export function updateLog(
 		cells[columns.pages] = String(row.pages);
 		// Empty = not counted (a comic), 0 = counted, and there was nothing (stage 2a spec §12.1).
 		cells[columns.words] = row.words === null ? "" : String(row.words);
+		// Empty = nothing guessed (stage 11.5 spec §2.1).
+		cells[columns.wordsEstimated] = row.wordsEstimated === null ? "" : String(row.wordsEstimated);
 		table.push(cells);
 	}
 
@@ -176,11 +196,14 @@ export function updateLog(
 // The rows in the file, as Ob Reader reads them (stage 2b: the upgrade's first Plain view rows; the
 // Shelf's Reading time from step 2). Dates and times come back in Ob Reader's style, as updateLog
 // would write them; a Minutes cell that isn't a number counts as 0. Rows you deleted are simply gone.
+// Seconds (stage 11.5 spec §2.2): an empty cell, or one that isn't a number (a row you added by
+// hand), counts as Minutes × 60.
 // "renames": renamed files not written into the file yet (their rows get the new path here).
 export interface ReadRow {
 	date: string;
 	start: string;
 	minutes: number;
+	seconds: number;
 	file: string;
 	view: string;
 }
@@ -199,11 +222,12 @@ export function readLogRows(text: string, renames: Rename[], computerOrder: Date
 		const start = row[columns.start] ?? "";
 		let file = row[columns.file] ?? "";
 		for (const rename of renames) file = renamedPath(file, rename.oldPath, rename.newPath);
-		const minutes = Number(row[columns.minutes]);
+		const minutes = numberIn(row[columns.minutes]) ?? 0;
 		return {
 			date: readDate(date, order) ?? date,
 			start: readTime(start) ?? start,
-			minutes: Number.isFinite(minutes) ? minutes : 0,
+			minutes,
+			seconds: numberIn(row[columns.seconds]) ?? minutes * 60,
 			file,
 			view: (row[columns.view] ?? "").trim(),
 		};
@@ -229,6 +253,8 @@ export function readTime(written: string): string | null {
 // data.json → what's kept for the Reading log. Anything missing or broken is left out.
 // Rows and sessions saved by v1 get the new shape: "file" instead of v1's "text", and the View,
 // Language and Language code they don't have yet (Reader, English, en: see V1_KIND).
+// Rows saved before stage 11.5 (still waiting, Excel held the file) get Seconds = Minutes × 60 and
+// an empty Words estimated. (Sessions already keep their time in milliseconds: nothing to add.)
 export function readingLogDataFrom(saved: unknown): ReadingLogData {
 	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<ReadingLogData>;
 	const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -245,17 +271,19 @@ interface Columns {
 	date: number;
 	start: number;
 	minutes: number;
+	seconds: number;
 	file: number;
 	view: number;
 	language: number;
 	languageCode: number;
 	pages: number;
 	words: number;
+	wordsEstimated: number;
 }
 
-// Read the file into a table, and find the nine columns by their names (rule 4: you may have
-// added your own, or moved them). An empty file gets the column names. A file from step 14 or
-// step 15 is upgraded; any other missing column is a broken file (rule 6).
+// Read the file into a table, and find the eleven columns by their names (rule 4: you may have
+// added your own, or moved them). An empty file gets the column names. A file from step 14, step 15
+// or stage 2a is upgraded; any other missing column is a broken file (rule 6).
 function readTable(
 	text: string,
 ): { table: string[][]; header: number; columns: Columns; upgraded: boolean } | { problem: LogProblem } {
@@ -281,8 +309,10 @@ function readTable(
 		for (let index = header; index < table.length; index++) {
 			const row = table[index];
 			if (row === undefined) continue;
+			// Worked out before the row changes, while "find" still gives this row's places.
+			const value = typeof oldRows === "string" ? oldRows : oldRows((name) => row[find(name)] ?? "");
 			while (row.length < at) row.push(""); // a short row: fill it up to there first
-			row.splice(at, 0, index === header ? column : oldRows);
+			row.splice(at, 0, index === header ? column : value);
 		}
 		names.splice(at, 0, column);
 	};
@@ -304,26 +334,44 @@ function readTable(
 		if (headerRow !== undefined) headerRow[textAt] = "File";
 		names[textAt] = "File";
 	}
+	// Stage 11.5: a file with neither Seconds nor Words estimated (every file from before 1.12.0,
+	// and a step 14 or 15 file just upgraded above) gets both. Only one of them there was changed by
+	// hand: that's broken, below (so Ob Reader never adds a second Seconds column, or guesses).
+	// Minutes and Words read must be there to put them after; if not, the file is broken anyway.
+	const from2a = !has("Seconds") && !has("Words estimated") && has("Minutes") && has("Words read");
+	if (from2a) ADDED_IN_11_5.forEach(addColumn);
 
 	const columns: Columns = {
 		date: find("Date"),
 		start: find("Start"),
 		minutes: find("Minutes"),
+		seconds: find("Seconds"),
 		file: find("File"),
 		view: find("View"),
 		language: find("Language"),
 		languageCode: find("Language code"),
 		pages: find("Pages read"),
 		words: find("Words read"),
+		wordsEstimated: find("Words estimated"),
 	};
-	// The column the message names. While Text is still there, File is only "missing" because the
-	// file couldn't be upgraded, so a column that's really gone is named first.
-	const checkOrder: readonly string[] = has("Text")
-		? [...LOG_COLUMNS.filter((column) => column !== "File"), "File"]
-		: LOG_COLUMNS;
+	// The column the message names. A column an upgrade puts in is only "missing" because the file
+	// couldn't be upgraded (File while Text is still there; Seconds and Words estimated), so a column
+	// that's really gone is named first.
+	const upgradeColumns: readonly string[] = has("Text") ? ["File", "Seconds", "Words estimated"] : ["Seconds", "Words estimated"];
+	const checkOrder: readonly string[] = [
+		...LOG_COLUMNS.filter((column) => !upgradeColumns.includes(column)),
+		...upgradeColumns,
+	];
 	const missing = checkOrder.find((column) => !has(column));
 	if (missing !== undefined) return { problem: { kind: "missing-column", column: missing } };
-	return { table, header, columns, upgraded: fromStep14 || fromStep15 };
+	return { table, header, columns, upgraded: fromStep14 || fromStep15 || from2a };
+}
+
+// A cell's number, or null when it's empty or not a number ("x", a cell you typed text into).
+function numberIn(cell: string | undefined): number | null {
+	if (cell === undefined || cell.trim() === "") return null;
+	const number = Number(cell.trim());
+	return Number.isFinite(number) ? number : null;
 }
 
 // Two rows are the same session when they have the same Date, Start, File and View.
@@ -332,19 +380,28 @@ function sameKey(...cells: (string | undefined)[]): string {
 }
 
 // What data.json may still have from v1: "text" instead of "file", and no View, Language or
-// Language code.
-type Saved<T> = Omit<T, "file" | keyof ReadingKind> & { file?: string; text?: string } & Partial<ReadingKind>;
+// Language code; and from before stage 11.5, a row with no seconds or wordsEstimated.
+type NewInRows = "seconds" | "wordsEstimated";
+type Saved<T> = Omit<T, "file" | keyof ReadingKind | NewInRows> & { file?: string; text?: string } & Partial<ReadingKind> &
+	Partial<Pick<LogRow, NewInRows>>;
 
-// A row or session saved by v1 gets the new shape (see V1_KIND). One saved by 2a stays as it is.
+// A row or session saved by v1 gets the new shape (see V1_KIND). A row saved before stage 11.5
+// gets seconds = minutes × 60 and no estimate. One saved by 11.5 stays as it is.
 function upgraded<T extends LogRow | SessionSnapshot>(saved: Saved<T>): T {
 	const { text, ...rest } = saved;
-	return {
+	const shaped: Record<string, unknown> = {
 		...rest,
 		file: saved.file ?? text ?? "",
 		view: saved.view ?? V1_KIND.view,
 		language: saved.language ?? V1_KIND.language,
 		languageCode: saved.languageCode ?? V1_KIND.languageCode,
-	} as unknown as T;
+	};
+	if (typeof shaped.minutes === "number") {
+		// A row (sessions have no minutes: their time is activeMs).
+		shaped.seconds ??= shaped.minutes * 60;
+		shaped.wordsEstimated ??= null;
+	}
+	return shaped as unknown as T;
 }
 
 // Missing (saved by v1) or a string.
@@ -382,12 +439,14 @@ function isRow(value: unknown): value is Saved<LogRow> {
 		typeof r.date === "string" &&
 		typeof r.start === "string" &&
 		typeof r.minutes === "number" &&
+		(r.seconds === undefined || typeof r.seconds === "number") && // missing: saved before stage 11.5
 		hasPath(r) &&
 		isMaybeString(r.view) &&
 		isMaybeString(r.language) &&
 		isMaybeString(r.languageCode) &&
 		typeof r.pages === "number" &&
-		(typeof r.words === "number" || r.words === null)
+		(typeof r.words === "number" || r.words === null) &&
+		(r.wordsEstimated === undefined || typeof r.wordsEstimated === "number" || r.wordsEstimated === null)
 	);
 }
 

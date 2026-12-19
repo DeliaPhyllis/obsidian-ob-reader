@@ -7,7 +7,8 @@
 //   so hand edits are kept. It's the same safe save as the Vocabulary: a new copy first
 //   ("Reading log.csv.tmp"), then swapped in. The first write of each day makes a backup
 //   in _Ob Reader/Backups/ (its own 7 copies, backups.ts). An upgrade of the file's columns
-//   (stage 2a step 11) always makes the backup first, even when today already has one.
+//   (stage 2a step 11, stage 11.5 step 1) always makes the backup first, even when today already
+//   has one.
 // - Excel locks (锁定) the file while it's open: then the rows wait, and Ob Reader tries again
 //   every 2 seconds until Excel lets go (rule 1).
 // - A broken file isn't touched (rule 6). The rows wait until it's fixed or put back.
@@ -65,8 +66,9 @@ export class ReadingLogFile {
 		this.data.open = [];
 		this.data.waiting.push(...leftover);
 		await this.plugin.saveSettings();
-		// Look at the file even with nothing to add: a file from step 14 or 15 is upgraded now
-		// (File and Language code, stage 2a spec §12.2), so you see the new columns at once.
+		// Look at the file even with nothing to add: an older file is upgraded now (File and Language
+		// code, stage 2a spec §12.2; Seconds and Words estimated, stage 11.5 spec §2.1), so you see
+		// the new columns at once.
 		this.write(true);
 	}
 
