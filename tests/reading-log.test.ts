@@ -335,7 +335,7 @@ test("data.json from step 15: waiting rows and open sessions get file and en", (
 	};
 	const oldSession = { text: "a.md", view: "Reader", language: "English", startMs: 1000, activeMs: 60000, pages: 1, words: 180 };
 	assert.deepEqual(readingLogDataFrom({ open: [oldSession], waiting: [oldRow], renames: [] }), {
-		open: [{ file: "a.md", view: "Reader", language: "English", languageCode: "en", startMs: 1000, activeMs: 60000, pages: 1, words: 180 }],
+		open: [{ file: "a.md", view: "Reader", language: "English", languageCode: "en", startMs: 1000, activeMs: 60000, pages: 1, words: 180, wordsEstimated: null }],
 		waiting: [row()],
 		renames: [],
 	});
@@ -345,7 +345,7 @@ test("data.json from step 14: waiting rows and open sessions get file, Reader, E
 	const oldRow = { date: "2026-11-27", start: "20:15", minutes: 23, text: "Reading/BBC shops.md", pages: 3, words: 270 };
 	const oldSession = { text: "a.md", startMs: 1000, activeMs: 60000, pages: 1, words: 180 };
 	assert.deepEqual(readingLogDataFrom({ open: [oldSession], waiting: [oldRow], renames: [] }), {
-		open: [{ file: "a.md", view: "Reader", language: "English", languageCode: "en", startMs: 1000, activeMs: 60000, pages: 1, words: 180 }],
+		open: [{ file: "a.md", view: "Reader", language: "English", languageCode: "en", startMs: 1000, activeMs: 60000, pages: 1, words: 180, wordsEstimated: null }],
 		waiting: [row()],
 		renames: [],
 	});

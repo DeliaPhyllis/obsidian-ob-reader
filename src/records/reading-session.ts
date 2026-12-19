@@ -22,11 +22,14 @@
 
 import { todayString } from "../words/vocabulary.ts";
 import type { ReadingKind } from "./reading-log";
+import type { PageWordsOf } from "./estimate-words.ts";
 
 // After a click, scroll or Page turn, you count as reading for 2 minutes.
 export const STILL_READING_MS = 2 * 60 * 1000;
 // 10 minutes with no click, scroll or Page turn: the session ends.
 export const BREAK_MS = 10 * 60 * 1000;
+// Stage 11.5 step 3: a session with nothing read is written only from 30 seconds on (worthKeeping).
+export const SHORTEST_EMPTY_SECONDS = 30;
 
 // One row of the Reading log (spec §11).
 export interface LogRow {
@@ -44,7 +47,7 @@ export interface LogRow {
 	words: number | null;
 	// Words guessed, not counted (stage 11.5 spec §4: a scanned PDF page, a comic page no Engine
 	// has read). Kept apart from words, never added to it. null = nothing guessed: the cell is empty.
-	// (Always null until stage 11.5 step 3.)
+	// Only Shelf PDFs and comics in Plain view fill it (step 3: records/estimate-words.ts).
 	wordsEstimated: number | null;
 }
 
@@ -60,6 +63,8 @@ export interface SessionSnapshot {
 	activeMs: number;
 	pages: number;
 	words: number | null;
+	// Stage 11.5 step 3: the session's guessed words so far. Missing (saved before 11.5) = none.
+	wordsEstimated?: number | null;
 }
 
 // A block (paragraph, heading, list item) you read, and how many Words it has.
@@ -93,12 +98,14 @@ export class ReadingTracker {
 	private kind: ReadingKind;
 	private inFront: boolean;
 	private open: OpenSession | null = null;
-	private readonly countsWords: boolean;
+	private readonly countsWords: boolean | PageWordsOf;
 
 	// "file" is the file's path in the vault. "kind": the View and the file's language, for the
 	// row's View, Language and Language code columns (step 15, stage 2a). "inFront": is the Reader
-	// in front right now? "countsWords": false for a comic (Words read stays empty, stage 2a).
-	constructor(file: string, kind: ReadingKind, inFront = false, countsWords = true) {
+	// in front right now? "countsWords": true = the Words of the blocks read; false = no words
+	// (Words read stays empty); a function (stage 11.5 step 3, a Shelf PDF or a comic in Plain view)
+	// = it gives Words read and Words estimated from the keys of the pages passed (estimate-words.ts).
+	constructor(file: string, kind: ReadingKind, inFront = false, countsWords: boolean | PageWordsOf = true) {
 		this.file = file;
 		this.kind = { ...kind };
 		this.inFront = inFront;
@@ -205,6 +212,7 @@ export class ReadingTracker {
 		open.blocks.forEach((count) => (words += count));
 		let pages = 0;
 		open.pages.forEach((count) => (pages += count));
+		const fromPages = typeof this.countsWords === "function" ? this.countsWords(pageKeys(open)) : null;
 		return {
 			file: this.file,
 			view: this.kind.view,
@@ -213,7 +221,8 @@ export class ReadingTracker {
 			startMs: open.startMs,
 			activeMs: open.activeMs,
 			pages,
-			words: this.countsWords ? words : null,
+			words: fromPages ? fromPages.words : this.countsWords ? words : null,
+			wordsEstimated: fromPages ? fromPages.estimated : null,
 		};
 	}
 
@@ -252,6 +261,15 @@ export class ReadingTracker {
 	}
 }
 
+// The keys of the pages passed in a session (Plain view's and PDFs' keys are names: "c3", "page 17").
+function pageKeys(open: OpenSession): string[] {
+	const keys: string[] = [];
+	open.pages.forEach((_count, key) => {
+		if (typeof key === "string") keys.push(key);
+	});
+	return keys;
+}
+
 // A block's key in a session: its number in a note (42), the Chapter, Part and number in a book ("3:1:42").
 function blockKey(index: number, text?: string): number | string {
 	return text === undefined ? index : `${text}:${index}`;
@@ -274,16 +292,18 @@ export function rowFrom(snapshot: SessionSnapshot): LogRow {
 		languageCode: snapshot.languageCode,
 		pages: snapshot.pages,
 		words: snapshot.words,
-		wordsEstimated: null,
+		wordsEstimated: snapshot.wordsEstimated ?? null,
 	};
 }
 
-// Is this row worth writing? Not when it says nothing: 0 seconds, and no Page or Word read
-// (for example, you opened a Text and closed it at once, or left it alone).
-// Stage 11.5 spec §2.2: a session under a minute is written too (Minutes 0, Seconds 20). Before,
-// it was written only with a Page or Word read; its time is real, and Seconds now counts it right.
+// Is this row worth writing? Always with a Page or a Word read (counted or estimated). With
+// nothing read, only from SHORTEST_EMPTY_SECONDS on: a few seconds with nothing read (a Text
+// opened and closed, pages flipped through) is no reading and only looks strange in the file;
+// a longer one is real time (studying one Page in the Reader, Audio, a long page in Plain view).
+// Stage 11.5 step 1 wrote every session with seconds > 0; step 3 (the human's choice) left out
+// the short empty ones.
 export function worthKeeping(row: LogRow): boolean {
-	return row.seconds > 0 || row.pages > 0 || (row.words ?? 0) > 0;
+	return row.pages > 0 || (row.words ?? 0) > 0 || (row.wordsEstimated ?? 0) > 0 || row.seconds >= SHORTEST_EMPTY_SECONDS;
 }
 
 // 20:15 (the 24-hour clock, like the dates: the same on every computer).

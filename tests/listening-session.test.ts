@@ -113,15 +113,15 @@ test("the snapshot for data.json counts the playing time up to now; after a cras
 	assert.equal(tracker.snapshot(at(9))?.activeMs, 8 * 60000); // paused: no more time
 });
 
-test("under half a minute of playing: a row of 0 minutes, 20 seconds (stage 11.5; before, no row)", () => {
+test("under a minute of playing: a row with its seconds (40 → 1 minute rounded); under 30 seconds, no row (stage 11.5)", () => {
 	const tracker = new ListeningTracker();
 	tracker.started(at(0), WIND, ENGLISH);
-	const rows = tracker.end(at(0, 20));
-	assert.deepEqual(rows.map((row) => [row.minutes, row.seconds, row.view]), [[0, 20, "Audio"]]);
-	// Stopped at once (under half a second): still no row.
-	const atOnce = new ListeningTracker();
-	atOnce.started(at(0), WIND, ENGLISH);
-	assert.deepEqual(atOnce.end(at(0) + 300), []);
+	const rows = tracker.end(at(0, 40));
+	assert.deepEqual(rows.map((row) => [row.minutes, row.seconds, row.view]), [[1, 40, "Audio"]]);
+	// 20 seconds (nothing read, under SHORTEST_EMPTY_SECONDS): no row (stage 11.5 step 3).
+	const short = new ListeningTracker();
+	short.started(at(0), WIND, ENGLISH);
+	assert.deepEqual(short.end(at(0, 20)), []);
 });
 
 test("stopped or ended with no session: nothing happens", () => {

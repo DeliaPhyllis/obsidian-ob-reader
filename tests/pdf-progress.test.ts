@@ -26,6 +26,12 @@ test("a jump of more than 2 pages, a move back, no move, or no page before count
 	assert.deepEqual(pdfPagesPassed(null, 2, 480, false), []);
 });
 
+test("stage 11.5 step 3: a page you never stopped on (quick) counts nothing; the last page still does", () => {
+	assert.deepEqual(pdfPagesPassed(17, 18, 480, false, true), []);
+	assert.deepEqual(pdfPagesPassed(17, 19, 480, true, true), []);
+	assert.deepEqual(keys(pdfPagesPassed(479, 480, 480, false, true)), ["page 480"]);
+});
+
 test("the last page counts as soon as it shows, even after a jump", () => {
 	assert.deepEqual(keys(pdfPagesPassed(479, 480, 480, false)), ["page 479", "page 480"]);
 	assert.deepEqual(keys(pdfPagesPassed(10, 480, 480, false)), ["page 480"]);

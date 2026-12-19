@@ -399,8 +399,8 @@ function upgraded<T extends LogRow | SessionSnapshot>(saved: Saved<T>): T {
 	if (typeof shaped.minutes === "number") {
 		// A row (sessions have no minutes: their time is activeMs).
 		shaped.seconds ??= shaped.minutes * 60;
-		shaped.wordsEstimated ??= null;
 	}
+	shaped.wordsEstimated ??= null; // rows and sessions (stage 11.5 step 3: a session's guess)
 	return shaped as unknown as T;
 }
 
@@ -427,7 +427,8 @@ function isSnapshot(value: unknown): value is Saved<SessionSnapshot> {
 		typeof s.startMs === "number" &&
 		typeof s.activeMs === "number" &&
 		typeof s.pages === "number" &&
-		(typeof s.words === "number" || s.words === null)
+		(typeof s.words === "number" || s.words === null) &&
+		(s.wordsEstimated === undefined || typeof s.wordsEstimated === "number" || s.wordsEstimated === null)
 	);
 }
 

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type ShownBook, type ShownComic, countWords, movedPast, passedBlocks } from "../src/records/plain-reading.ts";
+import { MIN_PAGE_MS, PagePause, type ShownBook, type ShownComic, countWords, movedPast, passedBlocks } from "../src/records/plain-reading.ts";
 
 // A section of 5 paragraphs, 4 words each ("p0 word word word" …).
 const BLOCKS = [0, 1, 2, 3, 4].map((i) => `p${i} one two three`);
@@ -131,4 +131,55 @@ test("a comic: the pages turned forward from, and the last pair as soon as it sh
 		movedPast(shown(9, 10), shown(11, 11), "turn", true, "en").pages.map((p) => p.key),
 		["c9", "c10", "c11"],
 	);
+});
+
+test("stage 11.5 step 3: a page you only passed through (quick) counts nothing when you turn away", () => {
+	// A book page turned quickly: no page, no words. The same turn after a stop counts.
+	const quick = movedPast(page(0, 0, 2, 5), page(2, 5, 4, 3), "turn", false, "en", true);
+	assert.deepEqual([pages(quick), words(quick)], [0, 0]);
+	assert.equal(pages(movedPast(page(0, 0, 2, 5), page(2, 5, 4, 3), "turn", false, "en", false)), 1);
+	// On to the next section, turning pages: the same.
+	assert.equal(pages(movedPast(page(3, 0, 4, LENGTH), page(0, 0, 1, 0, { section: 1 }), "turn", false, "en", true)), 0);
+	// A comic flipped through: nothing.
+	const shown = (first: number, last: number): ShownComic => ({ kind: "comic", first, last });
+	assert.equal(pages(movedPast(shown(1, 2), shown(3, 4), "turn", false, "en", true)), 0);
+	// The last page still counts as soon as it shows (there's no turning away from it).
+	assert.deepEqual(
+		movedPast(shown(9, 10), shown(11, 11), "turn", true, "en", true).pages.map((p) => p.key),
+		["c11"],
+	);
+	// Scrolling is left as it was: a gentle scroll moves a few lines at a time.
+	const scroll = (top: number) => ({ top, screen: 100, height: 450 });
+	const scrolled = movedPast(page(0, 0, 2, 0, { scroll: scroll(0) }), page(2, 5, 3, 5, { scroll: scroll(250) }), "turn", false, "en", true);
+	assert.equal(pages(scrolled), 2);
+	assert.equal(MIN_PAGE_MS, 2000);
+});
+
+test("stage 11.5 step 3: PagePause — a page counts when you stopped on it, not when it stayed long", () => {
+	const s = (seconds: number) => seconds * 1000;
+	// Turning pages: 4 seconds on the page, then → : read. 1 second, then → : passed through.
+	// (MIN_PAGE_MS is 2 seconds.)
+	const turns = new PagePause(0);
+	assert.equal(turns.turnedAway(s(4)), false);
+	assert.equal(turns.turnedAway(s(5)), true);
+	// Reading with the wheel: 3 notches at a time (a burst), then a long stop, again and again. The
+	// page changes during a burst: still read.
+	const reading = new PagePause(0);
+	for (const t of [10, 10.05, 10.1, 25, 25.05, 25.1]) reading.action(s(t));
+	assert.equal(reading.turnedAway(s(25.15)), false);
+	// Rolling on slowly to find a place: a notch every second for 20 seconds. The page stays 20
+	// seconds, but you never stopped: passed through.
+	const rolling = new PagePause(0);
+	for (let t = 1; t <= 20; t++) rolling.action(s(t));
+	assert.equal(rolling.turnedAway(s(20.1)), true);
+	// The clock starts again for each page: a stop on the page before doesn't count for this one.
+	const next = new PagePause(0);
+	next.action(s(10)); // a long stop on page 1…
+	assert.equal(next.turnedAway(s(10.1)), false); // …so page 1 counts
+	assert.equal(next.turnedAway(s(11)), true); // page 2 only passed through
+	// A page that came on screen by itself (opening): the clock starts then.
+	const opened = new PagePause(0);
+	opened.restart(s(100));
+	assert.equal(opened.turnedAway(s(101)), true);
+	assert.equal(MIN_PAGE_MS, s(2));
 });

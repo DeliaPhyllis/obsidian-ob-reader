@@ -8,6 +8,7 @@
 // Each one has a time limit, so a huge or broken PDF never keeps the Shelf waiting.
 
 import { type App, type TFile, loadPdfJs } from "obsidian";
+import { textLayerText } from "../records/estimate-words";
 
 // How long each part may take, in milliseconds (spec §3: a Cover gives up after 10 s).
 export const PDF_TIME_LIMIT_MS = 10_000;
@@ -122,6 +123,22 @@ export class PdfPages {
 			if (letters > TEXT_LAYER_LETTERS) return true;
 		}
 		return false;
+	}
+
+	// Stage 11.5 step 3: the text of page `page`'s text layer (textLayerText), "" when it has none
+	// (a scanned page: the same rule as hasText, more than 20 letters), null when it took longer than
+	// the limit.
+	async pageText(page: number): Promise<string | null> {
+		const content = await withLimit(
+			this.pdf.getPage(page).then(async (pdfPage) => {
+				const text = await pdfPage.getTextContent();
+				pdfPage.cleanup?.();
+				return text;
+			}),
+		);
+		if (!content) return null;
+		const text = textLayerText(content.items);
+		return text.replace(/\s/g, "").length > TEXT_LAYER_LETTERS ? text : "";
 	}
 
 	async close(): Promise<void> {

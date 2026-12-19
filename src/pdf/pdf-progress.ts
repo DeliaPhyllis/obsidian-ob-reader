@@ -10,6 +10,9 @@
 //   (18 → 16 → 19 → 18 → 19, build step 1): each page has a key, and the Reading tracker counts
 //   every key once per session, so that never counts a page twice.
 // - The last page counts as soon as it shows.
+// - Stage 11.5 step 3: "quick" (you never stopped on the page for 2 seconds: PagePause in
+//   records/plain-reading.ts): a turn forward counts nothing. Flipping or rolling the wheel through
+//   pages to find a place isn't reading, however slowly. The last page still counts.
 
 // The biggest forward move that is still "turning pages".
 export const MOST_PAGES_TURNED = 2;
@@ -27,15 +30,26 @@ export function lastPageShown(page: number, pages: number, twoPages: boolean): b
 }
 
 // The pages a change from page "before" to page "now" made you read.
-export function pdfPagesPassed(before: number | null, now: number, pages: number, twoPages: boolean): PdfPageRead[] {
+export function pdfPagesPassed(before: number | null, now: number, pages: number, twoPages: boolean, quick = false): PdfPageRead[] {
 	const read: number[] = [];
-	if (before !== null && now > before && now - before <= MOST_PAGES_TURNED) {
+	if (!quick && before !== null && now > before && now - before <= MOST_PAGES_TURNED) {
 		for (let page = before; page < now; page++) read.push(page);
 	}
 	if (lastPageShown(now, pages, twoPages)) {
 		for (let page = now; page <= pages; page++) if (!read.includes(page)) read.push(page);
 	}
-	return read.map((page) => ({ key: `page ${page}`, count: 1 }));
+	return read.map((page) => ({ key: pdfPageKey(page), count: 1 }));
+}
+
+// A page's key in the session: "page 17". pdfPageOfKey gives the number back (stage 11.5 step 3:
+// the words of the pages passed), or null for a key that isn't a PDF page's.
+export function pdfPageKey(page: number): string {
+	return `page ${page}`;
+}
+
+export function pdfPageOfKey(key: string): number | null {
+	const match = /^page ([1-9]\d*)$/.exec(key);
+	return match ? Number(match[1]) : null;
 }
 
 // The PDF's Bookmark (spec §6.3), in the comic shape Plain view's Bookmark already has: the page

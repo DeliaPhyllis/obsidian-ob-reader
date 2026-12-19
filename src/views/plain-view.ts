@@ -57,8 +57,9 @@ import {
 } from "../records/page-bookmarks";
 import type { BookSettings, ComicSettings } from "../settings";
 import { WheelRolls } from "../books/plain-moving";
-import { type Shown, movedPast } from "../records/plain-reading";
+import { PagePause, type Shown, comicPageOfKey, movedPast } from "../records/plain-reading";
 import { type LogRow, type SessionSnapshot, ReadingTracker } from "../records/reading-session";
+import { type PageWordsOf, comicSessionWords, comicTextWords } from "../records/estimate-words";
 import { VIEWS, readingKind } from "../records/reading-log";
 import { renamedPath } from "../words/sentence-list";
 import { ProgressLine } from "./progress-line";
@@ -76,6 +77,9 @@ import { startExcerptNote } from "../notes/note-file";
 
 // How far ↑ or ↓ scrolls the page (pixels): the browser's own step.
 const ARROW_SCROLL_PX = 40;
+
+// Stage 11.5 step 3: a comic's Comic text file is read again after this long (comicWords).
+const COMIC_TEXT_FRESH_MS = 60_000;
 
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
@@ -131,6 +135,9 @@ export class PlainView extends FileView {
 	private progressLine: ProgressLine | null = null;
 	// Step 12 (spec §12.4): what was on screen before your move, for the Reading log's counting.
 	private readingShown: Shown | null = null;
+	private pagePause = new PagePause(); // did you stop on it? (stage 11.5 step 3)
+	// Stage 11.5 step 3: the comic's pictures by page number (from 0), for its Comic text's words.
+	private comicPageNames: readonly string[] | null = null;
 	// Step 12: this tab's reading session (reading-session.ts). null = no book shown yet.
 	private tracker: ReadingTracker | null = null;
 	// You opened this file yourself (not Obsidian putting its tabs back when it starts): showing the
@@ -448,6 +455,7 @@ export class PlainView extends FileView {
 					comic.close();
 					return;
 				}
+				this.comicPageNames = comic.pages;
 				const page = startAt ? null : comicStartPage(comic.pages, this.plugin.fileRecords.comicBookmark(file.path));
 				const direction = this.plugin.fileRecords.directionOf(file.path);
 				const comics = this.plugin.settings.comics;
@@ -681,15 +689,21 @@ export class PlainView extends FileView {
 		const shown = place.shown;
 		const before = this.readingShown;
 		if (!shown || !this.file) return;
+		const now = Date.now();
 		if (place.move === null) {
-			if (!this.book?.moving) this.readingShown = shown;
+			if (!this.book?.moving) {
+				this.readingShown = shown;
+				this.pagePause.restart(now);
+			}
 			return;
 		}
+		// Stage 11.5 step 3: did you stop on the page you left, or only pass through it?
+		const quick = this.pagePause.turnedAway(now);
 		this.readingShown = shown;
 		// Stage 2b (spec §12): a book put on the Shelf while it's open counts from this move on.
 		if (!this.tracker) this.startReading(this.file);
 		const language = this.plugin.fileRecords.languageOf(this.file.path) ?? "";
-		const passed = movedPast(before, shown, place.move, place.atEnd, language);
+		const passed = movedPast(before, shown, place.move, place.atEnd, language, quick);
 		const tracker = this.tracker;
 		if (tracker) this.log([...tracker.setInFront(Date.now(), this.isInFront()), ...tracker.movedPast(Date.now(), passed)]);
 	}
@@ -928,6 +942,7 @@ export class PlainView extends FileView {
 		this.txtStamps = null;
 		this.lastPlace = null;
 		this.readingShown = null;
+		this.comicPageNames = null;
 		this.progressLine = null;
 	}
 
@@ -1110,7 +1125,8 @@ export class PlainView extends FileView {
 	// you do, and the plugin writes the rows of ended sessions into Reading log.csv.
 
 	// A book is on screen: this tab's session, if it has none. Its row says Plain view and the
-	// book's language (readingKind: "de" → Deutsch, de). A comic's Words read stays empty.
+	// book's language (readingKind: "de" → Deutsch, de). A comic's Words read and Words estimated
+	// come from its Comic text file (stage 11.5 step 3, comicWords).
 	// Stage 2b (spec §12): only for a Shelf book. Any other book file has no session, so nothing is
 	// recorded, and Plain view looks the same. (A book removed from the Shelf while it's open keeps
 	// its session: this is asked only when a session starts.)
@@ -1118,11 +1134,42 @@ export class PlainView extends FileView {
 		if (!this.tracker && !this.plugin.fileRecords.isShelfBook(file.path)) return;
 		if (!this.tracker) {
 			const kind = readingKind(VIEWS.plainView, this.plugin.fileRecords.languageOf(file.path) ?? "", this.plugin.languages);
-			this.tracker = new ReadingTracker(file.path, kind, this.isInFront(), file.extension !== "cbz");
+			const words = file.extension === "cbz" ? this.comicWords(file) : true;
+			this.tracker = new ReadingTracker(file.path, kind, this.isInFront(), words);
 		}
 		if (this.openedByYou) {
 			this.openedByYou = false;
 			this.noteActivity();
+		}
+	}
+
+	// Stage 11.5 step 3 (spec §4.3): a comic session's words, asked when its row is made (and every
+	// 15 seconds for data.json). A page in the Comic text file → Words read; another page → the
+	// average of the read pages → Words estimated; no page read → both empty. The Comic text file is
+	// read at most once a minute (only the Reader adds pages, maybe in another tab meanwhile).
+	private comicWords(file: TFile): PageWordsOf {
+		const names = this.comicPageNames ?? [];
+		let read: { at: number; words: Map<string, number> } | null = null;
+		return (pageKeys) => {
+			const passed = pageKeys.map(comicPageOfKey).filter((page): page is number => page !== null);
+			if (passed.length === 0) return { words: null, estimated: null };
+			const now = Date.now();
+			if (!read || now - read.at > COMIC_TEXT_FRESH_MS) read = { at: now, words: this.comicTextWords(file) };
+			return comicSessionWords(
+				passed.map((page) => names[page] ?? null),
+				read.words,
+			);
+		};
+	}
+
+	// The pages in the comic's Comic text file, counted (none when it has no file).
+	private comicTextWords(file: TFile): Map<string, number> {
+		try {
+			const text = this.plugin.comicTexts.load(file.path, file.basename);
+			return comicTextWords(text.pages, this.plugin.fileRecords.languageOf(file.path) ?? "");
+		} catch (error) {
+			console.warn("Ob Reader couldn't read the comic's Comic text", error);
+			return new Map();
 		}
 	}
 
@@ -1133,6 +1180,7 @@ export class PlainView extends FileView {
 
 	// You clicked, pressed a key or rolled the wheel in this tab.
 	private noteActivity(): void {
+		this.pagePause.action(Date.now());
 		const tracker = this.tracker;
 		if (!tracker) return;
 		const now = Date.now();

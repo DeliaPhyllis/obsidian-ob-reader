@@ -173,18 +173,22 @@ test("a renamed Text: the row has its new path", () => {
 	assert.equal(tracker.end(at(1))[0]?.file, "Reading/b.md");
 });
 
-test("closing at once gives no row; 10 seconds or a quick Finish page does (stage 11.5: Seconds)", () => {
+test("closing at once gives no row; 40 seconds or a quick Finish page does (stage 11.5: Seconds)", () => {
 	const atOnce = new ReadingTracker("a.md", KIND, true);
 	atOnce.activity(at(0));
 	assert.deepEqual(atOnce.end(at(0) + 400), []); // under half a second: 0 seconds
 
-	// Stage 11.5 spec §2.2: a session under a minute is written (before, it was dropped).
+	// Stage 11.5 spec §2.2: a session under a minute is written (before, it was dropped)…
 	const quick = new ReadingTracker("a.md", KIND, true);
 	quick.activity(at(0));
-	const short = quick.end(at(0, 10));
+	const short = quick.end(at(0, 40));
 	assert.equal(short.length, 1);
-	assert.equal(short[0]?.minutes, 0);
-	assert.equal(short[0]?.seconds, 10);
+	assert.equal(short[0]?.minutes, 1);
+	assert.equal(short[0]?.seconds, 40);
+	// …but (step 3) not one under 30 seconds with nothing read.
+	const tooShort = new ReadingTracker("a.md", KIND, true);
+	tooShort.activity(at(0));
+	assert.deepEqual(tooShort.end(at(0, 10)), []);
 
 	const finish = new ReadingTracker("a.md", KIND, true);
 	finish.pagePassed(at(0, 5), 0, page(0));
@@ -203,8 +207,12 @@ test("rows: minutes are rounded, times use the 24-hour clock", () => {
 	assert.equal(row.wordsEstimated, null);
 	assert.equal(timeString(new Date(2026, 0, 5, 23, 59)), "23:59");
 	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 0 }), false);
-	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 20 }), true);
+	// Stage 11.5 step 3: nothing read → written only from 30 seconds on.
+	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 20 }), false);
+	assert.equal(worthKeeping({ ...row, minutes: 1, seconds: 30 }), true);
 	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 0, words: 5 }), true);
+	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 5, pages: 1 }), true);
+	assert.equal(worthKeeping({ ...row, minutes: 0, seconds: 5, words: null, wordsEstimated: 250 }), true);
 	// Seconds are rounded like Minutes: 40.4 s → 40, 40.5 s → 41; 20 s is 0 minutes.
 	const seconds = (activeMs: number) => rowFrom({ ...KIND, file: "a.md", startMs: 0, activeMs, pages: 0, words: 0 });
 	assert.deepEqual([seconds(40400).seconds, seconds(40500).seconds, seconds(20000).minutes], [40, 41, 0]);

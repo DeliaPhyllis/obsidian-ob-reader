@@ -5,9 +5,14 @@
 //   scrolling, a paragraph that has gone off the top. A paragraph longer than the screen counts
 //   piece by piece, so a .txt that is one giant paragraph still counts. "Pages read": one screen
 //   of text moved past = one page (book); with Two pages side by side a turn counts 2.
-// - A comic (CBZ): "Pages read" = the pages (comic) you turned forward from. No words.
+// - A comic (CBZ): "Pages read" = the pages (comic) you turned forward from. Its words (stage 11.5
+//   step 3) come from its Comic text file when the row is made (estimate-words.ts), not from here.
 // - Both: the book's last page counts as soon as it shows. Turning back and jumps (☰, the bar,
-//   a link, the page box) count nothing. Each page and paragraph once per session: every one gets
+//   a link, the page box) count nothing. Stage 11.5 step 3: turning pages, a page counts only if
+//   you stopped on it for MIN_PAGE_MS (2 seconds) at least once: no click, key or wheel roll for
+//   that long while it was on screen (PagePause). Flipping or rolling through pages to find a place,
+//   however slowly, isn't reading. Scrolling is left as it was (a gentle scroll moves a few lines
+//   at a time). Each page and paragraph once per session: every one gets
 //   a key (a name), and the tracker (reading-session.ts) keeps each key once.
 //
 // Words are counted with the browser's word cutter (分词器, Intl.Segmenter) for every language,
@@ -68,17 +73,65 @@ export interface PassedBlock {
 	chars: number;
 }
 
+// Stage 11.5 step 3: the shortest stop on a page (book, comic or PDF) that makes it count when you
+// turn away from it: a moment with no click, key or wheel roll. (Shelf PDFs use it too.)
+// 2 seconds (the human's choice: 3 missed fast reading in Chinese, scrolling on quickly).
+export const MIN_PAGE_MS = 2000;
+
+// Did you stop on the page on screen, or only pass through it? (Stage 11.5 step 3; the human's idea:
+// not how long a page stays, but the gaps between your actions.) It keeps the longest quiet moment
+// (no click, key or wheel roll) since the page came on screen. Reading has such stops, even when
+// the wheel is rolled a few notches at a time; flipping or rolling on without stopping has none,
+// however long the page stays. Every time is given ("now", milliseconds), so tests use a fake clock.
+export class PagePause {
+	private lastMs: number;
+	private longestMs = 0;
+
+	constructor(now = 0) {
+		this.lastMs = now;
+	}
+
+	// A page came on screen by itself (opening, a new layout): the clock starts again.
+	restart(now: number): void {
+		this.lastMs = now;
+		this.longestMs = 0;
+	}
+
+	// You clicked, pressed a key or rolled the wheel.
+	action(now: number): void {
+		this.longestMs = Math.max(this.longestMs, now - this.lastMs);
+		this.lastMs = now;
+	}
+
+	// The page changed (you turned away from it). True when it was only passed through: no stop of
+	// MIN_PAGE_MS while it was on screen. The clock starts again for the new page.
+	turnedAway(now: number): boolean {
+		this.action(now);
+		const quick = this.longestMs < MIN_PAGE_MS;
+		this.longestMs = 0;
+		return quick;
+	}
+}
+
 // What did this move make you move past?
 // "before": what was on screen before the move (null: nothing yet). "now": what's on screen now.
 // "atEnd": the book's (or comic's) very last page is on screen now. "language": the book's code,
-// for the word cutter.
-export function movedPast(before: Shown | null, now: Shown, move: ReadingMove, atEnd: boolean, language: string): MovedPast {
+// for the word cutter. "quick": you didn't stop on "before" (PagePause), so a page turn passes
+// nothing (scrolling and the last page count as always).
+export function movedPast(
+	before: Shown | null,
+	now: Shown,
+	move: ReadingMove,
+	atEnd: boolean,
+	language: string,
+	quick = false,
+): MovedPast {
 	const result: MovedPast = { pages: [], paragraphs: [] };
 	// foliate's own moves count nothing (spec §12.3).
 	if (move === null) return result;
 	if (now.kind === "comic") {
 		// A turn toward the end: the pages you turned forward from (each page number once).
-		if (move === "turn" && before?.kind === "comic" && now.first > before.first) comicPages(result, before);
+		if (move === "turn" && !quick && before?.kind === "comic" && now.first > before.first) comicPages(result, before);
 		if (atEnd) comicPages(result, now);
 		return result;
 	}
@@ -89,7 +142,7 @@ export function movedPast(before: Shown | null, now: Shown, move: ReadingMove, a
 			if (before.scroll) {
 				passText(result, before, before.start, sectionEnd(before), before, language);
 				scrollPages(result, before, before.scroll.top, before.scroll.height, true);
-			} else {
+			} else if (!quick) {
 				passPage(result, before, language);
 			}
 		} else if (now.section === before.section && comparePoints(now.start, before.start) > 0) {
@@ -97,7 +150,7 @@ export function movedPast(before: Shown | null, now: Shown, move: ReadingMove, a
 				// Scrolled down: the text that went off the top of the screen.
 				passText(result, now, before.start, now.start, now, language);
 				scrollPages(result, now, before.scroll.top, now.scroll.top, false);
-			} else {
+			} else if (!quick) {
 				passPage(result, before, language);
 			}
 		}
@@ -201,6 +254,13 @@ function scrollPages(result: MovedPast, shown: ShownBook, from: number, to: numb
 
 function comicPages(result: MovedPast, shown: ShownComic): void {
 	for (let page = shown.first; page <= shown.last; page++) result.pages.push({ key: `c${page}`, count: 1 });
+}
+
+// A comic page's number (from 0) from its key in the session ("c3" → 3), or null for a key that
+// isn't a comic page's (stage 11.5 step 3: the words of the pages passed).
+export function comicPageOfKey(key: string): number | null {
+	const match = /^c(0|[1-9]\d*)$/.exec(key);
+	return match ? Number(match[1]) : null;
 }
 
 // The end of a section's text: after its last paragraph.
