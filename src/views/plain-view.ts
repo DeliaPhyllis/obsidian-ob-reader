@@ -74,6 +74,9 @@ import { SelectButton } from "../notes/select-button";
 import { closeNoteBox } from "../notes/note-box";
 import { startExcerptNote } from "../notes/note-file";
 
+// How far ↑ or ↓ scrolls the page (pixels): the browser's own step.
+const ARROW_SCROLL_PX = 40;
+
 // A unique name for Plain view. Obsidian uses it to find the view.
 export const VIEW_TYPE_PLAIN = "ob-reader-plain-view";
 
@@ -176,6 +179,36 @@ export class PlainView extends FileView {
 		}
 		// Release 1.8.1 (spec §7): Esc takes a zoomed comic back to the fit; otherwise it goes on.
 		this.scope.register([], "Escape", () => !this.resetComicZoom());
+		// ↑ ↓ scroll the page where scrolling means something (a comic with Page width or zoomed, a
+		// book with Move: Scroll), wherever the keyboard is in this tab. Before, they were only the
+		// browser's own keys inside the book's page: after a click on the → button they did nothing
+		// until you clicked the page (found in stage 11.5 step 3). Elsewhere they go on as before.
+		for (const [key, step] of [
+			["ArrowDown", 1],
+			["ArrowUp", -1],
+		] as const) {
+			this.scope.register([], key, () => {
+				if (isTypingIn(this.contentEl.ownerDocument.activeElement)) return true;
+				return !this.scrollByKey(step);
+			});
+		}
+	}
+
+	// ↑ (step -1) or ↓ (step 1): scroll the page a little. false when nothing here scrolls (a book
+	// turning pages): the key goes on as before.
+	private scrollByKey(step: 1 | -1): boolean {
+		const book = this.book;
+		if (!book) return false;
+		const pixels = step * ARROW_SCROLL_PX;
+		if (book.isComic && book.comicZoomed) {
+			this.noteActivity();
+			book.moveZoomedComic(0, -pixels);
+			return true;
+		}
+		if (!book.scrolled) return false;
+		this.noteActivity();
+		book.scrollPageBy(pixels);
+		return true;
 	}
 
 	getViewType(): string {
