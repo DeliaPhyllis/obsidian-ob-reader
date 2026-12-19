@@ -10,6 +10,7 @@ import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { DictionaryPair } from "../language-records";
 import type { LogProblem } from "../records/reading-log";
+import type { ChangesProblem } from "../records/word-changes";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { AnswerShape, BoxOrder, EngineId } from "../comics/engines";
 import type { ReadWhen } from "../comics/read-when";
@@ -407,6 +408,24 @@ export const EN = {
 					? `${file} has a quote mark (") that's never closed.`
 					: `${file} has no "${problem.column}" column.`;
 		return `${what} Ob Reader stopped writing to it, and keeps your reading time until you fix the file or put a backup back.`;
+	},
+
+	// Stage 11.5, step 2: Word changes (spec §3)
+	wordChangesCloseExcel: "Close Word changes.csv in Excel to save your Status changes",
+	wordChangesSavedAfterExcel: "Excel let go of Word changes.csv: your Status changes are saved.",
+	wordChangesFixed: "Word changes.csv can be read again: Ob Reader writes your Status changes to it again.",
+	wordChangesNotSaved: "Ob Reader couldn't save Word changes.csv. Your Status changes are kept, and it tries again later.",
+	wordChangesProblem: (problem: ChangesProblem) => {
+		const file = "Word changes.csv";
+		const what =
+			problem.kind === "not-utf8"
+				? `${file} isn't saved as UTF-8. In Excel, use File → Save As → "CSV UTF-8 (Comma delimited)".`
+				: problem.kind === "open-quote"
+					? `${file} has a quote mark (") that's never closed.`
+					: problem.kind === "not-a-count"
+						? `In ${file}, the Count on line ${problem.line} ("${problem.cell}") isn't a whole number.`
+						: `${file} has no "${problem.column}" column.`;
+		return `${what} Ob Reader stopped writing to it, and keeps your Status changes until you fix the file or put a backup back.`;
 	},
 
 	// Stage 2a, step 1: Plain view (spec §2)

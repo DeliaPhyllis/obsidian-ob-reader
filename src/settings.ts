@@ -21,6 +21,7 @@ import { DICTIONARIES, ENGLISH, READER_LANGUAGES } from "./language-records";
 import { ankiExportLanguageFrom } from "./tools/anki-export";
 import { type GoodCounts, type WaitingClick, goodCountsFrom, waitingClicksFrom } from "./records/vocabulary-data";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
+import { type WordChange, wordChangesFrom } from "./records/word-changes";
 import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
 import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./tools/ai-prompts";
 import { LanguageSuggest } from "./modals/language-modal";
@@ -143,6 +144,9 @@ export interface ObReaderSettings {
 	// going on now (in case Obsidian crashes), and rows and renamed Texts that couldn't be written
 	// into Reading log.csv yet. Usually almost empty.
 	readingLog: ReadingLogData;
+	// Stage 11.5 (spec §3.3), for Word changes.csv. You never set this yourself: the counts of Status
+	// changes not written into the file yet (Excel held it, or it was broken). Usually empty.
+	wordChanges: WordChange[];
 	// Step 16 (spec §6, §12): ✨ Ask AI. The address, the model name, the "✨ Ask AI button" and
 	// "Send the book name" (stage 3, §13), and the NAME
 	// of the secret that holds your key ("deepseek"). The key itself is never in data.json: it's in
@@ -176,6 +180,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	const vocabularyWords = goodCountsFrom(data.vocabularyWords);
 	const waitingClicks = waitingClicksFrom(data.waitingClicks);
 	const readingLog = readingLogDataFrom(data.readingLog);
+	const wordChanges = wordChangesFrom(data.wordChanges);
 	const askAi = askAiSettingsFrom(data.askAi);
 	const books = bookSettingsFrom(data.books);
 	const comics = comicSettingsFrom(data.comics);
@@ -189,6 +194,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		vocabularyWords,
 		waitingClicks,
 		readingLog,
+		wordChanges,
 		askAi,
 		books,
 		comics,

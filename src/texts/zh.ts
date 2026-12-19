@@ -11,6 +11,7 @@ import type { NewShare } from "../views/count-bar";
 import type { ExamTag } from "../words/dictionary";
 import type { FormKind } from "../words/word-forms";
 import type { LogProblem } from "../records/reading-log";
+import type { ChangesProblem } from "../records/word-changes";
 import type { AskAiButton, AskProblem } from "../tools/ask-ai";
 import type { AnswerShape, BoxOrder, EngineId } from "../comics/engines";
 import type { ReadWhen } from "../comics/read-when";
@@ -395,6 +396,24 @@ export const ZH: Texts = {
 					? `${file} 里有一个没有闭合的引号（"）。`
 					: `${file} 没有 “${problem.column}” 列。`;
 		return `${what}Ob Reader 已停止写入，并会保留你的阅读时长，直到你修好文件或使用备份。`;
+	},
+
+	// Stage 11.5, step 2: Word changes (spec §3)
+	wordChangesCloseExcel: "请在 Excel 中关闭 Word changes.csv 以保存你的词汇状态变化",
+	wordChangesSavedAfterExcel: "Word changes.csv 已从 Excel 中关闭：你的词汇状态变化已保存。",
+	wordChangesFixed: "Word changes.csv 又可以读取了：Ob Reader 已重新开始记录词汇状态变化。",
+	wordChangesNotSaved: "Ob Reader 无法保存 Word changes.csv。你的词汇状态变化会保留，插件将稍后重试保存。",
+	wordChangesProblem: (problem: ChangesProblem) => {
+		const file = "Word changes.csv";
+		const what =
+			problem.kind === "not-utf8"
+				? `${file} 不是以 UTF-8 保存的。在 Excel 中使用 文件 → 另存为 → “CSV UTF-8(逗号分隔)”。`
+				: problem.kind === "open-quote"
+					? `${file} 里有一个没有闭合的引号（"）。`
+					: problem.kind === "not-a-count"
+						? `${file} 第 ${problem.line} 行的 Count（“${problem.cell}”）不是整数。`
+						: `${file} 没有 “${problem.column}” 列。`;
+		return `${what}Ob Reader 已停止写入，并会保留你的词汇状态变化，直到你修好文件或使用备份。`;
 	},
 
 	// Stage 2a, step 1: Plain view (spec §2)

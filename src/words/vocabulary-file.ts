@@ -49,6 +49,7 @@ import {
 	vocabularyPlace,
 } from "./vocabulary-place";
 import { type DropChoice, askAboutDrop } from "../modals/safety-stop-modal";
+import { undoneChanges } from "../records/word-changes";
 import type ObReaderPlugin from "../main";
 import { TEXTS } from "../texts";
 
@@ -218,8 +219,13 @@ export class VocabularyFile {
 
 	// Change a Word's Status in memory now, and save the file a moment later.
 	// Returns true if anything changed.
+	// Stage 11.5 (spec §3.2): every Status change comes through here (the Word card, a Meaning on a
+	// New Word, Finish page), so this is where it's counted in Word changes.csv: from → to, +1.
 	setStatus(word: string, status: Status): boolean {
-		return this.saveIf(this.vocabulary.setStatus(word, status, todayString()));
+		const from = this.vocabulary.statusOf(word);
+		const changed = this.saveIf(this.vocabulary.setStatus(word, status, todayString()));
+		if (changed) this.plugin.wordChanges.count(this.language, from, status, 1);
+		return changed;
 	}
 
 	// Meanings and Sentences (step 10): change them in memory now, save a moment later.
@@ -264,14 +270,18 @@ export class VocabularyFile {
 	}
 
 	// Undo (step 8): a before picture of these Words, taken just before they change.
+	// Stage 11.5: with today's date, for the Word changes counts Undo takes back.
 	takePicture(words: Iterable<string>): BeforePicture {
-		return this.vocabulary.takePicture(words);
+		return { ...this.vocabulary.takePicture(words), day: todayString() };
 	}
 
 	// Undo (step 8): put the Words back as the picture shows them, and save a moment later.
+	// Stage 11.5 (spec §3.2): the counts the action added go back down (on the action's day).
 	putBack(picture: BeforePicture): void {
+		const undone = undoneChanges(picture, (word) => this.vocabulary.statusOf(word));
 		this.vocabulary.putBack(picture);
 		this.saveSoon();
+		for (const { from, to } of undone) this.plugin.wordChanges.count(this.language, from, to, -1, picture.day);
 	}
 
 	// --- Saving ---

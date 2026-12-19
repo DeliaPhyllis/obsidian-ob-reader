@@ -18,6 +18,7 @@ import { type DictionaryState, stateBeforeReading, stateOf } from "./words/dicti
 import type { ClickedWord } from "./words/sentences";
 import { statusSavesSentence } from "./words/sentence-list";
 import { ReadingLogFile } from "./records/reading-log-file";
+import { WordChangesFile } from "./records/word-changes-file";
 import type { LogRow, SessionSnapshot } from "./records/reading-session";
 import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
 import { type AskResult, needsAskAiUpgrade } from "./tools/ask-ai";
@@ -108,6 +109,9 @@ export default class ObReaderPlugin extends Plugin {
 	);
 	// The Reading log, _Ob Reader/Reading log.csv (step 14).
 	private readingLogFile = new ReadingLogFile(this);
+	// Stage 11.5 (spec §3): Word changes, _Ob Reader/Word changes.csv. The Vocabularies tell it each
+	// Status change and each Undo (words/vocabulary-file.ts).
+	readonly wordChanges = new WordChangesFile(this);
 	// Export for Anki, Anki export.csv in Downloads (step 17). Written only when you click the button.
 	// Stage 11 step 3 (spec §4.2): one per language, by its code, each with its own file and deck.
 	private ankiExportFiles = new Map<string, AnkiExportFile>(
@@ -198,6 +202,9 @@ export default class ObReaderPlugin extends Plugin {
 		//    crashed in the middle) become rows now, before any Reader opens.
 		await this.readingLogFile.start();
 		this.app.workspace.onLayoutReady(() => this.readingLogFile.watch());
+		//    Stage 11.5: Word changes counts still waiting in data.json (Excel held the file) go in now.
+		this.wordChanges.start();
+		this.app.workspace.onLayoutReady(() => this.wordChanges.watch());
 		//    Stage 2b: the upgrade, once (spec §13): books you'd started join the Shelf. It needs
 		//    Files.json and the Reading log (read above), and must come before Plain view is
 		//    registered below: a Plain view tab Obsidian puts back can only start after that, so its
@@ -426,6 +433,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.vocabularies.forEach((vocabulary) => vocabulary.flush());
 		// Step 13: stop trying again for Excel, and take its messages away.
 		this.vocabularies.forEach((vocabulary) => vocabulary.close());
+		// Stage 11.5: Word changes counts still waiting are written now; then the same as above.
+		this.wordChanges.flush();
+		this.wordChanges.close();
 		// Step 17: stop waiting for Excel to let go of Anki export.csv.
 		this.ankiExportFiles.forEach((ankiExportFile) => ankiExportFile.close());
 		// Stage 2a: Bookmarks still waiting are saved now.

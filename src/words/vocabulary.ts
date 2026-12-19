@@ -77,6 +77,9 @@ export type ReadProblem =
 // back gets its old row number, and the CSV is the same as before.
 export interface BeforePicture {
 	rows: { word: string; entry: VocabularyEntry | null; place: number }[];
+	// Stage 11.5: the day it was taken ("2026-12-20"), so Undo takes its Word changes counts back
+	// from that day's row (VocabularyFile sets it).
+	day?: string;
 }
 
 export class Vocabulary {

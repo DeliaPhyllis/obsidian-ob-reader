@@ -8,6 +8,7 @@
 // The Reading log works the same way, with its own name: Backups/Reading log 2026-11-25.csv.
 // Each file keeps its own 7 copies.
 // Stage 2a: Files.json too, as Backups/Files 2026-11-30.json (its own ending, ".json").
+// Stage 11.5: Word changes.csv too, as Backups/Word changes 2026-12-20.csv.
 //
 // "The newest 7 copies", not "the copies from the last 7 calendar days" (Claude's choice):
 // if you don't read for two weeks, calendar days would delete every copy you have, and a copy
@@ -25,6 +26,7 @@ export const BACKUPS_KEPT = 7;
 // "English Vocabulary").
 export const READING_LOG_BACKUP = "Reading log";
 export const FILES_BACKUP = "Files";
+export const WORD_CHANGES_BACKUP = "Word changes"; // stage 11.5: Backups/Word changes 2026-12-20.csv
 
 // "2026-11-25" → "English Vocabulary 2026-11-25.csv" (or "Reading log 2026-11-25.csv").
 // "base" is the start of the file's backup names; "ending" is the file type's ending: ".csv", or
