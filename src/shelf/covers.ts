@@ -14,6 +14,7 @@
 // - picture: the small picture's file name in .covers/ (a short made-up name). Missing: no cover
 //   (the book has none, or it failed), so the Title card shows.
 // - failed: why making it failed, so a broken book isn't read again every time (spec §5.4).
+//   Only too slow (the time limit) is tried again, once each time Obsidian starts (failedForTime).
 
 export const COVERS_FOLDER_NAME = ".covers";
 export const COVERS_LIST_NAME = "covers.json";
@@ -66,6 +67,13 @@ export function coverListText(list: CoverList): string {
 }
 
 // Is this line still right for the book file as it is now? (The same size and modified time.)
+// Did making the cover fail only because it took too long (the time limit), not because the book
+// is broken? Then it's worth trying again (a busy start, a big scanned page 1). The time limit's
+// words: foliate's "time-limit" (EPUB, CBZ), and pdf-pages.ts / cover-picture.ts's "… in time".
+export function failedForTime(failed: string | undefined): boolean {
+	return failed === "time-limit" || (failed?.endsWith(" in time") ?? false);
+}
+
 export function isFresh(line: CoverLine | undefined, facts: FileFacts): line is CoverLine {
 	return line !== undefined && line.size === facts.size && line.modified === facts.modified;
 }

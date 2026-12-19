@@ -23,6 +23,7 @@ import {
 	type FileFacts,
 	coverListText,
 	endingOf,
+	failedForTime,
 	isFresh,
 	looksLikeFileName,
 	pictureName,
@@ -66,6 +67,9 @@ export class CoversFile {
 	private madeCount = 0;
 	private readCount = 0;
 	private startedAt = 0;
+
+	// Books whose cover failed for time and was tried again since Obsidian started (once each).
+	private readonly triedAgain = new Set<string>();
 
 	private readonly saveSoon = debounce(() => void this.save(), SAVE_DELAY_MS, true);
 
@@ -213,15 +217,20 @@ export class CoversFile {
 		const line = this.list.get(file.path);
 		if (isFresh(line, facts)) {
 			// Made before: no picture means no cover (or it failed), until the book file changes.
-			if (line.picture === undefined) return;
-			const url = await this.readPicture(line.picture);
-			if (url !== null) {
-				this.readCount++;
-				this.show(file.path, url, facts, false);
-				return;
+			// A cover that was only too slow is tried again, once each time Obsidian starts.
+			if (line.picture === undefined) {
+				if (!failedForTime(line.failed) || this.triedAgain.has(file.path)) return;
+			} else {
+				const url = await this.readPicture(line.picture);
+				if (url !== null) {
+					this.readCount++;
+					this.show(file.path, url, facts, false);
+					return;
+				}
+				// The picture is gone (the folder was deleted, say): made again below.
 			}
-			// The picture is gone (the folder was deleted, say): made again below.
 		}
+		this.triedAgain.add(file.path);
 		await this.makeCoverOf(file, facts, line);
 	}
 

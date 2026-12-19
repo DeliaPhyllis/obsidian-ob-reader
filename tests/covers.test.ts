@@ -8,6 +8,7 @@ import {
 	type CoverList,
 	coverListText,
 	endingOf,
+	failedForTime,
 	isFresh,
 	looksLikeFileName,
 	ownTitle,
@@ -55,6 +56,15 @@ test("a cover is fresh only with the same size and modified time", () => {
 	assert.equal(isFresh(ALICE, { size: 1001, modified: 5 }), false);
 	assert.equal(isFresh(ALICE, { size: 1000, modified: 6 }), false);
 	assert.equal(isFresh(undefined, { size: 1000, modified: 5 }), false);
+});
+
+test("only a cover that was too slow is tried again; a broken book isn't", () => {
+	assert.equal(failedForTime("Page 1 of the PDF wasn't drawn in time"), true);
+	assert.equal(failedForTime("The PDF didn't open in time"), true);
+	assert.equal(failedForTime("time-limit"), true);
+	assert.equal(failedForTime("broken"), false);
+	assert.equal(failedForTime("Invalid PDF structure."), false);
+	assert.equal(failedForTime(undefined), false);
 });
 
 test("a renamed book's line follows; a renamed folder's books all follow", () => {
