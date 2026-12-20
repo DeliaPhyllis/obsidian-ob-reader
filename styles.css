@@ -1021,6 +1021,111 @@
 	color: var(--text-muted);
 }
 
+/* ---------- Stage 11.5 step 6: the Settings part's folded cards (spec §8) ----------
+   One card per settings group, one under the other, no wider than a settings page: the top line
+   (icon, name over a grey one-line summary, ▾) opens or folds it; inside, Obsidian's own setting
+   lines, drawn by the same code as Settings → Ob Reader. */
+.ob-reader-settings-part {
+	padding: 16px 0;
+}
+
+.ob-reader-settings-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-width: 760px;
+	margin: 0 auto;
+}
+
+.ob-reader-settings-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+}
+
+.ob-reader-settings-card-head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 14px;
+	border-radius: var(--radius-m);
+	cursor: var(--cursor);
+}
+
+.ob-reader-settings-card-head:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.ob-reader-settings-card.is-open .ob-reader-settings-card-head {
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.ob-reader-settings-card-icon,
+.ob-reader-settings-card-fold {
+	display: flex;
+	flex: none;
+	color: var(--text-muted);
+}
+
+.ob-reader-settings-card-fold {
+	transition: transform 120ms ease;
+}
+
+.ob-reader-settings-card.is-open .ob-reader-settings-card-fold {
+	transform: rotate(180deg);
+}
+
+/* The name over the summary; a long summary ends in "…" rather than wrapping. */
+.ob-reader-settings-card-words {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ob-reader-settings-card-name {
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+}
+
+.ob-reader-settings-card-summary {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Inside: hidden while folded; a thin line between the top and the settings. */
+.ob-reader-settings-card-body {
+	display: none;
+	padding: 4px 14px 8px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.ob-reader-settings-card.is-open .ob-reader-settings-card-body {
+	display: block;
+}
+
+/* The group's help text at the top of a card (in Obsidian's list it's under the heading). */
+.ob-reader-settings-card-help {
+	padding: 8px 0 4px;
+}
+
+.ob-reader-settings-card-help:empty {
+	display: none;
+}
+
+/* A part inside a group (Plain view's Books and Comics), in both places: its name a little
+   smaller than a heading, its help in grey, then its settings. */
+.ob-reader-settings-subheading {
+	padding: 18px 0 6px;
+}
+
+.ob-reader-settings-subheading-name {
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+}
+
 /* The Shelf's row (step 4, spec §3): search, filters, Reset, Sort with ⇅, Show Reader progress,
    S M L. Under the top bar, only on the Shelf; it wraps in a narrow tab. */
 .ob-reader-shelf-top {

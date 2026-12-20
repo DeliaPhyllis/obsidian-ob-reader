@@ -138,8 +138,22 @@ export function stateBeforeReading(fileThere: boolean): DictionaryState {
 	return fileThere ? { kind: "on-disk" } : { kind: "missing" };
 }
 
-// The button: "Download again" while there's a Dictionary (read, or its file on disk), else "Download".
-// (After a failed download your old Dictionary still works, so "again" stays right.)
-export function buttonText(hasDictionary: boolean, texts: DictionaryLineTexts): string {
-	return hasDictionary ? texts.dictionaryDownloadAgain : texts.dictionaryDownload;
+// Stage 11.5 step 6 (the human's design): Settings → Dictionary lists only the Dictionaries you have
+// (read, or the file on disk), each with its own ⟳ Download again; and the ones being downloaded, so
+// a download's line is always there to see. The others are in the drop-down with Download. (After a
+// failed "again" your old Dictionary still works, so it stays in the list.)
+export function dictionaryPlaces<T>(
+	records: readonly T[],
+	has: (record: T) => boolean,
+	stateOf: (record: T) => DictionaryState,
+): { listed: T[]; toDownload: T[] } {
+	const listed = records.filter((record) => has(record) || stateOf(record).kind === "downloading");
+	return { listed, toDownload: records.filter((record) => !listed.includes(record)) };
+}
+
+// A listed Dictionary's line with its file's size, when there's a file and its size is known:
+// "✓ Downloaded · 14.3 MB", "✓ 402,880 words · 30.1 MB". ("size" is written by fileSize.)
+export function lineWithSize(state: DictionaryState, line: string, size: string | null): string {
+	const hasFile = state.kind === "ready" || state.kind === "on-disk" || state.kind === "downloaded";
+	return hasFile && size !== null ? `${line} · ${size}` : line;
 }

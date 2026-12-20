@@ -5,10 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
 	OLD_DICTIONARY_FILE,
-	buttonText,
 	downloadUrl,
 	failureOf,
+	dictionaryPlaces,
 	inDictionaryFolder,
+	lineWithSize,
 	oldPlaces,
 	oldPlacesOf,
 	shouldMove,
@@ -110,10 +111,35 @@ test("the state line in 简体中文", () => {
 	assert.equal(stateLine({ kind: "failed", failure: { kind: "connection" } }, ZH), "✗ 下载失败：无法连接 GitHub，请检查网络连接。");
 });
 
-test("the button says Download again while there's a Dictionary", () => {
-	assert.equal(buttonText(true, EN), "Download again");
-	assert.equal(buttonText(false, EN), "Download");
-	assert.equal(buttonText(true, ZH), "重新下载");
+test("Settings lists the Dictionaries you have and those downloading; the others are in the drop-down", () => {
+	type State = Parameters<typeof stateLine>[0];
+	const states: Record<string, State> = {
+		"en-zh": { kind: "ready", words: 400000 },
+		"de-en": { kind: "on-disk" },
+		"da-en": { kind: "missing" },
+		"fr-en": { kind: "downloading", megabytes: 9 },
+		"es-en": { kind: "failed", failure: { kind: "connection" } },
+	};
+	const stateOf = (pair: string): State => states[pair] ?? { kind: "missing" };
+	const has = (pair: string) => ["ready", "on-disk", "downloaded"].includes(stateOf(pair).kind);
+	assert.deepEqual(
+		dictionaryPlaces(Object.keys(states), has, stateOf),
+		{ listed: ["en-zh", "de-en", "fr-en"], toDownload: ["da-en", "es-en"] },
+	);
+	// A failed "Download again": the old Dictionary still works, so it stays listed.
+	assert.deepEqual(
+		dictionaryPlaces(["en-zh"], () => true, () => ({ kind: "failed", failure: { kind: "connection" } })),
+		{ listed: ["en-zh"], toDownload: [] },
+	);
+});
+
+test("a listed Dictionary's line gets its file's size", () => {
+	assert.equal(lineWithSize({ kind: "on-disk" }, "✓ Downloaded", "14.3 MB"), "✓ Downloaded · 14.3 MB");
+	assert.equal(lineWithSize({ kind: "ready", words: 1 }, "✓ 1 words", null), "✓ 1 words");
+	assert.equal(
+		lineWithSize({ kind: "downloading", megabytes: 9 }, "Downloading (about 9 MB)…", "1 KB"),
+		"Downloading (about 9 MB)…",
+	);
 });
 
 test("the missing message names the file and the Download button", () => {

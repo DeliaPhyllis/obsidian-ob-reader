@@ -61,7 +61,7 @@ export const ZH: Texts = {
 	nextPage: "下一页",
 	// Stage 3 (spec §6.1): on the book's last Page, under the Text.
 	endOfBook: "全书完。",
-	settingsReading: "阅读",
+	settingsReader: "学习视图",
 	settingsPageSize: "每页长度",
 	settingsPageSizeHelp: "一页显示多少文本。每页总在一个段落的结尾处结束。",
 	pageSizeShort: "短（约 180 词）",
@@ -318,6 +318,8 @@ export const ZH: Texts = {
 	downloadNotSaved: "无法将文件保存到插件文件夹。",
 	dictionaryDownload: "下载",
 	dictionaryDownloadAgain: "重新下载",
+	dictionaryAddName: "下载词典",
+	dictionaryAbout: (megabytes: number) => `约 ${megabytes} MB`,
 	settingsAnkiExport: "导出到 Anki",
 	settingsAnkiExportHelp:
 		"把所选语言中处于“学习中 1、2、3”状态的词写入 “Anki export <Language>.csv”（如 “Anki export English.csv”、“Anki export German.csv”），保存在你的“下载”文件夹（没有“下载”文件夹时写入 _Ob Reader），本功能适用于 Anki 2.1.66 或更新版本（文件 → 导入）。重复导入会更新你已有的卡片。本功能不会更改你在 Ob Reader 中的生词本。",
@@ -444,6 +446,7 @@ export const ZH: Texts = {
 	// Stage 4.8 (spec §2.2): an `#obr=` link whose words aren't there any more.
 	exactPlaceNear: "未找到原文的确切位置，已打开到其附近。",
 	exactPlaceNotFound: "未找到原文的确切位置。",
+	settingsPlainView: "阅读视图",
 	settingsBooks: "书籍",
 	settingsBooksHelp: "每本书在阅读视图中的样子（EPUB 和 .txt 文件）。和书的标签页里的 Aa 面板功能相同。",
 	settingsMove: "翻页方式",
@@ -614,6 +617,16 @@ export const ZH: Texts = {
 	},
 	statsDays: (days: number) => `${days} 天`,
 	statsEmpty: "从书架上读一本书后，你的阅读时长会显示在这里。",
+	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards' grey summaries.
+	summaryInterface: (language: string) => `界面语言：${language}`,
+	summaryPageSize: { short: "短页", long: "长页", none: "不分页" },
+	summaryMessageTime: (seconds: number) => `消息 ${seconds} 秒`,
+	summaryExamLabels: (on: boolean) => (on ? "显示考试标签" : "隐藏考试标签"),
+	summaryPlainView: (books: string, comics: string) => `书籍：${books}；漫画：${comics}`,
+	summaryNotSetUp: "未设置",
+	summaryAnkiExport: (language: string) => `Anki 导出：${language}`,
+	summaryDictionaries: (downloaded: number, total: number) => `已下载 ${downloaded}/${total}`,
+	summaryDictionaryDownloading: "正在下载…",
 	shelfEmpty: "你的书架是空的",
 	shelfEmptyTip: (types: readonly string[]) =>
 		`提示：“导入”可以从你的仓库或电脑添加 ${inWords(types, "and")} 格式的书。`,

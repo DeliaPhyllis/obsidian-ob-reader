@@ -14,6 +14,14 @@ export const ICONS = {
 	statistics: "chart-column", // 📊 the Ob Reader page's Statistics tab (stage 11.5 step 4)
 	importBooks: "download", // ⬇ the Ob Reader page's Import icon (stage 11.5 step 4)
 	settings: "settings", // ⚙ the Ob Reader page's Settings icon (stage 11.5 step 4)
+	// Stage 11.5 step 6: the folded cards in the page's Settings part (the other groups use icons
+	// from elsewhere here: Reader "graduation-cap", Plain view "book", Comics in the Reader
+	// "scan-text", Dictionary "book-a").
+	settingsGeneral: "sliders-horizontal", // General
+	settingsAskAi: "sparkles", // ✨ Ask AI
+	settingsVocabulary: "list", // Vocabulary
+	settingsFold: "chevron-down", // ▾ at a card's right end (turned over while open)
+	downloadAgain: "refresh-cw", // ⟳ on a downloaded Dictionary's line in Settings: Download again
 	sortDescending: "arrow-down-wide-narrow", // ⇅ on the Shelf: Z → A, most first, newest first
 	sortAscending: "arrow-up-narrow-wide", // ⇅ on the Shelf: A → Z, least first, oldest first
 	newTab: "file-plus", // the card's menu: "Open in new tab" (Obsidian's own file menu uses it too)

@@ -47,6 +47,18 @@ export async function dictionaryFileExists(plugin: Plugin, record: DictionaryRec
 	return folder !== null && (await exists(path.join(folder, inDictionaryFolder(record.file))));
 }
 
+// Stage 11.5 step 6: how big a pair's file is, in bytes (null = no file), for Settings → Dictionary.
+// Only looked at, not read.
+export async function dictionaryFileBytes(plugin: Plugin, record: DictionaryRecord): Promise<number | null> {
+	const folder = pluginFolder(plugin);
+	if (folder === null) return null;
+	try {
+		return (await fs.stat(path.join(folder, inDictionaryFolder(record.file)))).size;
+	} catch {
+		return null;
+	}
+}
+
 // Read a pair's Dictionary from the plugin folder. If it's missing or can't be read,
 // say so in a message, and give back an empty Dictionary: the Reader still works,
 // and every card says "Not in the Dictionary".

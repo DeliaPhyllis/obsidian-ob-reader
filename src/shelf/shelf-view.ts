@@ -11,8 +11,9 @@
 // element under it (partEls); only the part shown is visible. The part shown is the tab's state
 // ({ part }), so Obsidian reopens the page where you were, and the tab's title follows it. Switching
 // goes through leaf.setViewState: Obsidian keeps this same view, calls setState, and then draws the
-// tab's title again (getDisplayText). Settings is empty until step 6.
+// tab's title again (getDisplayText).
 // Statistics: stats/stats-view.ts (StatsPart, step 5: the number row).
+// Settings: settings-part.ts (SettingsPart, step 6: folded groups, drawn by settings.ts's drawer).
 // Import: import-list.ts (ImportPart).
 //
 // What the Shelf part draws, top to bottom:
@@ -83,6 +84,8 @@ import {
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportPart } from "./import-list";
 import { StatsPart } from "../stats/stats-view";
+import { SettingsPart } from "./settings-part";
+import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
@@ -117,6 +120,7 @@ export class ShelfView extends ItemView {
 	private partScroll = new Map<PagePart, number>();
 	private importPart: ImportPart | null = null;
 	private statsPart: StatsPart | null = null; // step 5
+	private settingsPart: SettingsPart | null = null; // step 6
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -175,6 +179,7 @@ export class ShelfView extends ItemView {
 		this.body?.addClass("ob-reader-shelf-body");
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
 		this.statsPart = new StatsPart(this.plugin, this.partEls.get("stats") ?? el);
+		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		// Obsidian calls setState right after this, with the part saved in the tab, and that draws
@@ -242,11 +247,18 @@ export class ShelfView extends ItemView {
 			this.importPart?.draw();
 			this.contentEl.scrollTop = scrollTop;
 		} else if (this.part === "stats") this.statsPart?.draw(); // step 5
+		else if (this.part === "settings") this.settingsPart?.draw(); // step 6: redrawn only if a setting changed elsewhere
+	}
+
+	// Stage 11.5 step 6: a setting changed (main.ts settingsChanged): the ⚙ part follows.
+	settingsChanged(from: SettingsDrawer): void {
+		this.settingsPart?.changed(from, this.partShown && this.part === "settings");
 	}
 
 	async onClose(): Promise<void> {
 		this.stopTimer();
 		closeNoteBox(this.containerEl); // stage 4.8: a Book note's box over the Shelf
+		this.settingsPart?.close(); // stage 11.5 step 6: stop following Dictionary downloads
 
 		// Stop making covers, and free the pictures kept in memory.
 		this.plugin.covers.forget();

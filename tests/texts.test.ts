@@ -60,7 +60,7 @@ test("TEXTS is English at first, and points at the chosen set after useTextSet",
 
 test("the 简体中文 samples: Status names, Settings headings, Word-form kinds, days", () => {
 	assert.deepEqual(Object.values(ZH.statusNames), ["新词", "学习中 1", "学习中 2", "学习中 3", "已掌握", "忽略"]);
-	assert.equal(ZH.settingsReading, "阅读");
+	assert.equal(ZH.settingsReader, "学习视图");
 	assert.equal(ZH.settingsGeneral, "常规");
 	// The same names as the Meaning language record, so the "→" line names each kind once (spec §8).
 	assert.deepEqual(ZH.formKinds, CHINESE_MEANINGS.formKindNames);

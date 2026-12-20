@@ -6,7 +6,7 @@ import { ReaderView, VIEW_TYPE_READER } from "./views/reader-view";
 import type { ReaderExtraKey, ReaderKey } from "./reader/reader-moving";
 import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./views/plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
-import { ObReaderSettings, ObReaderSettingTab, settingsFrom } from "./settings";
+import { ObReaderSettings, ObReaderSettingTab, type SettingsDrawer, settingsFrom } from "./settings";
 import type { Status } from "./words/statuses";
 import { VocabularyFile } from "./words/vocabulary-file";
 import type { BeforePicture, SavedSentence } from "./words/vocabulary";
@@ -155,9 +155,10 @@ export default class ObReaderPlugin extends Plugin {
 	// A pair that isn't here was never asked for yet (loading only when needed, 按需加载).
 	private dictionaryLoads = new Map<DictionaryPair, Promise<void>>();
 	// Stage 3.5 (spec §9.1): what Settings → Dictionary shows for each pair (none = "missing"), and who
-	// to tell when one changes (the Settings tab, while it's open; one at a time).
+	// to tell when one changes. Stage 11.5 step 6: several can watch at once (Obsidian's Settings tab
+	// and the Ob Reader page's ⚙ part: its Dictionary lines and its summary).
 	private dictionaryStates = new Map<DictionaryPair, DictionaryState>();
-	dictionaryStateChanged: (() => void) | null = null;
+	readonly dictionaryWatchers = new Set<() => void>();
 
 	// Undo (step 8): every action you can still undo, and its message on screen
 	// (the message, and its Undo button, so the button can turn grey).
@@ -669,6 +670,15 @@ export default class ObReaderPlugin extends Plugin {
 		return this.fileRecords.shownName(path, this.bookDefaultName(path));
 	}
 
+	// Stage 11.5 step 6 (spec §8): a setting was changed in Obsidian's Settings tab or in the Ob Reader
+	// page's ⚙ part ("from" = the drawer it was changed in). The page's ⚙ part updates its summaries,
+	// or draws itself again if the change came from the other place.
+	settingsChanged(from: SettingsDrawer): void {
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_SHELF).forEach((leaf) => {
+			if (leaf.view instanceof ShelfView) leaf.view.settingsChanged(from);
+		});
+	}
+
 	// Something the Shelf shows changed (a File record, a Reading log row): every Shelf tab is
 	// drawn again, at most about once a second (shelf-view.ts).
 	shelfChanged(): void {
@@ -784,7 +794,7 @@ export default class ObReaderPlugin extends Plugin {
 
 	private setDictionaryState(record: DictionaryRecord, state: DictionaryState): void {
 		this.dictionaryStates.set(record.pair, state);
-		this.dictionaryStateChanged?.();
+		this.dictionaryWatchers.forEach((watcher) => watcher());
 	}
 
 	// A pair's Dictionary in memory; empty while it isn't read yet.

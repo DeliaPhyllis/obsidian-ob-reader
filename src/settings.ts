@@ -7,7 +7,6 @@
 
 import {
 	App,
-	type ButtonComponent,
 	PluginSettingTab,
 	SecretComponent,
 	Setting,
@@ -17,21 +16,25 @@ import {
 } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
-import { DICTIONARIES, ENGLISH, READER_LANGUAGES } from "./language-records";
+import { DICTIONARIES, type DictionaryRecord, ENGLISH, READER_LANGUAGES } from "./language-records";
 import { ankiExportLanguageFrom } from "./tools/anki-export";
 import { type GoodCounts, type WaitingClick, goodCountsFrom, waitingClicksFrom } from "./records/vocabulary-data";
 import { type ReadingLogData, readingLogDataFrom } from "./records/reading-log";
 import { type WordChange, wordChangesFrom } from "./records/word-changes";
-import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom } from "./tools/ask-ai";
+import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMeaning, askAiSettingsFrom, isSetUp } from "./tools/ask-ai";
 import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./tools/ai-prompts";
 import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
-import { buttonText, stateLine } from "./words/dictionary-download";
+import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
+import { dictionaryFileBytes } from "./words/dictionary-file";
+import { fileSize } from "./shelf/import-names";
+import { ICONS } from "./icons";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./comics/comic-layout";
 import { type AudioSettings, audioSettingsFrom } from "./audio/audio-moving";
+import { SETTINGS_GROUPS, type SettingsGroup, type SummaryFacts, groupName, groupSummary } from "./settings-summary";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
 export type PageSize = "short" | "long" | "none";
@@ -206,22 +209,125 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 	return settings;
 }
 
-// The Settings tab (设置选项卡): Settings → Ob Reader.
+// The Settings tab (设置选项卡): Settings → Ob Reader. A plain list: every group under its heading,
+// one after another (stage 11.5: drawn by SettingsDrawer, the same code as the Ob Reader page's ⚙ part).
 export class ObReaderSettingTab extends PluginSettingTab {
-	private plugin: ObReaderPlugin;
+	private drawer: SettingsDrawer;
 
 	constructor(app: App, plugin: ObReaderPlugin) {
 		super(app, plugin);
-		this.plugin = plugin;
+		this.drawer = new SettingsDrawer(plugin);
 	}
 
 	// Obsidian calls display() each time you open the tab. It draws the settings.
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+		this.drawer.clear();
+		for (const group of SETTINGS_GROUPS) this.drawer.drawGroup(group, containerEl, "list");
+	}
 
-		// Stage 3.5 (spec §2.1): General → Interface language, at the very top.
-		new Setting(containerEl).setName(TEXTS.settingsGeneral).setHeading();
+	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
+	hide(): void {
+		this.drawer.clear();
+		this.drawer.plugin.refreshWordCards();
+	}
+}
+
+// Stage 11.5 step 6 (spec §8): the drawer (绘制器) of Ob Reader's settings, one group at a time, into
+// any element it's given. Two places use it, each with its own drawer:
+// - "list": Obsidian's Settings → Ob Reader. Each group starts with its heading (and its help text
+//   under the heading), as before stage 11.5.
+// - "card": the ⚙ part of the Ob Reader page (shelf/settings-part.ts). The card shows the group's
+//   name, so there's no heading: only the help text, in grey, over the settings.
+// Every change is saved at once (save()), and then plugin.settingsChanged(this) tells the Ob Reader
+// page: its ⚙ part updates the grey summaries, or draws itself again when the change came from the
+// other place. The Dictionary lines follow the downloads through plugin.dictionaryWatchers; clear()
+// stops that, when the place is closed or drawn again.
+export type SettingsPlace = "list" | "card";
+
+export class SettingsDrawer {
+	private stops: (() => void)[] = [];
+
+	constructor(readonly plugin: ObReaderPlugin) {}
+
+	drawGroup(group: SettingsGroup, containerEl: HTMLElement, place: SettingsPlace): void {
+		switch (group) {
+			case "general":
+				return this.displayGeneral(containerEl, place);
+			case "reader":
+				return this.displayReader(containerEl, place);
+			case "plainView":
+				return this.displayPlainView(containerEl, place);
+			case "askAi":
+				return this.displayAskAi(containerEl, place);
+			case "comicReader":
+				return this.displayComicReader(containerEl, place);
+			case "vocabulary":
+				return this.displayVocabulary(containerEl, place);
+			case "dictionary":
+				return this.displayDictionary(containerEl, place);
+		}
+	}
+
+	// A group's grey summary line (settings-summary.ts), with what the plugin knows now.
+	summary(group: SettingsGroup): string {
+		const plugin = this.plugin;
+		const facts: SummaryFacts = {
+			languageLabel: (code) => plugin.languages.labelOf(code),
+			askAiReady: isSetUp(plugin.settings.askAi, plugin.app.secretStorage.listSecrets()),
+			dictionaries: {
+				downloaded: DICTIONARIES.filter((dictionary) => plugin.hasDictionary(dictionary)).length,
+				total: DICTIONARIES.length,
+				downloading: DICTIONARIES.some((dictionary) => plugin.dictionaryStateOf(dictionary).kind === "downloading"),
+			},
+		};
+		return groupSummary(group, plugin.settings, facts, TEXTS);
+	}
+
+	// Stop following the Dictionary downloads (the place closes, or is drawn again).
+	clear(): void {
+		for (const stop of this.stops) stop();
+		this.stops = [];
+	}
+
+	// Tell the Ob Reader page (its ⚙ part's summaries, spec §8), and save data.json. Every caller has
+	// already changed the setting, so the page is told first: it never sees a change not yet told.
+	private async save(): Promise<void> {
+		this.plugin.settingsChanged(this);
+		await this.plugin.saveSettings();
+	}
+
+	// Stage 11.5 step 6: a part inside a group (Plain view's Books and Comics): its name, small, and
+	// its help text in grey under it. The same in both places.
+	private subheading(containerEl: HTMLElement, name: string, help: string): void {
+		const el = containerEl.createDiv({ cls: "ob-reader-settings-subheading" });
+		el.createDiv({ cls: "ob-reader-settings-subheading-name", text: name });
+		el.createDiv({ cls: "setting-item-description", text: help });
+	}
+
+	// Stage 11.5 step 6 (the human's change): Plain view's settings together, books then comics.
+	private displayPlainView(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "plainView");
+		this.displayBooks(containerEl);
+		this.displayComics(containerEl);
+	}
+
+	// The start of a group. In the list: its heading, with the help text under it. In a card: only
+	// the help text (the card shows the name). Returns the help text's element, for groups whose help
+	// is drawn line by line (Comics in the Reader).
+	private heading(containerEl: HTMLElement, place: SettingsPlace, group: SettingsGroup, help?: string): HTMLElement {
+		if (place === "list") {
+			const heading = new Setting(containerEl).setName(groupName(group, TEXTS)).setHeading();
+			if (help !== undefined) heading.setDesc(help);
+			return heading.descEl;
+		}
+		return containerEl.createDiv({ cls: "setting-item-description ob-reader-settings-card-help", text: help ?? "" });
+	}
+
+	// Stage 3.5 (spec §2.1): General → Interface language, at the very top.
+	private displayGeneral(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "general");
 		const language = new Setting(containerEl).setName(TEXTS.settingsInterfaceLanguage);
 		// "Restart Obsidian to see the new language.": only while the setting asks for another text set
 		// than the one Ob Reader started with (so changing it back hides the line again).
@@ -238,12 +344,31 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				.setValue(this.plugin.settings.interfaceLanguage)
 				.onChange(async (value) => {
 					this.plugin.settings.interfaceLanguage = interfaceSettingFrom(value);
-					await this.plugin.saveSettings();
 					showRestart();
+					await this.save();
 				}),
 		);
 
-		new Setting(containerEl).setName(TEXTS.settingsReading).setHeading();
+		// Step 8 (renamed in step 13): how long Ob Reader's messages stay, the ones with Undo too (spec §7).
+		// Stage 11.5 step 6: in General (until then in "Reading"), as it's for every view.
+		new Setting(containerEl)
+			.setName(TEXTS.settingsMessageTime)
+			.setDesc(TEXTS.settingsMessageTimeHelp)
+			.addDropdown((dropdown) => {
+				const choices = new Set([...UNDO_SECONDS_CHOICES, this.plugin.settings.undoSeconds]);
+				for (const seconds of [...choices].sort((a, b) => a - b)) {
+					dropdown.addOption(String(seconds), TEXTS.seconds(seconds));
+				}
+				dropdown.setValue(String(this.plugin.settings.undoSeconds)).onChange(async (value) => {
+					this.plugin.settings.undoSeconds = Number(value);
+					await this.save();
+				});
+			});
+	}
+
+	// The Reader's own settings (stage 11.5 step 6: "Reader", until then "Reading").
+	private displayReader(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "reader");
 
 		new Setting(containerEl)
 			.setName(TEXTS.settingsPageSize)
@@ -256,26 +381,11 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.pageSize)
 					.onChange(async (value) => {
 						this.plugin.settings.pageSize = value as PageSize;
-						await this.plugin.saveSettings();
+						await this.save();
 						// Open Texts cut themselves into Pages again, at once.
 						this.plugin.redrawReaders();
 					}),
 			);
-
-		// Step 8 (renamed in step 13): how long Ob Reader's messages stay, the ones with Undo too (spec §7).
-		new Setting(containerEl)
-			.setName(TEXTS.settingsMessageTime)
-			.setDesc(TEXTS.settingsMessageTimeHelp)
-			.addDropdown((dropdown) => {
-				const choices = new Set([...UNDO_SECONDS_CHOICES, this.plugin.settings.undoSeconds]);
-				for (const seconds of [...choices].sort((a, b) => a - b)) {
-					dropdown.addOption(String(seconds), TEXTS.seconds(seconds));
-				}
-				dropdown.setValue(String(this.plugin.settings.undoSeconds)).onChange(async (value) => {
-					this.plugin.settings.undoSeconds = Number(value);
-					await this.plugin.saveSettings();
-				});
-			});
 
 		// Step 9: the grey exam labels on the Word card, on or off (spec §12). The card redraws at once.
 		new Setting(containerEl)
@@ -284,19 +394,15 @@ export class ObReaderSettingTab extends PluginSettingTab {
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.examLabels).onChange(async (value) => {
 					this.plugin.settings.examLabels = value;
-					await this.plugin.saveSettings();
+					await this.save();
 					this.plugin.refreshWordCards();
 				}),
 			);
+	}
 
-		this.displayBooks(containerEl);
-		this.displayComics(containerEl);
-
-		this.displayAskAi(containerEl);
-		this.displayComicReader(containerEl);
-
-		// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
-		new Setting(containerEl).setName(TEXTS.settingsVocabulary).setHeading();
+	// Step 17: Export for Anki (spec §10, §12). There's no setting for where the Vocabulary is.
+	private displayVocabulary(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "vocabulary");
 		// Stage 11 step 4 (the human's choice): a language drop-down beside the button; only that
 		// language is exported, into "Anki export <Language>.csv". The choice is kept in data.json.
 		new Setting(containerEl)
@@ -306,7 +412,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				for (const language of READER_LANGUAGES) dropdown.addOption(language.code, this.plugin.languages.labelOf(language.code));
 				dropdown.setValue(this.plugin.settings.ankiExportLanguage).onChange(async (code) => {
 					this.plugin.settings.ankiExportLanguage = code;
-					await this.plugin.saveSettings();
+					await this.save();
 				});
 			})
 			.addButton((button) =>
@@ -317,40 +423,75 @@ export class ObReaderSettingTab extends PluginSettingTab {
 					button.setDisabled(false);
 				}),
 			);
-
-		this.displayDictionary(containerEl);
 	}
 
-	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
-	hide(): void {
-		this.plugin.dictionaryStateChanged = null;
-		this.plugin.refreshWordCards();
-	}
+	// Stage 3.5 (spec §9.1): Dictionary, what Ob Reader has, and downloading. Stage 11 step 2 (spec
+	// §3.3): drawn from the list of pairs (DICTIONARIES). Stage 11.5 step 6 (the human's design, so the
+	// group stays short as languages come): only the Dictionaries you have are listed, each with its
+	// line ("✓ Downloaded · 14.3 MB") and a small ⟳ Download again; the others are in a drop-down
+	// with Download (hidden when you have them all). A Dictionary being downloaded is listed, with
+	// its "Downloading…" line. Everything follows the plugin's Dictionary states: the group's lines
+	// are drawn again at each change, also when a download ends after you closed and opened Settings.
+	private displayDictionary(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "dictionary", TEXTS.settingsDictionaryHelp);
+		const box = containerEl.createDiv();
+		let chosen: DictionaryRecord | null = null; // the drop-down's choice, kept while the group is drawn again
+		const draw = () => {
+			box.empty();
+			const plugin = this.plugin;
+			const { listed, toDownload } = dictionaryPlaces(
+				DICTIONARIES,
+				(dictionary) => plugin.hasDictionary(dictionary),
+				(dictionary) => plugin.dictionaryStateOf(dictionary),
+			);
+			if (chosen === null || !toDownload.includes(chosen)) chosen = toDownload[0] ?? null;
 
-	// Stage 3.5 (spec §9.1): Dictionary, one line per Dictionary pair, with what Ob Reader has and the
-	// Download button. Stage 11 step 2 (spec §3.3): the lines are drawn from the list of pairs
-	// (DICTIONARIES; one until German comes), each with its own state and button. The lines and buttons
-	// follow the plugin's Dictionary states, also when a download ends after you closed and opened
-	// Settings again.
-	private displayDictionary(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName(TEXTS.settingsDictionary).setDesc(TEXTS.settingsDictionaryHelp).setHeading();
-		const drawLines = DICTIONARIES.map((dictionary) => {
-			const line = new Setting(containerEl).setName(TEXTS.dictionaryPairNames[dictionary.pair]);
-			let downloadButton: ButtonComponent | null = null;
-			line.addButton((button) => {
-				downloadButton = button;
-				button.onClick(() => void this.plugin.downloadDictionary(dictionary));
-			});
-			return () => {
-				const state = this.plugin.dictionaryStateOf(dictionary);
-				line.setDesc(stateLine(state, TEXTS));
+			// "Download a Dictionary": the drop-down and Download. Its line: the chosen one's size, or
+			// why its last download failed.
+			if (chosen !== null) {
+				const add = new Setting(box).setName(TEXTS.dictionaryAddName);
+				const showLine = () => {
+					if (chosen === null) return;
+					const state = plugin.dictionaryStateOf(chosen);
+					add.setDesc(state.kind === "failed" ? stateLine(state, TEXTS) : TEXTS.dictionaryAbout(chosen.megabytes));
+					add.descEl.toggleClass("ob-reader-setting-failed", state.kind === "failed");
+				};
+				showLine();
+				add.addDropdown((dropdown) => {
+					for (const dictionary of toDownload) dropdown.addOption(dictionary.pair, TEXTS.dictionaryPairNames[dictionary.pair]);
+					dropdown.setValue(chosen?.pair ?? "").onChange((pair) => {
+						chosen = toDownload.find((dictionary) => dictionary.pair === pair) ?? null;
+						showLine();
+					});
+				});
+				add.addButton((button) =>
+					button.setButtonText(TEXTS.dictionaryDownload).onClick(() => {
+						if (chosen !== null) void plugin.downloadDictionary(chosen);
+					}),
+				);
+			}
+
+			// The Dictionaries you have, and those downloading.
+			for (const dictionary of listed) {
+				const state = plugin.dictionaryStateOf(dictionary);
+				const line = new Setting(box).setName(TEXTS.dictionaryPairNames[dictionary.pair]).setDesc(stateLine(state, TEXTS));
 				line.descEl.toggleClass("ob-reader-setting-failed", state.kind === "failed");
-				downloadButton?.setButtonText(buttonText(this.plugin.hasDictionary(dictionary), TEXTS));
-				downloadButton?.setDisabled(state.kind === "downloading");
-			};
-		});
-		const draw = () => drawLines.forEach((drawLine) => drawLine());
-		this.plugin.dictionaryStateChanged = draw;
+				line.addExtraButton((button) =>
+					button
+						.setIcon(ICONS.downloadAgain)
+						.setTooltip(TEXTS.dictionaryDownloadAgain)
+						.setDisabled(state.kind === "downloading")
+						.onClick(() => void plugin.downloadDictionary(dictionary)),
+				);
+				// The file's size, looked up a moment later (a look at the file, not a reading).
+				void dictionaryFileBytes(plugin, dictionary).then((bytes) => {
+					if (!line.settingEl.isConnected) return;
+					line.setDesc(lineWithSize(state, stateLine(state, TEXTS), bytes === null ? null : fileSize(bytes)));
+				});
+			}
+		};
+		this.plugin.dictionaryWatchers.add(draw);
+		this.stops.push(() => this.plugin.dictionaryWatchers.delete(draw));
 		draw();
 	}
 
@@ -359,10 +500,10 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	private displayBooks(containerEl: HTMLElement): void {
 		const books = this.plugin.settings.books;
 		const changed = async () => {
-			await this.plugin.saveSettings();
+			await this.save();
 			this.plugin.applyBookSettings();
 		};
-		new Setting(containerEl).setName(TEXTS.settingsBooks).setDesc(TEXTS.settingsBooksHelp).setHeading();
+		this.subheading(containerEl, TEXTS.settingsBooks, TEXTS.settingsBooksHelp);
 
 		new Setting(containerEl)
 			.setName(TEXTS.settingsMove)
@@ -423,10 +564,10 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	private displayComics(containerEl: HTMLElement): void {
 		const comics = this.plugin.settings.comics;
 		const changed = async () => {
-			await this.plugin.saveSettings();
+			await this.save();
 			this.plugin.applyComicSettings();
 		};
-		new Setting(containerEl).setName(TEXTS.settingsComics).setDesc(TEXTS.settingsComicsHelp).setHeading();
+		this.subheading(containerEl, TEXTS.settingsComics, TEXTS.settingsComicsHelp);
 
 		new Setting(containerEl)
 			.setName(TEXTS.settingsPages)
@@ -460,17 +601,17 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	// Stage 4 (spec §4): Comics in the Reader, after ✨ Ask AI. The Engine fills in its Address and
 	// Model (Other: empties them, for you to type); the Key may stay empty (Ollama needs none, Other
 	// may). Box order and Answer shape show only for Other (stage 4.1). Every change is saved at once.
-	private displayComicReader(containerEl: HTMLElement): void {
+	private displayComicReader(containerEl: HTMLElement, place: SettingsPlace): void {
 		const comics = this.plugin.settings.comics;
-		const changed = () => this.plugin.saveSettings();
+		const changed = () => this.save();
 
 		// The help text: what is sent, to whom, the cost, where it's saved, how to delete it. It
 		// changes with the Engine (step 2.5), so it is drawn again when you pick another one.
-		const heading = new Setting(containerEl).setName(TEXTS.settingsComicReader).setHeading();
+		const help = this.heading(containerEl, place, "comicReader");
 		const showHelp = () => {
-			heading.descEl.empty();
+			help.empty();
 			for (const line of TEXTS.settingsComicReaderHelp(comics.reader.engine)) {
-				heading.descEl.createDiv({ text: line, cls: "ob-reader-setting-paragraph" });
+				help.createDiv({ text: line, cls: "ob-reader-setting-paragraph" });
 			}
 		};
 		showHelp();
@@ -526,7 +667,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 			.setName(TEXTS.settingsApiKey)
 			.setDesc(TEXTS.settingsComicKeyHelp)
 			.addComponent((el) => {
-				key = new SecretComponent(this.app, el).setValue(comics.reader.secretName).onChange(async (name) => {
+				key = new SecretComponent(this.plugin.app, el).setValue(comics.reader.secretName).onChange(async (name) => {
 					comics.reader.secretName = (name ?? "").trim();
 					await changed();
 				});
@@ -599,15 +740,15 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	}
 
 	// Step 16: the ✨ Ask AI settings (spec §6, §12).
-	private displayAskAi(containerEl: HTMLElement): void {
+	private displayAskAi(containerEl: HTMLElement, place: SettingsPlace): void {
 		const askAi = this.plugin.settings.askAi;
 		// Every change is saved at once, and the card redraws (the ✨ button may turn grey or not).
 		const changed = async () => {
-			await this.plugin.saveSettings();
+			await this.save();
 			this.plugin.refreshWordCards();
 		};
 
-		new Setting(containerEl).setName(TEXTS.settingsAskAi).setDesc(TEXTS.settingsAskAiHelp).setHeading();
+		this.heading(containerEl, place, "askAi", TEXTS.settingsAskAiHelp);
 
 		new Setting(containerEl)
 			.setName(TEXTS.settingsApiAddress)
@@ -629,7 +770,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 			.setName(TEXTS.settingsApiKey)
 			.setDesc(TEXTS.settingsApiKeyHelp)
 			.addComponent((el) =>
-				new SecretComponent(this.app, el).setValue(askAi.secretName).onChange(async (name) => {
+				new SecretComponent(this.plugin.app, el).setValue(askAi.secretName).onChange(async (name) => {
 					askAi.secretName = (name ?? "").trim();
 					await changed();
 				}),
@@ -713,7 +854,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				text.setValue(shown());
 				// A click selects the name, so typing starts a new search.
 				text.inputEl.addEventListener("focus", () => text.inputEl.select());
-				new LanguageSuggest(this.app, text.inputEl, languages, (language) => void choose(language.code));
+				new LanguageSuggest(this.plugin.app, text.inputEl, languages, (language) => void choose(language.code));
 				// Leaving the box: a whole name typed counts; anything else goes back to the saved language.
 				text.inputEl.addEventListener("blur", () => {
 					const typed = languages.find(text.getValue());
@@ -758,7 +899,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 		box.inputEl.spellcheck = false;
 		box.setValue(shown()).onChange(async (value) => {
 			prompt.save(promptToSave(value, prompt.defaultText));
-			await this.plugin.saveSettings();
+			await this.save();
 		});
 		setting.addButton((button) =>
 			button
@@ -766,7 +907,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 				.onClick(async () => {
 					prompt.save("");
 					box.setValue(prompt.defaultText);
-					await this.plugin.saveSettings();
+					await this.save();
 				}),
 		);
 	}

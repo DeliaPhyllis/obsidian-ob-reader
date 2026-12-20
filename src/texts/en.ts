@@ -23,6 +23,7 @@ import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { PagePart } from "../shelf/page-tabs";
 import type { StatsTile, TimeParts } from "../stats/stats-numbers";
+import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -66,7 +67,8 @@ export const EN = {
 	nextPage: "Next page",
 	// Stage 3 (spec §6.1): on the book's last Page, under the Text.
 	endOfBook: "End of the book.",
-	settingsReading: "Reading",
+	// Stage 11.5 step 6 (the human's change): the Reader's own settings group (until then "Reading").
+	settingsReader: "Reader",
 	settingsPageSize: "Page size",
 	settingsPageSizeHelp: "How much of a Text you see at one time. A Page always ends where a paragraph ends.",
 	pageSizeShort: "Short (about 180 words)",
@@ -326,6 +328,9 @@ export const EN = {
 	downloadNotSaved: "the file couldn't be saved in the plugin folder.",
 	dictionaryDownload: "Download",
 	dictionaryDownloadAgain: "Download again",
+	// Stage 11.5 step 6: the drop-down line for the Dictionaries you don't have yet, and its size hint.
+	dictionaryAddName: "Download a Dictionary",
+	dictionaryAbout: (megabytes: number) => `About ${megabytes} MB`,
 	settingsAnkiExport: "Export for Anki",
 	settingsAnkiExportHelp:
 		'Writes the Learning 1, 2 and 3 words of the language you choose into "Anki export <Language>.csv" ("Anki export English.csv", "Anki export German.csv") in your Downloads folder (into _Ob Reader if there\'s no Downloads folder), for Anki 2.1.66 or newer (File → Import). Importing it again updates the cards you already have. It doesn\'t change your Vocabulary.',
@@ -457,6 +462,8 @@ export const EN = {
 	// Stage 4.8 (spec §2.2): an `#obr=` link whose words aren't there any more.
 	exactPlaceNear: "Couldn't find the exact words; opened near them.",
 	exactPlaceNotFound: "Couldn't find the exact words.",
+	// Stage 11.5 step 6 (the human's change): one Plain view group, with Books and Comics as its two parts.
+	settingsPlainView: "Plain view",
 	settingsBooks: "Books",
 	settingsBooksHelp: "How every book looks in Plain view (EPUB and .txt files). The same as the Aa panel in a book's tab.",
 	settingsMove: "Move",
@@ -633,6 +640,18 @@ export const EN = {
 	},
 	statsDays: (days: number) => (days === 1 ? "1 day" : `${days} days`),
 	statsEmpty: "Your reading time shows here once you read a book from your Shelf.",
+	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards. Each card's grey one-line summary
+	// is made of these (settings-summary.ts), with the settings' own names (Turn pages, 100%, Whole
+	// page, Gemini (Google) …) between " · ".
+	summaryInterface: (language: string) => `Interface language: ${language}`,
+	summaryPageSize: { short: "Short pages", long: "Long pages", none: "No pages" } satisfies Record<PageSize, string>,
+	summaryMessageTime: (seconds: number) => `Messages ${seconds} s`,
+	summaryExamLabels: (on: boolean): string => (on ? "Exam labels on" : "Exam labels off"),
+	summaryPlainView: (books: string, comics: string) => `Books: ${books}; Comics: ${comics}`,
+	summaryNotSetUp: "Not set up",
+	summaryAnkiExport: (language: string) => `Anki export: ${language}`,
+	summaryDictionaries: (downloaded: number, total: number) => `${downloaded} of ${total} downloaded`,
+	summaryDictionaryDownloading: "Downloading…",
 	shelfEmpty: "Your Shelf is empty",
 	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
 	importBooks: "Import books",
