@@ -870,29 +870,127 @@
 	padding: 0 16px 40px;
 }
 
-/* No room above the top row: Obsidian gives a tab's content some padding on top, and cards
-   scrolling under the top row would show through that gap (the human's change in step 5). */
+/* No room above the top bar: Obsidian gives a tab's content some padding on top, and cards
+   scrolling under the top bar would show through that gap (the human's change in step 5). */
 .workspace-leaf-content .view-content.ob-reader-shelf {
 	padding-top: 0;
 }
 
-/* The top row (step 4, spec §3): search, three filters, Sort with ⇅, Import on the right.
-   One row that wraps in a narrow tab; it stays at the top while you scroll the cards. */
-.ob-reader-shelf-top {
+/* ---------- Stage 11.5 step 4: the Ob Reader page (spec §5) ----------
+   The top bar and the row of the part shown, together at the top while you scroll. */
+.ob-reader-page-head {
 	position: sticky;
 	top: 0;
 	z-index: 2;
+	/* Reaches out over the tab's side padding too, so no card shows beside it. */
+	margin: 0 -16px;
+	padding: 0 16px;
+	background-color: var(--background-primary);
+}
+
+/* The top bar (style A): Shelf and Statistics as tabs on the left (icons only, the human's change),
+   ⬇ and ⚙ on the right. Always one line; a thin line under it, the shown tab's underline on it. */
+.ob-reader-page-bar {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: stretch;
+	gap: 4px;
+	height: 40px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ob-reader-page-tab {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding: 0 12px;
+	color: var(--text-muted);
+	cursor: pointer;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+.ob-reader-page-tab:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.ob-reader-page-tab:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.ob-reader-page-tab.is-active::after {
+	content: "";
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: -1px;
+	height: 2px;
+	border-radius: 2px;
+	background-color: var(--interactive-accent);
+}
+
+.ob-reader-page-tab-icon {
+	display: flex;
+}
+
+.ob-reader-page-tab-icon svg {
+	width: 18px;
+	height: 18px;
+}
+
+.ob-reader-page-tab.is-active .ob-reader-page-tab-icon {
+	color: var(--text-accent);
+}
+
+/* Pushes ⬇ and ⚙ to the right end of the bar. */
+.ob-reader-page-bar-space {
+	flex: 1 1 0;
+}
+
+/* ⬇ and ⚙: Obsidian's own small icon buttons; the one shown in the accent colour. */
+.ob-reader-page-icon {
+	align-self: center;
+}
+
+.ob-reader-page-icon.is-active,
+.ob-reader-page-icon.is-active:hover {
+	color: var(--text-accent);
+	background-color: var(--background-modifier-active-hover);
+}
+
+/* A part not shown, and a row that belongs to another part. */
+.ob-reader-page-part.is-hidden,
+.ob-reader-page-row.is-hidden,
+.ob-reader-shelf-top.is-hidden {
+	display: none;
+}
+
+/* The row under the bar of a part other than the Shelf (Import's): laid out like the Shelf's. */
+.ob-reader-page-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	/* Reaches out over the tab's side padding too, so no card shows beside it. */
-	margin: 0 -16px;
-	padding: 10px 16px 6px;
-	background-color: var(--background-primary);
+	padding: 10px 0 8px;
 }
 
-.ob-reader-shelf-top.is-hidden {
+/* Pushes what follows in a row to its right end. */
+.ob-reader-page-row-space {
+	flex: 1 1 0;
+}
+
+/* The Shelf's row (step 4, spec §3): search, filters, Reset, Sort with ⇅, Show Reader progress,
+   S M L. Under the top bar, only on the Shelf; it wraps in a narrow tab. */
+.ob-reader-shelf-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 0 6px;
+}
+
+/* With no Shelf books, there's nothing to search or sort. */
+.ob-reader-shelf-top.is-empty-shelf {
 	display: none;
 }
 
@@ -953,14 +1051,9 @@
 	color: var(--text-accent);
 }
 
-/* Pushes Import to the right end of the row. */
-.ob-reader-shelf-top-space {
-	flex: 1 1 0;
-}
-
-/* With no Shelf books, the body fills the tab, so the empty Shelf sits in its middle. */
+/* With no Shelf books, the body fills the tab under the bar, so the empty Shelf sits in its middle. */
 .ob-reader-shelf-body.is-empty-shelf {
-	height: 100%;
+	height: calc(100% - 41px);
 	padding-top: 10px;
 }
 
@@ -1265,18 +1358,19 @@
 	color: var(--text-normal);
 }
 
-/* ---------- Stage 2b, step 5: the Import box (spec §7) ---------- */
+/* ---------- Stage 2b, step 5: the Import box (spec §7); since stage 11.5 the Import part of the
+   Ob Reader page, and the "Find the file…" box ---------- */
 
 .ob-reader-import {
 	width: min(640px, 92vw);
 }
 
-.ob-reader-import-search {
+.ob-reader-import .ob-reader-import-search {
 	width: 100%;
 	margin-bottom: var(--size-4-2);
 }
 
-/* The list scrolls inside the box; the buttons stay under it. */
+/* In the box, the list scrolls inside it. */
 .ob-reader-import-list {
 	height: min(420px, 55vh);
 	overflow-y: auto;
@@ -1284,7 +1378,20 @@
 	border-radius: var(--radius-s);
 }
 
-/* One row: ☐, the name with its folder under it, "On the Shelf", the type tag. */
+/* In the page (stage 11.5): the page scrolls, not the list. */
+.ob-reader-import-row-top .ob-reader-import-search {
+	flex: 1 1 220px;
+	min-width: 160px;
+	max-width: 360px;
+}
+
+.ob-reader-import-list.is-page {
+	height: auto;
+	overflow: visible;
+	margin-top: 4px;
+}
+
+/* One row: ☐, the name with its folder under it, "On the Shelf", the type tag, the size. */
 .ob-reader-import-row {
 	display: flex;
 	align-items: center;
@@ -1341,23 +1448,23 @@
 	color: var(--text-muted);
 }
 
+/* Stage 11.5 (spec §6): the file's size, its numbers lined up. */
+.ob-reader-import-size {
+	flex: 0 0 auto;
+	min-width: 5.2em;
+	text-align: right;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
 .ob-reader-import-none {
 	padding: var(--size-4-4);
 	text-align: center;
 	color: var(--text-muted);
 }
 
-.ob-reader-import-tick-all {
-	margin-top: var(--size-4-2);
-}
 
-/* From your computer… on the left, Import N books on the right. */
-.ob-reader-import-buttons {
-	display: flex;
-	justify-content: space-between;
-	gap: var(--size-4-2);
-	margin-top: var(--size-4-3);
-}
 
 /* The "☐ Add to the Shelf" line in the first-open language box (spec §7.6). */
 .ob-reader-language-shelf {

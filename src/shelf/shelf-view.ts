@@ -1,18 +1,30 @@
-// The Shelf page (书架页, stage 2b, spec §2, §3): a gallery of Book cards, in its own tab.
+// The Ob Reader page (Ob Reader 页面, stage 11.5 step 4, spec §5): one tab with four parts, Shelf,
+// Statistics, Import and Settings, switched in its top bar (page-tabs.ts). Until stage 11.5 it was
+// the Shelf page (书架页, stage 2b, spec §2, §3), and the Shelf is still its first part.
 //
 // It's a view that isn't a file (like the Word card): one tab shows many books. It opens from the
-// 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one.
+// 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one. Stage 11.5:
+// "Open statistics" and "Import books" open it at those parts (main.ts openShelf(part)).
 //
-// What it draws, top to bottom:
-// - the top row (step 4, spec §3, §6): the search box, the filter drop-downs (下拉菜单; four since stage 4.6, three since 4.8: no File type), Sort
-//   with ⇅, and Import on the right. It's drawn ONCE, when the tab opens, so typing in the search
-//   box never loses its place when the books below are drawn again. It stays at the top while
-//   you scroll. (The Language drop-down's choices are brought up to date at each drawing.)
+// The parts (stage 11.5): the top bar and, under it, the row of the part shown (the Shelf's row, or
+// Import's) stay at the top while you scroll (".ob-reader-page-head"). Each part has its own
+// element under it (partEls); only the part shown is visible. The part shown is the tab's state
+// ({ part }), so Obsidian reopens the page where you were, and the tab's title follows it. Switching
+// goes through leaf.setViewState: Obsidian keeps this same view, calls setState, and then draws the
+// tab's title again (getDisplayText). Statistics and Settings are empty until steps 5 and 6.
+// Import: import-list.ts (ImportPart).
+//
+// What the Shelf part draws, top to bottom:
+// - the Shelf's row (step 4, spec §3, §6), under the top bar, only on the Shelf: the search box, the
+//   filter drop-downs (下拉菜单; four since stage 4.6, three since 4.8: no File type), Reset, Sort
+//   with ⇅, Show Reader progress, S M L. (Until stage 11.5, Import was at its right end.) It's drawn
+//   ONCE, when the tab opens, so typing in the search box never loses its place when the books
+//   below are drawn again. (The Language drop-down's choices are brought up to date at each drawing.)
 // - a grey line: "23 books", or "5 of 23 books" while searching or filtering;
 // - the grid (网格) of cards, as many in a row as the tab is wide (CSS grid, styles.css);
 // - or "No books match" with Clear search and filters;
-// - or, with no Shelf books at all, the empty Shelf (no top row): "Your Shelf is empty", a tip
-//   and Import books.
+// - or, with no Shelf books at all, the empty Shelf (no Shelf row): "Your Shelf is empty", a tip
+//   and Import books (stage 11.5: it shows the Import part).
 // Which books show and in which order: shelf-list.ts (the rules, tested). The search stays while the
 // tab is open and isn't saved. Stage 4.6 (spec §7): the filters and the sort ARE saved, in data.json
 // ("shelf.filters", "shelf.sort"), so the Shelf opens as you left it.
@@ -40,7 +52,7 @@
 // Nothing here touches their file: a click (Ctrl+click, a middle click) opens their box
 // (away-modal.ts), their covers are read from .covers/ only, and the cover tidy keeps them.
 
-import { ItemView, Keymap, Menu, Notice, TFile, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
+import { ItemView, Keymap, Menu, Notice, TFile, type ViewStateResult, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
 import { BOOK_TYPE_NAMES } from "../books/book-types";
@@ -68,7 +80,8 @@ import {
 	shelfList,
 } from "./shelf-list";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
-import { ImportModal } from "./import-modal";
+import { ImportPart } from "./import-list";
+import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
 import { closeNoteBox } from "../notes/note-box";
@@ -91,6 +104,16 @@ export class ShelfView extends ItemView {
 	// was scrolled to before it opened.
 	private openGroup: string | null = null;
 	private shelfScroll = 0;
+
+	// Stage 11.5 step 4: the part shown, the top bar, each part's element, the row under the bar that
+	// belongs to a part (the Shelf's, Import's), and where each part was scrolled to.
+	private part: PagePart = "shelf";
+	private partShown = false;
+	private tabs: PageTabs | null = null;
+	private partEls = new Map<PagePart, HTMLElement>();
+	private partRows = new Map<PagePart, HTMLElement>();
+	private partScroll = new Map<PagePart, number>();
+	private importPart: ImportPart | null = null;
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -123,7 +146,7 @@ export class ShelfView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return TEXTS.shelfTab;
+		return partTitle(this.part);
 	}
 
 	getIcon(): string {
@@ -131,12 +154,30 @@ export class ShelfView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
-		this.contentEl.addClass("ob-reader-shelf");
-		this.drawTop(this.contentEl.createDiv({ cls: "ob-reader-shelf-top" }));
-		this.body = this.contentEl.createDiv({ cls: "ob-reader-shelf-body" });
+		const el = this.contentEl;
+		el.addClass("ob-reader-shelf");
+		// The top bar and the rows under it, staying at the top (stage 11.5).
+		const head = el.createDiv({ cls: "ob-reader-page-head" });
+		this.tabs = new PageTabs(head.createDiv(), (part) => this.choosePart(part));
+		const shelfRow = head.createDiv({ cls: "ob-reader-shelf-top" });
+		this.drawTop(shelfRow);
+		this.partRows.set("shelf", shelfRow);
+		const importRow = head.createDiv({ cls: "ob-reader-page-row" });
+		this.partRows.set("import", importRow);
+		// Each part's place. The Shelf's is "body", as before stage 11.5.
+		for (const part of PAGE_PARTS) {
+			this.partEls.set(part, el.createDiv({ cls: `ob-reader-page-part ob-reader-${part}-part` }));
+		}
+		this.body = this.partEls.get("shelf") ?? null;
+		this.body?.addClass("ob-reader-shelf-body");
+		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
-		this.draw();
+		// Obsidian calls setState right after this, with the part saved in the tab, and that draws
+		// it. Only if it doesn't (no saved state at all), the Shelf is drawn here a moment later.
+		window.setTimeout(() => {
+			if (!this.partShown) this.showPart(this.part);
+		}, 0);
 		// Covers of books no longer on the Shelf go (spec §5.3). Stage 4.6: grey books keep theirs.
 		void this.plugin.covers.tidy(new Set(this.books().map((book) => book.path)));
 		// You came back to the Shelf's tab: draw it at once. (A moment later, so the book you left
@@ -146,6 +187,57 @@ export class ShelfView extends ItemView {
 				if (leaf === this.leaf) this.drawIn(0);
 			}),
 		);
+	}
+
+	// --- The parts (stage 11.5 step 4, spec §5) ---
+
+	getState(): Record<string, unknown> {
+		return { part: this.part };
+	}
+
+	// Obsidian gives the tab's saved state when the tab opens, and again at each switch (choosePart,
+	// main.ts openShelf). An old Shelf tab has no part: it stays on the Shelf.
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		const part = partInState(state) ?? this.part;
+		const changed = part !== this.part || !this.partShown;
+		this.showPart(part);
+		await super.setState(state, result);
+		// Saved in the workspace, so Obsidian reopens the page at this part.
+		if (changed) this.app.workspace.requestSaveLayout();
+	}
+
+	// A click in the top bar (or Import done): through Obsidian, so the tab's title follows.
+	choosePart(part: PagePart): void {
+		void this.leaf.setViewState({ type: VIEW_TYPE_SHELF, state: { part } });
+	}
+
+	// Show one part: its element and its row; each part keeps where it was scrolled to.
+	private showPart(part: PagePart): void {
+		const before = this.part;
+		if (this.partShown) this.partScroll.set(before, this.contentEl.scrollTop);
+		this.part = part;
+		this.partShown = true;
+		this.tabs?.show(part);
+		for (const [which, el] of this.partEls) el.toggleClass("is-hidden", which !== part);
+		for (const [which, row] of this.partRows) row.toggleClass("is-hidden", which !== part);
+		this.contentEl.toggleClass("is-shelf-part", part === "shelf");
+		// The title line in the page's own header (beside ← →): Obsidian writes it once when the view
+		// opens and draws again only the tab's title, so it's written here. (titleEl isn't in
+		// Obsidian's public API; if it's ever gone, only that line keeps its first title.)
+		(this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(partTitle(part));
+		this.drawPart();
+		this.contentEl.scrollTop = this.partScroll.get(part) ?? 0;
+		if (part === "import" && before !== "import") this.importPart?.focus();
+	}
+
+	// Draw the part shown. Parts not shown aren't drawn: each is drawn when it's shown again.
+	private drawPart(): void {
+		if (this.part === "shelf") this.draw(); // keeps its own scroll place
+		else if (this.part === "import") {
+			const scrollTop = this.contentEl.scrollTop;
+			this.importPart?.draw();
+			this.contentEl.scrollTop = scrollTop;
+		}
 	}
 
 	async onClose(): Promise<void> {
@@ -167,7 +259,7 @@ export class ShelfView extends ItemView {
 		this.stopTimer();
 		this.drawTimer = window.setTimeout(() => {
 			this.drawTimer = null;
-			this.draw();
+			if (this.partShown) this.drawPart();
 		}, ms);
 	}
 
@@ -176,7 +268,7 @@ export class ShelfView extends ItemView {
 		this.drawTimer = null;
 	}
 
-	// --- The top row (spec §3, §6), drawn once ---
+	// --- The Shelf's row (spec §3, §6), drawn once ---
 
 	private drawTop(top: HTMLElement): void {
 		this.top = top;
@@ -259,11 +351,7 @@ export class ShelfView extends ItemView {
 			this.sizeButtons.set(size, button);
 		}
 		this.drawSize();
-
-		// Import, on the right: the Import box (spec §7).
-		top.createDiv({ cls: "ob-reader-shelf-top-space" });
-		const importButton = top.createEl("button", { cls: "mod-cta", text: TEXTS.importButton });
-		importButton.addEventListener("click", () => this.openImport());
+		// Stage 11.5: Import isn't here any more; it's the ⬇ icon in the top bar.
 	}
 
 	// The drop-downs' choices: "Language: All", then the filter's own choices. Only the Language
@@ -414,14 +502,14 @@ export class ShelfView extends ItemView {
 
 	private draw(): void {
 		const body = this.body;
-		if (body === null) return;
+		if (body === null || this.part !== "shelf") return;
 		const el = this.contentEl;
 		const scrollTop = el.scrollTop; // kept, so a new drawing doesn't jump to the top
 		body.empty();
 		this.cards.clear();
 		this.smallCovers.clear();
 		const all = this.books();
-		this.top?.toggleClass("is-hidden", all.length === 0);
+		this.top?.toggleClass("is-empty-shelf", all.length === 0);
 		body.toggleClass("is-empty-shelf", all.length === 0);
 		if (all.length === 0) {
 			this.drawEmpty(body);
@@ -528,19 +616,14 @@ export class ShelfView extends ItemView {
 		clear.addEventListener("click", () => this.clearSearchAndFilters());
 	}
 
-	// The empty Shelf (spec §2). Import books opens the Import box.
+	// The empty Shelf (spec §2). Import books shows the Import part (stage 11.5).
 	private drawEmpty(el: HTMLElement): void {
 		const empty = el.createDiv({ cls: "ob-reader-shelf-empty" });
 		setIcon(empty.createDiv({ cls: "ob-reader-shelf-empty-icon" }), ICONS.shelf);
 		empty.createDiv({ cls: "ob-reader-shelf-empty-title", text: TEXTS.shelfEmpty });
 		empty.createDiv({ text: TEXTS.shelfEmptyTip(BOOK_TYPE_NAMES) });
 		const importButton = empty.createEl("button", { cls: "mod-cta", text: TEXTS.importBooks });
-		importButton.addEventListener("click", () => this.openImport());
-	}
-
-	// The Import box (spec §7). The books it adds show here by themselves (shelfChanged).
-	private openImport(): void {
-		new ImportModal(this.app, this.plugin).open();
+		importButton.addEventListener("click", () => this.choosePart("import"));
 	}
 
 	// Every Shelf book that's in the vault, with its numbers (in no special order: shelfList sorts).

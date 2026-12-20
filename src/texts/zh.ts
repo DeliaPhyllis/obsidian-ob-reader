@@ -583,8 +583,11 @@ export const ZH: Texts = {
 	shelfUpgraded: (count: number) => `${count} 本你开始读的书现在已加入书架。`,
 
 	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
-	shelfTab: "书架",
 	openShelf: "打开书架", // the ribbon icon's hint and the command
+	// Stage 11.5 step 4 (spec §5): the Ob Reader page's four parts, their icons' hover texts, the new command.
+	pageParts: { shelf: "书架", stats: "统计", import: "导入", settings: "设置" },
+	pagePartHints: { shelf: "书架", stats: "统计", import: "导入书籍", settings: "设置" },
+	openStatistics: "打开统计",
 	shelfEmpty: "你的书架是空的",
 	shelfEmptyTip: (types: readonly string[]) =>
 		`提示：“导入”可以从你的仓库或电脑添加 ${inWords(types, "and")} 格式的书。`,
@@ -627,7 +630,6 @@ export const ZH: Texts = {
 
 	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
 	shelfSearch: "搜索书名或文件夹…",
-	importButton: "导入",
 	filterNames: {
 		language: "语言",
 		state: "阅读状态",
@@ -693,10 +695,10 @@ export const ZH: Texts = {
 	booksCopied: (count: number) => `已把 ${count} 本书复制到书架`,
 	alreadyOnShelf: (fileName: string) => `已在书架上：${fileName}`,
 	notABookFile: (types: readonly string[], fileName: string) => `只能添加 ${inWords(types, "and")} 文件：${fileName}`,
-	copyingBigFile: (fileName: string) => `正在复制一个大文件，可能需要一点时间：${fileName}`,
+	copyingBigFile: (fileName: string, size: string) => `正在复制一个大文件（${size}），可能需要一点时间：${fileName}`,
 	couldntCopy: (fileName: string, reason: string) => `Ob Reader 无法复制 ${fileName}：${reason}`,
-	copiedLog: (fileName: string, bytes: number, seconds: number) =>
-		`Ob Reader：已复制 ${fileName}（${Math.round(bytes / 1024 / 1024)} MB），用时 ${seconds.toFixed(1)} 秒`,
+	copiedLog: (fileName: string, size: string, seconds: number) =>
+		`Ob Reader：已复制 ${fileName}（${size}），用时 ${seconds.toFixed(1)} 秒`,
 	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
 	addToShelfLine: "添加到书架",
 

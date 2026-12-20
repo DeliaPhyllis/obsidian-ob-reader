@@ -11,8 +11,8 @@
 //   │                [Where is it?…]  [Find the file…]  [OK] │
 //   └────────────────────────────────────────────────────────┘
 //
-// Build step 2 added "Find the file…" (spec §5), also in the grey card's menu: the Import box's
-// vault list in one-pick mode (only files of the same type that aren't Shelf books); a file of
+// Build step 2 added "Find the file…" (spec §5), also in the grey card's menu: the Import
+// list in one-pick mode (stage 11.5: its own box, import-modal.ts) (only files of the same type that aren't Shelf books); a file of
 // another size asks once; then the book comes back as if renamed (main.ts, bringBack).
 // Step 3 added the Where-is-it note (spec §6): "Where is it?…" (here and in the grey card's menu)
 // opens a one-line text box; the note is saved as "shelf.away" in the File record (an empty Save
@@ -21,7 +21,7 @@
 import { App, Modal, Setting, type TFile } from "obsidian";
 import { AWAY_NOTE_MAX } from "./shelf";
 import type ObReaderPlugin from "../main";
-import { ImportModal } from "./import-modal";
+import { PickFileModal } from "./import-modal";
 import { canPick } from "./away";
 import { TEXTS } from "../texts";
 
@@ -34,7 +34,7 @@ export function openAwayModal(plugin: ObReaderPlugin, title: string, oldPath: st
 export function findTheFile(plugin: ObReaderPlugin, title: string, oldPath: string): void {
 	const records = plugin.fileRecords;
 	const type = oldPath.slice(oldPath.lastIndexOf(".") + 1);
-	new ImportModal(plugin.app, plugin, {
+	new PickFileModal(plugin.app, plugin, {
 		title: TEXTS.findTheFileTitle(title),
 		canPick: (file) => canPick(records.allRecords(), oldPath, file.path),
 		none: TEXTS.findTheFileNone(TEXTS.bookType(type)),

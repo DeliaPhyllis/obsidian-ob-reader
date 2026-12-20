@@ -20,6 +20,10 @@ export function bookFileName(picked: string): string | null {
 	return `${picked.slice(0, dot)}.${ending}`;
 }
 
+// A file bigger than this gets a Notice before it's copied: it sits in memory for a moment (§7.3).
+// (The Import part, import-list.ts, and the Audio… box.)
+export const BIG_FILE_BYTES = 300 * 1024 * 1024;
+
 // A file already in _Ob Reader/Books/.
 export interface BooksFolderFile {
 	name: string; // "Emma.epub"
@@ -46,4 +50,15 @@ export function importPlan(name: string, size: number, inFolder: BooksFolderFile
 		if (there === undefined) return { kind: "copy", name: candidate };
 		if (there.size === size) return { kind: "same", name: there.name };
 	}
+}
+
+// Stage 11.5 step 4 (spec §6): a file's size as the Import list shows it: "884 KB" under 1 MB (a
+// whole number, at least 1 KB), "4.0 MB" and "1.2 GB" with one decimal. 1 KB = 1024 bytes, as
+// Windows counts. The same in every interface language (KB, MB and GB are used in Chinese too).
+export function fileSize(bytes: number): string {
+	const kb = bytes / 1024;
+	if (Math.round(kb) < 1024) return `${bytes > 0 ? Math.max(1, Math.round(kb)) : 0} KB`;
+	const mb = kb / 1024;
+	if (Number(mb.toFixed(1)) < 1024) return `${mb.toFixed(1)} MB`;
+	return `${(mb / 1024).toFixed(1)} GB`;
 }

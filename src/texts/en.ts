@@ -21,6 +21,7 @@ import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
+import type { PagePart } from "../shelf/page-tabs";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -599,8 +600,12 @@ export const EN = {
 		count === 1 ? "1 book you'd started is now on the Shelf." : `${count} books you'd started are now on the Shelf.`,
 
 	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
-	shelfTab: "Shelf",
 	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
+	// Stage 11.5 step 4 (spec §5): the Ob Reader page's four parts: the top bar's words and the
+	// tab's title; the hover texts of the two icons on the right; the two new commands.
+	pageParts: { shelf: "Shelf", stats: "Statistics", import: "Import", settings: "Settings" } satisfies Record<PagePart, string>,
+	pagePartHints: { shelf: "Shelf", stats: "Statistics", import: "Import books", settings: "Settings" } satisfies Record<PagePart, string>,
+	openStatistics: "Open statistics",
 	shelfEmpty: "Your Shelf is empty",
 	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
 	importBooks: "Import books",
@@ -642,7 +647,6 @@ export const EN = {
 
 	// Stage 2b, step 4: the Shelf's top row, search, filters and sorting (spec §3, §6).
 	shelfSearch: "Search title or folder…",
-	importButton: "Import",
 	filterNames: { language: "Language", state: "Reading state", place: "Place" } satisfies Record<FilterId, string>,
 	// Stage 4.6 (spec §7): the Place filter's choices.
 	places: { here: "In this vault", away: "Not in this vault" } satisfies Record<Place, string>,
@@ -702,10 +706,10 @@ export const EN = {
 	booksCopied: (count: number) => (count === 1 ? "1 book copied to the Shelf" : `${count} books copied to the Shelf`),
 	alreadyOnShelf: (fileName: string) => `Already on the Shelf: ${fileName}`,
 	notABookFile: (types: readonly string[], fileName: string) => `Only ${inWords(types, "and")} files can be added: ${fileName}`,
-	copyingBigFile: (fileName: string) => `Copying a big file, this may take a moment: ${fileName}`,
+	copyingBigFile: (fileName: string, size: string) => `Copying a big file (${size}), this may take a moment: ${fileName}`,
 	couldntCopy: (fileName: string, reason: string) => `Ob Reader couldn't copy ${fileName}: ${reason}`,
-	copiedLog: (fileName: string, bytes: number, seconds: number) =>
-		`Ob Reader: copied ${fileName} (${Math.round(bytes / 1024 / 1024)} MB) in ${seconds.toFixed(1)} s`,
+	copiedLog: (fileName: string, size: string, seconds: number) =>
+		`Ob Reader: copied ${fileName} (${size}) in ${seconds.toFixed(1)} s`,
 	// The line in the first-open language box of a book not on the Shelf (spec §7.6).
 	addToShelfLine: "Add to the Shelf",
 

@@ -23,10 +23,9 @@
 import { App, Modal, Notice, TFile, setIcon } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { AUDIO_FOLDER } from "../records/file-records-file";
-import { type BooksFolderFile, importPlan } from "../shelf/import-names";
+import { BIG_FILE_BYTES, type BooksFolderFile, fileSize, importPlan } from "../shelf/import-names";
 import { matchesSearch, searchWords } from "../shelf/shelf-list";
 import { SOUND_ENDINGS, addFiles, fileNameOf, isSoundFile, moveDown, moveUp, removeAt, sortByName, soundFileName } from "./audio-list";
-import { BIG_FILE_BYTES } from "../shelf/import-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
@@ -201,13 +200,13 @@ class AudioModal extends Modal {
 			const plan = importPlan(name, file.size, this.folderFiles(folder));
 			const path = `${folder}/${plan.name}`;
 			if (plan.kind === "same") return { path, copied: false };
-			if (file.size > BIG_FILE_BYTES) new Notice(TEXTS.copyingBigFile(file.name));
+			if (file.size > BIG_FILE_BYTES) new Notice(TEXTS.copyingBigFile(file.name, fileSize(file.size)));
 			const started = Date.now();
 			// The whole file in memory for a moment, then written into the vault.
 			const data = await file.arrayBuffer();
 			await vault.createBinary(path, data);
 			// eslint-disable-next-line no-console -- how long a copy takes (like the Import box)
-			console.log(TEXTS.copiedLog(plan.name, file.size, (Date.now() - started) / 1000));
+			console.log(TEXTS.copiedLog(plan.name, fileSize(file.size), (Date.now() - started) / 1000));
 			return { path, copied: true };
 		} catch (error) {
 			new Notice(TEXTS.couldntCopy(file.name, error instanceof Error ? error.message : String(error)));

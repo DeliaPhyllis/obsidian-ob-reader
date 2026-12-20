@@ -39,6 +39,7 @@ import { bookLanguageLabel } from "./books/foliate";
 import { comicLanguageLabel } from "./books/cbz-loader";
 import { type DecodeResult, decodeText } from "./books/text-decode";
 import { ShelfView, VIEW_TYPE_SHELF } from "./shelf/shelf-view";
+import type { PagePart } from "./shelf/page-tabs";
 import { CoversFile } from "./shelf/covers-file";
 import { type BookReading, addUpReading } from "./shelf/shelf-numbers";
 import { isBookPath } from "./records/last-view";
@@ -226,6 +227,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_SHELF, (leaf) => new ShelfView(leaf, this));
 		this.addRibbonIcon(ICONS.shelf, TEXTS.openShelf, () => void this.openShelf());
 		this.addCommand({ id: "open-shelf", name: TEXTS.openShelf, callback: () => void this.openShelf() });
+		// Stage 11.5 step 4 (spec §5.2): the Ob Reader page at its Statistics part, or at Import.
+		this.addCommand({ id: "open-statistics", name: TEXTS.openStatistics, callback: () => void this.openShelf("stats") });
+		this.addCommand({ id: "import-books", name: TEXTS.importBooks, callback: () => void this.openShelf("import") });
 		// Stage 3 (spec §10): "Sync reading progress", like ⟳ in the Reader. Only while a Reader with a
 		// book is in front (on a note it isn't in the list, so it does nothing).
 		this.addCommand({
@@ -630,10 +634,12 @@ export default class ObReaderPlugin extends Plugin {
 	}
 
 	// Open the Shelf page (spec §2). A Shelf tab that's already open is shown: never a second one.
-	async openShelf(): Promise<void> {
+	// Stage 11.5 step 4 (spec §5.2): the Ob Reader page, at one of its parts (the Shelf, unless a
+	// command asks for Statistics or Import). An open page just switches to that part.
+	async openShelf(part: PagePart = "shelf"): Promise<void> {
 		const workspace = this.app.workspace;
 		const leaf = workspace.getLeavesOfType(VIEW_TYPE_SHELF)[0] ?? workspace.getLeaf("tab");
-		if (!(leaf.view instanceof ShelfView)) await leaf.setViewState({ type: VIEW_TYPE_SHELF, active: true });
+		await leaf.setViewState({ type: VIEW_TYPE_SHELF, active: true, state: { part } });
 		await workspace.revealLeaf(leaf);
 	}
 

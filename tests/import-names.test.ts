@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookFileName, importPlan } from "../src/shelf/import-names.ts";
+import { bookFileName, fileSize, importPlan } from "../src/shelf/import-names.ts";
 
 test("only EPUB, CBZ, .txt and (stage 4.7) PDF can be copied in; the ending becomes small letters", () => {
 	assert.equal(bookFileName("Emma.epub"), "Emma.epub");
@@ -58,4 +58,17 @@ test("capitals don't count (Windows sees one file)", () => {
 
 test("a book and a comic with the same name don't clash", () => {
 	assert.deepEqual(importPlan("Emma.cbz", 100, [{ name: "Emma.epub", size: 100 }]), { kind: "copy", name: "Emma.cbz" });
+});
+
+// Stage 11.5 step 4 (spec §6): the sizes in the Import list.
+test("file sizes: KB as a whole number under 1 MB, MB and GB with one decimal", () => {
+	assert.equal(fileSize(0), "0 KB");
+	assert.equal(fileSize(300), "1 KB");
+	assert.equal(fileSize(884 * 1024 + 100), "884 KB");
+	assert.equal(fileSize(1023 * 1024), "1023 KB");
+	assert.equal(fileSize(1024 * 1024 - 10), "1.0 MB"); // would round to 1024 KB
+	assert.equal(fileSize(4 * 1024 * 1024), "4.0 MB");
+	assert.equal(fileSize(52.37 * 1024 * 1024), "52.4 MB");
+	assert.equal(fileSize(1024 * 1024 * 1024 - 1000), "1.0 GB"); // would show 1024.0 MB
+	assert.equal(fileSize(1.23 * 1024 * 1024 * 1024), "1.2 GB");
 });

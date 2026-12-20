@@ -11,6 +11,9 @@ export const ICONS = {
 	contents: "menu", // ☰ in Plain view's tab header: the contents panel (spec §5)
 	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
 	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
+	statistics: "chart-column", // 📊 the Ob Reader page's Statistics tab (stage 11.5 step 4)
+	importBooks: "download", // ⬇ the Ob Reader page's Import icon (stage 11.5 step 4)
+	settings: "settings", // ⚙ the Ob Reader page's Settings icon (stage 11.5 step 4)
 	sortDescending: "arrow-down-wide-narrow", // ⇅ on the Shelf: Z → A, most first, newest first
 	sortAscending: "arrow-up-narrow-wide", // ⇅ on the Shelf: A → Z, least first, oldest first
 	newTab: "file-plus", // the card's menu: "Open in new tab" (Obsidian's own file menu uses it too)
