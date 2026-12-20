@@ -30,7 +30,7 @@ import { AnkiExportFile } from "./tools/anki-export-file";
 import { needsVocabularyDataUpgrade } from "./records/vocabulary-data";
 import { AUDIO_FOLDER, FileRecordsFile, SHELF_BOOKS_FOLDER } from "./records/file-records-file";
 import { firstPlainViewTimes, shelfTime } from "./shelf/shelf";
-import { VIEWS, readingKind } from "./records/reading-log";
+import { type ReadRow, VIEWS, readingKind } from "./records/reading-log";
 import { todayString } from "./words/vocabulary";
 import { LANGUAGE_CODES, Languages, browserName, propertyLabel } from "./languages";
 import { type LanguageBox, askLanguage } from "./modals/language-modal";
@@ -41,7 +41,7 @@ import { type DecodeResult, decodeText } from "./books/text-decode";
 import { ShelfView, VIEW_TYPE_SHELF } from "./shelf/shelf-view";
 import type { PagePart } from "./shelf/page-tabs";
 import { CoversFile } from "./shelf/covers-file";
-import { type BookReading, addUpReading } from "./shelf/shelf-numbers";
+import { type BookReading, addUpReading, withOpenSessions } from "./shelf/shelf-numbers";
 import { isBookPath } from "./records/last-view";
 import {
 	DICTIONARIES,
@@ -647,6 +647,12 @@ export default class ObReaderPlugin extends Plugin {
 	// file, the rows waiting in data.json, and the sessions going on now (spec §11.2).
 	shelfReading(): Map<string, BookReading> {
 		return addUpReading(this.readingLogFile.rows(), this.openSessions());
+	}
+
+	// Stage 11.5 step 5: every Reading log row for the Statistics part, the same three kinds as the
+	// Shelf's (the file, the rows waiting in data.json, the sessions going on now).
+	statsRows(): ReadRow[] {
+		return withOpenSessions(this.readingLogFile.rows(), this.openSessions());
 	}
 
 	// Stage 4.8 (spec §8.2): a book's default name, what the card always showed: an EPUB's own title

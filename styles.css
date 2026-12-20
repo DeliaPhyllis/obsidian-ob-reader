@@ -979,6 +979,48 @@
 	flex: 1 1 0;
 }
 
+/* ---------- Stage 11.5 step 5: the Statistics part's number row (spec §7) ----------
+   Six tiles, as many in a line as fit (3 + 3 or 2 + 2 + 2 in a narrow tab): a small grey label
+   over a big value, in the theme's own text colours. */
+.ob-reader-stats-part {
+	padding: 16px 0;
+}
+
+.ob-reader-stats-numbers {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 12px;
+}
+
+.ob-reader-stats-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 12px 14px;
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-stats-label {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.ob-reader-stats-value {
+	font-size: 1.5em;
+	font-weight: var(--font-semibold);
+	line-height: 1.25;
+	color: var(--text-normal);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* An empty Reading log: one line under the zeros. */
+.ob-reader-stats-empty {
+	margin-top: 16px;
+	color: var(--text-muted);
+}
+
 /* The Shelf's row (step 4, spec §3): search, filters, Reset, Sort with ⇅, Show Reader progress,
    S M L. Under the top bar, only on the Shelf; it wraps in a narrow tab. */
 .ob-reader-shelf-top {

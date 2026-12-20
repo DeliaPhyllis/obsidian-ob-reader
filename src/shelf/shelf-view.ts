@@ -11,7 +11,8 @@
 // element under it (partEls); only the part shown is visible. The part shown is the tab's state
 // ({ part }), so Obsidian reopens the page where you were, and the tab's title follows it. Switching
 // goes through leaf.setViewState: Obsidian keeps this same view, calls setState, and then draws the
-// tab's title again (getDisplayText). Statistics and Settings are empty until steps 5 and 6.
+// tab's title again (getDisplayText). Settings is empty until step 6.
+// Statistics: stats/stats-view.ts (StatsPart, step 5: the number row).
 // Import: import-list.ts (ImportPart).
 //
 // What the Shelf part draws, top to bottom:
@@ -81,6 +82,7 @@ import {
 } from "./shelf-list";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportPart } from "./import-list";
+import { StatsPart } from "../stats/stats-view";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
@@ -114,6 +116,7 @@ export class ShelfView extends ItemView {
 	private partRows = new Map<PagePart, HTMLElement>();
 	private partScroll = new Map<PagePart, number>();
 	private importPart: ImportPart | null = null;
+	private statsPart: StatsPart | null = null; // step 5
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -171,6 +174,7 @@ export class ShelfView extends ItemView {
 		this.body = this.partEls.get("shelf") ?? null;
 		this.body?.addClass("ob-reader-shelf-body");
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
+		this.statsPart = new StatsPart(this.plugin, this.partEls.get("stats") ?? el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		// Obsidian calls setState right after this, with the part saved in the tab, and that draws
@@ -237,7 +241,7 @@ export class ShelfView extends ItemView {
 			const scrollTop = this.contentEl.scrollTop;
 			this.importPart?.draw();
 			this.contentEl.scrollTop = scrollTop;
-		}
+		} else if (this.part === "stats") this.statsPart?.draw(); // step 5
 	}
 
 	async onClose(): Promise<void> {

@@ -22,6 +22,7 @@ import type { DayAgo } from "../shelf/shelf-numbers";
 import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
+import type { TimeParts } from "../stats/stats-numbers";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -588,6 +589,31 @@ export const ZH: Texts = {
 	pageParts: { shelf: "书架", stats: "统计", import: "导入", settings: "设置" },
 	pagePartHints: { shelf: "书架", stats: "统计", import: "导入书籍", settings: "设置" },
 	openStatistics: "打开统计",
+	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time.
+	statsLabels: {
+		total: "总时长",
+		today: "今天",
+		activeDays: "活跃天数",
+		streak: "连续天数",
+		sessions: "阅读次数 · 平均时长",
+		read: "已读 / 书架",
+	},
+	statsHints: {
+		total: "学习时长、阅读时长和收听时长之和，来自阅读记录",
+		today: "今天开始的阅读的时长",
+		activeDays: "至少有一行阅读记录的天数",
+		streak: "连续有阅读或收听的天数，算到今天（今天还没读时算到昨天）",
+		sessions: "阅读记录的行数，以及每次的平均时长",
+		read: "书架上至少有一行阅读记录的书 / 书架上全部的书（包括不在仓库中的书）",
+	},
+	// "3 小时 27 分", "3 小时", "12 分钟", "45 秒", "0 分钟".
+	statsTime: (time: TimeParts) => {
+		if (time.kind === "seconds") return `${time.seconds} 秒`;
+		if (time.kind === "minutes") return `${time.minutes} 分钟`;
+		return time.minutes === 0 ? `${time.hours} 小时` : `${time.hours} 小时 ${time.minutes} 分`;
+	},
+	statsDays: (days: number) => `${days} 天`,
+	statsEmpty: "从书架上读一本书后，你的阅读时长会显示在这里。",
 	shelfEmpty: "你的书架是空的",
 	shelfEmptyTip: (types: readonly string[]) =>
 		`提示：“导入”可以从你的仓库或电脑添加 ${inWords(types, "and")} 格式的书。`,

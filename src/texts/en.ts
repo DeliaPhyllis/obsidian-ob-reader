@@ -22,6 +22,7 @@ import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { PagePart } from "../shelf/page-tabs";
+import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -606,6 +607,32 @@ export const EN = {
 	pageParts: { shelf: "Shelf", stats: "Statistics", import: "Import", settings: "Settings" } satisfies Record<PagePart, string>,
 	pagePartHints: { shelf: "Shelf", stats: "Statistics", import: "Import books", settings: "Settings" } satisfies Record<PagePart, string>,
 	openStatistics: "Open statistics",
+	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time. Each number's label,
+	// its hover text, and how its value is written.
+	statsLabels: {
+		total: "Total time",
+		today: "Today",
+		activeDays: "Active days",
+		streak: "Streak",
+		sessions: "Sessions · avg",
+		read: "Read / on Shelf",
+	} satisfies Record<StatsTile, string>,
+	statsHints: {
+		total: "Learning, Reading and Listening time, from the Reading log",
+		today: "Time in sessions that started today",
+		activeDays: "Days with at least one Reading log row",
+		streak: "Days in a row with reading or listening, up to today (or up to yesterday if you haven't read yet today)",
+		sessions: "Reading log rows, and their average length",
+		read: "Shelf books with at least one Reading log row, of all Shelf books (grey cards too)",
+	} satisfies Record<StatsTile, string>,
+	// "3 h 27 min", "3 h", "12 min", "45 s", "0 min".
+	statsTime: (time: TimeParts) => {
+		if (time.kind === "seconds") return `${time.seconds} s`;
+		if (time.kind === "minutes") return `${time.minutes} min`;
+		return time.minutes === 0 ? `${time.hours} h` : `${time.hours} h ${time.minutes} min`;
+	},
+	statsDays: (days: number) => (days === 1 ? "1 day" : `${days} days`),
+	statsEmpty: "Your reading time shows here once you read a book from your Shelf.",
 	shelfEmpty: "Your Shelf is empty",
 	shelfEmptyTip: (types: readonly string[]) => `Tip: Import adds ${inWords(types, "and")} books from your vault or your computer.`,
 	importBooks: "Import books",

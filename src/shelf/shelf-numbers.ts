@@ -42,21 +42,28 @@ export function logRows(text: string | null, waiting: LogRow[], renames: Rename[
 	return [...read, ...fromWaiting];
 }
 
-// Each book's numbers, by its path. "rows": logRows(); "open": the sessions going on now (their
-// last snapshot), counted as the row they would become. A session that is in the file already (the
-// same Date, Start, File and View, after Obsidian quit) is counted once.
-export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<string, BookReading> {
+// "rows": logRows(); "open": the sessions going on now (their last snapshot), added as the row they
+// would become. A session that is in the file already (the same Date, Start, File and View, after
+// Obsidian quit) is there once. Stage 11.5 step 5: the Statistics part uses it too.
+export function withOpenSessions(rows: ReadRow[], open: SessionSnapshot[]): ReadRow[] {
 	const all: ReadRow[] = [...rows];
 	for (const snapshot of open) {
 		const row = rowFrom(snapshot);
 		if (worthKeeping(row)) all.push(row);
 	}
 	const seen = new Set<string>();
-	const books = new Map<string, BookReading>();
-	for (const row of all) {
+	return all.filter((row) => {
 		const key = JSON.stringify([row.date, row.start, row.file, row.view]);
-		if (seen.has(key)) continue;
+		if (seen.has(key)) return false;
 		seen.add(key);
+		return true;
+	});
+}
+
+// Each book's numbers, by its path, from withOpenSessions().
+export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<string, BookReading> {
+	const books = new Map<string, BookReading>();
+	for (const row of withOpenSessions(rows, open)) {
 		const book = books.get(row.file) ?? { minutes: null, lastDay: null, learningMinutes: null, lastStudied: null };
 		const minutes = Math.max(0, row.minutes);
 		if (row.view === VIEWS.plainView) {
