@@ -10,26 +10,34 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English, German or Danish EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English, German or Danish comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
-The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). It's one part of the **Ob Reader page**, beside **Statistics** (📊: your reading time, active days and streak), **Import** (⬇) and **Settings** (⚙) (see [The Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
 While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place; mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 
 > **The Reader (🎓, LWT mode) supports English, German and Danish for now (German since version 1.10.0, Danish since 1.11.0, see [Reading German and Danish](#reading-german-and-danish)). Every language can be read in Plain view.**
 
 <p align="center"><img src="docs/images/reader-en.png" alt="The Reader: an English book page with colored Words, and the Word card for one Word on the right" width="100%"></p>
-<p align="center"><b>The Reader (🎓):</b> every Word is colored by its Status. Click a Word to see its Chinese meanings on the Word card. Top right (red box): ☰ the book's Chapters, ⟳ Sync reading progress, ✕ back to Plain view.</p>
+<p align="center"><b>The Reader (🎓):</b> every Word is colored by its Status. Click a Word to see its Chinese meanings on the Word card. Top right: 🎧 the book's Audio, ☰ the book's Chapters (open here, ✓ on the ones you've finished), ⟳ Sync reading progress, ✕ back to Plain view. At the bottom, the Player bar plays the audiobook.</p>
 
 <p align="center"><img src="docs/images/comic-reader-en.jpg" alt="A comic in the Reader: the page picture on the left, its speech bubbles as colored Words on the right, and the Word card" width="100%"></p>
 <p align="center"><b>A comic in the Reader (🎓):</b> the page picture beside its Bubbles, read by AI and colored Word by Word. Click a Word to look it up, as in any Text (see <a href="#comics-in-the-reader">Comics in the Reader</a>).</p>
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/plain-view-en.png" alt="Plain view: a book's pages with its contents open"></td>
-<td width="50%"><img src="docs/images/shelf-en.png" alt="The Shelf: book covers with progress"></td>
+<td width="50%"><img src="docs/images/plain-view-en.png" alt="Plain view: two pages of a book, selected words with the Excerpt note box, and the Page text tab on the right"></td>
+<td width="50%"><img src="docs/images/shelf-en.png" alt="The Ob Reader page on the Shelf: Group cards with covers, and the top bar"></td>
 </tr>
 <tr>
-<td><b>Plain view:</b> a calm page for any book, in any language. Top right (red box): ☰ contents, Aa how the book looks, 🎓 open it in the Reader.</td>
-<td><b>The Shelf:</b> your books as covers, with how far you are, how long you've read and when you last read. 📚 on the left (red box) opens it.</td>
+<td><b>Plain view:</b> a calm page for any book, in any language. Select words → 📝 → an Excerpt note with your thought. Top right: 🔖 page bookmark, 🎧 Audio, ☰ contents, Aa how the book looks, 🎓 open it in the Reader.</td>
+<td><b>The Shelf:</b> your books as covers (here in Groups), with how far you are, how long you've read and when you last read. 📚 on the left edge (red box) opens it. Its top bar: 📚 Shelf and 📊 Statistics on the left, ⬇ Import and ⚙ Settings on the right.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/statistics-en.png" alt="Statistics: six numbers about your reading"></td>
+<td width="50%"><img src="docs/images/settings-en.png" alt="Settings in the Ob Reader page: seven folded groups with a summary each"></td>
+</tr>
+<tr>
+<td><b>Statistics (📊, red box):</b> Total time, Today, Active days, Streak, Sessions · avg and Read / on Shelf, from your Reading log (see <a href="#statistics">Statistics</a>).</td>
+<td><b>Settings (⚙, red box):</b> Ob Reader's settings in seven folded groups, each with a one-line summary; click one to open it (see <a href="#settings">Settings</a>).</td>
 </tr>
 </table>
 
@@ -45,7 +53,7 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 
 ## ⚠️ Important: the `_Ob Reader` folder is where your words live
 
-> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabularies (in `_Ob Reader/Vocabularies/`), Bookmarks, backups, Reading log, the books you copied in and the saved text of your comics and scanned PDFs are inside.**
+> **Ob Reader keeps your words in the `_Ob Reader` folder of your vault. Obsidian hides .csv and .json files, so the folder looks empty in the file list. Don't delete it: your Vocabularies (in `_Ob Reader/Vocabularies/`), Bookmarks, backups, Reading log, Word changes, the books you copied in and the saved text of your comics and scanned PDFs are inside.**
 
 - You **may** open the folder in Windows Explorer and open its files in Excel, to look at your words (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)).
 - **Don't delete, move or rename** the folder or the files in it. Ob Reader always looks for them in exactly this place.
@@ -63,11 +71,13 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 1. **Install BRAT:** in Obsidian, go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it first. Then click **Browse** next to "Community plugins", search for **BRAT**, click **Install**, then **Enable**.
 2. **Add Ob Reader:** Settings → **BRAT** → **Add beta plugin**. Paste `https://github.com/DeliaPhyllis/obsidian-ob-reader`, choose **Latest version**, keep **Enable after installing the plugin** ticked, and click **Add plugin**.
-3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary** and click **Download** on the line **English → Chinese (ECDICT)**. After a few seconds the line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German or Danish too**, click **Download** on the line **German → English (Wiktionary)** or **Danish → English (Wiktionary)** as well (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
+3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary**: under **Download a Dictionary**, pick **English → Chinese (ECDICT)** in the drop-down and click **Download**. After a few seconds its line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German or Danish too**, pick **German → English (Wiktionary)** or **Danish → English (Wiktionary)** in the same drop-down and click **Download** again (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
 
-**Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its release notes will say so; then click **Download again** in Settings → Ob Reader → Dictionary.
+**Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its release notes will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
 
-> **Updating to 1.11.0:** nothing to do; your files don't change. If you read German, click **Download again** on **German → English (Wiktionary)** once, to get its new file with every Base form (see [Changed in version 1.11.0](#changed-in-version-1110)); the old one keeps working until then.
+> **Updating to 1.12.0:** nothing to do. At its first start, 1.12.0 adds two columns to `Reading log.csv`, **Seconds** and **Words estimated**, after a backup in `_Ob Reader/Backups/` (see [The Reading log](#the-reading-log)); no row is lost, and your own columns stay. If Excel holds the file then, it waits until Excel closes. From then on, `_Ob Reader/Word changes.csv` counts your Status changes (see [Word changes](#word-changes)). See [Changed in version 1.12.0](#changed-in-version-1120).
+
+> **Updating to 1.11.0:** nothing to do; your files don't change. If you read German, click **Download again** (since 1.12.0: **⟳**) on **German → English (Wiktionary)** once, to get its new file with every Base form (see [Changed in version 1.11.0](#changed-in-version-1110)); the old one keeps working until then.
 
 > **Updating to 1.10.0 from an older version:** close `English Vocabulary.csv` in Excel before Obsidian starts with 1.10.0. At its first start, 1.10.0 moves the file into the new folder `_Ob Reader/Vocabularies/` and upgrades its settings file `data.json` (see [Changed in version 1.10.0](#changed-in-version-1100)). If Excel holds the file, nothing is lost: it stays where it was and moves at the next start.
 
@@ -78,7 +88,7 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 3. Make a folder called **`ob-reader`** there, and put the three files into it.
 4. Start (or restart) Obsidian. Go to **Settings → Community plugins**. If it shows **Exit Restricted mode**, click it.
 5. Find **Ob Reader** under **Installed plugins** and switch it on.
-6. **Download the Dictionary:** Settings → Ob Reader → **Dictionary** → **Download** (for German or Danish too, each on its own line; or by hand, see below).
+6. **Download the Dictionary:** Settings → Ob Reader → **Dictionary** → **Download a Dictionary** → pick it → **Download** (for German or Danish too, one after the other; or by hand, see below).
 
 To update by hand, download the new `manifest.json`, `main.js` and `styles.css` and replace the old ones.
 
@@ -107,7 +117,7 @@ Your words are saved by themselves; there's no Save button.
 
 **To just read a book:** click an `.epub`, `.cbz` or `.txt` file in the file list. The first time, Ob Reader asks the book's language; then the book opens in Plain view, where you left it last time. **To learn words from an English, German or Danish book:** click **🎓** at the top right of its tab. From then on the book opens in the Reader, until you press **✕** (see [A book reopens in the view you used last](#a-book-reopens-in-the-view-you-used-last)). For a comic, set up [Comics in the Reader](#setting-up-comics-in-the-reader-optional) first.
 
-**To keep track of your books:** click **📚** on the left edge to open the Shelf, then **Import** to put books on it (PDFs too). Reading time is recorded only for books on the Shelf.
+**To keep track of your books:** click **📚** on the left edge to open the Shelf, then **⬇** (Import) at its top right to put books on it (PDFs too). Reading time is recorded only for books on the Shelf. **📊** beside 📚 at the top left shows your [Statistics](#statistics).
 
 **To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
 
@@ -117,20 +127,24 @@ Your words are saved by themselves; there's no Save button.
 
 ## Settings
 
-Settings → **Ob Reader**:
+Ob Reader's settings are in **two places**, drawn by the same code, so a change in one shows in the other:
 
-| Setting | What it does |
+- **Obsidian's Settings → Ob Reader:** a plain list, one heading per group.
+- **⚙ at the top right of the [Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)** (since 1.12.0): the same groups as **folded cards**. Each card shows its icon, its name and **a grey one-line summary** of its main settings, such as "Short pages · Exam labels on". Click a card to open or fold it; several can be open. A summary changes as soon as you change a setting in its card.
+
+There are **seven groups**, the settings of each view together:
+
+| Group | What's in it |
 |---|---|
-| **Interface language · 界面语言** | Under **General**, at the top: the language of Ob Reader's buttons, menus and messages (see [Interface language](#interface-language)). |
-| **Page size** | Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). |
-| **Message time** | How long Ob Reader's messages stay (5 seconds by default). Messages with **Undo** can be undone for this long. |
-| **Exam labels** | Show grey labels such as CET4 or IELTS on the Word card (English Words only). |
-| **Books** | How every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages. The same as a book's [Aa panel](#the-aa-panel-how-books-look). |
-| **Comics** | How every comic shows in Plain view: Pages, Fit. The same as a comic's [Aa panel](#comics). |
+| **General** | **Interface language · 界面语言**: the language of Ob Reader's buttons, menus and messages (see [Interface language](#interface-language)). **Message time**: how long Ob Reader's messages stay (5 seconds by default); messages with **Undo** can be undone for this long. |
+| **Reader** | **Page size**: Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). **Exam labels**: grey labels such as CET4 or IELTS on the Word card (English Words only). |
 | **✨ Ask AI** | Optional: see below. Also the **Meaning language**, the language ✨ and 🌐 answer in (see [The Meaning language](#the-meaning-language)). |
 | **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Also used for [Page text in scanned PDFs](#page-text-for-scanned-pdfs). |
-| **Export for Anki** | Writes the Learning Words of the language you pick into a file for Anki: see [Using Export for Anki](#using-export-for-anki). |
-| **Dictionary** | At the end: one line per Dictionary (English → Chinese, German → English, Danish → English), whether it's there, and its **Download** button (see [The Dictionary](#the-dictionary)). |
+| **Plain view** | Two parts. **Books:** how every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages; the same as a book's [Aa panel](#the-aa-panel-how-books-look). **Comics:** how every comic shows in Plain view: Pages, Fit; the same as a comic's [Aa panel](#comics). |
+| **Vocabulary** | **Export for Anki**: writes the Learning Words of the language you pick into a file for Anki (see [Using Export for Anki](#using-export-for-anki)). |
+| **Dictionary** | At the end: the Dictionaries you have (English → Chinese, German → English, Danish → English), each with its size and ⟳, and **Download a Dictionary** for the others (see [The Dictionary](#the-dictionary)). |
+
+(Before 1.12.0 the headings were General, Reading, Books, Comics, ✨ Ask AI, Comics in the Reader, Vocabulary and Dictionary. Nothing in your settings changed: only where each one is shown.)
 
 ### Interface language
 
@@ -163,20 +177,22 @@ A **Dictionary** gives each Word its phonetics and meanings. It lives on your co
 
 (See [Licenses](#licenses).) There's no German → Chinese or Danish → Chinese Dictionary: for a Chinese meaning of a German or Danish Word, use ✨ Ask AI with the [Meaning language](#the-meaning-language) 中文.
 
-**Settings → Ob Reader → Dictionary** shows one line per Dictionary, each with its own state and its own button:
+**Settings → Ob Reader → Dictionary** (since 1.12.0) has two parts:
+
+- **Download a Dictionary:** a drop-down with the Dictionaries you don't have yet, its size under it ("About 14 MB"), and **Download**. It's gone once you have them all. Without a Dictionary, Words can still be clicked and saved, but the Word card shows no meanings.
+- **The Dictionaries you have**, one line each, with its state, **the file's size**, and a small **⟳** (Download again) to download it once more:
 
 | The line says | What it means |
 |---|---|
-| **✓ 402,880 words** | The Dictionary is there and loaded. The button says **Download again**. |
-| **✓ Downloaded** | The file is there, but not loaded yet: the German and Danish Dictionaries load only the first time you open a Text in their language in the Reader (so they cost no memory until then). Then the line shows its number of words. The button says **Download again**. |
-| **✗ Not downloaded** | There's no Dictionary yet. Words can still be clicked and saved, but the Word card shows no meanings. The button says **Download**. |
-| **Downloading (about 25 MB)…** | It's downloading (German: about 15 MB; Danish: about 3 MB); the button is grey. |
-| **✓ Ready: 402,880 words** | Downloaded and loaded: the next Word you click shows its meanings, no restart needed. |
-| **✗ Download failed: …** | The reason follows, for example "can't reach GitHub. Check your internet connection." **Your old Dictionary stays as it was.** |
+| **✓ 402,880 words · 24.6 MB** | The Dictionary is there and loaded. |
+| **✓ Downloaded · 14.3 MB** | The file is there, but not loaded yet: the German and Danish Dictionaries load only the first time you open a Text in their language in the Reader (so they cost no memory until then). Then the line shows its number of words. |
+| **Downloading (about 25 MB)…** | It's downloading (German: about 15 MB; Danish: about 3 MB); ⟳ is grey. |
+| **✓ Ready: 402,880 words · 24.6 MB** | Downloaded and loaded: the next Word you click shows its meanings, no restart needed. |
+| **✗ Download failed: …** | The reason follows, for example "can't reach GitHub. Check your internet connection." **Your old Dictionary stays as it was.** A first download that failed goes back into the drop-down, with its reason in red. |
 
-**The German and Danish Dictionaries are downloaded only when you click their button.** If you open a German or Danish Text without its Dictionary, a message says so and points here; Words can still be clicked and saved.
+**The German and Danish Dictionaries are downloaded only when you click Download.** If you open a German or Danish Text without its Dictionary, a message says so and points here; Words can still be clicked and saved.
 
-The button downloads the Dictionary and its license file (`dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt`, or `dictionary-de-en.tsv` or `dictionary-da-en.tsv` and `WIKTIONARY-LICENSE.txt`) from **this plugin's own GitHub release, of the same version as your Ob Reader**, so the Dictionary always fits the code. Both go into the `dictionaries` folder in the plugin's folder. The new file is written under another name first and swapped in only when it's whole, so a broken download never leaves half a file.
+Download (and ⟳) downloads the Dictionary and its license file (`dictionary-en-zh.tsv` and `ECDICT-LICENSE.txt`, or `dictionary-de-en.tsv` or `dictionary-da-en.tsv` and `WIKTIONARY-LICENSE.txt`) from **this plugin's own GitHub release, of the same version as your Ob Reader**, so the Dictionary always fits the code. Both go into the `dictionaries` folder in the plugin's folder. The new file is written under another name first and swapped in only when it's whole, so a broken download never leaves half a file.
 
 ### Setting up ✨ Ask AI (optional)
 
@@ -399,9 +415,9 @@ Under the box for your own meaning, the Word card has a **Sentence** part: the s
 
 ### Pages and Finish page
 
-A long Text is shown one Page at a time (Settings → **Page size**). **←** and **→** turn the Page.
+A long Text is shown one Page at a time (Settings → Reader → **Page size**). **←** and **→** turn the Page.
 
-**✓ 27 New → Known, next page** marks every blue Word left on the Page as Known, then turns the Page. A message with **Undo** appears (Settings → **Message time**).
+**✓ 27 New → Known, next page** marks every blue Word left on the Page as Known, then turns the Page. A message with **Undo** appears (Settings → General → **Message time**).
 
 **The keys**, in every Text (notes and books), while the Reader is the tab in front and you're not typing in a box:
 
@@ -468,7 +484,7 @@ Click "ging", and the card shows **"ging → gehen (past tense · 过去式)"**,
 | superlative | 最高级 | schönsten → schön | største → stor |
 
 - **Several kinds at once:** "Häusern → Haus (plural, case form · 复数, 变格形式)", "husene → hus (plural, definite form · 复数, 定指形式)". A form whose kind isn't in the list shows only its Base form: "gehend → gehen".
-- **Every Base form (since 1.11.0):** a Word form that belongs to two words shows a "→" line for each, each with its own meanings. Danish "læste" shows "læste → læse (past tense, past participle)" (to read), then "læste → læst (plural)" (a shoe last). The likelier one comes first (Danish: the one with more meanings; German: the Dictionary's order). German too: "liebe → lieb (inflected form)" and "liebe → lieben (present tense, subjunctive, imperative)". **For German, click Download again** on German → English (Wiktionary) in Settings → Ob Reader → Dictionary to get the new file; a German Dictionary downloaded with 1.10.0 keeps working, with one "→" line per Word.
+- **Every Base form (since 1.11.0):** a Word form that belongs to two words shows a "→" line for each, each with its own meanings. Danish "læste" shows "læste → læse (past tense, past participle)" (to read), then "læste → læst (plural)" (a shoe last). The likelier one comes first (Danish: the one with more meanings; German: the Dictionary's order). German too: "liebe → lieb (inflected form)" and "liebe → lieben (present tense, subjunctive, imperative)". **For German, click ⟳ (Download again)** on German → English (Wiktionary) in Settings → Ob Reader → Dictionary to get the new file; a German Dictionary downloaded with 1.10.0 keeps working, with one "→" line per Word.
 - **A Word with meanings of its own** usually shows its "→" lines first and then "…'s own meanings". When every "→" line is weak (only an imperative, or a form with no kind), its own meanings come first: Danish "hus" shows "house", then "hus → huse (imperative)".
 - **Articles have no "→" line:** German "die", "dem", "den" are forms of "der" (Danish "ene", "ét" of "en"), but the article's meanings would mislead there, so their card shows only the Status buttons and ✨. Pronoun forms keep it ("ihm → er").
 - **German, written small or with a capital:** "haus" is also a form of the verb "hausen", so **only "haus" written small** shows "haus → hausen"; "Haus" shows the noun. The same for "schöner" (comparative) and "Schöner". **Known small gap:** a form at a sentence start, written with a capital ("Schöner Tag!"), shows no "→" line.
@@ -538,7 +554,7 @@ Ob Reader uses the language for a `.txt`'s chapter headings and old encoding, fo
 - **The Progress line** between ← and → names the chapter and how far you are: "Chapter III. A Caucus-Race · 31%". **Click or drag its bar** to go to any place in the book.
 - **☰** at the top right has two tabs: **Contents** lists the book's chapters (click one to go there), and **Bookmarks** lists your [page bookmarks](#page-bookmarks).
 - **Links** inside the book jump to their place.
-- **Scrolling:** with **Move: Scroll** (in the Aa panel), you scroll down through each chapter. At a chapter's end, one more roll of the wheel goes on to the next chapter.
+- **Scrolling:** with **Move: Scroll** (in the Aa panel), you scroll down through each chapter. At a chapter's end, one more roll of the wheel goes on to the next chapter. **↑ ↓** scroll too, wherever you clicked in the tab (since 1.12.0: also after a click on → or the bar).
 
 ### The Aa panel: how books look
 
@@ -551,7 +567,7 @@ Click **Aa** at the top right of a book's tab. A change shows at once, in every 
 | **Line spacing** | 1.0 (tight) … 2.4 (very open), 1.4 by default |
 | **Pages** | One page, or Two pages side by side (the default). Two pages only show when you turn pages and the tab is wider than tall. |
 
-The same four settings are in **Settings → Ob Reader → Books**.
+The same four settings are in **Settings → Ob Reader → Plain view → Books**.
 
 ### Comics
 
@@ -562,16 +578,16 @@ The same four settings are in **Settings → Ob Reader → Books**.
 - **The next page is made ready while you read** (with Two pages: the next two), so → shows it almost at once.
 - **Ctrl + wheel zooms in** on the page, around the mouse, up to 400%. With Two pages, both pages zoom together. While zoomed:
   - **drag** the page to move it (the mouse is a hand);
-  - **the wheel** (without Ctrl) moves the page up and down, and **Shift + wheel** sideways; it never turns the page;
+  - **the wheel** (without Ctrl) or **↑ ↓** move the page up and down, and **Shift + wheel** sideways; it never turns the page;
   - **Ctrl + wheel the other way** zooms out, down to the fit;
   - **a page turn, Esc or a double-click** goes back to the fit. The zoom is never saved.
 
   In an EPUB or a `.txt`, Ctrl + wheel does what it did before.
 - **A comic's Aa panel** has:
   - **Pages:** One page or Two pages (the default).
-  - **Fit:** Whole page (the default) or Page width. With Page width, the page fills the tab's width: the wheel moves down the page first, and one more roll at the bottom turns to the next page.
+  - **Fit:** Whole page (the default) or Page width. With Page width, the page fills the tab's width: the wheel moves down the page first (**↑ ↓** scroll it too), and one more roll at the bottom turns to the next page.
   - Under **This comic**, **Direction:** Left to right, or Right to left (manga, 漫画). In Right to left, ← goes forward and the bar fills from the right.
-- **Pages and Fit are for every comic**, and also in **Settings → Ob Reader → Comics**. **Direction belongs to this comic only**, so it's only in the comic's Aa panel.
+- **Pages and Fit are for every comic**, and also in **Settings → Ob Reader → Plain view → Comics**. **Direction belongs to this comic only**, so it's only in the comic's Aa panel.
 - **`ComicInfo.xml`:** many `.cbz` files carry this small file inside. If it says `<Manga>YesAndRightToLeft</Manga>`, the comic reads right to left; its `<LanguageISO>` fills in the language box. A direction you choose in the Aa panel always wins.
 
 ### A `.txt` that isn't saved as UTF-8
@@ -765,7 +781,7 @@ The AI sometimes misreads a word, or keeps a sound effect. For learning, the tex
 - **"+ Add a Bubble"** under the Bubbles opens an empty box at the end.
 - **A new Bubble's box has ↑ ↓ too:** they move the box among the Bubbles before you press Enter (Shift + click: to the top or the bottom). Nothing is saved until Enter.
 - The colors and the Count bar change at once, and the fix is saved in the comic's Comic text file.
-- **Undo:** after each change, a message says **"Bubble saved"** with **Undo**. Undo puts the page's Bubbles back as they were before that change, in the Comic text file too, also after you turned the page. One change = everything you did in one box, from ✎ (or +↑, +↓, + Add a Bubble) to Enter: five ↑ clicks and a fixed word give one message. **Only the last change** can be undone, while its message shows (Settings → **Message time**). If the page was read again since, Undo says "This page changed since; nothing to undo."
+- **Undo:** after each change, a message says **"Bubble saved"** with **Undo**. Undo puts the page's Bubbles back as they were before that change, in the Comic text file too, also after you turned the page. One change = everything you did in one box, from ✎ (or +↑, +↓, + Add a Bubble) to Enter: five ↑ clicks and a fixed word give one message. **Only the last change** can be undone, while its message shows (Settings → General → **Message time**). If the page was read again since, Undo says "This page changed since; nothing to undo."
 - **"Read this page again"** under the Bubbles reads the page once more (one more request with Gemini). If you've fixed Bubbles on this page, a box warns first: "Your 2 fixed Bubbles on this page will be replaced." **Read again** or **Cancel**. If reading fails, the old text stays.
 - A Word you saved before fixing its Bubble keeps its Sentence as it was.
 
@@ -799,7 +815,7 @@ Audio for The Wind in the Willows
 ```
 
 - **Add from the vault…** lists the sound files in your vault, grouped by folder, with a search box. Tick a folder to take all its files, or tick single files.
-- **From your computer…** copies the files you pick into **`_Ob Reader/Audio/<book name>/`** (for example `_Ob Reader/Audio/The Wind in the Willows/`), one after another, with a line "Copying 2 of 6: …". **The originals on your computer are never touched.** The same file again (same name, same size) isn't copied twice; a different file with the same name is copied as "… (2)". A file over 300 MB shows "Copying a big file, this may take a moment" first.
+- **From your computer…** copies the files you pick into **`_Ob Reader/Audio/<book name>/`** (for example `_Ob Reader/Audio/The Wind in the Willows/`), one after another, with a line "Copying 2 of 6: …". **The originals on your computer are never touched.** The same file again (same name, same size) isn't copied twice; a different file with the same name is copied as "… (2)". A file over 300 MB shows "Copying a big file (1.2 GB), this may take a moment" first.
 - **New files are sorted by name**, with numbers as numbers: "2" comes before "10". **↑ ↓** change the order by hand.
 - **✕ only takes a file off the list.** The file itself stays in your vault.
 - **Save** keeps the list. **Cancel**, or closing the box, keeps nothing. Saving an empty list takes the book's Audio away.
@@ -891,6 +907,44 @@ The **Shelf** (书架) is your list of the books you read: EPUB books, comics (`
 
 **To open the Shelf:** click **📚** on the left edge (the ribbon, 功能区), or press Ctrl+P and run **"Open the Shelf"**. It opens in its own tab; if it's already open, that tab comes to the front.
 
+### The Ob Reader page: Shelf, Statistics, Import, Settings
+
+Since 1.12.0 the Shelf's tab is the **Ob Reader page** (Ob Reader 页面), with four parts. A bar at the top switches between them:
+
+```
+ [📚] [📊]                                                    [⬇] [⚙]
+ ─────────────────────────────────────────────────────────────────────
+ (only on the Shelf:) Search… | Language | Reading state | Place | Reset | Sort | ⇅ | Show Reader progress | S M L
+```
+
+- **Left, two tabs:** **📚 Shelf** and **📊 [Statistics](#statistics)**. The one shown is underlined in purple. Point at an icon to see its name.
+- **Right, two icons:** **⬇ [Import](#import-putting-books-on-the-shelf)** and **⚙ [Settings](#settings)**. The icon of the part shown is in the accent color.
+- **The Shelf's own row** (search, filters, sort, card size) shows only on the Shelf.
+- **The tab's title** says the part shown: Shelf, Statistics, Import or Settings.
+- **The page remembers its part**: after a restart, Obsidian opens it where you were.
+- **Ways in:** 📚 and "Open the Shelf" open the Shelf; the commands **"Open statistics"** and **"Import books"** (Ctrl+P) open those parts. Settings are also in Obsidian's own Settings → Ob Reader, as before.
+
+Switching parts isn't a step in Obsidian's ← → history: ← doesn't go from Statistics back to the Shelf.
+
+### Statistics
+
+**📊 Statistics** shows six numbers about all your reading, from the [Reading log](#the-reading-log) (since 1.12.0; more comes in a later version). Point at a number to see what it counts.
+
+| Number | What it counts |
+|---|---|
+| **Total time** | Learning, Reading and Listening time together: every row of the Reading log |
+| **Today** | The time of the sessions that started today |
+| **Active days** | Days with at least one Reading log row |
+| **Streak** | Days in a row with reading or listening, up to today (or up to yesterday, if you haven't read yet today) |
+| **Sessions · avg** | How many Reading log rows, and their average length: "66 · 4 min" |
+| **Read / on Shelf** | Shelf books with at least one Reading log row, of all Shelf books ([grey cards](#books-not-in-this-vault) too) |
+
+- Times show as "3 h 27 min", "12 min" or "45 s".
+- **The numbers stay up to date:** a session going on now counts too, and a new row shows without reopening the page.
+- **Nothing is worked out ahead and saved.** The numbers are added up from the Reading log each time they're shown, so a row you change or delete in Excel shows next time.
+- A book you removed from the Shelf still counts in Total time (its rows stay in the Reading log), but not in Read / on Shelf.
+- With no Reading log yet, the numbers are 0, with the line "Your reading time shows here once you read a book from your Shelf."
+
 ### A Book card
 
 ```
@@ -908,7 +962,7 @@ Pride and Prejudice   ← the title (its Shown name)
 - **The cover:** an EPUB's own cover, or the first page of a comic or a PDF. A `.txt`, and an EPUB with no cover, get a **Title card**: the title on a dark color of its own.
 - **The title** is the book's **Shown name**: at first an EPUB's own title from inside the book, else the file name (always the file name for a PDF). You can change it in [Book details](#the-book-details-window); the file isn't renamed.
 - **Its tags** show as small chips under the title: the first 3, then "+2" for the rest. **Click a chip** to search the Shelf for that tag (see [Tags](#tags)).
-- **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the minutes you read it in Plain view, from the Reading log). A book you've never moved in has no strip.
+- **"55% · 3 h 20 min":** the **Reading progress** (the same % as Plain view's Progress line) and the **Reading time** (all the time you read it in Plain view, added up from the Reading log's Seconds, so it matches [Statistics](#statistics)). A book you've never moved in has no strip.
 - **The Last read day:** "Today", "Yesterday", "3 days ago", "4 Dec"… The last day you read it in Plain view. Never read: nothing.
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
 - **Not in this vault:** a paler card with "Not in this vault" in the dark strip: its file isn't in your vault now (see [Books not in this vault](#books-not-in-this-vault)).
@@ -921,7 +975,7 @@ The page stays up to date while it's open: a new Reading time, a renamed book, a
 
 ### Search, filters and sorting
 
-The row at the top of the Shelf:
+The Shelf's row, under the page's top bar:
 
 - **Search:** type words from the title, the file's path or its tags, in any order. Capitals don't matter. "austen epub" finds `Books/Austen/Emma.epub`. To see one kind of file, type its ending: `pdf`, `cbz`… `#history` finds only the books with a tag that starts with `history` (such as `history` or `history/europe`), not a book with "history" in its title.
 - **Three filters:** **Language** ("Not set" for books whose language was never asked), **Reading state** (Not started, Reading, Abandoned, Finished) and **Place** (In this vault, [Not in this vault](#books-not-in-this-vault)). A filter that isn't on "All" gets a colored border. The grey line says "5 of 23 books".
@@ -934,7 +988,7 @@ The row at the top of the Shelf:
 
 ### Card size: S · M · L
 
-**S · M · L** in the Shelf's top row makes every Book card Small (about 110 px wide), Medium (about 150 px, the default) or Large (about 200 px). The cards change at once; the chosen size is highlighted and **stays**, also after a restart. The cards still fill the row, so their real width stretches a little with the tab. The cover, the title, the dark strip and the green flag all grow or shrink with the card.
+**S · M · L** at the end of the Shelf's row makes every Book card Small (about 110 px wide), Medium (about 150 px, the default) or Large (about 200 px). The cards change at once; the chosen size is highlighted and **stays**, also after a restart. The cards still fill the row, so their real width stretches a little with the tab. The cover, the title, the dark strip and the green flag all grow or shrink with the card.
 
 ### Show Reader progress
 
@@ -952,11 +1006,11 @@ The row at the top of the Shelf:
 
 ### Import: putting books on the Shelf
 
-Click **Import** (at the top right of the Shelf, or **Import books** on an empty Shelf). The **Import books** box lists every EPUB, CBZ, `.txt` and PDF file in your vault.
+Click **⬇** at the top right of the Ob Reader page (or **Import books** on an empty Shelf, or run the command **"Import books"**). The **Import** part lists every EPUB, CBZ, `.txt` and PDF file in your vault, each with **its size** on the right (`884 KB`, `4.0 MB`, `1.2 GB`). (Before 1.12.0 this was a box, opened with a purple Import button.)
 
-- **Search** the list by file name or folder, then **tick** the books you want. **Tick all shown** ticks every book the search shows. Your ticks stay when you search again, so you can collect books from several searches.
+- **Search** the list by file name or folder (the box in the row at the top), then **tick** the books you want. **Tick all shown** ticks every book the search shows. Your ticks stay when you search again, so you can collect books from several searches.
 - Books already on the Shelf are ticked, greyed and say **"On the Shelf"**.
-- Click **Import N books**. The box closes, and the new cards are on the Shelf.
+- Click **Import N books**. The page goes back to the Shelf, with the new cards.
 
 There are two more ways a book joins the Shelf:
 
@@ -969,13 +1023,13 @@ A new book's language is asked the first time you open it, as always. To set it 
 
 #### From your computer…
 
-**From your computer…** at the bottom of the Import box opens Windows' window for choosing files. Pick one book or several (only EPUB, CBZ, `.txt` and PDF files are shown).
+**From your computer…** in the Import part's row opens Windows' window for choosing files. Pick one book or several (only EPUB, CBZ, `.txt` and PDF files are shown).
 
 - Each book is **copied into `_Ob Reader/Books/`** in your vault and put on the Shelf. **The original on your computer is never touched.**
-- The Import box stays open, so the ticks you'd made aren't lost.
+- The Import part stays, so the ticks you'd made aren't lost.
 - **The same book again** (same name, same size): nothing is copied; "Already on the Shelf: Emma.epub".
 - **A different book with the same name:** it's copied as `Emma (2).epub`, then `Emma (3).epub`…
-- **A big file** (over 300 MB) shows "Copying a big file, this may take a moment" first: the whole file is in memory for a moment.
+- **A big file** (over 300 MB) shows "Copying a big file (1.2 GB), this may take a moment" first: the whole file is in memory for a moment.
 
 If you use Git for your vault, see [Git users](#git-users).
 
@@ -1043,7 +1097,7 @@ Batman: Year One
 - A book that went missing before version 1.6.1 has no saved size, so its name alone is enough.
 - Two grey books with the same name and size: the one that went missing last comes back.
 
-**Find the file…** If you renamed the file while it was away, its name no longer matches. Put it in the vault, then right-click the grey card → **Find the file…**: a list of the files of the same type in your vault that aren't on the Shelf, with a search. Click one, and the book comes back with that file (the file keeps its new name). If its size is different, Ob Reader asks once: "This file isn't the same size as before. Use it anyway?"
+**Find the file…** If you renamed the file while it was away, its name no longer matches. Put it in the vault, then right-click the grey card → **Find the file…**: a list of the files of the same type in your vault that aren't on the Shelf, with their sizes and a search. Click one, and the book comes back with that file (the file keeps its new name). If its size is different, Ob Reader asks once: "This file isn't the same size as before. Use it anyway?"
 
 **The Where-is-it note.** To remember where you put a file, right-click the grey card (or click it) → **Where is it?…** → "Where did you put this file?" → type, for example, `SSD, Comics 2026` → **Save** (or Enter). The note shows in the grey card's box and on a second line when you hover over the card. It's one line, at most 200 characters. Save with the box empty to delete the note. It goes by itself when the book comes back.
 
@@ -1091,10 +1145,11 @@ A Shelf book's file you delete turns its card grey. Put it back from the trash a
 
 - **Nothing counts until you touch the PDF:** a click, the wheel or a key in its tab. Opening it isn't reading.
 - **Its rows say "Plain view"** in the View column (that means "reading, not learning"), so the Shelf adds them to the card's Reading time like any book's.
-- **Pages read** counts the pages you turned forward from, each once per session. The last page counts when it shows. A jump of more than 2 pages (the page box, the outline, a link, dragging the scroll bar) counts nothing; in a two-page layout a turn counts 2. **Words read stays empty.**
+- **Pages read** counts the pages you turned forward from, each once per session, **if you stopped on them** (since 1.12.0: at least 2 seconds with no click, key or wheel roll while the page was on screen, a [page stop](#the-reading-log); flipping through pages doesn't count). The last page counts when it shows. A jump of more than 2 pages (the page box, the outline, a link, dragging the scroll bar) counts nothing; in a two-page layout a turn counts 2.
+- **Words read** (since 1.12.0) counts the words of those pages: a page with text inside → its words; a scanned page with [Page text](#page-text-for-scanned-pdfs) → the words of its Page text. A scanned page with no Page text is **guessed**, in the **Words estimated** column: this PDF's average words per counted page, or 250 words if none is counted yet. The words are read in the background after you turn the page, so turning pages is as quick as before.
 - **Your page is saved** as the PDF's Bookmark when you turn pages (at most every few seconds). The card shows **Reading progress** from it (page 120 of 480 = 25%) and its bar, and the book is **Reading**. Finished and Abandoned are set by hand in the card's menu: Obsidian's PDF view has no "✓ Mark as finished".
 
-**The page number comes from a hidden part of Obsidian.** Obsidian's PDF view isn't part of what Obsidian offers plugins officially, so a later Obsidian update may stop Ob Reader from reading the page number. Then nothing breaks: **the minutes still count**, the Pages read cell stays empty, your page isn't saved any more (the Shelf opens the PDF at the last page saved), and the Page text tab moves only with its own ‹ › buttons.
+**The page number comes from a hidden part of Obsidian.** Obsidian's PDF view isn't part of what Obsidian offers plugins officially, so a later Obsidian update may stop Ob Reader from reading the page number. Then nothing breaks: **the minutes still count**, the Pages read and Words read cells stay empty, your page isn't saved any more (the Shelf opens the PDF at the last page saved), and the Page text tab moves only with its own ‹ › buttons.
 
 ### Page text for scanned PDFs
 
@@ -1277,13 +1332,14 @@ Changes are saved at once; the Shelf shows them by itself.
 |---|---|
 | `_Ob Reader/Vocabularies/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. **One file per language:** `German Vocabulary.csv` and `Danish Vocabulary.csv` beside it, each made at your first save in that language. (Before 1.10.0 the file was in `_Ob Reader/` itself: see [Changed in version 1.10.0](#changed-in-version-1100).) |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
+| `_Ob Reader/Word changes.csv` | **[Word changes](#word-changes)** (since 1.12.0): how many Words changed Status each day, per language and from → to pair. Made at your first Status change. |
 | `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, for a grey card its Where-is-it note `away`, and its Shown name `shownName`, tags `tags` and Group `group` if you gave them), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths), and its [page bookmarks](#page-bookmarks) (`pageBookmarks`). |
 | `_Ob Reader/Comic text/` | **The Bubbles of the comic pages read** for [Comics in the Reader](#comics-in-the-reader): one file per comic, named after it (`Batman 01.json`), with each page's Bubbles, your fixes, and which model read it. Made the first time a page is read. See [Deleting a comic's saved text](#deleting-a-comics-saved-text). |
 | `_Ob Reader/Page text/` | **The text of the scanned PDF pages read** for [Page text](#page-text-for-scanned-pdfs): one file per PDF, named after it (`Some book.json`), with each page's paragraphs and which model read it. Made the first time a page is read. |
 | `_Ob Reader/Books/` | **Only the books you copied in** with [From your computer…](#from-your-computer). Made the first time you copy a book. |
 | `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
-| `_Ob Reader/Backups/` | **Daily backups** of the Vocabularies, the Reading log and `Files.json`, such as `English Vocabulary 2026-11-25.csv`, `German Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json` (all in this one folder, also since the Vocabularies moved into `Vocabularies/`). The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
+| `_Ob Reader/Backups/` | **Daily backups** of the Vocabularies, the Reading log, `Word changes.csv` and `Files.json`, such as `English Vocabulary 2026-11-25.csv`, `German Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json` (all in this one folder, also since the Vocabularies moved into `Vocabularies/`). The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
 | Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). |
 | `Anki export English.csv`, `Anki export German.csv`, `Anki export Danish.csv` in your **Downloads** folder | Written **only when you click Export for Anki**, one file for the language you picked. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. (Before 1.10.0, English's was `Anki export.csv`.) |
 
@@ -1343,37 +1399,46 @@ If `Files.json` can't be read (for example after a hand edit with a mistake), Ob
 `Reading log.csv` has one row per reading or listening session. **Plain view writes rows only for books on the Shelf** (a Shelf PDF's rows come from Obsidian's PDF view and say "Plain view" too); the Reader writes rows for every Text; Audio rows are written for books with Audio.
 
 ```
-Date,Start,Minutes,File,View,Language,Language code,Pages read,Words read
-2026-11-30,20:15,23,Books/Alice.epub,Plain view,English,en,9,2140
-2026-11-30,22:00,15,Comics/Batman 01.cbz,Plain view,English,en,12,
-2026-12-12,21:05,34,Books/The Wind in the Willows.epub,Audio,English,en,0,
+Date,Start,Minutes,Seconds,File,View,Language,Language code,Pages read,Words read,Words estimated
+2026-11-30,20:15,23,1380,Books/Alice.epub,Plain view,English,en,9,2140,
+2026-12-20,13:05,0,25,Books/Cafe in Berlin.epub,Reader,Deutsch,de,1,180,
+2026-12-20,21:10,12,731,Books/欧洲中世纪史.pdf,Plain view,中文,zh,6,2410,1500
+2026-12-12,21:05,34,2040,Books/The Wind in the Willows.epub,Audio,English,en,0,,
 ```
 
 | Column | What's in it |
 |---|---|
-| **Date, Start, Minutes** | When you read, and for how long |
+| **Date, Start** | When you started |
+| **Minutes** | How long, in whole minutes (rounded, so a session under 30 seconds says 0) |
+| **Seconds** (since 1.12.0) | How long, in seconds: the number the Shelf and [Statistics](#statistics) add up |
 | **File** | The file's path in your vault |
 | **View** | **Reader** (learning words), **Plain view** (just reading) or **Audio** (listening, see [Listening time](#listening-time)) |
 | **Language** | The language's own name: English, Deutsch, Dansk, 中文 … |
 | **Language code** | Its 2-letter code: en, de, zh … |
 | **Pages read, Words read** | What you read in this session (see the next table) |
+| **Words estimated** (since 1.12.0) | Words Ob Reader **guessed** instead of counting, for pages whose words it can't see (see the next table). Empty = nothing was guessed. Kept apart from Words read, so a guess never mixes with a count. |
 
-What "Pages read" and "Words read" count depends on the View and the file:
+What "Pages read", "Words read" and "Words estimated" count depends on the View and the file:
 
-| View | File | "Pages read" counts | "Words read" counts |
-|---|---|---|---|
-| Reader | `.md`, `.txt`, `.epub` | the Reader's Pages | the Reader's Words |
-| Reader | `.cbz` | the comic's pages you moved past | the Words of their Bubbles |
-| Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past |
-| Plain view | `.cbz` | the comic's pages you turned forward from | empty |
-| Plain view | `.pdf` (a Shelf PDF, in Obsidian's PDF view) | the PDF's pages you turned forward from (empty if the page number can't be read) | empty |
-| Audio | any book with Audio | 0 | empty |
+| View | File | "Pages read" counts | "Words read" counts | "Words estimated" |
+|---|---|---|---|---|
+| Reader | `.md`, `.txt`, `.epub` | the Reader's Pages | the Reader's Words | empty |
+| Reader | `.cbz` | the comic's pages you moved past | the Words of their Bubbles | empty |
+| Plain view | `.epub`, `.txt` | screens of text you moved past | the words of the paragraphs you moved past | empty |
+| Plain view | `.cbz` | the comic's pages you turned forward from | since 1.12.0: the words of their Bubbles, for the pages in the comic's [Comic text file](#comics-in-the-reader) | the other pages: the comic's average words per read page (no page read at all: empty) |
+| Plain view | `.pdf` (a Shelf PDF, in Obsidian's PDF view) | the PDF's pages you turned forward from (empty if the page number can't be read) | since 1.12.0: the words of the pages with text inside, or with [Page text](#page-text-for-scanned-pdfs) | the other pages: this PDF's average words per counted page, else 250 per page |
+| Audio | any book with Audio | 0 | empty | empty |
 
 - **An empty cell means "not counted"**; 0 means "counted, and there was nothing".
 - In Plain view, only what you **moved past** counts, each part once per session: turning back, and chapters you skipped with ☰, the bar or a link, don't count. A book's last page counts as soon as it shows.
+- **The page stop** (since 1.12.0): in Plain view's page turns and in a Shelf PDF, a page you turn away from counts only if you **stopped on it**: at least 2 seconds with no click, key or wheel roll while it was on screen. Flipping or rolling through pages to find your place isn't reading. (Not with Move: Scroll, and not in the Reader, where → and Finish page are deliberate. Your time always counts.) Rows from before 1.12.0 counted flipped pages too.
 - In Plain view, words are counted by the browser's word cutter for every language, so Chinese and Japanese count words, not characters.
 
-**How the minutes count:** only time with the Reader, Plain view or a Shelf PDF in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row. (Audio rows count differently: see [Listening time](#listening-time).)
+**How the time counts:** only time with the Reader, Plain view or a Shelf PDF in front counts, up to 2 minutes after your last click, key, wheel roll or page turn. 10 minutes without one ends the session; the next click starts a new row. (Audio rows count differently: see [Listening time](#listening-time).) **A session with nothing read** (no page, no words) is written only if it's 30 seconds or longer; a session with something read is always written, also a short one (Minutes 0, Seconds 25).
+
+**If you change a row in Excel:** the Shelf and Statistics add up **Seconds**. If you change Minutes, change Seconds too (Minutes × 60). A row whose Seconds cell is empty or not a number (a row you added by hand) counts as Minutes × 60.
+
+The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. [Statistics](#statistics) adds up every row.
 
 **Changed in version 1.1.0:** the column **Text** is now called **File**, and **Language code** is new, right after Language. Your old rows got `en`, and your own columns stay. **If you have your own Excel formula that looks for the column "Text", change it to "File".**
 
@@ -1414,7 +1479,26 @@ What "Pages read" and "Words read" count depends on the View and the file:
 
 **Changed in version 1.11.1:** in [Comics in the Reader](#comics-in-the-reader), **↑ ↓, Space, Shift + Space and Esc keep working after a click on the Word card** (a meaning, ✨, 🌐, adding a Sentence): they scroll the zoomed picture, play or pause Audio, and take a Ctrl-zoomed picture back to the fit, as after a click on a Word. Before, they stopped until you clicked the page again. Your files don't change.
 
-The Shelf adds up each book's Reading time and Last read day (and, for Show Reader progress, its Learning time and Last studied day) from this file, without the Audio rows. Other reading statistics come in a later version.
+<a id="changed-in-version-1120"></a>**Changed in version 1.12.0 (records and the new page):** **the Shelf's tab is now the [Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)**: 📚 Shelf and 📊 [Statistics](#statistics) on the left of its top bar, ⬇ Import and ⚙ Settings on the right; the tab remembers its part, and the commands **"Open statistics"** and **"Import books"** are new. **Statistics** shows six numbers: Total time, Today, Active days, Streak, Sessions · avg, Read / on Shelf. **Import is a part of the page** (no more box and purple button), with **each file's size**; the big-file message and Find the file… show sizes too. **Settings are also in the page** (⚙), as folded cards with a one-line summary, and **the groups changed in both places**: General (with Message time), Reader (was "Reading"), ✨ Ask AI, Comics in the Reader, Plain view (Books and Comics together), Vocabulary, Dictionary. **Dictionary** lists only the Dictionaries you have, with their size and ⟳ (Download again); the others are in the "Download a Dictionary" drop-down. **This file** gets **Seconds** and **Words estimated** (old rows: Seconds = Minutes × 60; a backup first), and Book cards add up Seconds, so short sessions count. **Words read for Shelf PDFs and comics in Plain view:** counted where the words are known (a PDF page's text, Page text, a comic's Comic text file), else guessed in Words estimated. **The page stop:** a page you turn away from counts only after a 2-second stop; flipping doesn't count. **A session with nothing read** is written only from 30 seconds on. New file: **[`Word changes.csv`](#word-changes)**, your Status changes counted per day. Also: a cover that took too long to make is tried again at the next start, and in Plain view **↑ ↓** scroll a zoomed or Page-width comic and a scrolling book also after a click on →. Your Vocabularies, `Files.json` and settings don't change.
+
+### Word changes
+
+Since 1.12.0, `_Ob Reader/Word changes.csv` counts **how many Words changed Status each day**, per language and per from → to pair. It's for the Statistics page of a later version (Words that became Known, Words moved up a level); the Vocabulary itself keeps only each Word's last change. **Counts only, not which Words.** It starts the day you install 1.12.0: changes before that can't be known.
+
+```
+Date,Language,Language code,From,To,Count
+2026-12-20,English,en,New,Known,312
+2026-12-20,English,en,New,Learning 1,9
+2026-12-20,English,en,Learning 1,Known,4
+2026-12-20,Deutsch,de,Learning 1,Learning 2,2
+```
+
+- **One row per day, language and from → to pair.** A new change adds 1 to that row's **Count**; Finish page with 312 New Words adds 312 to one row.
+- **From and To** are the Vocabulary's own Status words: New, Learning 1, Learning 2, Learning 3, Known, Ignored. Like the Reading log's View words, they never change with the interface language. **Language** and **Language code** are the same as in the Reading log.
+- **What counts:** a Status you pick on the Word card, a Meaning saved on a New Word (New → Learning 1), Finish page (New → Known, one per Word), a Word set back to New (for example Known → New).
+- **Undo** right after takes back exactly what that click added: the row goes down (a row at 0 is removed).
+- **What doesn't count:** a Status you change in the Vocabulary file in Excel (Ob Reader didn't see a click).
+- The file is made at your first Status change. It follows the Reading log's rules for Excel (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)): while Excel holds it, your changes wait and are saved when Excel closes. **Every Count must be a whole number**; if a hand edit breaks the file, Ob Reader says which line, doesn't touch the file, and the counts wait until it's fixed. A row you delete stays deleted.
 
 ### If you deleted the `_Ob Reader` folder
 
@@ -1438,7 +1522,7 @@ You can open `English Vocabulary.csv` (or `German Vocabulary.csv`, `Danish Vocab
 - You can add your own columns. Ob Reader keeps them.
 - Deleting a row makes that Word New (blue) again.
 
-The Reading log follows the same rules.
+The Reading log and `Word changes.csv` follow the same rules.
 
 ---
 
@@ -1459,7 +1543,7 @@ Clicks that Ob Reader couldn't save are added back. If the backup has a lot fewe
 
 A backup is your file as it was **before the first save of that day**.
 
-`Reading log.csv` and `Files.json` are put back the same way, from their own backups (such as `Reading log 2026-11-25.csv` and `Files 2026-11-25.json`), into `_Ob Reader` itself (they didn't move).
+`Reading log.csv`, `Word changes.csv` and `Files.json` are put back the same way, from their own backups (such as `Reading log 2026-11-25.csv`, `Word changes 2026-12-20.csv` and `Files 2026-11-25.json`), into `_Ob Reader` itself (they didn't move).
 
 ---
 
