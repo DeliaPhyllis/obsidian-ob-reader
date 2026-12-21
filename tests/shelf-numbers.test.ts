@@ -19,8 +19,10 @@ const LOG = csv(
 	"2026-11-30,18:00,5,Notes/Town.md,Reader,English,en,2,300",
 );
 
+// Seconds = Minutes × 60 unless the test gives its own.
 function waitingRow(row: Partial<LogRow>): LogRow {
-	return { date: "2026-12-04", start: "10:00", minutes: 1, seconds: 60, file: "x", view: "Plain view", language: "English", languageCode: "en", pages: 1, words: 1, wordsEstimated: null, ...row };
+	const minutes = row.minutes ?? 1;
+	return { date: "2026-12-04", start: "10:00", minutes, seconds: minutes * 60, file: "x", view: "Plain view", language: "English", languageCode: "en", pages: 1, words: 1, wordsEstimated: null, ...row };
 }
 
 function numbers(text: string | null, waiting: LogRow[] = [], renames: { oldPath: string; newPath: string }[] = [], open: SessionSnapshot[] = []) {
@@ -135,6 +137,25 @@ test("Audio rows (Listening time, stage 4.5 spec §8) change no number on the ca
 test("dates written by Excel are read; a Minutes cell that isn't a number is 0", () => {
 	const excel = csv("3/12/2026,8:15 PM,abc,Books/Alice.epub,Plain view,English,en,1,1", "4/12/2026,9:00,6,Books/Alice.epub,Plain view,English,en,1,1");
 	assert.deepEqual(numbers(excel).get("Books/Alice.epub"), { minutes: 6, lastDay: "2026-12-04", learningMinutes: null, lastStudied: null });
+});
+
+test("stage 11.5: times add up Seconds, rounded to whole minutes once (as the Statistics tab)", () => {
+	const header = "Date,Start,Minutes,Seconds,File,View,Language,Language code,Pages read,Words read,Words estimated";
+	const log = [
+		header,
+		// Three short Plain view sessions: Minutes 0 + 0 + 1 = 1, but 50 + 45 + 40 s = 135 s ≈ 2 min.
+		"2026-12-20,10:00,0,50,Books/Alice.epub,Plain view,English,en,1,200,",
+		"2026-12-20,11:00,0,45,Books/Alice.epub,Plain view,English,en,1,200,",
+		"2026-12-20,12:00,1,40,Books/Alice.epub,Plain view,English,en,1,200,",
+		// The Reader: 20 s alone → 0 min (the card says "< 1 min").
+		"2026-12-20,13:00,0,20,Books/Alice.epub,Reader,English,en,1,100,",
+		// An empty Seconds cell (a row added by hand): Minutes × 60.
+		"2026-12-20,14:00,3,,Books/Batman.cbz,Plain view,English,en,2,,",
+	].join("\r\n") + "\r\n";
+	const books = numbers(log);
+	assert.deepEqual(books.get("Books/Alice.epub"), { minutes: 2, lastDay: "2026-12-20", learningMinutes: 0, lastStudied: "2026-12-20" });
+	assert.equal(books.get("Books/Batman.cbz")?.minutes, 3);
+	assert.equal(TEXTS.readingTime(books.get("Books/Alice.epub")?.learningMinutes ?? -1), "< 1 min");
 });
 
 test("Reading progress: Plain view's own rule", () => {

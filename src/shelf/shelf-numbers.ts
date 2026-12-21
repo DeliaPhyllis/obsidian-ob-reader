@@ -6,13 +6,14 @@
 // - Reading time and the Last read day: added up from the Reading log each time the Shelf is drawn,
 //   never kept as running totals. The log is the one place the truth lives, so a row you deleted
 //   by hand is simply not counted any more.
-//   - Reading time = the Minutes of the book's "Plain view" rows (Reader rows are Learning time).
+//   - Reading time = the Seconds of the book's "Plain view" rows (Reader rows are Learning time),
+//     in whole minutes (stage 11.5: before, their Minutes).
 //   - Last read day = the newest Date of the book's "Plain view" rows (stage 3, spec §11.1: before,
 //     rows from either view).
 //   - Rows not in the file yet count too: rows waiting in data.json, and the sessions going on now.
 // - Stage 3, "Show LWT progress" (spec §11.1): the same strip with the Reader's numbers instead.
 //   LWT progress from the Reader's Bookmark (same rule: rounded down, 100% only at the very end),
-//   Learning time = the "Reader" rows' Minutes, Last studied day = the newest "Reader" row.
+//   Learning time = the "Reader" rows' Seconds, Last studied day = the newest "Reader" row.
 
 import { type ReadRow, type Rename, VIEWS, readLogRows } from "../records/reading-log.ts";
 import { type LogRow, type SessionSnapshot, rowFrom, worthKeeping } from "../records/reading-session.ts";
@@ -60,20 +61,27 @@ export function withOpenSessions(rows: ReadRow[], open: SessionSnapshot[]): Read
 	});
 }
 
-// Each book's numbers, by its path, from withOpenSessions().
+// Each book's numbers, by its path, from withOpenSessions(). Stage 11.5 step 7: the rows' Seconds
+// are added up (not their Minutes, which are 0 for a session under 30 seconds), then rounded to
+// whole minutes once, the way the Statistics tab rounds (timeParts), so a card's time matches it.
 export function addUpReading(rows: ReadRow[], open: SessionSnapshot[]): Map<string, BookReading> {
 	const books = new Map<string, BookReading>();
 	for (const row of withOpenSessions(rows, open)) {
 		const book = books.get(row.file) ?? { minutes: null, lastDay: null, learningMinutes: null, lastStudied: null };
-		const minutes = Math.max(0, row.minutes);
+		const seconds = Math.max(0, row.seconds);
 		if (row.view === VIEWS.plainView) {
-			book.minutes = (book.minutes ?? 0) + minutes;
+			book.minutes = (book.minutes ?? 0) + seconds; // seconds until the end of the loop
 			book.lastDay = newer(book.lastDay, row.date);
 		} else if (row.view === VIEWS.reader) {
-			book.learningMinutes = (book.learningMinutes ?? 0) + minutes;
+			book.learningMinutes = (book.learningMinutes ?? 0) + seconds;
 			book.lastStudied = newer(book.lastStudied, row.date);
 		}
 		books.set(row.file, book);
+	}
+	const toMinutes = (seconds: number | null) => (seconds === null ? null : Math.round(seconds / 60));
+	for (const book of books.values()) {
+		book.minutes = toMinutes(book.minutes);
+		book.learningMinutes = toMinutes(book.learningMinutes);
 	}
 	return books;
 }
