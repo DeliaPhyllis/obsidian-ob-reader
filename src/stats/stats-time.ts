@@ -1,4 +1,4 @@
-// The Statistics page's time (stage 11.5 step 8, spec §9.1, §9.2): the time ledger, By language,
+// The Statistics page's time (stage 11.5 step 8, spec §9.1, §9.2): By language,
 // the comparison and the insights, with no Obsidian, so the tests can check them
 // (tests/stats-time.test.ts).
 //
@@ -11,13 +11,10 @@
 import { VIEWS, type ReadRow } from "../records/reading-log.ts";
 import {
 	type DayRange,
-	LEDGER_ROWS,
-	type LedgerRow,
 	comparisonRanges,
 	daysBetween,
 	inRange,
 	isDay,
-	ledgerRange,
 } from "./stats-periods.ts";
 
 export const TIME_KINDS = ["learning", "reading", "listening"] as const;
@@ -52,12 +49,6 @@ export function sumTime(rows: readonly ReadRow[]): TimeSums {
 	return sums;
 }
 
-// --- The time ledger (时间账本): Today / This week / This month / This year / All time ---
-
-export function timeLedger(rows: readonly ReadRow[], today: string): { row: LedgerRow; time: TimeSums }[] {
-	return LEDGER_ROWS.map((row) => ({ row, time: sumTime(rowsIn(rows, ledgerRange(row, today))) }));
-}
-
 // --- By language: one line per language, for the period's rows ---
 
 export interface LanguageLine {
@@ -69,11 +60,17 @@ export interface LanguageLine {
 	wordsEstimated: number | null; // Words estimated (spec §4.4); null = none guessed
 }
 
+// A row's language, as By language and the bars' Language drop-down group them: its Language code,
+// else its Language name.
+export function languageKey(row: ReadRow): string {
+	return row.languageCode || row.language;
+}
+
 // Most time first; the same time: by name.
 export function byLanguage(rows: readonly ReadRow[]): LanguageLine[] {
 	const groups = new Map<string, ReadRow[]>();
 	for (const row of rows) {
-		const key = row.languageCode || row.language;
+		const key = languageKey(row);
 		groups.set(key, [...(groups.get(key) ?? []), row]);
 	}
 	const lines = [...groups].map(([code, group]): LanguageLine => {

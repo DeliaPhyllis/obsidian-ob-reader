@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReadRow } from "../src/records/reading-log.ts";
-import { bestDay, byLanguage, comparison, idleBooks, peakHour, sumTime, timeLedger } from "../src/stats/stats-time.ts";
+import { bestDay, byLanguage, comparison, idleBooks, peakHour, sumTime } from "../src/stats/stats-time.ts";
 import { statsNumbers } from "../src/stats/stats-numbers.ts";
 import { periodAround } from "../src/stats/stats-periods.ts";
 
@@ -36,24 +36,6 @@ test("each View is its own kind of time; Audio only under Listening; Total has e
 		row(TODAY, -50),
 	]);
 	assert.deepEqual(sums, { learning: 60, reading: 120, listening: 300, total: 487 });
-});
-
-test("the ledger: Today, This week, This month, This year, All time", () => {
-	const rows = [
-		row(TODAY, 60),
-		row("2026-12-21", 60), // Monday: this week
-		row("2026-12-20", 60), // Sunday: last week, this month
-		row("2026-11-30", 60), // this year
-		row("2025-12-31", 60), // last year
-	];
-	const totals = timeLedger(rows, TODAY).map(({ row, time }) => [row, time.total]);
-	assert.deepEqual(totals, [
-		["today", 60],
-		["week", 120],
-		["month", 180],
-		["year", 240],
-		["all", 300],
-	]);
 });
 
 test("By language: one line per language, most time first, with Pages, Words read and Words estimated", () => {

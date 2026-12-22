@@ -9,17 +9,12 @@
 //   Day … Year: a date picked in either box jumps to the period around that day; ‹ › step one period.
 //   Custom: the two dates as picked (swapped if the wrong way round); ‹ › step by the range's length.
 //   Weeks are Monday to Sunday. › stops once the range reaches today.
-// - The time ledger's rows: Today / This week (from Monday) / This month (from the 1st) / This year
-//   (from 1 January) / All time.
 // - The comparison: this week so far vs last week up to the same weekday; this month so far vs last
 //   month up to the same day (the 31st compares with the last day of a shorter month). Both "up to
 //   the same day", so a Monday doesn't look like a bad week (Claude's detail, rule 1: one way for both).
 
 export const UNITS = ["day", "week", "month", "year", "all", "custom"] as const;
 export type PeriodUnit = (typeof UNITS)[number];
-
-export const LEDGER_ROWS = ["today", "week", "month", "year", "all"] as const;
-export type LedgerRow = (typeof LEDGER_ROWS)[number];
 
 export interface DayRange {
 	from: string | null; // the first day; null = no first day
@@ -82,21 +77,6 @@ export function canStepLater(range: DayRange, today: string): boolean {
 	return range.from !== null && range.to < today;
 }
 
-export function ledgerRange(row: LedgerRow, today: string): DayRange {
-	switch (row) {
-		case "today":
-			return { from: today, to: today };
-		case "week":
-			return { from: mondayOf(today), to: today };
-		case "month":
-			return { from: `${today.slice(0, 7)}-01`, to: today };
-		case "year":
-			return { from: `${today.slice(0, 4)}-01-01`, to: today };
-		case "all":
-			return { from: null, to: today };
-	}
-}
-
 // The comparison's four ranges (see the top of this file).
 export function comparisonRanges(today: string): { week: [DayRange, DayRange]; month: [DayRange, DayRange] } {
 	const monday = mondayOf(today);
@@ -145,6 +125,11 @@ export function mondayOf(day: string): string {
 	const [year, month, date] = partsOf(day);
 	const weekday = new Date(Date.UTC(year, month - 1, date)).getUTCDay(); // 0 = Sunday
 	return addDays(day, -((weekday + 6) % 7));
+}
+
+// A day's weekday, Monday = 0 … Sunday = 6.
+export function weekdayOf(day: string): number {
+	return daysBetween(mondayOf(day), day);
 }
 
 // Whole days from one day to a later one: "2026-12-08" → "2026-12-22" = 14.

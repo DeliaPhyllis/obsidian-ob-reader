@@ -23,8 +23,9 @@ import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { PagePart } from "../shelf/page-tabs";
 import type { StatsTile, TimeParts } from "../stats/stats-numbers";
-import type { LedgerRow, PeriodUnit } from "../stats/stats-periods";
+import type { PeriodUnit } from "../stats/stats-periods";
 import type { TimeKind } from "../stats/stats-time";
+import type { BarShow, BarStep, HeatUnit } from "../stats/stats-chart";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
@@ -694,14 +695,6 @@ export const EN = {
 	// One idle book in the hover list: "Narnia: 51 days".
 	statsIdleBook: (name: string, days: number | null) =>
 		days === null ? `${name}: no Reading log row` : `${name}: ${days} days`,
-	statsLedger: "Time",
-	statsLedgerRows: {
-		today: "Today",
-		week: "This week",
-		month: "This month",
-		year: "This year",
-		all: "All time",
-	} satisfies Record<LedgerRow, string>,
 	statsKinds: { learning: "Learning", reading: "Reading", listening: "Listening", total: "Total" } satisfies Record<
 		TimeKind | "total",
 		string
@@ -713,7 +706,6 @@ export const EN = {
 		total: "Learning, Reading and Listening time together",
 	} satisfies Record<TimeKind | "total", string>,
 	statsByLanguage: "By language",
-	statsLanguage: "Language",
 	statsNoLanguage: "No language",
 	statsWordsRead: "Words read",
 	statsWordsHint: "Counted words. ≈ = estimated: scanned PDF pages without Page text, comic pages no engine has read",
@@ -726,12 +718,38 @@ export const EN = {
 	},
 	statsPeriodEmpty: "No reading in this period.",
 	statsComparison: "Compared with before",
-	// "This week 3 min · last week 19 min · " (then the change, "↓ 86%", in colour).
-	statsCompareLine: {
-		week: (now: string, before: string) => `This week ${now} · last week ${before}`,
-		month: (now: string, before: string) => `This month ${now} · last month ${before}`,
-	},
 	statsCompareHint: "Up to the same day: last week up to the same weekday, last month up to the same date",
+	// Step 9, no tables (the human's wish): the bars' drop-downs, By language and the comparison as long bars.
+	statsBarShows: { time: "Time", words: "Words read", pages: "Pages read" } satisfies Record<BarShow, string>,
+	// The bars' heading: "Time per day", "Words read per week".
+	statsBarHeading: (show: BarShow, step: BarStep) =>
+		`${{ time: "Time", words: "Words read", pages: "Pages read" }[show]} per ${step}`,
+	statsAllKinds: "All kinds",
+	statsAllLanguages: "All languages",
+	statsCounted: "Counted",
+	statsEstimated: "≈ Estimated",
+	statsNothing: "Nothing",
+	// By language's line after its bar: "3 h 25 min · 95,507 words · 689 pages" (no words or pages: left out).
+	statsLanguageLine: (time: string, words: string | null, pages: number | null) =>
+		[time, words === null ? null : `${words} words`, pages === null ? null : pages === 1 ? "1 page" : `${pages.toLocaleString("en-US")} pages`].filter((part) => part !== null).join(" · "),
+	statsCompareNames: { week: ["This week", "Last week"], month: ["This month", "Last month"] },
+	// Stage 11.5 step 9 (spec §9.2): the time bars and the heatmap.
+	// One line of a hover text: "Learning: 30 min".
+	statsTipLine: (label: string, value: string) => `${label}: ${value}`,
+	// An axis day under the bars: "15 Dec".
+	statsShortDay: (day: string) => {
+		const [, month, date] = day.split("-").map(Number);
+		return `${date ?? ""} ${MONTHS[(month ?? 1) - 1] ?? ""}`;
+	},
+	statsHeatmap: "Heatmap",
+	statsHeatUnits: { month: "Month", year: "Year" } satisfies Record<HeatUnit, string>,
+	statsHeatmapHint: "Each square is a day; darker = more time. Month or Year: the one around the period's last day. Each day shows what the bars above show. Click a day to see what you read.",
+	// The weekdays, Monday first (under a Month's day numbers).
+	statsWeekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+	statsLess: "Less",
+	statsMore: "More",
+	statsDayEmpty: "Nothing read on this day.",
+	statsCloseDay: "Close",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards. Each card's grey one-line summary
 	// is made of these (settings-summary.ts), with the settings' own names (Turn pages, 100%, Whole
 	// page, Gemini (Google) …) between " · ".

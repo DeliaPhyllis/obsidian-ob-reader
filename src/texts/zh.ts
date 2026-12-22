@@ -24,6 +24,7 @@ import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
+import type { BarShow, BarStep } from "../stats/stats-chart";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -644,8 +645,6 @@ export const ZH: Texts = {
 		idleBooks: "状态为“在读”、14 天或更久没有打开的书",
 	},
 	statsIdleBook: (name: string, days: number | null) => (days === null ? `${name}：无阅读记录` : `${name}：${days} 天`),
-	statsLedger: "时间账本",
-	statsLedgerRows: { today: "今天", week: "本周", month: "本月", year: "今年", all: "全部" },
 	statsKinds: { learning: "学习时长", reading: "阅读时长", listening: "听力时长", total: "合计" },
 	statsKindHints: {
 		learning: "学习时长：在学习视图中",
@@ -654,7 +653,6 @@ export const ZH: Texts = {
 		total: "学习时长、阅读时长和听力时长之和",
 	},
 	statsByLanguage: "按语言",
-	statsLanguage: "语言",
 	statsNoLanguage: "无语言",
 	statsWordsRead: "阅读词数",
 	statsWordsHint: "统计的词数。≈ 为估算值：没有页面文字的扫描版 PDF 页、尚未被识别引擎识别的漫画页",
@@ -666,11 +664,32 @@ export const ZH: Texts = {
 	},
 	statsPeriodEmpty: "该时间段内没有阅读记录。",
 	statsComparison: "与之前对比",
-	statsCompareLine: {
-		week: (now: string, before: string) => `本周 ${now} · 上周 ${before}`,
-		month: (now: string, before: string) => `本月 ${now} · 上月 ${before}`,
-	},
 	statsCompareHint: "截至同一天：上周截至同一个星期几，上月截至同一日期",
+	statsBarShows: { time: "时长", words: "阅读词数", pages: "阅读页数" },
+	statsBarHeading: (show: BarShow, step: BarStep) =>
+		`${step === "day" ? "每日" : "每周"}${{ time: "时长", words: "阅读词数", pages: "阅读页数" }[show]}`,
+	statsAllKinds: "全部类型",
+	statsAllLanguages: "全部语言",
+	statsCounted: "已统计",
+	statsEstimated: "≈ 估算",
+	statsNothing: "无记录",
+	statsLanguageLine: (time: string, words: string | null, pages: number | null) =>
+		[time, words === null ? null : `${words} 词`, pages === null ? null : `${pages.toLocaleString("en-US")} 页`].filter((part) => part !== null).join(" · "),
+	statsCompareNames: { week: ["本周", "上周"], month: ["本月", "上月"] },
+	statsTipLine: (label: string, value: string) => `${label}：${value}`,
+	statsShortDay: (day: string) => {
+		const [, month, date] = day.split("-").map(Number);
+		return `${MONTHS[(month ?? 1) - 1] ?? ""}${date ?? ""}日`;
+	},
+	statsHeatmap: "热力图",
+	statsHeatUnits: { month: "月", year: "年" },
+	statsHeatmapHint: "每个方块代表一天，颜色越深，时长越长。显示所选时间段最后一天所在的月或年。每天显示的内容与上方柱状图相同。点击某一天可查看当天读过的书。",
+	// The weekdays, Monday first (under a Month's day numbers).
+	statsWeekdays: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+	statsLess: "少",
+	statsMore: "多",
+	statsDayEmpty: "这一天没有阅读记录。",
+	statsCloseDay: "关闭",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards' grey summaries.
 	summaryInterface: (language: string) => `界面语言：${language}`,
 	summaryPageSize: { short: "短页", long: "长页", none: "不分页" },

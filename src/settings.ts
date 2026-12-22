@@ -26,6 +26,7 @@ import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./to
 import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type PeriodUnit, customFrom, unitFrom } from "./stats/stats-periods";
+import { type BarChoice, type HeatUnit, barChoiceFrom, heatUnitFrom } from "./stats/stats-chart";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
 import { dictionaryFileBytes } from "./words/dictionary-file";
@@ -125,14 +126,17 @@ function shelfSettingsFrom(saved: unknown): ShelfSettings {
 // Stage 11.5 step 8 (spec §9.1): the Statistics page's period unit (Day, Week …, Custom), as you
 // left it. Day … Year: only the unit; the page always opens on the current day, week, month or year.
 // Custom: its two days too ("2026-03-17"), so it opens on the range you picked.
+// Step 9: the heatmap's Month or Year (its own drop-down).
 export interface StatsSettings {
 	unit: PeriodUnit;
 	custom: { from: string; to: string } | null;
+	heat: HeatUnit;
+	bars: BarChoice; // the bars' drop-downs: Show, Kind, Language
 }
 
 function statsSettingsFrom(saved: unknown): StatsSettings {
 	const data = (saved ?? {}) as Partial<Record<keyof StatsSettings, unknown>>;
-	return { unit: unitFrom(data.unit), custom: customFrom(data.custom) };
+	return { unit: unitFrom(data.unit), custom: customFrom(data.custom), heat: heatUnitFrom(data.heat), bars: barChoiceFrom(data.bars) };
 }
 
 // Everything in data.json.

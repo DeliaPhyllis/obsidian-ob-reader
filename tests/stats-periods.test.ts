@@ -8,8 +8,8 @@ import {
 	comparisonRanges,
 	daysBetween,
 	inRange,
-	ledgerRange,
 	mondayOf,
+	weekdayOf,
 	canStepLater,
 	customFrom,
 	customRange,
@@ -69,14 +69,6 @@ test("weeks start on Monday; a Monday is its own, a Sunday belongs to the week b
 	assert.equal(mondayOf("2026-12-21"), "2026-12-21");
 	assert.equal(mondayOf("2026-12-27"), "2026-12-21");
 	assert.equal(mondayOf("2027-01-01"), "2026-12-28"); // across the year
-});
-
-test("the ledger's rows: This week from Monday, This month from the 1st, This year from 1 January", () => {
-	assert.deepEqual(ledgerRange("today", TODAY), { from: TODAY, to: TODAY });
-	assert.deepEqual(ledgerRange("week", TODAY), { from: "2026-12-21", to: TODAY });
-	assert.deepEqual(ledgerRange("month", TODAY), { from: "2026-12-01", to: TODAY });
-	assert.deepEqual(ledgerRange("year", TODAY), { from: "2026-01-01", to: TODAY });
-	assert.deepEqual(ledgerRange("all", TODAY), { from: null, to: TODAY });
 });
 
 test("the comparison: last week and last month up to the same day", () => {
@@ -144,4 +136,10 @@ test("period names in English and 简体中文", () => {
 		"2026年3月17日–11月19日",
 		"2026年12月22日",
 	]);
+});
+
+test("a day's weekday: Monday 0 … Sunday 6", () => {
+	assert.equal(weekdayOf("2026-12-21"), 0);
+	assert.equal(weekdayOf(TODAY), 1);
+	assert.equal(weekdayOf("2026-12-27"), 6);
 });

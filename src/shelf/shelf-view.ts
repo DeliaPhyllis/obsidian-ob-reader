@@ -12,7 +12,7 @@
 // ({ part }), so Obsidian reopens the page where you were, and the tab's title follows it. Switching
 // goes through leaf.setViewState: Obsidian keeps this same view, calls setState, and then draws the
 // tab's title again (getDisplayText).
-// Statistics: stats/stats-view.ts (StatsPart, step 5: the number row).
+// Statistics: stats/stats-view.ts (StatsPart, step 5: the number row; step 9: a heatmap day's books open as a card does).
 // Settings: settings-part.ts (SettingsPart, step 6: folded groups, drawn by settings.ts's drawer).
 // Import: import-list.ts (ImportPart).
 //
@@ -180,7 +180,7 @@ export class ShelfView extends ItemView {
 		this.body = this.partEls.get("shelf") ?? null;
 		this.body?.addClass("ob-reader-shelf-body");
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
-		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el);
+		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el, (file, event) => void this.openBook(file, event));
 		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();

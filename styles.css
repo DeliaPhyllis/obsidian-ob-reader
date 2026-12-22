@@ -980,40 +980,62 @@
 	flex: 1 1 0;
 }
 
-/* ---------- Stage 11.5 step 5: the Statistics part's number row (spec §7) ----------
-   Six tiles, as many in a line as fit (3 + 3 or 2 + 2 + 2 in a narrow tab): a small grey label
-   over a big value, in the theme's own text colours. */
+/* ---------- Stage 11.5 step 5: the Statistics part's number row (spec §7) ---------- */
 .ob-reader-stats-part {
-	padding: 16px 0;
+	padding: 8px 0 16px;
+}
+/* The first card sits right under the period picker's row (no card above it to keep away from). */
+.ob-reader-stats-part > .ob-reader-stats-card:first-child {
+	margin-top: 0;
 }
 
-.ob-reader-stats-numbers {
+/* Step 9 (the human's changes): the summary is one light card with two lines of numbers, not tiles,
+   so it takes little room, spread evenly across the card: a grid of 6 equal columns, the six
+   numbers on the first line, the three insights on the second over 2 columns each, every item
+   starting at its column's left (the human's wish), so Best day starts under Total time. A narrow tab (the part's width, a container query) has 3 columns. */
+.ob-reader-stats-part {
+	container-type: inline-size;
+}
+.ob-reader-stats-summary {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 6px 16px;
+	padding: 10px 16px;
 }
-
-.ob-reader-stats-tile {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	padding: 12px 14px;
-	border-radius: var(--radius-m);
-	background-color: var(--background-secondary);
+.ob-reader-stats-line {
+	display: contents; /* its items are the grid's own */
 }
-
+.ob-reader-stats-line.is-insights > .ob-reader-stats-item {
+	grid-column: span 2;
+}
+@container (max-width: 900px) {
+	.ob-reader-stats-summary {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.ob-reader-stats-line.is-insights > .ob-reader-stats-item {
+		grid-column: span 1;
+	}
+}
+.ob-reader-stats-item {
+	display: inline-flex;
+	justify-content: flex-start; /* each item starts at its column's left, so the lines line up */
+	align-items: baseline;
+	gap: 6px;
+	white-space: nowrap;
+	min-width: 0;
+}
 .ob-reader-stats-label {
 	font-size: var(--font-ui-small);
 	color: var(--text-muted);
 }
-
 .ob-reader-stats-value {
-	font-size: 1.5em;
 	font-weight: var(--font-semibold);
-	line-height: 1.25;
 	color: var(--text-normal);
 	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
+}
+.ob-reader-stats-under {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
 }
 
 /* An empty Reading log: one line under the zeros. */
@@ -1043,19 +1065,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.ob-reader-stats-insights {
-	margin-top: 12px;
-}
-.ob-reader-stats-insights .ob-reader-stats-value {
-	font-size: 1.1em;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.ob-reader-stats-under {
-	font-size: var(--font-ui-small);
-	color: var(--text-muted);
-	white-space: nowrap;
-}
 
 .ob-reader-stats-pair {
 	display: grid;
@@ -1080,49 +1089,352 @@
 	color: var(--text-muted);
 }
 
-.ob-reader-stats-table-box {
-	overflow-x: auto; /* a narrow tab scrolls the table, not the page */
-}
-
-.ob-reader-stats-table {
-	border-collapse: collapse;
+/* Long bars (step 9, no tables): By language and the comparison. Three columns lined up across
+   the card: the name, the track (its pieces in colour), the value. */
+.ob-reader-stats-hbars {
+	display: grid;
+	grid-template-columns: max-content minmax(60px, 1fr) max-content;
+	align-items: center;
+	gap: 8px 12px;
 	font-variant-numeric: tabular-nums;
 }
-.ob-reader-stats-table th,
-.ob-reader-stats-table td {
-	padding: 5px 0 5px 20px;
-	text-align: right;
-	white-space: nowrap;
-	border-bottom: 1px solid var(--background-modifier-border);
-}
-.ob-reader-stats-table tr:last-child td {
-	border-bottom: none;
-}
-.ob-reader-stats-table th:first-child,
-.ob-reader-stats-table td:first-child {
-	text-align: left;
-	padding-left: 0;
-}
-.ob-reader-stats-table th {
-	font-size: var(--font-ui-small);
-	font-weight: normal;
+/* A small heading over a part of a list (the comparison's Week and Month), across all three
+   columns; a thin line over every one but the first. */
+.ob-reader-stats-subheading {
+	grid-column: 1 / -1;
+	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
-/* The Total column stands out a little. */
-.ob-reader-stats-table td:nth-child(5) {
-	font-weight: var(--font-semibold);
+.ob-reader-stats-subheading:not(:first-child) {
+	margin-top: 6px;
+	padding-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
 }
+/* The comparison: a fourth column, the change, right-aligned at the card's right edge. */
+.ob-reader-stats-hbars.has-change {
+	grid-template-columns: max-content minmax(60px, 1fr) max-content max-content;
+}
+.ob-reader-stats-change {
+	text-align: right;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+.ob-reader-stats-hbar-track {
+	display: flex;
+	height: 12px;
+	border-radius: 3px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+.ob-reader-stats-hbar-piece {
+	height: 100%;
+}
+.ob-reader-stats-hbar-value {
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+.ob-reader-stats-hbar-piece.ob-reader-stats-learning { background-color: var(--ob-reader-learning); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-reading { background-color: var(--ob-reader-reading); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-listening { background-color: var(--ob-reader-listening); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-now { background-color: var(--ob-reader-heat); opacity: 0.75; }
+.ob-reader-stats-hbar-piece.ob-reader-stats-before { background-color: var(--text-faint); opacity: 0.5; }
 
-/* The comparison: "This week 3 min · last week 19 min · ↓ 86%", the change in green (up) or red (down). */
-.ob-reader-stats-compare {
-	padding: 4px 0;
-	font-variant-numeric: tabular-nums;
-}
 .ob-reader-stats-up {
 	color: var(--color-green);
 }
 .ob-reader-stats-down {
 	color: var(--color-red);
+}
+
+/* ---------- Stage 11.5 step 9: the time bars and the heatmap (spec §9.2) ----------
+   The three kinds' colours come from the theme's own colours (light and dark), named once here so
+   every part of the page can use them (step 12: the ledger, By language). The heatmap's squares
+   are the theme's accent colour, paler for less time. */
+.ob-reader-stats-part {
+	/* Soft (the human's wish in step 9): each theme colour mixed half with the page's background,
+	   so light themes get pastel tones and dark themes muted ones. */
+	--ob-reader-learning: color-mix(in srgb, var(--color-blue) 50%, var(--background-primary));
+	--ob-reader-reading: color-mix(in srgb, var(--color-green) 50%, var(--background-primary));
+	--ob-reader-listening: color-mix(in srgb, var(--color-orange) 50%, var(--background-primary));
+	--ob-reader-heat: var(--interactive-accent);
+	/* Words read and Pages read (the bars' Show drop-down): one soft colour; estimated words paler. */
+	--ob-reader-count: color-mix(in srgb, var(--color-purple) 50%, var(--background-primary));
+}
+rect.ob-reader-stats-words,
+rect.ob-reader-stats-pages { fill: var(--ob-reader-count); }
+rect.ob-reader-stats-estimated { fill: var(--ob-reader-count); fill-opacity: 0.45; }
+.ob-reader-stats-swatch.ob-reader-stats-words,
+.ob-reader-stats-swatch.ob-reader-stats-pages { background-color: var(--ob-reader-count); }
+.ob-reader-stats-swatch.ob-reader-stats-estimated { background-color: var(--ob-reader-count); opacity: 0.45; }
+rect.ob-reader-stats-learning { fill: var(--ob-reader-learning); }
+rect.ob-reader-stats-reading { fill: var(--ob-reader-reading); }
+rect.ob-reader-stats-listening { fill: var(--ob-reader-listening); }
+.ob-reader-stats-swatch.ob-reader-stats-learning { background-color: var(--ob-reader-learning); }
+.ob-reader-stats-swatch.ob-reader-stats-reading { background-color: var(--ob-reader-reading); }
+.ob-reader-stats-swatch.ob-reader-stats-listening { background-color: var(--ob-reader-listening); }
+
+/* A card's heading line: the name on the left, a legend or a drop-down on the right. */
+.ob-reader-stats-heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+}
+.ob-reader-stats-heading-end {
+	margin-left: auto;
+}
+/* The bars' legend: under the chart, on the right. */
+.ob-reader-stats-legend {
+	display: flex;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 4px;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+.ob-reader-stats-heading-end {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.ob-reader-stats-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.ob-reader-stats-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+}
+
+/* The bars: the grey times on the left, the SVG stretched to the card's width, the days under it. */
+.ob-reader-stats-chart {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: 8px;
+}
+.ob-reader-stats-axis {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	height: 150px;
+	margin: -0.6em 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.ob-reader-stats-bars {
+	width: 100%;
+	height: 150px;
+	overflow: visible;
+}
+.ob-reader-stats-grid {
+	stroke: var(--background-modifier-border);
+	stroke-width: 1;
+}
+.ob-reader-stats-hit {
+	fill: transparent;
+}
+.ob-reader-stats-hit:hover {
+	fill: var(--background-modifier-hover);
+}
+.ob-reader-stats-plot {
+	position: relative;
+}
+.ob-reader-stats-days {
+	grid-column: 2;
+	position: relative;
+	height: 1.6em;
+	margin-top: 4px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.ob-reader-stats-days > span {
+	position: absolute;
+	transform: translateX(-50%);
+	white-space: nowrap;
+}
+
+/* The hover box over a bar (as in the Bookshelf plugin): over the bar's top, in the theme's own
+   colours, a soft shadow; it never takes the mouse. */
+.ob-reader-stats-hover {
+	position: absolute;
+	z-index: 2;
+	transform: translate(-50%, calc(-100% - 8px));
+	padding: 6px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+	pointer-events: none;
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-stats-hover.is-hidden {
+	display: none;
+}
+.ob-reader-stats-hover.is-left-edge {
+	transform: translate(-10px, calc(-100% - 8px));
+}
+.ob-reader-stats-hover.is-right-edge {
+	transform: translate(calc(-100% + 10px), calc(-100% - 8px));
+}
+.ob-reader-stats-hover-when {
+	margin-bottom: 2px;
+	font-weight: var(--font-semibold);
+}
+.ob-reader-stats-hover-line {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.ob-reader-stats-hover-total {
+	margin-top: 2px;
+	padding-top: 2px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+/* The heatmap: its days in order as boxes in a grid (stats-view.ts places each one). A Month: 2
+   lines of boxes with the day's number and weekday. A Year: columns of 5 small squares. Both
+   fill the card's width and take the same place. The shade is a layer under the box's text (::before),
+   so a number keeps its full colour; the legend's squares use the same layer. */
+/* The box around the grid tells its width to what's inside (container units, cqw = 1% of it). */
+.ob-reader-stats-heat-box {
+	container-type: inline-size;
+}
+/* One height for a Month and a Year (the human's wish: switching moves nothing): the height of a
+   Year's 5 lines of squares, 73 to a line with 3 px between them (stats-chart.ts YEAR_LINES),
+   worked out from the width; never under 80 px, so a Month's numbers fit in a narrow window (a
+   Year's boxes are then a little taller than wide). */
+.ob-reader-stats-heat {
+	display: grid;
+	gap: 3px;
+	height: max(80px, calc((100cqw - 72 * 3px) / 73 * 5 + 4 * 3px));
+}
+.ob-reader-stats-heat.is-month {
+	grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.ob-reader-stats-heat.is-year {
+	grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+.ob-reader-stats-heat-cell {
+	position: relative;
+	border-radius: var(--radius-s);
+	cursor: pointer;
+}
+.ob-reader-stats-heat.is-month .ob-reader-stats-heat-cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-stats-heat.is-year .ob-reader-stats-heat-cell {
+	border-radius: 2px;
+}
+.ob-reader-stats-heat-cell > div {
+	position: relative;
+}
+.ob-reader-stats-heat-number {
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+.ob-reader-stats-heat-weekday {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.ob-reader-stats-heat-cell::before,
+.ob-reader-stats-heat-square::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background-color: var(--ob-reader-heat);
+}
+.ob-reader-stats-shade-0::before { background-color: var(--background-modifier-border); }
+.ob-reader-stats-shade-1::before { opacity: 0.25; }
+.ob-reader-stats-shade-2::before { opacity: 0.4; }
+.ob-reader-stats-shade-3::before { opacity: 0.55; }
+.ob-reader-stats-shade-4::before { opacity: 0.75; }
+/* A day after today: an outline, nothing to click. */
+.ob-reader-stats-heat-cell.is-future::before { background-color: transparent; }
+.ob-reader-stats-heat-cell.is-future {
+	box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+	cursor: default;
+}
+.ob-reader-stats-heat-cell.is-chosen {
+	outline: 1.5px solid var(--text-normal);
+}
+
+/* Less □□□□□ More, on the right under the squares. */
+.ob-reader-stats-heat-legend {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 3px;
+	margin-top: 6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.ob-reader-stats-heat-legend > span:first-child { margin-right: 3px; }
+.ob-reader-stats-heat-legend > span:last-child { margin-left: 3px; }
+.ob-reader-stats-heat-square {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	position: relative;
+}
+
+/* A clicked day's books: the day and its time, × on the right; each book a link, its times after it. */
+.ob-reader-stats-day-list {
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-stats-day-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-weight: var(--font-semibold);
+}
+.ob-reader-stats-day-list .ob-reader-stats-empty {
+	margin-top: 4px;
+}
+.ob-reader-stats-day-book {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 12px;
+	padding: 4px 0;
+}
+.ob-reader-stats-day-name.is-link {
+	color: var(--text-accent);
+	cursor: pointer;
+}
+.ob-reader-stats-day-name.is-link:hover {
+	text-decoration: underline;
+}
+.ob-reader-stats-day-book.is-away {
+	color: var(--text-faint);
+}
+.ob-reader-stats-day-kinds {
+	display: flex;
+	gap: 10px;
+	margin-left: auto;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-stats-day-kind {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 }
 
 /* ---------- Stage 11.5 step 6: the Settings part's folded cards (spec §8) ----------
