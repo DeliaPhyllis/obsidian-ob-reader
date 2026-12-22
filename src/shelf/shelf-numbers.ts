@@ -36,7 +36,7 @@ export interface BookReading {
 // in data.json. "text": the file (null = no file). A broken file gives only the waiting rows
 // (2a's rule 6: it can't be read). Waiting rows already have their new paths (renameFile).
 export function logRows(text: string | null, waiting: LogRow[], renames: Rename[], computerOrder: DateOrder): ReadRow[] {
-	const fromWaiting = waiting.map(({ date, start, minutes, seconds, file, view }) => ({ date, start, minutes, seconds, file, view }));
+	const fromWaiting: ReadRow[] = waiting.map((row) => ({ ...row }));
 	if (text === null) return fromWaiting;
 	const read = readLogRows(text, renames, computerOrder);
 	if ("problem" in read) return fromWaiting;

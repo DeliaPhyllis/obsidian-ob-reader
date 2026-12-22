@@ -194,7 +194,7 @@ export class ImportPart {
 		const tickAll = row.createEl("button", { text: TEXTS.tickAllShown });
 		tickAll.addEventListener("click", () => this.list.tickAllShown());
 
-		row.createDiv({ cls: "ob-reader-page-row-space" });
+		row.createDiv({ cls: "ob-reader-part-row-space" });
 		const picker = row.createEl("input", {
 			type: "file",
 			attr: { multiple: "", accept: BOOK_FILE_EXTENSIONS.map((ending) => `.${ending}`).join(",") },

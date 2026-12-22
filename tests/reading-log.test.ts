@@ -374,10 +374,33 @@ test("2b: reading the rows back, in Ob Reader's style, with renames still waitin
 		"2026-12-02,09:00,x,Books/Alice.epub,Reader,English,en,1,10,\r\n";
 	const rows = readLogRows(text, [{ oldPath: "Books", newPath: "Read" }], "mdy");
 	assert.deepEqual(rows, [
-		{ date: "2026-12-01", start: "20:06", minutes: 4, seconds: 240, file: "Read/Alice.epub", view: "Plain view" },
-		{ date: "2026-12-02", start: "09:00", minutes: 0, seconds: 0, file: "Read/Alice.epub", view: "Reader" },
+		{ date: "2026-12-01", start: "20:06", minutes: 4, seconds: 240, file: "Read/Alice.epub", view: "Plain view", ...english(22, 3577) },
+		{ date: "2026-12-02", start: "09:00", minutes: 0, seconds: 0, file: "Read/Alice.epub", view: "Reader", ...english(1, 10) },
 	]);
 	assert.ok("problem" in readLogRows("Date,Start\r\n", [], "mdy")); // a broken file
+});
+
+// Stage 11.5 step 8 (the Statistics page): the Language, Pages read, Words read and Words estimated
+// cells too; an empty cell is null ("not counted").
+function english(pages: number | null, words: number | null, wordsEstimated: number | null = null) {
+	return { language: "English", languageCode: "en", pages, words, wordsEstimated };
+}
+
+test("step 8: rows read back with their Language, Pages read, Words read and Words estimated", () => {
+	const text =
+		BOM +
+		HEADER +
+		"2026-12-20,21:10,12,731,Books/Medieval.pdf,Plain view,中文,zh,6,2410,1500\r\n" +
+		"2026-12-20,22:00,4,240,Comics/Batman.cbz,Plain view,English,en,8,,\r\n";
+	const rows = readLogRows(text, [], "mdy");
+	assert.ok(!("problem" in rows));
+	assert.deepEqual(
+		rows.map(({ language, languageCode, pages, words, wordsEstimated }) => [language, languageCode, pages, words, wordsEstimated]),
+		[
+			["中文", "zh", 6, 2410, 1500],
+			["English", "en", 8, null, null],
+		],
+	);
 });
 
 // --- Stage 11.5 step 1: Seconds and Words estimated (the third upgrade) ---

@@ -23,6 +23,7 @@ import type { ReadingState } from "../shelf/shelf";
 import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { TimeParts } from "../stats/stats-numbers";
+import type { PeriodUnit } from "../stats/stats-periods";
 
 // Month names, for the Shelf's days ("12月4日"). Each text set has its own (spec §2.2).
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -602,12 +603,12 @@ export const ZH: Texts = {
 		read: "已读 / 书架",
 	},
 	statsHints: {
-		total: "学习时长、阅读时长和收听时长之和，来自阅读记录",
+		total: "该时间段内学习时长、阅读时长和听力时长之和，来自阅读记录",
 		today: "今天开始的阅读的时长",
-		activeDays: "至少有一行阅读记录的天数",
+		activeDays: "该时间段内至少有一行阅读记录的天数",
 		streak: "连续有阅读或收听的天数，算到今天（今天还没读时算到昨天）",
-		sessions: "阅读记录的行数，以及每次的平均时长",
-		read: "书架上至少有一行阅读记录的书 / 书架上全部的书（包括不在仓库中的书）",
+		sessions: "该时间段内阅读记录的行数，以及每次的平均时长",
+		read: "书架上在该时间段内至少有一行阅读记录的书 / 书架上全部的书（包括不在仓库中的书）",
 	},
 	// "3 小时 27 分", "3 小时", "12 分钟", "45 秒", "0 分钟".
 	statsTime: (time: TimeParts) => {
@@ -617,6 +618,59 @@ export const ZH: Texts = {
 	},
 	statsDays: (days: number) => `${days} 天`,
 	statsEmpty: "从书架上读一本书后，你的阅读时长会显示在这里。",
+	// Stage 11.5 step 8 (spec §9.1, §9.2): 时间段按钮、洞察、时间账本、按语言、对比。
+	// 时间段选择：下拉框，然后是 ‹ [开始日期] [结束日期] ›。
+	statsUnits: { day: "日", week: "周", month: "月", year: "年", all: "全部时间", custom: "自定义" },
+	statsFromHint: "开始日期（选择任意一天即跳转到它所在的时间段）",
+	statsToHint: "结束日期",
+	// "2026年12月22日"、"2026年12月15日–21日"、"2025年12月29日–2026年1月4日"、"2026年12月"、"2026年"、"全部时间"。
+	statsPeriodName: (unit: PeriodUnit, from: string | null, to: string) => {
+		if (unit === "all" || from === null) return "全部时间";
+		const [y1, m1, d1] = from.split("-").map(Number);
+		const [y2, m2, d2] = to.split("-").map(Number);
+		if (unit === "day" || from === to) return `${y1}年${m1}月${d1}日`;
+		if (unit === "month") return `${y1}年${m1}月`;
+		if (unit === "year") return `${y1}年`;
+		if (y1 !== y2) return `${y1}年${m1}月${d1}日–${y2}年${m2}月${d2}日`;
+		if (m1 !== m2) return `${y1}年${m1}月${d1}日–${m2}月${d2}日`;
+		return `${y1}年${m1}月${d1}日–${d2}日`;
+	},
+	statsEarlier: "更早",
+	statsLater: "更晚",
+	statsInsights: { bestDay: "最佳单日", peakHours: "高峰时段", idleBooks: "闲置书籍" },
+	statsInsightHints: {
+		bestDay: "该时间段内时长最多的一天",
+		peakHours: "该时间段内，开始阅读的时长最多的整点时段",
+		idleBooks: "状态为“在读”、14 天或更久没有打开的书",
+	},
+	statsIdleBook: (name: string, days: number | null) => (days === null ? `${name}：无阅读记录` : `${name}：${days} 天`),
+	statsLedger: "时间账本",
+	statsLedgerRows: { today: "今天", week: "本周", month: "本月", year: "今年", all: "全部" },
+	statsKinds: { learning: "学习时长", reading: "阅读时长", listening: "听力时长", total: "合计" },
+	statsKindHints: {
+		learning: "学习时长：在学习视图中",
+		reading: "阅读时长：在阅读视图中",
+		listening: "听力时长：播放书的音频",
+		total: "学习时长、阅读时长和听力时长之和",
+	},
+	statsByLanguage: "按语言",
+	statsLanguage: "语言",
+	statsNoLanguage: "无语言",
+	statsWordsRead: "阅读词数",
+	statsWordsHint: "统计的词数。≈ 为估算值：没有页面文字的扫描版 PDF 页、尚未被识别引擎识别的漫画页",
+	statsPagesRead: "阅读页数",
+	statsWords: (counted: string | null, estimated: string | null) => {
+		if (counted !== null && estimated !== null) return `${counted}（≈ ${estimated}）`;
+		if (estimated !== null) return `≈ ${estimated}`;
+		return counted ?? "—";
+	},
+	statsPeriodEmpty: "该时间段内没有阅读记录。",
+	statsComparison: "与之前对比",
+	statsCompareLine: {
+		week: (now: string, before: string) => `本周 ${now} · 上周 ${before}`,
+		month: (now: string, before: string) => `本月 ${now} · 上月 ${before}`,
+	},
+	statsCompareHint: "截至同一天：上周截至同一个星期几，上月截至同一日期",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards' grey summaries.
 	summaryInterface: (language: string) => `界面语言：${language}`,
 	summaryPageSize: { short: "短页", long: "长页", none: "不分页" },

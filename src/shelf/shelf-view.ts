@@ -169,8 +169,10 @@ export class ShelfView extends ItemView {
 		const shelfRow = head.createDiv({ cls: "ob-reader-shelf-top" });
 		this.drawTop(shelfRow);
 		this.partRows.set("shelf", shelfRow);
-		const importRow = head.createDiv({ cls: "ob-reader-page-row" });
+		const importRow = head.createDiv({ cls: "ob-reader-part-row" });
 		this.partRows.set("import", importRow);
+		const statsRow = head.createDiv({ cls: "ob-reader-part-row" }); // step 8: the period chips
+		this.partRows.set("stats", statsRow);
 		// Each part's place. The Shelf's is "body", as before stage 11.5.
 		for (const part of PAGE_PARTS) {
 			this.partEls.set(part, el.createDiv({ cls: `ob-reader-page-part ob-reader-${part}-part` }));
@@ -178,7 +180,7 @@ export class ShelfView extends ItemView {
 		this.body = this.partEls.get("shelf") ?? null;
 		this.body?.addClass("ob-reader-shelf-body");
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
-		this.statsPart = new StatsPart(this.plugin, this.partEls.get("stats") ?? el);
+		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el);
 		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();

@@ -3,7 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayBefore, statsNumbers, streakOf, timeParts } from "../src/stats/stats-numbers.ts";
+import { statsNumbers, streakOf, timeParts } from "../src/stats/stats-numbers.ts";
+import { dayBefore } from "../src/stats/stats-periods.ts";
 import { withOpenSessions } from "../src/shelf/shelf-numbers.ts";
 import type { ReadRow } from "../src/records/reading-log.ts";
 import { EN } from "../src/texts/en.ts";
@@ -12,7 +13,8 @@ import { ZH } from "../src/texts/zh.ts";
 const TODAY = "2026-12-20";
 
 function row(date: string, seconds: number, file = "Books/Alice.epub", view = "Reader", start = "10:00"): ReadRow {
-	return { date, start, minutes: Math.round(seconds / 60), seconds, file, view };
+	const kind = { language: "English", languageCode: "en", pages: 1, words: 100, wordsEstimated: null };
+	return { date, start, minutes: Math.round(seconds / 60), seconds, file, view, ...kind };
 }
 
 test("an empty Reading log: every number 0, and marked empty", () => {

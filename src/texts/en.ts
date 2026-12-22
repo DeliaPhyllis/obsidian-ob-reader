@@ -23,10 +23,26 @@ import type { FilterId, Place, SortKey } from "../shelf/shelf-list";
 import type { TagProblem } from "../shelf/tags";
 import type { PagePart } from "../shelf/page-tabs";
 import type { StatsTile, TimeParts } from "../stats/stats-numbers";
+import type { LedgerRow, PeriodUnit } from "../stats/stats-periods";
+import type { TimeKind } from "../stats/stats-time";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_NAMES = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
 
 // A list in words: ["EPUB", "CBZ", ".txt"] and "and" → "EPUB, CBZ and .txt" (stage 3.5: the book
 // types' names come from books/book-types.ts).
@@ -625,12 +641,12 @@ export const EN = {
 		read: "Read / on Shelf",
 	} satisfies Record<StatsTile, string>,
 	statsHints: {
-		total: "Learning, Reading and Listening time, from the Reading log",
+		total: "Learning, Reading and Listening time in this period, from the Reading log",
 		today: "Time in sessions that started today",
-		activeDays: "Days with at least one Reading log row",
+		activeDays: "Days in this period with at least one Reading log row",
 		streak: "Days in a row with reading or listening, up to today (or up to yesterday if you haven't read yet today)",
-		sessions: "Reading log rows, and their average length",
-		read: "Shelf books with at least one Reading log row, of all Shelf books (grey cards too)",
+		sessions: "Reading log rows in this period, and their average length",
+		read: "Shelf books with at least one Reading log row in this period, of all Shelf books (grey cards too)",
 	} satisfies Record<StatsTile, string>,
 	// "3 h 27 min", "3 h", "12 min", "45 s", "0 min".
 	statsTime: (time: TimeParts) => {
@@ -640,6 +656,82 @@ export const EN = {
 	},
 	statsDays: (days: number) => (days === 1 ? "1 day" : `${days} days`),
 	statsEmpty: "Your reading time shows here once you read a book from your Shelf.",
+	// Stage 11.5 step 8 (spec §9.1, §9.2): the period chips, the insights, the time ledger, By language
+	// and the comparison.
+	// The period picker (the human's changes in step 8): a drop-down, then ‹ [from] [to] ›.
+	statsUnits: {
+		day: "Day",
+		week: "Week",
+		month: "Month",
+		year: "Year",
+		all: "All time",
+		custom: "Custom",
+	} satisfies Record<PeriodUnit, string>,
+	statsFromHint: "First day (pick any day to jump to its period)",
+	statsToHint: "Last day",
+	// A period's name (By language's heading): "22 Dec 2026", "15–21 Dec 2026", "29 Dec 2025 – 4 Jan 2026", "December 2026",
+	// "2026", "All time". "from"/"to": "2026-12-15" (from is null for All).
+	statsPeriodName: (unit: PeriodUnit, from: string | null, to: string) => {
+		if (unit === "all" || from === null) return "All time";
+		const [y1, m1, d1] = from.split("-").map(Number);
+		const [y2, m2, d2] = to.split("-").map(Number);
+		const short = (m: number | undefined) => MONTHS[(m ?? 1) - 1] ?? "";
+		if (unit === "day" || from === to) return `${d1} ${short(m1)} ${y1}`;
+		if (unit === "month") return `${MONTH_NAMES[(m1 ?? 1) - 1] ?? ""} ${y1}`;
+		if (unit === "year") return String(y1);
+		if (y1 !== y2) return `${d1} ${short(m1)} ${y1} – ${d2} ${short(m2)} ${y2}`;
+		if (m1 !== m2) return `${d1} ${short(m1)} – ${d2} ${short(m2)} ${y2}`;
+		return `${d1}–${d2} ${short(m2)} ${y2}`;
+	},
+	statsEarlier: "Earlier",
+	statsLater: "Later",
+	statsInsights: { bestDay: "Best day", peakHours: "Peak hours", idleBooks: "Idle books" },
+	statsInsightHints: {
+		bestDay: "The day with the most time in this period",
+		peakHours: "The hour of the day in which this period's sessions with the most time started",
+		idleBooks: "Books in the Reading state not opened for 14 days or more",
+	},
+	// One idle book in the hover list: "Narnia: 51 days".
+	statsIdleBook: (name: string, days: number | null) =>
+		days === null ? `${name}: no Reading log row` : `${name}: ${days} days`,
+	statsLedger: "Time",
+	statsLedgerRows: {
+		today: "Today",
+		week: "This week",
+		month: "This month",
+		year: "This year",
+		all: "All time",
+	} satisfies Record<LedgerRow, string>,
+	statsKinds: { learning: "Learning", reading: "Reading", listening: "Listening", total: "Total" } satisfies Record<
+		TimeKind | "total",
+		string
+	>,
+	statsKindHints: {
+		learning: "Learning time: in the Reader",
+		reading: "Reading time: in Plain view",
+		listening: "Listening time: a book's Audio playing",
+		total: "Learning, Reading and Listening time together",
+	} satisfies Record<TimeKind | "total", string>,
+	statsByLanguage: "By language",
+	statsLanguage: "Language",
+	statsNoLanguage: "No language",
+	statsWordsRead: "Words read",
+	statsWordsHint: "Counted words. ≈ = estimated: scanned PDF pages without Page text, comic pages no engine has read",
+	statsPagesRead: "Pages read",
+	// A Words read cell: "12,400 (≈ 3,100)", "≈ 3,100" when everything was guessed, "—" when nothing counted.
+	statsWords: (counted: string | null, estimated: string | null) => {
+		if (counted !== null && estimated !== null) return `${counted} (≈ ${estimated})`;
+		if (estimated !== null) return `≈ ${estimated}`;
+		return counted ?? "—";
+	},
+	statsPeriodEmpty: "No reading in this period.",
+	statsComparison: "Compared with before",
+	// "This week 3 min · last week 19 min · " (then the change, "↓ 86%", in colour).
+	statsCompareLine: {
+		week: (now: string, before: string) => `This week ${now} · last week ${before}`,
+		month: (now: string, before: string) => `This month ${now} · last month ${before}`,
+	},
+	statsCompareHint: "Up to the same day: last week up to the same weekday, last month up to the same date",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards. Each card's grey one-line summary
 	// is made of these (settings-summary.ts), with the settings' own names (Turn pages, 100%, Whole
 	// page, Gemini (Google) …) between " · ".

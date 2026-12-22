@@ -960,13 +960,14 @@
 
 /* A part not shown, and a row that belongs to another part. */
 .ob-reader-page-part.is-hidden,
-.ob-reader-page-row.is-hidden,
+.ob-reader-part-row.is-hidden,
 .ob-reader-shelf-top.is-hidden {
 	display: none;
 }
 
-/* The row under the bar of a part other than the Shelf (Import's): laid out like the Shelf's. */
-.ob-reader-page-row {
+/* The row under the bar of a part other than the Shelf (Import, Statistics): laid out like the Shelf's.
+   Its own name (step 8): the Reader's "ob-reader-page-row" (← →) has a top line and a gap. */
+.ob-reader-part-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -975,7 +976,7 @@
 }
 
 /* Pushes what follows in a row to its right end. */
-.ob-reader-page-row-space {
+.ob-reader-part-row-space {
 	flex: 1 1 0;
 }
 
@@ -1019,6 +1020,109 @@
 .ob-reader-stats-empty {
 	margin-top: 16px;
 	color: var(--text-muted);
+}
+
+/* ---------- Stage 11.5 step 8: the period picker, insights, the time ledger, comparison, By language ----------
+   The picker sits in the row under the page's bar: a drop-down (Obsidian's own), then
+   ‹ [from] [to] › with Obsidian's date boxes. The insights are a second row of tiles: the value on one line, a small grey line
+   under it. The ledger and the comparison are cards side by side (one under the other when narrow);
+   By language is a card under them. Cards: light grey, a small grey heading. */
+.ob-reader-stats-stepper {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.ob-reader-stats-stepper .is-hidden {
+	display: none;
+}
+.ob-reader-stats-step:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.ob-reader-stats-date {
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-insights {
+	margin-top: 12px;
+}
+.ob-reader-stats-insights .ob-reader-stats-value {
+	font-size: 1.1em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ob-reader-stats-under {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.ob-reader-stats-pair {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 12px;
+	margin-top: 12px;
+}
+
+.ob-reader-stats-card {
+	padding: 12px 16px;
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+	min-width: 0;
+}
+.ob-reader-stats-part > .ob-reader-stats-card {
+	margin-top: 12px;
+}
+
+.ob-reader-stats-heading {
+	margin-bottom: 8px;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.ob-reader-stats-table-box {
+	overflow-x: auto; /* a narrow tab scrolls the table, not the page */
+}
+
+.ob-reader-stats-table {
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-stats-table th,
+.ob-reader-stats-table td {
+	padding: 5px 0 5px 20px;
+	text-align: right;
+	white-space: nowrap;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.ob-reader-stats-table tr:last-child td {
+	border-bottom: none;
+}
+.ob-reader-stats-table th:first-child,
+.ob-reader-stats-table td:first-child {
+	text-align: left;
+	padding-left: 0;
+}
+.ob-reader-stats-table th {
+	font-size: var(--font-ui-small);
+	font-weight: normal;
+	color: var(--text-muted);
+}
+/* The Total column stands out a little. */
+.ob-reader-stats-table td:nth-child(5) {
+	font-weight: var(--font-semibold);
+}
+
+/* The comparison: "This week 3 min · last week 19 min · ↓ 86%", the change in green (up) or red (down). */
+.ob-reader-stats-compare {
+	padding: 4px 0;
+	font-variant-numeric: tabular-nums;
+}
+.ob-reader-stats-up {
+	color: var(--color-green);
+}
+.ob-reader-stats-down {
+	color: var(--color-red);
 }
 
 /* ---------- Stage 11.5 step 6: the Settings part's folded cards (spec §8) ----------

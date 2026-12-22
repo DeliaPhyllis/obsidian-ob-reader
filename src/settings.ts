@@ -25,6 +25,7 @@ import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMea
 import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./tools/ai-prompts";
 import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
+import { type PeriodUnit, customFrom, unitFrom } from "./stats/stats-periods";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
 import { dictionaryFileBytes } from "./words/dictionary-file";
@@ -121,6 +122,19 @@ function shelfSettingsFrom(saved: unknown): ShelfSettings {
 	};
 }
 
+// Stage 11.5 step 8 (spec §9.1): the Statistics page's period unit (Day, Week …, Custom), as you
+// left it. Day … Year: only the unit; the page always opens on the current day, week, month or year.
+// Custom: its two days too ("2026-03-17"), so it opens on the range you picked.
+export interface StatsSettings {
+	unit: PeriodUnit;
+	custom: { from: string; to: string } | null;
+}
+
+function statsSettingsFrom(saved: unknown): StatsSettings {
+	const data = (saved ?? {}) as Partial<Record<keyof StatsSettings, unknown>>;
+	return { unit: unitFrom(data.unit), custom: customFrom(data.custom) };
+}
+
 // Everything in data.json.
 export interface ObReaderSettings {
 	// Stage 3.5 (spec §2.1, §14): Settings → General → Interface language. "obsidian" = Follow
@@ -161,6 +175,8 @@ export interface ObReaderSettings {
 	comics: ComicSettings;
 	// Stage 3: the Shelf page's "Show LWT progress" (off at first).
 	shelf: ShelfSettings;
+	// Stage 11.5 step 8 (spec §9.1): the Statistics page's period unit, remembered (All at first).
+	stats: StatsSettings;
 	// Stage 4.5 (spec §4, §9): the Player bar's speed (one for all books) and whether it shows (🎧).
 	audio: AudioSettings;
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
@@ -203,6 +219,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		comics,
 		shelf,
 		audio: audioSettingsFrom(data.audio),
+		stats: statsSettingsFrom(data.stats),
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
 	if (typeof data.shelfUpgraded === "string") settings.shelfUpgraded = data.shelfUpgraded;

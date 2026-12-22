@@ -13,11 +13,15 @@
 // - Read / on Shelf: Shelf books with at least one Reading log row / all Shelf books. The caller
 //   gives every book the Shelf shows a card for, grey cards (books Not in this vault) too: the
 //   human's choice in step 5 (spec §7 first left them out), so it matches the Shelf's "23 books".
+// Stage 11.5 step 8 (spec §9.1): the number row follows the period chosen ("range"): Total time,
+// Active days, Sessions · avg and Read / on Shelf count the period's rows only. Today is always
+// today, and Streak always "up to today", over every row.
 // Rows come from logRows (shelf-numbers.ts): the file, the rows waiting in data.json, and the
 // sessions going on now (withOpenSessions). Seconds: readLogRows already gives Minutes × 60 when a
 // row's Seconds cell is empty or not a number (spec §2.2). A negative cell (a hand edit) counts as 0.
 
 import type { ReadRow } from "../records/reading-log.ts";
+import { type DayRange, dayBefore, inRange, isDay } from "./stats-periods.ts";
 
 // The six numbers, in the order they're drawn (their labels: TEXTS.statsLabels).
 export const STATS_TILES = ["total", "today", "activeDays", "streak", "sessions", "read"] as const;
@@ -36,30 +40,39 @@ export interface StatsNumbers {
 }
 
 // "today": "2026-12-20", by the computer's calendar (todayString). "shelfPaths": every Shelf book,
-// grey cards too, by path.
-export function statsNumbers(rows: readonly ReadRow[], shelfPaths: readonly string[], today: string): StatsNumbers {
+// grey cards too, by path. "range": the period's days (All time when not given).
+export function statsNumbers(
+	rows: readonly ReadRow[],
+	shelfPaths: readonly string[],
+	today: string,
+	range: DayRange = { from: null, to: today },
+): StatsNumbers {
 	let totalSeconds = 0;
 	let todaySeconds = 0;
+	let sessions = 0;
+	const allDays = new Set<string>();
 	const days = new Set<string>();
 	const files = new Set<string>();
 	for (const row of rows) {
 		const seconds = Math.max(0, row.seconds);
-		totalSeconds += seconds;
 		if (row.date === today) todaySeconds += seconds;
+		if (isDay(row.date)) allDays.add(row.date);
+		if (!inRange(row.date, range)) continue;
+		totalSeconds += seconds;
+		sessions += 1;
 		if (isDay(row.date)) days.add(row.date);
 		files.add(row.file);
 	}
-	const sessions = rows.length;
 	return {
 		totalSeconds,
 		todaySeconds,
 		activeDays: days.size,
-		streak: streakOf(days, today),
+		streak: streakOf(allDays, today),
 		sessions,
 		averageSeconds: sessions === 0 ? 0 : Math.round(totalSeconds / sessions),
 		readBooks: shelfPaths.filter((path) => files.has(path)).length,
 		shelfBooks: shelfPaths.length,
-		empty: sessions === 0,
+		empty: rows.length === 0,
 	};
 }
 
@@ -92,20 +105,4 @@ export function timeParts(seconds: number): TimeParts {
 	const minutes = Math.round(whole / 60);
 	if (minutes < 60) return { kind: "minutes", minutes };
 	return { kind: "hours", hours: Math.floor(minutes / 60), minutes: minutes % 60 };
-}
-
-// --- Helpers ---
-
-function isDay(value: string): boolean {
-	return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-// The day before "2026-12-01" is "2026-11-30" (worked out in UTC, so a summer-time change can't
-// skip or repeat a day).
-export function dayBefore(day: string): string {
-	const [year, month, date] = day.split("-").map(Number);
-	const before = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (date ?? 1) - 1));
-	const m = String(before.getUTCMonth() + 1).padStart(2, "0");
-	const d = String(before.getUTCDate()).padStart(2, "0");
-	return `${before.getUTCFullYear()}-${m}-${d}`;
 }

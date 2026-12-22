@@ -198,6 +198,8 @@ export function updateLog(
 // would write them; a Minutes cell that isn't a number counts as 0. Rows you deleted are simply gone.
 // Seconds (stage 11.5 spec §2.2): an empty cell, or one that isn't a number (a row you added by
 // hand), counts as Minutes × 60.
+// Stage 11.5 step 8 (the Statistics page): the Language, Pages read, Words read and Words estimated
+// cells too. An empty cell, or one that isn't a number, is null ("not counted").
 // "renames": renamed files not written into the file yet (their rows get the new path here).
 export interface ReadRow {
 	date: string;
@@ -206,6 +208,11 @@ export interface ReadRow {
 	seconds: number;
 	file: string;
 	view: string;
+	language: string; // "Deutsch": the language's own name
+	languageCode: string; // "de"
+	pages: number | null;
+	words: number | null;
+	wordsEstimated: number | null;
 }
 
 export function readLogRows(text: string, renames: Rename[], computerOrder: DateOrder): ReadRow[] | { problem: LogProblem } {
@@ -230,6 +237,11 @@ export function readLogRows(text: string, renames: Rename[], computerOrder: Date
 			seconds: numberIn(row[columns.seconds]) ?? minutes * 60,
 			file,
 			view: (row[columns.view] ?? "").trim(),
+			language: (row[columns.language] ?? "").trim(),
+			languageCode: (row[columns.languageCode] ?? "").trim(),
+			pages: numberIn(row[columns.pages]),
+			words: numberIn(row[columns.words]),
+			wordsEstimated: numberIn(row[columns.wordsEstimated]),
 		};
 	});
 }
