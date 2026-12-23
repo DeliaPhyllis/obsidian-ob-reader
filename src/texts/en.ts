@@ -661,7 +661,6 @@ export const EN = {
 	// and the comparison.
 	// The period picker (the human's changes in step 8): a drop-down, then ‹ [from] [to] ›.
 	statsUnits: {
-		day: "Day",
 		week: "Week",
 		month: "Month",
 		year: "Year",
@@ -670,14 +669,15 @@ export const EN = {
 	} satisfies Record<PeriodUnit, string>,
 	statsFromHint: "First day (pick any day to jump to its period)",
 	statsToHint: "Last day",
-	// A period's name (By language's heading): "22 Dec 2026", "15–21 Dec 2026", "29 Dec 2025 – 4 Jan 2026", "December 2026",
-	// "2026", "All time". "from"/"to": "2026-12-15" (from is null for All).
+	statsJumpDateHint: "Click to jump to a date",
+	// A period's name: "22 Dec 2026", "14–20 Dec 2026", "29 Dec 2025 – 4 Jan 2026", "December 2026",
+	// "2026", "All time". "from"/"to": "2026-12-14" (from is null for All).
 	statsPeriodName: (unit: PeriodUnit, from: string | null, to: string) => {
 		if (unit === "all" || from === null) return "All time";
 		const [y1, m1, d1] = from.split("-").map(Number);
 		const [y2, m2, d2] = to.split("-").map(Number);
 		const short = (m: number | undefined) => MONTHS[(m ?? 1) - 1] ?? "";
-		if (unit === "day" || from === to) return `${d1} ${short(m1)} ${y1}`;
+		if (from === to) return `${d1} ${short(m1)} ${y1}`;
 		if (unit === "month") return `${MONTH_NAMES[(m1 ?? 1) - 1] ?? ""} ${y1}`;
 		if (unit === "year") return String(y1);
 		if (y1 !== y2) return `${d1} ${short(m1)} ${y1} – ${d2} ${short(m2)} ${y2}`;
@@ -721,11 +721,15 @@ export const EN = {
 	statsCompareHint: "Up to the same day: last week up to the same weekday, last month up to the same date",
 	// Step 9, no tables (the human's wish): the bars' drop-downs, By language and the comparison as long bars.
 	statsBarShows: { time: "Time", words: "Words read", pages: "Pages read" } satisfies Record<BarShow, string>,
-	// The bars' heading: "Time per day", "Words read per week".
-	statsBarHeading: (show: BarShow, step: BarStep) =>
-		`${{ time: "Time", words: "Words read", pages: "Pages read" }[show]} per ${step}`,
+	statsBarShowsShort: { time: "Time", words: "Words", pages: "Pages" } satisfies Record<BarShow, string>,
+	// The bars' heading: "Time by weekday", "Time per day", "Words read per month".
+	statsBarHeading: (show: BarShow, step: BarStep, week: boolean) => {
+		const what = { time: "Time", words: "Words read", pages: "Pages read" }[show];
+		return week ? `${what} by weekday` : `${what} per ${step}`;
+	},
 	statsAllKinds: "All kinds",
 	statsAllLanguages: "All languages",
+	statsSoloKindHint: "Click to show only this kind (click again to show all)",
 	statsCounted: "Counted",
 	statsEstimated: "≈ Estimated",
 	statsNothing: "Nothing",
@@ -733,7 +737,10 @@ export const EN = {
 	statsLanguageLine: (time: string, words: string | null, pages: number | null) =>
 		[time, words === null ? null : `${words} words`, pages === null ? null : pages === 1 ? "1 page" : `${pages.toLocaleString("en-US")} pages`].filter((part) => part !== null).join(" · "),
 	statsCompareNames: { week: ["This week", "Last week"], month: ["This month", "Last month"] },
-	// Stage 11.5 step 9 (spec §9.2): the time bars and the heatmap.
+	statsToSameDay: "To same day",
+	statsVs: (now: string, before: string) => `${now} vs ${before}`,
+	statsShelfPill: (reading: number, finished: number, idle: number) => `${reading} reading · ${finished} finished · ${idle} idle`,
+	// Stage 11.5 step 9 & step 12: the time bars and the dual heatmaps.
 	// One line of a hover text: "Learning: 30 min".
 	statsTipLine: (label: string, value: string) => `${label}: ${value}`,
 	// An axis day under the bars: "15 Dec".
@@ -741,11 +748,50 @@ export const EN = {
 		const [, month, date] = day.split("-").map(Number);
 		return `${date ?? ""} ${MONTHS[(month ?? 1) - 1] ?? ""}`;
 	},
+	// An axis month under monthly bars: "Jan", or "Jan '26" across years.
+	statsShortMonth: (day: string, withYear: boolean) => {
+		const [year, month] = day.split("-").map(Number);
+		const name = MONTHS[(month ?? 1) - 1] ?? "";
+		return withYear ? `${name} '${String(year ?? "").slice(-2)}` : name;
+	},
+	statsMonthShort: (day: string) => {
+		const [year, month] = day.split("-").map(Number);
+		return `${MONTHS[(month ?? 1) - 1] ?? ""} ${year ?? ""}`;
+	},
 	statsHeatmap: "Heatmap",
 	statsHeatUnits: { month: "Month", year: "Year" } satisfies Record<HeatUnit, string>,
-	statsHeatmapHint: "Each square is a day; darker = more time. Month or Year: the one around the period's last day. Each day shows what the bars above show. Click a day to see what you read.",
-	// The weekdays, Monday first (under a Month's day numbers).
+	statsHeatmapHint: "Each square is a day; darker = more. Synced to your chosen period and metric (Time, Words or Pages). Click any day to see what you read.",
+	// The weekdays, Monday first.
 	statsWeekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+	statsWeekdayNarrow: ["M", "T", "W", "T", "F", "S", "S"],
+	statsHeatSummary: (show: BarShow, value: string, activeDays: number) =>
+		show === "time"
+			? `${activeDays} active ${activeDays === 1 ? "day" : "days"}`
+			: show === "words"
+				? `${value} words`
+				: `${value} pages`,
+	statsOutlineNote: (kind: "week" | "custom"): string => (kind === "week" ? "Mon–Sun outlined" : "Range outlined"),
+	statsClickDayHint: "Click any day to see books read",
+	statsMoreCount: (count: number) => `+${count} more`,
+	statsPagesShort: (pages: number) => `${pages.toLocaleString("en-US")} p`,
+	statsWordsShort: (words: string) => `${words} w`,
+	statsMoreLanguages: (count: number) => `+ ${count} other ${count === 1 ? "language" : "languages"}`,
+	statsLanguagesCount: (count: number) => `${count} ${count === 1 ? "language" : "languages"} in period`,
+	statsShowAll: "Show all ▸",
+	statsBooksTitle: "Books",
+	statsBooksRead: (count: number) => `${count} read`,
+	statsMoreBooks: (count: number) => `+ ${count} other ${count === 1 ? "book" : "books"}`,
+	statsBooksCount: (count: number) => `${count} ${count === 1 ? "book" : "books"} in period`,
+	statsWordsTitle: "Vocabulary & Words",
+	statsWordsLearning: "Learning",
+	statsWordsSaved: "Saved in period",
+	statsWordsBecameKnown: "Became Known",
+	statsWordsMovedUp: (count: number) => `Moved up a level: ${count}`,
+	statsWordsReadLine: (words: string) => `Words read in period: ${words}`,
+	statsWordsCountedSince: (day: string) => `Status changes counted since ${day}`,
+	statsWordsPinHint: "Pin this Status pair so it shows first",
+	statsWordsPinnedHint: "Pinned Status pair (saved)",
+	statsWordsEmpty: "No Vocabulary words yet.",
 	statsLess: "Less",
 	statsMore: "More",
 	statsDayEmpty: "Nothing read on this day.",

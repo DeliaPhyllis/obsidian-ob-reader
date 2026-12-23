@@ -621,15 +621,16 @@ export const ZH: Texts = {
 	statsEmpty: "从书架上读一本书后，你的阅读时长会显示在这里。",
 	// Stage 11.5 step 8 (spec §9.1, §9.2): 时间段按钮、洞察、时间账本、按语言、对比。
 	// 时间段选择：下拉框，然后是 ‹ [开始日期] [结束日期] ›。
-	statsUnits: { day: "日", week: "周", month: "月", year: "年", all: "全部时间", custom: "自定义" },
+	statsUnits: { week: "周", month: "月", year: "年", all: "全部时间", custom: "自定义" },
 	statsFromHint: "开始日期（选择任意一天即跳转到它所在的时间段）",
 	statsToHint: "结束日期",
-	// "2026年12月22日"、"2026年12月15日–21日"、"2025年12月29日–2026年1月4日"、"2026年12月"、"2026年"、"全部时间"。
+	statsJumpDateHint: "点击跳转到指定日期",
+	// "2026年12月22日"、"2026年12月14日–20日"、"2025年12月29日–2026年1月4日"、"2026年12月"、"2026年"、"全部时间"。
 	statsPeriodName: (unit: PeriodUnit, from: string | null, to: string) => {
 		if (unit === "all" || from === null) return "全部时间";
 		const [y1, m1, d1] = from.split("-").map(Number);
 		const [y2, m2, d2] = to.split("-").map(Number);
-		if (unit === "day" || from === to) return `${y1}年${m1}月${d1}日`;
+		if (from === to) return `${y1}年${m1}月${d1}日`;
 		if (unit === "month") return `${y1}年${m1}月`;
 		if (unit === "year") return `${y1}年`;
 		if (y1 !== y2) return `${y1}年${m1}月${d1}日–${y2}年${m2}月${d2}日`;
@@ -666,26 +667,67 @@ export const ZH: Texts = {
 	statsComparison: "与之前对比",
 	statsCompareHint: "截至同一天：上周截至同一个星期几，上月截至同一日期",
 	statsBarShows: { time: "时长", words: "阅读词数", pages: "阅读页数" },
-	statsBarHeading: (show: BarShow, step: BarStep) =>
-		`${step === "day" ? "每日" : "每周"}${{ time: "时长", words: "阅读词数", pages: "阅读页数" }[show]}`,
+	statsBarShowsShort: { time: "时长", words: "词数", pages: "页数" },
+	statsBarHeading: (show: BarShow, step: BarStep, week: boolean) => {
+		const what = { time: "时长", words: "阅读词数", pages: "阅读页数" }[show];
+		return week ? `按星期统计${what}` : `${step === "day" ? "每日" : "每月"}${what}`;
+	},
 	statsAllKinds: "全部类型",
 	statsAllLanguages: "全部语言",
+	statsSoloKindHint: "点击只显示这一类（再次点击显示全部）",
 	statsCounted: "已统计",
 	statsEstimated: "≈ 估算",
 	statsNothing: "无记录",
 	statsLanguageLine: (time: string, words: string | null, pages: number | null) =>
 		[time, words === null ? null : `${words} 词`, pages === null ? null : `${pages.toLocaleString("en-US")} 页`].filter((part) => part !== null).join(" · "),
 	statsCompareNames: { week: ["本周", "上周"], month: ["本月", "上月"] },
+	statsToSameDay: "截至同一天",
+	statsVs: (now: string, before: string) => `${now} 对比 ${before}`,
+	statsShelfPill: (reading: number, finished: number, idle: number) => `${reading} 在读 · ${finished} 读完 · ${idle} 闲置`,
 	statsTipLine: (label: string, value: string) => `${label}：${value}`,
 	statsShortDay: (day: string) => {
 		const [, month, date] = day.split("-").map(Number);
 		return `${MONTHS[(month ?? 1) - 1] ?? ""}${date ?? ""}日`;
 	},
+	statsShortMonth: (day: string, withYear: boolean) => {
+		const [year, month] = day.split("-").map(Number);
+		const name = MONTHS[(month ?? 1) - 1] ?? "";
+		return withYear ? `${String(year ?? "").slice(-2)}年${name}` : name;
+	},
+	statsMonthShort: (day: string) => {
+		const [year, month] = day.split("-").map(Number);
+		return `${year ?? ""}年${MONTHS[(month ?? 1) - 1] ?? ""}`;
+	},
 	statsHeatmap: "热力图",
 	statsHeatUnits: { month: "月", year: "年" },
-	statsHeatmapHint: "每个方块代表一天，颜色越深，时长越长。显示所选时间段最后一天所在的月或年。每天显示的内容与上方柱状图相同。点击某一天可查看当天读过的书。",
-	// The weekdays, Monday first (under a Month's day numbers).
+	statsHeatmapHint: "每个方块代表一天，颜色越深数值越大。随所选时间段和指标（时长、词数或页数）同步切换。点击任意一天查看当天读过的书。",
+	// The weekdays, Monday first.
 	statsWeekdays: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+	statsWeekdayNarrow: ["一", "二", "三", "四", "五", "六", "日"],
+	statsHeatSummary: (show: BarShow, value: string, activeDays: number) =>
+		show === "time" ? `${activeDays} 个活跃天` : show === "words" ? `${value} 词` : `${value} 页`,
+	statsOutlineNote: (kind: "week" | "custom") => (kind === "week" ? "已标出所选周" : "已标出所选范围"),
+	statsClickDayHint: "点击任意一天查看当天读过的书",
+	statsMoreCount: (count: number) => `另 ${count} 本`,
+	statsPagesShort: (pages: number) => `${pages.toLocaleString("en-US")} 页`,
+	statsWordsShort: (words: string) => `${words} 词`,
+	statsMoreLanguages: (count: number) => `另有 ${count} 种语言`,
+	statsLanguagesCount: (count: number) => `该时间段共 ${count} 种语言`,
+	statsShowAll: "显示全部 ▸",
+	statsBooksTitle: "书籍",
+	statsBooksRead: (count: number) => `已读 ${count} 本`,
+	statsMoreBooks: (count: number) => `另有 ${count} 本书`,
+	statsBooksCount: (count: number) => `该时间段共 ${count} 本书`,
+	statsWordsTitle: "生词本与词汇",
+	statsWordsLearning: "学习中",
+	statsWordsSaved: "该时间段收录",
+	statsWordsBecameKnown: "变为认识",
+	statsWordsMovedUp: (count: number) => `提升等级：${count}`,
+	statsWordsReadLine: (words: string) => `该时间段阅读词数：${words}`,
+	statsWordsCountedSince: (day: string) => `状态变化自 ${day} 起统计`,
+	statsWordsPinHint: "固定这组状态变化，默认优先显示",
+	statsWordsPinnedHint: "已固定这组状态变化",
+	statsWordsEmpty: "生词本中还没有词。",
 	statsLess: "少",
 	statsMore: "多",
 	statsDayEmpty: "这一天没有阅读记录。",

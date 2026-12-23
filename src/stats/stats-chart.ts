@@ -19,14 +19,14 @@
 // The heatmap: see its part below.
 
 import type { ReadRow } from "../records/reading-log.ts";
-import { type DayRange, addDays, daysBetween, isDay, mondayOf } from "./stats-periods.ts";
+import { type DayRange, addDays, daysBetween, isDay, periodAround, weekdayOf } from "./stats-periods.ts";
 import { TIME_KINDS, type TimeKind, type TimeSums, languageKey, rowsIn, sumTime } from "./stats-time.ts";
 
 // --- The time bars ---
 
 export const BAR_DAYS_UP_TO = 62;
 
-export type BarStep = "day" | "week";
+export type BarStep = "day" | "month";
 
 export interface Bar {
 	from: string; // its first day ("2026-12-15")
@@ -63,23 +63,31 @@ export function barChoiceFrom(saved: unknown): BarChoice {
 export function barStepFor(range: DayRange, rows: readonly ReadRow[]): BarStep {
 	const from = range.from ?? firstDay(rows);
 	if (from === null) return "day";
-	return daysBetween(from, range.to) + 1 <= BAR_DAYS_UP_TO ? "day" : "week";
+	return daysBetween(from, range.to) + 1 <= BAR_DAYS_UP_TO ? "day" : "month";
 }
 
-// Every bar of the range, empty ones too (so the days stay in their places), oldest first.
-// All time with no rows: no bars. "language": only that language's rows ("" = all). The step
-// (days or weeks) comes from every row, so choosing a language doesn't change it.
+// Every bar of the range, empty ones too (so the days or months stay in their places), oldest first.
+// Up to 62 days: one bar per day (7 weekday bars for a Week, 28–31 daily bars for a Month).
+// Past 62 days: one bar per calendar month (12 monthly bars Jan–Dec for a Year; clipped to the
+// range's edges for Custom or All time). All time with no rows: no bars.
 export function timeBars(rows: readonly ReadRow[], range: DayRange, language = ""): { step: BarStep; bars: Bar[] } {
 	const step = barStepFor(range, rows);
 	const from = range.from ?? firstDay(rows);
 	if (from === null || from > range.to) return { step, bars: [] };
 	const inside = rowsIn(rows, { from, to: range.to }).filter((row) => language === "" || languageKey(row) === language);
 	const bars: Bar[] = [];
-	for (let start = step === "day" ? from : mondayOf(from); start <= range.to; start = addDays(start, step === "day" ? 1 : 7)) {
-		const barFrom = start < from ? from : start;
-		const end = step === "day" ? start : addDays(start, 6);
-		const barTo = end > range.to ? range.to : end;
+	if (step === "day") {
+		for (let day = from; day <= range.to; day = addDays(day, 1)) {
+			bars.push(barOf(day, day, inside.filter((row) => row.date === day)));
+		}
+		return { step, bars };
+	}
+	for (let monthStart = `${from.slice(0, 7)}-01`; monthStart <= range.to; ) {
+		const monthEnd = periodAround("month", monthStart).to;
+		const barFrom = monthStart < from ? from : monthStart;
+		const barTo = monthEnd > range.to ? range.to : monthEnd;
 		bars.push(barOf(barFrom, barTo, inside.filter((row) => row.date >= barFrom && row.date <= barTo)));
+		monthStart = addDays(monthEnd, 1);
 	}
 	return { step, bars };
 }
@@ -172,11 +180,13 @@ export function barShapes(bars: readonly Bar[], choice: BarChoice, top: number):
 	});
 }
 
-// The days under the bars: each bar's when there are up to 8, else every 2nd, 3rd … bar's, so
-// about 8 show (always the first one).
+// The days under the bars: every bar up to 12 (7 weekdays for a Week, 12 months for a Year),
+// else every 2nd, 3rd … bar's so about 8 show (always the first one).
+export const ALL_BAR_LABELS_UP_TO = 12;
 export const MOST_DAY_LABELS = 8;
 
 export function labelled(index: number, count: number): boolean {
+	if (count <= ALL_BAR_LABELS_UP_TO) return true;
 	return index % Math.ceil(count / MOST_DAY_LABELS) === 0;
 }
 
@@ -217,8 +227,14 @@ export interface HeatDay {
 }
 
 // Every day of the range in order, and the top the shades are quarters of.
-// (A range with no first day, All time, can't be a heatmap: it's taken as its last day alone.)
-export function heatDays(rows: readonly ReadRow[], whole: DayRange, today: string, choice: BarChoice): { days: HeatDay[]; top: number } {
+// Pass "sharedTop" so a Month calendar and a Year grid sharing one legend use the same top scale.
+export function heatDays(
+	rows: readonly ReadRow[],
+	whole: DayRange,
+	today: string,
+	choice: BarChoice,
+	sharedTop?: number,
+): { days: HeatDay[]; top: number } {
 	const range = { from: whole.from ?? whole.to, to: whole.to };
 	const byDay = new Map<string, ReadRow[]>();
 	for (const row of rowsIn(rows, range)) {
@@ -229,8 +245,31 @@ export function heatDays(rows: readonly ReadRow[], whole: DayRange, today: strin
 	for (let day = range.from; day <= range.to; day = addDays(day, 1)) {
 		values.push({ day, value: barTotal(barOf(day, day, byDay.get(day) ?? []), choice) });
 	}
-	const top = scaleTop(Math.max(0, ...values.map((day) => day.value)), choice.show);
+	const top = sharedTop ?? scaleTop(Math.max(0, ...values.map((day) => day.value)), choice.show);
 	return { days: values.map(({ day, value }) => ({ day, value, shade: shadeOf(value, top), future: day > today })), top };
+}
+
+export const CALENDAR_COLUMNS = 7;
+export const CALENDAR_LINES = 6;
+export const CALENDAR_CELLS = CALENDAR_COLUMNS * CALENDAR_LINES; // 42 fixed slots: 4-, 5- and 6-week months take the same height
+
+// A 7-column Monday-first calendar month (42 slots; null before the 1st and after the month's end).
+export function monthCalendar(
+	rows: readonly ReadRow[],
+	monthDay: string,
+	today: string,
+	choice: BarChoice,
+	sharedTop?: number,
+): { range: { from: string; to: string }; cells: (HeatDay | null)[]; top: number } {
+	const whole = periodAround("month", monthDay);
+	const range = { from: whole.from ?? monthDay, to: whole.to };
+	const { days, top } = heatDays(rows, range, today, choice, sharedTop);
+	const offset = weekdayOf(range.from); // Monday = 0 … Sunday = 6
+	const cells: (HeatDay | null)[] = new Array<HeatDay | null>(CALENDAR_CELLS).fill(null);
+	days.forEach((day, i) => {
+		if (offset + i < CALENDAR_CELLS) cells[offset + i] = day;
+	});
+	return { range, cells, top };
 }
 
 export const MONTH_LINES = 2;
@@ -254,21 +293,44 @@ export function heatPlace(unit: HeatUnit, index: number, days: number): { line: 
 
 // --- A day's books (a click on the heatmap) ---
 
+export const MAX_DAY_BOOK_CHIPS = 3;
+export const MAX_CARD_ROWS = 5;
+
 export interface DayBook {
 	file: string;
 	time: TimeSums;
+	words: number;
+	wordsEstimated: number;
+	pages: number;
 }
 
-// The files read on a day, most time first (the same time: by path).
-export function dayBooks(rows: readonly ReadRow[], day: string): DayBook[] {
+export function dayBookValue(book: DayBook, choice: BarChoice): number {
+	if (choice.show === "words") return book.words + book.wordsEstimated;
+	if (choice.show === "pages") return book.pages;
+	return choice.kind === "all" ? book.time.total : book.time[choice.kind];
+}
+
+// The files read on a day, sorted by the active metric (or total time) most first.
+export function dayBooks(
+	rows: readonly ReadRow[],
+	day: string,
+	choice: BarChoice = { show: "time", kind: "all", language: "" },
+): DayBook[] {
 	const groups = new Map<string, ReadRow[]>();
 	for (const row of rows) {
 		if (row.date !== day) continue;
+		if (choice.language !== "" && languageKey(row) !== choice.language) continue;
 		groups.set(row.file, [...(groups.get(row.file) ?? []), row]);
 	}
 	return [...groups]
-		.map(([file, group]) => ({ file, time: sumTime(group) }))
-		.sort((a, b) => b.time.total - a.time.total || a.file.localeCompare(b.file));
+		.map(([file, group]): DayBook => ({
+			file,
+			time: sumTime(group),
+			words: sumOf(group.map((row) => row.words)),
+			wordsEstimated: sumOf(group.map((row) => row.wordsEstimated)),
+			pages: sumOf(group.map((row) => row.pages)),
+		}))
+		.sort((a, b) => dayBookValue(b, choice) - dayBookValue(a, choice) || b.time.total - a.time.total || a.file.localeCompare(b.file));
 }
 
 // --- Helpers ---

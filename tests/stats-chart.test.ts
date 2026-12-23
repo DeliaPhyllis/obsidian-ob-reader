@@ -5,18 +5,21 @@ import assert from "node:assert/strict";
 import type { ReadRow } from "../src/records/reading-log.ts";
 import {
 	BAR_SLOT,
+	CALENDAR_CELLS,
 	CHART_HEIGHT,
 	barChoiceFrom,
 	barPieces,
 	barShapes,
 	barTotal,
 	barStepFor,
+	dayBookValue,
 	dayBooks,
 	labelled,
 	heatUnitFrom,
 	heatColumns,
 	heatDays,
 	heatPlace,
+	monthCalendar,
 	scaleTop,
 	shadeOf,
 	timeBars,
@@ -44,16 +47,15 @@ function row(date: string, seconds: number, more: Partial<ReadRow> = {}): ReadRo
 
 const ALL: Parameters<typeof barPieces>[1] = { show: "time", kind: "all", language: "" };
 
-test("bars per day up to 62 days, per week past that", () => {
-	assert.equal(barStepFor(periodAround("day", TODAY), []), "day");
+test("bars per day up to 62 days, per month past that", () => {
 	assert.equal(barStepFor(periodAround("week", TODAY), []), "day");
 	assert.equal(barStepFor(periodAround("month", TODAY), []), "day");
 	assert.equal(barStepFor({ from: "2026-07-01", to: "2026-08-31" }, []), "day"); // 62 days
-	assert.equal(barStepFor({ from: "2026-07-01", to: "2026-09-01" }, []), "week"); // 63 days
-	assert.equal(barStepFor(periodAround("year", TODAY), []), "week");
+	assert.equal(barStepFor({ from: "2026-07-01", to: "2026-09-01" }, []), "month"); // 63 days
+	assert.equal(barStepFor(periodAround("year", TODAY), []), "month");
 	// All time: from the first row.
 	assert.equal(barStepFor(periodAround("all", TODAY), [row("2026-12-03", 60)]), "day");
-	assert.equal(barStepFor(periodAround("all", TODAY), [row("2025-12-03", 60)]), "week");
+	assert.equal(barStepFor(periodAround("all", TODAY), [row("2025-12-03", 60)]), "month");
 });
 
 test("a week's bars: seven days, empty ones too, each split by kind", () => {
@@ -75,33 +77,36 @@ test("a week's bars: seven days, empty ones too, each split by kind", () => {
 	assert.equal(bars[1]?.time.total, 0);
 });
 
-test("a year's week bars: the first and last weeks cut at the year's edges", () => {
-	const rows = [row("2025-12-29", 500), row("2026-01-01", 60), row("2026-01-04", 60), row("2026-12-31", 120)];
+test("a year's monthly bars: 12 calendar months Jan–Dec", () => {
+	const rows = [row("2025-12-29", 500), row("2026-01-01", 60), row("2026-01-20", 60), row("2026-12-31", 120)];
 	const { step, bars } = timeBars(rows, periodAround("year", TODAY));
-	assert.equal(step, "week");
+	assert.equal(step, "month");
+	assert.equal(bars.length, 12);
 	assert.deepEqual(bars[0], {
 		from: "2026-01-01",
-		to: "2026-01-04",
+		to: "2026-01-31",
 		time: { learning: 120, reading: 0, listening: 0, total: 120 },
 		words: 200,
 		wordsEstimated: 0,
 		pages: 2,
 	});
-	assert.equal(bars[1]?.from, "2026-01-05");
-	assert.equal(bars.at(-1)?.from, "2026-12-28");
+	assert.equal(bars[1]?.from, "2026-02-01");
+	assert.equal(bars[1]?.to, "2026-02-28");
+	assert.equal(bars.at(-1)?.from, "2026-12-01");
 	assert.equal(bars.at(-1)?.to, "2026-12-31");
 	assert.equal(bars.at(-1)?.time.total, 120);
-	assert.equal(bars.length, 53);
 });
 
-test("All time starts at the first row's week; no rows, no bars", () => {
+test("All time starts at the first row's month and clips its edges; no rows, no bars", () => {
 	assert.deepEqual(timeBars([], periodAround("all", TODAY)).bars, []);
 	const { step, bars } = timeBars([row("2025-06-04", 60), row(TODAY, 60)], periodAround("all", TODAY));
-	assert.equal(step, "week");
-	assert.equal(bars[0]?.from, "2025-06-04"); // a Wednesday: its week cut at the first row
-	assert.equal(bars[1]?.from, "2025-06-09");
-	assert.equal(bars.at(-1)?.from, "2026-12-21");
+	assert.equal(step, "month");
+	assert.equal(bars[0]?.from, "2025-06-04");
+	assert.equal(bars[0]?.to, "2025-06-30");
+	assert.equal(bars[1]?.from, "2025-07-01");
+	assert.equal(bars.at(-1)?.from, "2026-12-01");
 	assert.equal(bars.at(-1)?.to, TODAY);
+	assert.equal(bars.length, 19);
 });
 
 test("the heatmap's unit: Month or Year; anything else Year", () => {
@@ -110,23 +115,28 @@ test("the heatmap's unit: Month or Year; anything else Year", () => {
 	assert.equal(heatUnitFrom(undefined), "year");
 });
 
-test("a day's books, most time first", () => {
+test("a day's books: time, words and pages, sorted by the active metric", () => {
 	const rows = [
-		row(TODAY, 60, { file: "Books/B.epub" }),
-		row(TODAY, 300, { file: "Books/A.txt", view: "Plain view" }),
-		row(TODAY, 100, { file: "Books/B.epub", view: "Audio" }),
+		row(TODAY, 60, { file: "Books/B.epub", words: 800, wordsEstimated: 200, pages: 5 }),
+		row(TODAY, 300, { file: "Books/A.txt", view: "Plain view", words: 200, pages: 2 }),
+		row(TODAY, 100, { file: "Books/B.epub", view: "Audio", words: null, pages: null }),
 		row("2026-12-21", 999, { file: "Books/C.pdf" }),
 	];
 	assert.deepEqual(dayBooks(rows, TODAY), [
-		{ file: "Books/A.txt", time: { learning: 0, reading: 300, listening: 0, total: 300 } },
-		{ file: "Books/B.epub", time: { learning: 60, reading: 0, listening: 100, total: 160 } },
+		{ file: "Books/A.txt", time: { learning: 0, reading: 300, listening: 0, total: 300 }, words: 200, wordsEstimated: 0, pages: 2 },
+		{ file: "Books/B.epub", time: { learning: 60, reading: 0, listening: 100, total: 160 }, words: 800, wordsEstimated: 200, pages: 5 },
 	]);
+	// Switching to Words sorts B (1,000 words) ahead of A (200 words).
+	const byWords = dayBooks(rows, TODAY, { show: "words", kind: "all", language: "" });
+	assert.equal(byWords[0]?.file, "Books/B.epub");
+	assert.equal(dayBookValue(byWords[0], { show: "words", kind: "all", language: "" }), 1000);
 	assert.deepEqual(dayBooks(rows, "2026-12-01"), []);
 });
 
-test("day labels under the bars: every bar up to 8, else about 8", () => {
+test("labels under the bars: every bar up to 12 (weekdays and 12 months), else about 8", () => {
 	const shown = (count: number) => Array.from({ length: count }, (_, i) => i).filter((i) => labelled(i, count));
 	assert.deepEqual(shown(7), [0, 1, 2, 3, 4, 5, 6]);
+	assert.deepEqual(shown(12), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 	assert.deepEqual(shown(1), [0]);
 	assert.deepEqual(shown(31), [0, 4, 8, 12, 16, 20, 24, 28]);
 	assert.equal(shown(53).length, 8);
@@ -163,8 +173,8 @@ test("bar pieces stack bottom up: Learning, Reading, Listening; none for no time
 		{ part: "listening", y: CHART_HEIGHT - 75, height: 25 },
 	]);
 	assert.deepEqual(shapes[0]?.pieces, []);
-	// A Day's one bar sits in the middle of 7 slots.
-	const day = barShapes(timeBars([], periodAround("day", TODAY)).bars, ALL, 1800);
+	// A 1-day Custom range's one bar sits in the middle of 7 slots.
+	const day = barShapes(timeBars([], { from: TODAY, to: TODAY }).bars, ALL, 1800);
 	assert.equal(day.length, 1);
 	assert.equal(day[0]?.x, 3 * BAR_SLOT + 1.5);
 });
@@ -187,7 +197,7 @@ test("the drop-downs: one kind, Words read (counted, then ≈), Pages read, one 
 	assert.equal(barTotal(german, ALL), 120);
 	assert.equal(german.words, 50);
 	// The same step with or without a language: from every row.
-	assert.equal(timeBars([row("2025-01-01", 60, { languageCode: "en" }), row(TODAY, 60, { languageCode: "de" })], periodAround("all", TODAY), "de").step, "week");
+	assert.equal(timeBars([row("2025-01-01", 60, { languageCode: "en" }), row(TODAY, 60, { languageCode: "de" })], periodAround("all", TODAY), "de").step, "month");
 });
 
 test("the drop-downs' saved choice; anything else: Time, all kinds, all languages", () => {
@@ -223,15 +233,22 @@ test("the heatmap: every day of the Year in order, the bars' number for each, fu
 	assert.deepEqual([german[0]?.value, german[1]?.value, german[355]?.value], [0, 60, 0]);
 });
 
-test("the heatmap's places: a Month in 2 lines across, a Year in columns of 5 from the top", () => {
-	assert.equal(heatColumns("month", 31), 16);
-	assert.equal(heatColumns("month", 28), 14);
+test("monthCalendar: 42 fixed Monday-first slots, synced to sharedTop, plus Year 73×5 places", () => {
+	// December 2026 starts on Tuesday (offset = 1).
+	const rows = [row("2026-12-01", 900), row(TODAY, 1800)];
+	const cal = monthCalendar(rows, TODAY, TODAY, ALL, 3600);
+	assert.equal(cal.cells.length, CALENDAR_CELLS);
+	assert.equal(cal.cells[0], null); // Monday before 1 Dec
+	assert.equal(cal.cells[1]?.day, "2026-12-01");
+	assert.equal(cal.cells[1]?.shade, 1); // 900 / 3600 = quarter 1
+	assert.equal(cal.cells[22]?.day, TODAY);
+	assert.equal(cal.cells[22]?.shade, 2); // 1800 / 3600 = quarter 2
+	assert.equal(cal.cells[31]?.day, "2026-12-31");
+	assert.equal(cal.cells[31]?.future, true);
+	assert.equal(cal.cells[32], null);
+	// Year grid stays 73 columns of 5 squares.
 	assert.equal(heatColumns("year", 365), 73);
-	assert.deepEqual(heatPlace("month", 0, 31), { line: 0, column: 0 });
-	assert.deepEqual(heatPlace("month", 15, 31), { line: 0, column: 15 });
-	assert.deepEqual(heatPlace("month", 16, 31), { line: 1, column: 0 }); // the 17th starts line 2
 	assert.deepEqual(heatPlace("year", 0, 365), { line: 0, column: 0 });
-	assert.deepEqual(heatPlace("year", 4, 365), { line: 4, column: 0 });
 	assert.deepEqual(heatPlace("year", 5, 365), { line: 0, column: 1 });
 	assert.deepEqual(heatPlace("year", 364, 365), { line: 4, column: 72 });
 });

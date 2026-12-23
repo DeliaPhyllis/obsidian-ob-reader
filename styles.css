@@ -50,12 +50,14 @@
 /* ---- Words (step 3) ----
    The Status colors live here, in one place (spec §3.2).
    Obsidian puts "theme-light" or "theme-dark" on the page, so each theme gets its own color. */
-.theme-light .ob-reader-page {
+.theme-light .ob-reader-page,
+.theme-light .ob-reader-stats-part {
 	--ob-reader-new: #cde5ff;
 	--ob-reader-learning-1: #ffd257;
 	--ob-reader-learning-2: #ffebb3;
 }
-.theme-dark .ob-reader-page {
+.theme-dark .ob-reader-page,
+.theme-dark .ob-reader-stats-part {
 	--ob-reader-new: #1e4c7c;
 	--ob-reader-learning-1: #7d5d00;
 	--ob-reader-learning-2: #56461f;
@@ -91,7 +93,8 @@
 /* ---- The Count bar (step 7, spec §4) ----
    Its colors are stronger than the Word colors, so even a thin part is easy to see.
    They come from the prototype, like the Word colors. */
-.theme-light .ob-reader-page {
+.theme-light .ob-reader-page,
+.theme-light .ob-reader-stats-part {
 	--ob-reader-bar-new: #7db7f7;
 	--ob-reader-bar-learning-1: #ffc933;
 	--ob-reader-bar-learning-2: #ffe6a3;
@@ -99,7 +102,8 @@
 	--ob-reader-bar-known: #9bd19b;
 	--ob-reader-bar-ignored: #c9c9cf;
 }
-.theme-dark .ob-reader-page {
+.theme-dark .ob-reader-page,
+.theme-dark .ob-reader-stats-part {
 	--ob-reader-bar-new: #3f86d6;
 	--ob-reader-bar-learning-1: #d9a400;
 	--ob-reader-bar-learning-2: #977b3f;
@@ -980,164 +984,426 @@
 	flex: 1 1 0;
 }
 
-/* ---------- Stage 11.5 step 5: the Statistics part's number row (spec §7) ---------- */
-.ob-reader-stats-part {
-	padding: 8px 0 16px;
-}
-/* The first card sits right under the period picker's row (no card above it to keep away from). */
-.ob-reader-stats-part > .ob-reader-stats-card:first-child {
-	margin-top: 0;
-}
+/* ---------- Stage 11.5 steps 5, 8, 9 & 12: the Statistics page (spec §7, §9; layout-spec.md) ----------
+   Fixed Bento layout: every card has a fixed height and slot (0 px vertical shift), soft theme-mixed
+   colours for light and dark themes, Style-2 stacked bars (crisp + 1 px seam), dual synced Month +
+   Year heatmaps with a 1-line bottom Day-Inspector bar, and a 3.5fr : 5fr : 3.5fr bottom triad. */
 
-/* Step 9 (the human's changes): the summary is one light card with two lines of numbers, not tiles,
-   so it takes little room, spread evenly across the card: a grid of 6 equal columns, the six
-   numbers on the first line, the three insights on the second over 2 columns each, every item
-   starting at its column's left (the human's wish), so Best day starts under Total time. A narrow tab (the part's width, a container query) has 3 columns. */
 .ob-reader-stats-part {
+	padding: 6px 0 20px;
 	container-type: inline-size;
-}
-.ob-reader-stats-summary {
-	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr));
-	gap: 6px 16px;
-	padding: 10px 16px;
-}
-.ob-reader-stats-line {
-	display: contents; /* its items are the grid's own */
-}
-.ob-reader-stats-line.is-insights > .ob-reader-stats-item {
-	grid-column: span 2;
-}
-@container (max-width: 900px) {
-	.ob-reader-stats-summary {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.ob-reader-stats-line.is-insights > .ob-reader-stats-item {
-		grid-column: span 1;
-	}
-}
-.ob-reader-stats-item {
-	display: inline-flex;
-	justify-content: flex-start; /* each item starts at its column's left, so the lines line up */
-	align-items: baseline;
-	gap: 6px;
-	white-space: nowrap;
-	min-width: 0;
-}
-.ob-reader-stats-label {
-	font-size: var(--font-ui-small);
-	color: var(--text-muted);
-}
-.ob-reader-stats-value {
-	font-weight: var(--font-semibold);
-	color: var(--text-normal);
-	font-variant-numeric: tabular-nums;
-}
-.ob-reader-stats-under {
-	font-size: var(--font-ui-small);
-	color: var(--text-muted);
+	/* Soft colour grammar (one colour = one meaning across every chart and chip). */
+	--ob-reader-learning: color-mix(in srgb, var(--color-blue) 52%, var(--background-primary));
+	--ob-reader-reading: color-mix(in srgb, var(--color-green) 52%, var(--background-primary));
+	--ob-reader-listening: color-mix(in srgb, var(--color-orange) 55%, var(--background-primary));
+	--ob-reader-heat: var(--interactive-accent);
+	--ob-reader-count: color-mix(in srgb, var(--color-purple) 52%, var(--background-primary));
 }
 
-/* An empty Reading log: one line under the zeros. */
-.ob-reader-stats-empty {
-	margin-top: 16px;
-	color: var(--text-muted);
+/* --- Top Sub-Bar: "Right Now" pills on the left, Period Picker on the right --- */
+
+.ob-reader-stats-top {
+	gap: 8px 12px;
+	padding: 8px 0;
 }
 
-/* ---------- Stage 11.5 step 8: the period picker, insights, the time ledger, comparison, By language ----------
-   The picker sits in the row under the page's bar: a drop-down (Obsidian's own), then
-   ‹ [from] [to] › with Obsidian's date boxes. The insights are a second row of tiles: the value on one line, a small grey line
-   under it. The ledger and the comparison are cards side by side (one under the other when narrow);
-   By language is a card under them. Cards: light grey, a small grey heading. */
-.ob-reader-stats-stepper {
+.ob-reader-stats-now-pills {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 }
+
+.ob-reader-stats-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 10px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+}
+
+.ob-reader-stats-pill.is-today-pill {
+	border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+}
+
+.ob-reader-stats-today-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background-color: var(--interactive-accent);
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-picker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+/* Segmented pill switches (Period units, Time | Words | Pages). */
+.ob-reader-stats-seg {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px;
+	gap: 2px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-stats-seg.is-compact {
+	background-color: var(--background-primary);
+}
+
+.ob-reader-stats-top button.ob-reader-stats-seg-btn,
+.ob-reader-stats-part button.ob-reader-stats-seg-btn {
+	height: auto;
+	padding: 3px 9px;
+	border: none;
+	border-radius: calc(var(--radius-s) - 1px);
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.35;
+	cursor: pointer;
+}
+
+.ob-reader-stats-top button.ob-reader-stats-seg-btn:hover,
+.ob-reader-stats-part button.ob-reader-stats-seg-btn:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.ob-reader-stats-top button.ob-reader-stats-seg-btn.is-active,
+.ob-reader-stats-part button.ob-reader-stats-seg-btn.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
+}
+
+.ob-reader-stats-seg.is-compact button.ob-reader-stats-seg-btn.is-active {
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-normal);
+}
+
+.ob-reader-stats-stepper {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
 .ob-reader-stats-stepper .is-hidden {
 	display: none;
 }
+
 .ob-reader-stats-step:disabled {
 	opacity: 0.35;
 	cursor: default;
 }
+
+.ob-reader-stats-jump-wrap {
+	position: relative;
+	display: inline-flex;
+}
+
+.ob-reader-stats-top button.ob-reader-stats-range-btn {
+	height: auto;
+	min-width: 108px;
+	padding: 4px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	background-color: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.ob-reader-stats-top button.ob-reader-stats-range-btn:disabled {
+	opacity: 0.65;
+	cursor: default;
+}
+
+.ob-reader-stats-jump-input {
+	position: absolute;
+	inset: 0;
+	width: 0;
+	height: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
 .ob-reader-stats-date {
+	font-size: var(--font-ui-smaller);
 	font-variant-numeric: tabular-nums;
 }
 
-
-.ob-reader-stats-pair {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-	gap: 12px;
-	margin-top: 12px;
-}
+/* --- Shared Cards, Typography & Swatches --- */
 
 .ob-reader-stats-card {
 	padding: 12px 16px;
 	border-radius: var(--radius-m);
+	border: 1px solid var(--background-modifier-border);
 	background-color: var(--background-secondary);
 	min-width: 0;
 }
+
 .ob-reader-stats-part > .ob-reader-stats-card {
 	margin-top: 12px;
 }
 
 .ob-reader-stats-heading {
-	margin-bottom: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 12px;
+	margin-bottom: 10px;
 	font-size: var(--font-ui-small);
 	color: var(--text-muted);
 }
 
-/* Long bars (step 9, no tables): By language and the comparison. Three columns lined up across
-   the card: the name, the track (its pieces in colour), the value. */
-.ob-reader-stats-hbars {
-	display: grid;
-	grid-template-columns: max-content minmax(60px, 1fr) max-content;
+.ob-reader-stats-heading-start {
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 12px;
-	font-variant-numeric: tabular-nums;
+	gap: 6px 12px;
+	min-width: 0;
 }
-/* A small heading over a part of a list (the comparison's Week and Month), across all three
-   columns; a thin line over every one but the first. */
-.ob-reader-stats-subheading {
-	grid-column: 1 / -1;
+
+.ob-reader-stats-heading-end {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.ob-reader-stats-heading-note {
 	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+
+.ob-reader-stats-item {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.ob-reader-stats-label {
+	font-size: var(--font-ui-small);
 	color: var(--text-muted);
 }
-.ob-reader-stats-subheading:not(:first-child) {
-	margin-top: 6px;
-	padding-top: 10px;
+
+.ob-reader-stats-value {
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-under {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-empty {
+	margin-top: 14px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.ob-reader-stats-swatch {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-swatch.ob-reader-stats-learning,
+.ob-reader-stats-bar-piece.ob-reader-stats-learning,
+.ob-reader-stats-hbar-piece.ob-reader-stats-learning {
+	background-color: var(--ob-reader-learning);
+}
+.ob-reader-stats-swatch.ob-reader-stats-reading,
+.ob-reader-stats-bar-piece.ob-reader-stats-reading,
+.ob-reader-stats-hbar-piece.ob-reader-stats-reading {
+	background-color: var(--ob-reader-reading);
+}
+.ob-reader-stats-swatch.ob-reader-stats-listening,
+.ob-reader-stats-bar-piece.ob-reader-stats-listening,
+.ob-reader-stats-hbar-piece.ob-reader-stats-listening {
+	background-color: var(--ob-reader-listening);
+}
+.ob-reader-stats-swatch.ob-reader-stats-words,
+.ob-reader-stats-swatch.ob-reader-stats-pages,
+.ob-reader-stats-bar-piece.ob-reader-stats-words,
+.ob-reader-stats-bar-piece.ob-reader-stats-pages,
+.ob-reader-stats-hbar-piece.ob-reader-stats-words,
+.ob-reader-stats-hbar-piece.ob-reader-stats-pages {
+	background-color: var(--ob-reader-count);
+}
+.ob-reader-stats-swatch.ob-reader-stats-estimated,
+.ob-reader-stats-bar-piece.ob-reader-stats-estimated,
+.ob-reader-stats-hbar-piece.ob-reader-stats-estimated {
+	background-color: var(--ob-reader-count);
+	opacity: 0.45;
+}
+.ob-reader-stats-hbar-piece.ob-reader-stats-now {
+	background-color: var(--ob-reader-count);
+}
+.ob-reader-stats-hbar-piece.ob-reader-stats-before {
+	background-color: var(--text-faint);
+	opacity: 0.45;
+}
+
+/* --- Row 1 (8 : 4): Period Summary + Compared with Before --- */
+
+.ob-reader-stats-row-top {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	gap: 12px;
+}
+
+.ob-reader-stats-overview,
+.ob-reader-stats-pace {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-height: 112px;
+}
+
+.ob-reader-stats-overview-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 12px;
+}
+
+.ob-reader-stats-overview-title {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.ob-reader-stats-hero-value {
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-bold);
+	color: var(--text-normal);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-overview-shares {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Style-2 horizontal split bar (2 px outer corners, 1 px crisp inner seams). */
+.ob-reader-stats-split-track {
+	height: 10px;
+	margin: 8px 0 10px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+.ob-reader-stats-split-fill {
+	display: flex;
+	gap: 1px;
+	width: 100%;
+	height: 100%;
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-stats-split-fill > .ob-reader-stats-hbar-piece {
+	flex: var(--ob-reader-piece, 1) 1 0;
+	min-width: 2px;
+	height: 100%;
+}
+
+.ob-reader-stats-overview-foot {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	align-items: center;
+	gap: 8px 14px;
+	padding-top: 8px;
 	border-top: 1px solid var(--background-modifier-border);
 }
-/* The comparison: a fourth column, the change, right-aligned at the card's right edge. */
-.ob-reader-stats-hbars.has-change {
-	grid-template-columns: max-content minmax(60px, 1fr) max-content max-content;
+
+.ob-reader-stats-mini-metric {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
 }
+
+.ob-reader-stats-mini-track {
+	height: 4px;
+	max-width: 120px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+.ob-reader-stats-mini-fill {
+	height: 100%;
+	background-color: var(--interactive-accent);
+	opacity: 0.75;
+}
+
+.ob-reader-stats-pace-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	align-items: center;
+	margin-top: auto;
+}
+
+.ob-reader-stats-pace-col + .ob-reader-stats-pace-col {
+	padding-left: 12px;
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+.ob-reader-stats-pace-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px;
+	margin-bottom: 6px;
+	font-size: var(--font-ui-small);
+}
+
+.ob-reader-stats-pace-name {
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+
 .ob-reader-stats-change {
 	text-align: right;
 	white-space: nowrap;
 	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	font-variant-numeric: tabular-nums;
 }
-.ob-reader-stats-hbar-track {
-	display: flex;
-	height: 12px;
-	border-radius: 3px;
-	overflow: hidden;
-	background-color: var(--background-modifier-border);
-}
-.ob-reader-stats-hbar-piece {
-	height: 100%;
-}
-.ob-reader-stats-hbar-value {
-	color: var(--text-muted);
-	white-space: nowrap;
-}
-.ob-reader-stats-hbar-piece.ob-reader-stats-learning { background-color: var(--ob-reader-learning); }
-.ob-reader-stats-hbar-piece.ob-reader-stats-reading { background-color: var(--ob-reader-reading); }
-.ob-reader-stats-hbar-piece.ob-reader-stats-listening { background-color: var(--ob-reader-listening); }
-.ob-reader-stats-hbar-piece.ob-reader-stats-now { background-color: var(--ob-reader-heat); opacity: 0.75; }
-.ob-reader-stats-hbar-piece.ob-reader-stats-before { background-color: var(--text-faint); opacity: 0.5; }
 
 .ob-reader-stats-up {
 	color: var(--color-green);
@@ -1146,125 +1412,203 @@
 	color: var(--color-red);
 }
 
-/* ---------- Stage 11.5 step 9: the time bars and the heatmap (spec §9.2) ----------
-   The three kinds' colours come from the theme's own colours (light and dark), named once here so
-   every part of the page can use them (step 12: the ledger, By language). The heatmap's squares
-   are the theme's accent colour, paler for less time. */
-.ob-reader-stats-part {
-	/* Soft (the human's wish in step 9): each theme colour mixed half with the page's background,
-	   so light themes get pastel tones and dark themes muted ones. */
-	--ob-reader-learning: color-mix(in srgb, var(--color-blue) 50%, var(--background-primary));
-	--ob-reader-reading: color-mix(in srgb, var(--color-green) 50%, var(--background-primary));
-	--ob-reader-listening: color-mix(in srgb, var(--color-orange) 50%, var(--background-primary));
-	--ob-reader-heat: var(--interactive-accent);
-	/* Words read and Pages read (the bars' Show drop-down): one soft colour; estimated words paler. */
-	--ob-reader-count: color-mix(in srgb, var(--color-purple) 50%, var(--background-primary));
-}
-rect.ob-reader-stats-words,
-rect.ob-reader-stats-pages { fill: var(--ob-reader-count); }
-rect.ob-reader-stats-estimated { fill: var(--ob-reader-count); fill-opacity: 0.45; }
-.ob-reader-stats-swatch.ob-reader-stats-words,
-.ob-reader-stats-swatch.ob-reader-stats-pages { background-color: var(--ob-reader-count); }
-.ob-reader-stats-swatch.ob-reader-stats-estimated { background-color: var(--ob-reader-count); opacity: 0.45; }
-rect.ob-reader-stats-learning { fill: var(--ob-reader-learning); }
-rect.ob-reader-stats-reading { fill: var(--ob-reader-reading); }
-rect.ob-reader-stats-listening { fill: var(--ob-reader-listening); }
-.ob-reader-stats-swatch.ob-reader-stats-learning { background-color: var(--ob-reader-learning); }
-.ob-reader-stats-swatch.ob-reader-stats-reading { background-color: var(--ob-reader-reading); }
-.ob-reader-stats-swatch.ob-reader-stats-listening { background-color: var(--ob-reader-listening); }
-
-/* A card's heading line: the name on the left, a legend or a drop-down on the right. */
-.ob-reader-stats-heading {
+.ob-reader-stats-pace-bars {
 	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	margin-bottom: 6px;
+}
+
+.ob-reader-stats-pace-track {
+	height: 5px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+.ob-reader-stats-pace-track > .ob-reader-stats-hbar-piece {
+	height: 100%;
+}
+
+.ob-reader-stats-pace-sub {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* --- Row 2: Style-2 Activity Histogram (Inline Clickable Legend + Crisp 1px Seams) --- */
+
+.ob-reader-stats-inline-legend {
+	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 4px 16px;
-}
-.ob-reader-stats-heading-end {
-	margin-left: auto;
-}
-/* The bars' legend: under the chart, on the right. */
-.ob-reader-stats-legend {
-	display: flex;
-	justify-content: flex-end;
-	flex-wrap: wrap;
-	gap: 12px;
-	margin-top: 4px;
-	font-size: var(--font-ui-small);
+	gap: 6px;
+	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
-.ob-reader-stats-heading-end {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
+
 .ob-reader-stats-legend-item {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
 }
-.ob-reader-stats-swatch {
-	display: inline-block;
-	width: 10px;
-	height: 10px;
-	border-radius: 2px;
+
+.ob-reader-stats-part button.ob-reader-stats-legend-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: auto;
+	padding: 2px 7px;
+	border: 1px solid transparent;
+	border-radius: var(--radius-s);
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
 }
 
-/* The bars: the grey times on the left, the SVG stretched to the card's width, the days under it. */
+.ob-reader-stats-part button.ob-reader-stats-legend-chip:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.ob-reader-stats-part button.ob-reader-stats-legend-chip.is-active {
+	border-color: var(--interactive-accent);
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.ob-reader-stats-part button.ob-reader-stats-legend-chip.is-dimmed {
+	opacity: 0.42;
+}
+
+.ob-reader-stats-bars-card .dropdown {
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding-top: 3px;
+	padding-bottom: 3px;
+}
+
 .ob-reader-stats-chart {
 	display: grid;
 	grid-template-columns: auto 1fr;
-	column-gap: 8px;
+	column-gap: 10px;
 }
+
 .ob-reader-stats-axis {
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	height: 150px;
-	margin: -0.6em 0;
+	height: 140px;
+	margin: -0.5em 0;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
-.ob-reader-stats-bars {
-	width: 100%;
-	height: 150px;
-	overflow: visible;
-}
-.ob-reader-stats-grid {
-	stroke: var(--background-modifier-border);
-	stroke-width: 1;
-}
-.ob-reader-stats-hit {
-	fill: transparent;
-}
-.ob-reader-stats-hit:hover {
-	fill: var(--background-modifier-hover);
-}
+
 .ob-reader-stats-plot {
 	position: relative;
+	height: 140px;
 }
+
+.ob-reader-stats-gridline {
+	position: absolute;
+	left: 0;
+	right: 0;
+	border-top: 1px solid var(--background-modifier-border);
+	pointer-events: none;
+}
+.ob-reader-stats-gridline.is-top { top: 0; }
+.ob-reader-stats-gridline.is-mid { top: 50%; }
+.ob-reader-stats-gridline.is-bot { bottom: 0; }
+
+.ob-reader-stats-bar-slots {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: flex-end;
+	width: 100%;
+	height: 100%;
+}
+
+.ob-reader-stats-bar-slot {
+	flex: 1 1 0;
+	height: 100%;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+.ob-reader-stats-bar-slot:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+/* Style-2 unified stacked bar: flat on 0, 2 px outer top corners, 1 px crisp inner seam. */
+.ob-reader-stats-bar-stack {
+	width: 72%;
+	max-width: 28px;
+	min-height: 2px;
+	border-radius: 2px 2px 0 0;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column-reverse;
+	gap: 1px;
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-stats-bar-stack.is-today {
+	box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+.ob-reader-stats-bar-piece {
+	width: 100%;
+	flex: var(--ob-reader-piece, 1) 1 0;
+	min-height: 1px;
+}
+
 .ob-reader-stats-days {
 	grid-column: 2;
 	position: relative;
 	height: 1.6em;
-	margin-top: 4px;
+	margin-top: 5px;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
 }
-.ob-reader-stats-days > span {
+
+.ob-reader-stats-days.is-even {
+	display: flex;
+	align-items: center;
+}
+
+.ob-reader-stats-day-even {
+	flex: 1 1 0;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.ob-reader-stats-day-even.is-today {
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
+}
+
+.ob-reader-stats-day-pos {
 	position: absolute;
 	transform: translateX(-50%);
 	white-space: nowrap;
 }
 
-/* The hover box over a bar (as in the Bookshelf plugin): over the bar's top, in the theme's own
-   colours, a soft shadow; it never takes the mouse. */
 .ob-reader-stats-hover {
 	position: absolute;
-	z-index: 2;
+	z-index: var(--layer-popover);
 	transform: translate(-50%, calc(-100% - 8px));
 	padding: 6px 10px;
 	border: 1px solid var(--background-modifier-border);
@@ -1300,55 +1644,126 @@ rect.ob-reader-stats-listening { fill: var(--ob-reader-listening); }
 	border-top: 1px solid var(--background-modifier-border);
 }
 
-/* The heatmap: its days in order as boxes in a grid (stats-view.ts places each one). A Month: 2
-   lines of boxes with the day's number and weekday. A Year: columns of 5 small squares. Both
-   fill the card's width and take the same place. The shade is a layer under the box's text (::before),
-   so a number keeps its full colour; the legend's squares use the same layer. */
-/* The box around the grid tells its width to what's inside (container units, cqw = 1% of it). */
-.ob-reader-stats-heat-box {
-	container-type: inline-size;
-}
-/* One height for a Month and a Year (the human's wish: switching moves nothing): the height of a
-   Year's 5 lines of squares, 73 to a line with 3 px between them (stats-chart.ts YEAR_LINES),
-   worked out from the width; never under 80 px, so a Month's numbers fit in a narrow window (a
-   Year's boxes are then a little taller than wide). */
-.ob-reader-stats-heat {
+/* --- Row 3 (4 : 8): Dual Synced Month + Year Heatmaps & Fixed Day-Inspector Bar --- */
+
+.ob-reader-stats-heat-split {
 	display: grid;
-	gap: 3px;
-	height: max(80px, calc((100cqw - 72 * 3px) / 73 * 5 + 4 * 3px));
-}
-.ob-reader-stats-heat.is-month {
-	grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-.ob-reader-stats-heat.is-year {
-	grid-template-rows: repeat(5, minmax(0, 1fr));
-}
-.ob-reader-stats-heat-cell {
-	position: relative;
-	border-radius: var(--radius-s);
-	cursor: pointer;
-}
-.ob-reader-stats-heat.is-month .ob-reader-stats-heat-cell {
-	display: flex;
-	flex-direction: column;
+	grid-template-columns: minmax(220px, 4fr) minmax(0, 8fr);
+	gap: 16px;
 	align-items: center;
-	justify-content: center;
-	font-variant-numeric: tabular-nums;
 }
-.ob-reader-stats-heat.is-year .ob-reader-stats-heat-cell {
-	border-radius: 2px;
+
+.ob-reader-stats-month-pane {
+	padding-right: 16px;
+	border-right: 1px solid var(--background-modifier-border);
 }
-.ob-reader-stats-heat-cell > div {
-	position: relative;
+
+.ob-reader-stats-subhead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 22px;
+	margin-bottom: 6px;
+	font-size: var(--font-ui-smaller);
 }
-.ob-reader-stats-heat-number {
-	font-size: var(--font-ui-small);
+
+.ob-reader-stats-subhead-title {
+	font-weight: var(--font-semibold);
 	color: var(--text-normal);
 }
-.ob-reader-stats-heat-weekday {
-	font-size: var(--font-ui-smaller);
+
+.ob-reader-stats-subhead-metric,
+.ob-reader-stats-subhead-note {
+	font-weight: var(--font-normal);
 	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
 }
+
+.ob-reader-stats-peek-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.ob-reader-stats-peek {
+	padding: 2px;
+}
+.ob-reader-stats-peek:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.ob-reader-stats-cal-weekdays {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 3px;
+	margin-bottom: 3px;
+	text-align: center;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+
+/* Always 6 rows (42 slots) so 4-, 5- and 6-week months take the exact same height. */
+.ob-reader-stats-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	grid-template-rows: repeat(6, 22px);
+	gap: 3px;
+}
+
+/* Every calendar slot is exactly one row tall, so no row can grow into the next. */
+.ob-reader-stats-cal-grid > * {
+	height: 22px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+	line-height: 22px;
+}
+
+.ob-reader-stats-heat-box {
+	container-type: inline-size;
+	padding: 6px 0;
+}
+
+/* Year grid: 73 columns × 5 rows of true 1:1 square boxes. */
+.ob-reader-stats-heat.is-year {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	aspect-ratio: 73 / 5;
+	min-height: 48px;
+}
+.ob-reader-stats-heat.is-year > .ob-reader-stats-heat-cell {
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.ob-reader-stats-heat-cell {
+	position: relative;
+	border-radius: 2px;
+	cursor: pointer;
+}
+
+.ob-reader-stats-heat-cell.is-cal-cell {
+	border-radius: 3px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-cal-num {
+	position: relative;
+	z-index: 1;
+	color: var(--text-normal);
+}
+
 .ob-reader-stats-heat-cell::before,
 .ob-reader-stats-heat-square::before {
 	content: "";
@@ -1359,26 +1774,140 @@ rect.ob-reader-stats-listening { fill: var(--ob-reader-listening); }
 }
 .ob-reader-stats-shade-0::before { background-color: var(--background-modifier-border); }
 .ob-reader-stats-shade-1::before { opacity: 0.25; }
-.ob-reader-stats-shade-2::before { opacity: 0.4; }
-.ob-reader-stats-shade-3::before { opacity: 0.55; }
-.ob-reader-stats-shade-4::before { opacity: 0.75; }
-/* A day after today: an outline, nothing to click. */
-.ob-reader-stats-heat-cell.is-future::before { background-color: transparent; }
+.ob-reader-stats-shade-2::before { opacity: 0.42; }
+.ob-reader-stats-shade-3::before { opacity: 0.6; }
+.ob-reader-stats-shade-4::before { opacity: 0.8; }
+
+.ob-reader-stats-heat-cell.is-future::before {
+	background-color: transparent;
+}
 .ob-reader-stats-heat-cell.is-future {
 	box-shadow: inset 0 0 0 1px var(--background-modifier-border);
 	cursor: default;
 }
+.ob-reader-stats-heat-cell.is-future .ob-reader-stats-cal-num {
+	color: var(--text-faint);
+}
+.ob-reader-stats-heat-cell.is-in-range {
+	box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
+}
 .ob-reader-stats-heat-cell.is-chosen {
 	outline: 1.5px solid var(--text-normal);
+	z-index: 2;
 }
 
-/* Less □□□□□ More, on the right under the squares. */
+/* Permanently reserved 1-line bottom Day-Inspector bar (0 px push-down when clicking any day). */
+.ob-reader-stats-heat-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 30px;
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.ob-reader-stats-day-bar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1 1 auto;
+	font-size: var(--font-ui-smaller);
+}
+
+.ob-reader-stats-day-hint {
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ob-reader-stats-day-date {
+	font-weight: var(--font-semibold);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-day-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 8px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	max-width: 220px;
+	min-width: 0;
+	white-space: nowrap;
+}
+
+.ob-reader-stats-day-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ob-reader-stats-day-name.is-link {
+	color: var(--text-accent);
+	cursor: pointer;
+	font-weight: var(--font-medium);
+}
+.ob-reader-stats-day-name.is-link:hover {
+	text-decoration: underline;
+}
+.ob-reader-stats-day-chip.is-away .ob-reader-stats-day-name {
+	color: var(--text-faint);
+}
+
+.ob-reader-stats-day-val {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-more-wrap {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-part button.ob-reader-stats-day-more {
+	height: auto;
+	padding: 2px 7px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+	background-color: var(--background-primary);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+.ob-reader-stats-more-pop {
+	position: absolute;
+	left: 0;
+	bottom: calc(100% + 6px);
+	z-index: var(--layer-popover);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 8px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+}
+
+.ob-reader-stats-day-close {
+	padding: 2px;
+	flex-shrink: 0;
+}
+
 .ob-reader-stats-heat-legend {
 	display: flex;
-	justify-content: flex-end;
 	align-items: center;
 	gap: 3px;
-	margin-top: 6px;
+	flex-shrink: 0;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
@@ -1392,49 +1921,364 @@ rect.ob-reader-stats-listening { fill: var(--ob-reader-listening); }
 	position: relative;
 }
 
-/* A clicked day's books: the day and its time, × on the right; each book a link, its times after it. */
-.ob-reader-stats-day-list {
-	margin-top: 10px;
-	padding-top: 8px;
-	border-top: 1px solid var(--background-modifier-border);
+/* --- Row 4 (3.5fr : 5fr : 3.5fr): Symmetric Bottom Triad (Fixed 268 px Height) --- */
+
+.ob-reader-stats-triad {
+	display: grid;
+	grid-template-columns: minmax(0, 3.5fr) minmax(0, 5fr) minmax(0, 3.5fr);
+	gap: 12px;
+	margin-top: 12px;
 }
-.ob-reader-stats-day-head {
+
+.ob-reader-stats-triad-card {
+	position: relative;
+	height: 268px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+/* Row 4 Center (5fr): Books card (5 fixed 2-line slots). */
+.ob-reader-stats-book-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: auto 0;
+}
+
+.ob-reader-stats-book-slot {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.ob-reader-stats-book-slot.is-placeholder {
+	opacity: 0.3;
+}
+
+.ob-reader-stats-book-top {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	font-weight: var(--font-semibold);
+	gap: 8px;
+	font-size: var(--font-ui-small);
+	line-height: 1.25;
 }
-.ob-reader-stats-day-list .ob-reader-stats-empty {
-	margin-top: 4px;
-}
-.ob-reader-stats-day-book {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 2px 12px;
-	padding: 4px 0;
-}
-.ob-reader-stats-day-name.is-link {
-	color: var(--text-accent);
-	cursor: pointer;
-}
-.ob-reader-stats-day-name.is-link:hover {
-	text-decoration: underline;
-}
-.ob-reader-stats-day-book.is-away {
-	color: var(--text-faint);
-}
-.ob-reader-stats-day-kinds {
-	display: flex;
-	gap: 10px;
-	margin-left: auto;
-	color: var(--text-muted);
-	font-variant-numeric: tabular-nums;
-}
-.ob-reader-stats-day-kind {
+
+.ob-reader-stats-book-left {
 	display: inline-flex;
 	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.ob-reader-stats-book-tag {
+	flex-shrink: 0;
+	padding: 0 4px;
+	border-radius: 3px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-muted);
+	font-size: 10px;
+	font-weight: var(--font-semibold);
+	letter-spacing: 0.02em;
+}
+
+.ob-reader-stats-book-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+.ob-reader-stats-book-name.is-link {
+	cursor: pointer;
+}
+.ob-reader-stats-book-name.is-link:hover {
+	color: var(--text-accent);
+	text-decoration: underline;
+}
+.ob-reader-stats-book-name.is-away {
+	color: var(--text-faint);
+}
+
+.ob-reader-stats-book-val {
+	flex-shrink: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.ob-reader-stats-book-track {
+	height: 5px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+/* Row 4 Right (3.5fr): Vocabulary & Words card. */
+.ob-reader-stats-words-card .dropdown {
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding-top: 2px;
+	padding-bottom: 2px;
+	max-width: 140px;
+}
+
+.ob-reader-stats-words-empty {
+	margin: auto;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.ob-reader-stats-words-now {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ob-reader-stats-status-track {
+	height: 8px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+.ob-reader-stats-hbar-piece.ob-reader-stats-status-known { background-color: var(--ob-reader-bar-known); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-status-learning-1 { background-color: var(--ob-reader-bar-learning-1); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-status-learning-2 { background-color: var(--ob-reader-bar-learning-2); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-status-learning-3 { background-color: var(--ob-reader-bar-learning-3); }
+.ob-reader-stats-hbar-piece.ob-reader-stats-status-ignored { background-color: var(--ob-reader-bar-ignored); }
+
+.ob-reader-stats-words-counts {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: var(--font-ui-small);
+}
+
+.ob-reader-stats-words-count-item {
+	display: inline-flex;
+	align-items: baseline;
 	gap: 5px;
+}
+
+.ob-reader-stats-words-tiles {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.ob-reader-stats-words-tile {
+	padding: 8px 10px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.ob-reader-stats-words-tile-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.ob-reader-stats-words-tile-val {
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-bold);
+	color: var(--text-normal);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-words-tile-val.is-known {
+	color: var(--color-green);
+}
+
+.ob-reader-stats-words-foot {
+	gap: 6px;
+}
+
+.ob-reader-stats-pair-controls {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.ob-reader-stats-pair-select {
+	font-size: var(--font-ui-smaller);
+	height: 22px;
+	padding: 0 4px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	max-width: 82px;
+}
+
+.ob-reader-stats-pair-arrow {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ob-reader-stats-pair-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.ob-reader-stats-pin-btn {
+	padding: 2px;
+	opacity: 0.55;
+}
+.ob-reader-stats-pin-btn.is-pinned {
+	opacity: 1;
+	color: var(--text-accent);
+}
+
+.ob-reader-stats-hbars {
+	display: grid;
+	grid-template-columns: minmax(56px, max-content) minmax(60px, 1fr) max-content;
+	align-items: center;
+	gap: 10px 12px;
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-stats-hbars.is-fixed-slots {
+	margin: auto 0;
+}
+
+.ob-reader-stats-hbar-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 110px;
+}
+
+.ob-reader-stats-hbar-track {
+	height: 10px;
+	border-radius: 2px;
+	overflow: hidden;
+	background-color: var(--background-modifier-border);
+}
+
+.ob-reader-stats-hbar-fill {
+	display: flex;
+	gap: 1px;
+	height: 100%;
+	border-radius: 0 2px 2px 0;
+	overflow: hidden;
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-stats-hbar-fill > .ob-reader-stats-hbar-piece {
+	flex: var(--ob-reader-piece, 1) 1 0;
+	min-width: 2px;
+	height: 100%;
+}
+
+.ob-reader-stats-hbar-value {
+	text-align: right;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.ob-reader-stats-hbar-name.is-placeholder,
+.ob-reader-stats-hbar-track.is-placeholder,
+.ob-reader-stats-hbar-value.is-placeholder {
+	opacity: 0.3;
+}
+
+.ob-reader-stats-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 22px;
+	padding-top: 8px;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-smaller);
+}
+
+.ob-reader-stats-foot-note {
+	color: var(--text-muted);
+}
+
+.ob-reader-stats-part button.ob-reader-stats-link-btn {
+	height: auto;
+	padding: 0;
+	border: none;
+	box-shadow: none;
+	background: none;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	cursor: pointer;
+}
+.ob-reader-stats-part button.ob-reader-stats-link-btn:hover {
+	text-decoration: underline;
+}
+
+/* In-card overlay opened by "Show all ▸" (0 px card height shift). */
+.ob-reader-stats-card-overlay {
+	position: absolute;
+	inset: 6px;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--interactive-accent);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+}
+
+.ob-reader-stats-overlay-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+}
+
+.ob-reader-stats-overlay-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	align-content: start;
+	padding-right: 4px;
+}
+
+/* Responsive stacking in narrow tabs (< 820 px). */
+@container (max-width: 820px) {
+	.ob-reader-stats-row-top,
+	.ob-reader-stats-heat-split,
+	.ob-reader-stats-triad {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ob-reader-stats-month-pane {
+		padding-right: 0;
+		padding-bottom: 12px;
+		border-right: none;
+		border-bottom: 1px solid var(--background-modifier-border);
+	}
+	.ob-reader-stats-overview-foot {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 /* ---------- Stage 11.5 step 6: the Settings part's folded cards (spec §8) ----------

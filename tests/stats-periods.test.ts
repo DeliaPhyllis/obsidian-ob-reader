@@ -22,9 +22,8 @@ import { ZH } from "../src/texts/zh.ts";
 
 const TODAY = "2026-12-22"; // a Tuesday
 
-test("the period around a day: the day, its week (Monday–Sunday), month and year; All time", () => {
+test("the period around a day: its week (Monday–Sunday), month and year; All time", () => {
 	assert.deepEqual(periodAround("all", TODAY), { from: null, to: TODAY });
-	assert.deepEqual(periodAround("day", TODAY), { from: TODAY, to: TODAY });
 	assert.deepEqual(periodAround("week", TODAY), { from: "2026-12-21", to: "2026-12-27" });
 	assert.deepEqual(periodAround("month", TODAY), { from: "2026-12-01", to: "2026-12-31" });
 	assert.deepEqual(periodAround("year", TODAY), { from: "2026-01-01", to: "2026-12-31" });
@@ -39,7 +38,6 @@ test("‹ › step one period, across months and years; Custom steps by its own 
 	assert.deepEqual(stepPeriod("month", periodAround("month", "2026-03-17"), -1), { from: "2026-02-01", to: "2026-02-28" });
 	assert.deepEqual(stepPeriod("month", periodAround("month", TODAY), 1), { from: "2027-01-01", to: "2027-01-31" });
 	assert.deepEqual(stepPeriod("year", periodAround("year", TODAY), -1), { from: "2025-01-01", to: "2025-12-31" });
-	assert.deepEqual(stepPeriod("day", { from: "2026-12-01", to: "2026-12-01" }, -1), { from: "2026-11-30", to: "2026-11-30" });
 	assert.deepEqual(stepPeriod("custom", { from: "2026-03-17", to: "2026-03-26" }, 1), { from: "2026-03-27", to: "2026-04-05" });
 	assert.deepEqual(stepPeriod("all", { from: null, to: TODAY }, -1), { from: null, to: TODAY });
 });
@@ -57,11 +55,12 @@ test("a Custom range: the earlier day first; a saved one is read back, a broken 
 	assert.equal(customFrom(undefined), null);
 });
 
-test("a saved unit: anything unknown is All time (the old \"7days\" too)", () => {
+test("a saved unit: anything unknown (or old \"day\" / \"7days\") becomes Week", () => {
 	assert.equal(unitFrom("week"), "week");
 	assert.equal(unitFrom("custom"), "custom");
-	assert.equal(unitFrom("7days"), "all");
-	assert.equal(unitFrom(undefined), "all");
+	assert.equal(unitFrom("day"), "week");
+	assert.equal(unitFrom("7days"), "week");
+	assert.equal(unitFrom(undefined), "week");
 });
 
 test("weeks start on Monday; a Monday is its own, a Sunday belongs to the week before", () => {
@@ -104,8 +103,7 @@ test("adding days and counting them, across months, years and 29 February", () =
 
 test("period names in English and 简体中文", () => {
 	const names = (texts: typeof EN) => [
-		texts.statsPeriodName("day", TODAY, TODAY),
-		texts.statsPeriodName("week", "2026-12-15", "2026-12-21"),
+		texts.statsPeriodName("week", "2026-12-14", "2026-12-20"),
 		texts.statsPeriodName("week", "2026-11-30", "2026-12-06"),
 		texts.statsPeriodName("week", "2025-12-29", "2026-01-04"),
 		texts.statsPeriodName("month", "2026-12-01", "2026-12-31"),
@@ -115,8 +113,7 @@ test("period names in English and 简体中文", () => {
 		texts.statsPeriodName("custom", TODAY, TODAY),
 	];
 	assert.deepEqual(names(EN), [
-		"22 Dec 2026",
-		"15–21 Dec 2026",
+		"14–20 Dec 2026",
 		"30 Nov – 6 Dec 2026",
 		"29 Dec 2025 – 4 Jan 2026",
 		"December 2026",
@@ -126,8 +123,7 @@ test("period names in English and 简体中文", () => {
 		"22 Dec 2026",
 	]);
 	assert.deepEqual(names(ZH), [
-		"2026年12月22日",
-		"2026年12月15日–21日",
+		"2026年12月14日–20日",
 		"2026年11月30日–12月6日",
 		"2025年12月29日–2026年1月4日",
 		"2026年12月",

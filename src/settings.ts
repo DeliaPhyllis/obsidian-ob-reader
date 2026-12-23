@@ -27,6 +27,7 @@ import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
 import { type PeriodUnit, customFrom, unitFrom } from "./stats/stats-periods";
 import { type BarChoice, type HeatUnit, barChoiceFrom, heatUnitFrom } from "./stats/stats-chart";
+import { type StatusPair, statusPairFrom } from "./stats/stats-words";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
 import { dictionaryFileBytes } from "./words/dictionary-file";
@@ -132,11 +133,20 @@ export interface StatsSettings {
 	custom: { from: string; to: string } | null;
 	heat: HeatUnit;
 	bars: BarChoice; // the bars' drop-downs: Show, Kind, Language
+	wordsLanguage: string; // step 11: last chosen Vocabulary language code ("en", "de", …)
+	pinnedPair: StatusPair; // step 11: pinned From → To Status pair
 }
 
 function statsSettingsFrom(saved: unknown): StatsSettings {
 	const data = (saved ?? {}) as Partial<Record<keyof StatsSettings, unknown>>;
-	return { unit: unitFrom(data.unit), custom: customFrom(data.custom), heat: heatUnitFrom(data.heat), bars: barChoiceFrom(data.bars) };
+	return {
+		unit: unitFrom(data.unit),
+		custom: customFrom(data.custom),
+		heat: heatUnitFrom(data.heat),
+		bars: barChoiceFrom(data.bars),
+		wordsLanguage: typeof data.wordsLanguage === "string" ? data.wordsLanguage : "",
+		pinnedPair: statusPairFrom(data.pinnedPair),
+	};
 }
 
 // Everything in data.json.

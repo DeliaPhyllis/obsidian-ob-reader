@@ -13,7 +13,7 @@
 //   month up to the same day (the 31st compares with the last day of a shorter month). Both "up to
 //   the same day", so a Monday doesn't look like a bad week (Claude's detail, rule 1: one way for both).
 
-export const UNITS = ["day", "week", "month", "year", "all", "custom"] as const;
+export const UNITS = ["week", "month", "year", "all", "custom"] as const;
 export type PeriodUnit = (typeof UNITS)[number];
 
 export interface DayRange {
@@ -21,9 +21,9 @@ export interface DayRange {
 	to: string; // the last day
 }
 
-// data.json → a unit. Anything else: All time (at first).
+// data.json → a unit. Anything else (including step 8's old "day"): Week.
 export function unitFrom(saved: unknown): PeriodUnit {
-	return UNITS.find((unit) => unit === saved) ?? "all";
+	return UNITS.find((unit) => unit === saved) ?? "week";
 }
 
 // data.json → a Custom range, or null when there's none (then Custom starts on this month).
@@ -34,13 +34,11 @@ export function customFrom(saved: unknown): { from: string; to: string } | null 
 	return customRange(data.from, data.to);
 }
 
-// The period of a unit around a day: the day itself, its week (Monday–Sunday), month or year.
+// The period of a unit around a day: its week (Monday–Sunday), month or year.
 // All time: no first day, up to "day". Custom has no period of its own: this month (a start).
 export function periodAround(unit: PeriodUnit, day: string): DayRange {
 	const [year, month] = partsOf(day);
 	switch (unit) {
-		case "day":
-			return { from: day, to: day };
 		case "week": {
 			const monday = mondayOf(day);
 			return { from: monday, to: addDays(monday, 6) };

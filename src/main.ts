@@ -9,7 +9,7 @@ import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, type SettingsDrawer, settingsFrom } from "./settings";
 import type { Status } from "./words/statuses";
 import { VocabularyFile } from "./words/vocabulary-file";
-import type { BeforePicture, SavedSentence } from "./words/vocabulary";
+import type { BeforePicture, SavedSentence, VocabularyEntry } from "./words/vocabulary";
 import { UndoList } from "./words/undo";
 import { normalize, type HasWord } from "./words/tokenizer";
 import { Dictionary, type DictionaryEntry } from "./words/dictionary";
@@ -19,6 +19,7 @@ import type { ClickedWord } from "./words/sentences";
 import { statusSavesSentence } from "./words/sentence-list";
 import { ReadingLogFile } from "./records/reading-log-file";
 import { WordChangesFile } from "./records/word-changes-file";
+import type { WordChange } from "./records/word-changes";
 import type { LogRow, SessionSnapshot } from "./records/reading-session";
 import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
 import { type AskResult, needsAskAiUpgrade } from "./tools/ask-ai";
@@ -654,6 +655,21 @@ export default class ObReaderPlugin extends Plugin {
 	// Shelf's (the file, the rows waiting in data.json, the sessions going on now).
 	statsRows(): ReadRow[] {
 		return withOpenSessions(this.readingLogFile.rows(), this.openSessions());
+	}
+
+	// Stage 11.5 step 11 (spec §9.4): every Vocabulary's saved entries for the Statistics Words card.
+	statsVocabularies(): { code: string; name: string; entries: VocabularyEntry[] }[] {
+		return READER_LANGUAGES.map((language) => {
+			const file = this.vocabularies.get(language.code);
+			const entries = file ? file.vocabulary.allEntries() : [];
+			const name = this.languages.find(language.code)?.ownName ?? language.code;
+			return { code: language.code, name, entries };
+		});
+	}
+
+	// Stage 11.5 step 11 (spec §9.4): every Word changes row (disk + waiting counts in data.json).
+	wordChangeRows(): WordChange[] {
+		return this.wordChanges.rows();
 	}
 
 	// Stage 4.8 (spec §8.2): a book's default name, what the card always showed: an EPUB's own title

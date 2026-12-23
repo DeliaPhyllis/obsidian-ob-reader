@@ -202,6 +202,11 @@ export class Vocabulary {
 		return [...this.entries.keys()];
 	}
 
+	// Every saved entry, in the order of the file (stage 11.5 step 11: Statistics Words card).
+	allEntries(): VocabularyEntry[] {
+		return [...this.entries.values()];
+	}
+
 	// One Word's row, ready to compare (see WordRow). null = the Word isn't saved (New).
 	rowOf(word: string): WordRow | null {
 		const entry = this.entries.get(normalize(word));

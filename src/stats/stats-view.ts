@@ -1,24 +1,21 @@
-// The Statistics part of the Ob Reader page (统计, stage 11.5). Step 5 (spec §7): the number row.
-// Step 8 (spec §9.1, §9.2): the period picker in the row under the page's bar (a drop-down Day |
-// Week | Month | Year | All time | Custom, then ‹ [from] [to] ›; the unit is remembered in data.json,
-// settings.stats, with Custom's two days), the number row following the period, the insights
-// (Best day, Peak hours, Idle books), and the comparison and By language, each in a light grey card. The rules are in stats-numbers.ts, stats-periods.ts and
-// stats-time.ts (no Obsidian, tested).
-// Step 9 (spec §9.2): the time bars (per day up to 62 days, else per week; split into Learning /
-// Reading / Listening) under the insights, and the heatmap of a calendar Month or Year at the bottom (a
-// click on a day lists its books; a click on a book opens it, as a click on its Shelf card). Both
-// are Ob Reader's own SVG; their sizes come from stats-chart.ts (no Obsidian, tested). The three
-// kinds' colours are CSS variables (--ob-reader-learning, -reading, -listening) from the theme's
-// own colours, used by the bars, By language and the day lists alike.
-// Step 9, the human's wish: no tables. The bars' drop-downs choose Time / Words read / Pages read,
-// one kind, one language; By language and the comparison are long bars (hbars); the time ledger
-// (Today … All time) is gone: the period picker and the number row answer it. Pointing at a heatmap
-// day lists its books.
-//
-// It reads the Reading log and the Shelf each time it's drawn (nothing saved ahead). shelf-view.ts
-// draws it when the part is shown, when you come back to the page's tab, and about a second after
-// something changes (plugin.shelfChanged(): a new Reading log row, a book imported or removed).
-// The sessions going on now count too, as on the Shelf's cards.
+// The Statistics part of the Ob Reader page (统计, stage 11.5).
+// Step 5 (spec §7): the summary numbers. Step 8 (spec §9.1, §9.2): calendar periods, insights,
+// By language and Compared with before. Step 9 (spec §9.2): the histogram and heatmaps.
+// Step 12 (layout-spec.md, agreed 2026-12-23): the fixed Bento layout:
+// - Top sub-bar: live "Right Now" pills (Today, Streak, Shelf states & Idle books) pinned on the
+//   left; WeChat-Read-style period picker (Week | Month | Year | All time | Custom + ‹ range ›) on
+//   the right. Always opens fresh on This week (Monday–Sunday); Day is removed (no 1-bar chart).
+// - Row 1 (8 : 4, fixed height): Period Summary with a Style-2 (Crisp + 1px seam) 3-kind split bar
+//   on the left; compact Compared with before dual pace gauges on the right.
+// - Row 2 (12, fixed height): Style-2 Histogram (Week = Mon–Sun weekdays with Today accented;
+//   Month = daily bars; Year = 12 monthly bars Jan–Dec), inline clickable legend chips (replacing
+//   the All kinds drop-down), [Time | Words | Pages] switch, and [All languages ▾] drop-down.
+// - Row 3 (4 : 8, fixed height): Dual synced heatmaps — 7-column Monday-first Month Calendar beside
+//   the 73 × 5 square Year Grid (both following the selected period's end date and the bars' active
+//   metric/language), with a reserved 1-line bottom Day-Inspector bar (max 3 book chips + "+N more"
+//   popover, 0 px height shift).
+// - Row 4 (3.5fr : 5fr : 3.5fr, fixed height): By language (max 5 fixed slots + in-card Show all ▸
+//   overlay), ready for Step 10 (Books) and Step 11 (Words).
 
 import { DropdownComponent, type TFile, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -27,143 +24,208 @@ import type { ReadRow } from "../records/reading-log";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
 import { fileType } from "../shelf/shelf-list";
 import { readingState } from "../shelf/shelf";
+import { STATUSES, type Status } from "../words/statuses";
+import type { SavedStatus } from "../words/vocabulary";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { TEXTS } from "../texts";
-import { STATS_TILES, type StatsNumbers, type StatsTile, statsNumbers, timeParts } from "./stats-numbers";
+import { statsNumbers, timeParts } from "./stats-numbers";
 import {
 	type DayRange,
-	weekdayOf,
 	type PeriodUnit,
 	UNITS,
 	canStepLater,
 	customRange,
+	daysBetween,
+	inRange,
 	isDay,
 	periodAround,
 	stepPeriod,
-	unitFrom,
+	weekdayOf,
 } from "./stats-periods";
-import { TIME_KINDS, bestDay, byLanguage, comparison, idleBooks, languageKey, peakHour, rowsIn } from "./stats-time";
 import {
-	BAR_KINDS,
+	TIME_KINDS,
+	type BookLine,
+	type LanguageLine,
+	type TimeKind,
+	bestDay,
+	booksInPeriod,
+	byLanguage,
+	comparison,
+	idleBooks,
+	languageKey,
+	peakHour,
+	rowsIn,
+	sumTime,
+} from "./stats-time";
+import {
+	type StatusCounts,
+	type StatusPair,
+	needsCountedSinceNote,
+	pairCount,
+	wordStats,
+} from "./stats-words";
+import {
 	BAR_SHOWS,
-	BAR_SLOT,
-	BAR_WIDTH,
-	CHART_HEIGHT,
-	HEAT_UNITS,
+	MAX_CARD_ROWS,
+	MAX_DAY_BOOK_CHIPS,
 	SHADES,
+	YEAR_LINES,
 	type Bar,
 	type BarChoice,
+	type BarShow,
 	type BarStep,
+	type DayBook,
+	type HeatDay,
 	type PiecePart,
 	barChoiceFrom,
 	barPieces,
-	barShapes,
 	barTotal,
+	dayBookValue,
 	dayBooks,
 	heatColumns,
 	heatDays,
 	heatPlace,
-	heatUnitFrom,
 	labelled,
+	monthCalendar,
 	scaleTop,
-	slotCount,
 	timeBars,
 } from "./stats-chart";
 
 export class StatsPart {
-	private unitBox: DropdownComponent;
+	private pillsEl: HTMLElement;
+	private unitButtons = new Map<PeriodUnit, HTMLButtonElement>();
 	private earlier: HTMLButtonElement;
 	private later: HTMLButtonElement;
+	private rangeBtn: HTMLButtonElement;
+	private jumpInput: HTMLInputElement;
 	private fromBox: HTMLInputElement;
 	private toBox: HTMLInputElement;
-	// The range shown. Day … Year: set when the part is made and when you change it, so the page
-	// opens on the current period. Custom: the saved two days.
-	private range: DayRange;
-	// The heatmap's day clicked (its books listed under it); null = none. Not saved.
-	private heatDay: string | null = null;
 
-	// "open": opens a book as a click on its Shelf card does (shelf-view.ts openBook).
+	// Current period lens. Always starts fresh on This week (layout-spec.md §1.3, §3.1).
+	private currentUnit: PeriodUnit = "week";
+	private range: DayRange;
+	// Optional month peek ("YYYY-MM-01") inside multi-month periods (Year / All time / Custom).
+	private heatMonth: string | null = null;
+	// Clicked heatmap day ("YYYY-MM-DD"); null = none.
+	private heatDay: string | null = null;
+	private dayMoreOpen = false;
+	// By language card's own metric switch and in-card "Show all" overlay state.
+	private langShow: BarShow = "time";
+	private showAllLanguages = false;
+	private showAllBooks = false;
+	// Words card's currently displayed From → To pair (defaults to saved pinnedPair).
+	private wordsPair: StatusPair;
+
 	constructor(
 		private readonly plugin: ObReaderPlugin,
 		row: HTMLElement,
 		private readonly body: HTMLElement,
 		private readonly open: (file: TFile, event: MouseEvent) => void,
 	) {
-		this.range = this.startRange();
-		// The picker sits on the right, near the mouse (the human's wish in step 8).
+		this.range = periodAround("week", todayString());
+		this.wordsPair = { ...this.plugin.settings.stats.pinnedPair };
+		row.addClass("ob-reader-stats-top");
+
+		// Left side of top sub-bar: live "Right Now" pills (Today, Streak, Shelf / Idle).
+		this.pillsEl = row.createDiv({ cls: "ob-reader-stats-now-pills" });
 		row.createDiv({ cls: "ob-reader-part-row-space" });
-		// The drop-down.
-		this.unitBox = new DropdownComponent(row);
-		for (const unit of UNITS) this.unitBox.addOption(unit, TEXTS.statsUnits[unit]);
-		this.unitBox.setValue(this.unit);
-		this.unitBox.onChange((value) => void this.chooseUnit(unitFrom(value)));
-		// ‹ [from] [to] ›
-		const stepper = row.createDiv({ cls: "ob-reader-stats-stepper" });
+
+		// Right side of top sub-bar: [Week | Month | Year | All time | Custom] + ‹ range ›.
+		const picker = row.createDiv({ cls: "ob-reader-stats-picker" });
+		const seg = picker.createDiv({ cls: "ob-reader-stats-seg" });
+		for (const unit of UNITS) {
+			const btn = seg.createEl("button", { cls: "ob-reader-stats-seg-btn", text: TEXTS.statsUnits[unit] });
+			btn.addEventListener("click", () => void this.chooseUnit(unit));
+			this.unitButtons.set(unit, btn);
+		}
+
+		const stepper = picker.createDiv({ cls: "ob-reader-stats-stepper" });
 		this.earlier = stepper.createEl("button", { cls: "clickable-icon ob-reader-stats-step" });
 		setIcon(this.earlier, "chevron-left");
 		setTooltip(this.earlier, TEXTS.statsEarlier, { delay: TOOLTIP_DELAY_MS });
 		this.earlier.addEventListener("click", () => this.step(-1));
-		this.fromBox = stepper.createEl("input", { type: "date", cls: "ob-reader-stats-date" });
+
+		const jumpWrap = stepper.createDiv({ cls: "ob-reader-stats-jump-wrap" });
+		this.rangeBtn = jumpWrap.createEl("button", { cls: "ob-reader-stats-range-btn" });
+		setTooltip(this.rangeBtn, TEXTS.statsJumpDateHint, { delay: TOOLTIP_DELAY_MS });
+		this.jumpInput = jumpWrap.createEl("input", { type: "date", cls: "ob-reader-stats-jump-input" });
+		this.rangeBtn.addEventListener("click", () => {
+			if (this.currentUnit === "all") return;
+			const pickerEl = this.jumpInput as HTMLInputElement & { showPicker?: () => void };
+			if (typeof pickerEl.showPicker === "function") pickerEl.showPicker();
+			else this.jumpInput.focus();
+		});
+		this.jumpInput.addEventListener("change", () => {
+			const day = this.jumpInput.value;
+			if (!isDay(day) || this.currentUnit === "all" || this.currentUnit === "custom") return;
+			this.range = periodAround(this.currentUnit, day);
+			this.heatMonth = null;
+			this.draw();
+		});
+
+		this.fromBox = stepper.createEl("input", { type: "date", cls: "ob-reader-stats-date is-hidden" });
 		setTooltip(this.fromBox, TEXTS.statsFromHint, { delay: TOOLTIP_DELAY_MS });
-		this.fromBox.addEventListener("change", () => void this.picked("from"));
-		this.toBox = stepper.createEl("input", { type: "date", cls: "ob-reader-stats-date" });
+		this.fromBox.addEventListener("change", () => void this.pickedCustom("from"));
+		this.toBox = stepper.createEl("input", { type: "date", cls: "ob-reader-stats-date is-hidden" });
 		setTooltip(this.toBox, TEXTS.statsToHint, { delay: TOOLTIP_DELAY_MS });
-		this.toBox.addEventListener("change", () => void this.picked("to"));
+		this.toBox.addEventListener("change", () => void this.pickedCustom("to"));
+
 		this.later = stepper.createEl("button", { cls: "clickable-icon ob-reader-stats-step" });
 		setIcon(this.later, "chevron-right");
 		setTooltip(this.later, TEXTS.statsLater, { delay: TOOLTIP_DELAY_MS });
 		this.later.addEventListener("click", () => this.step(1));
 	}
 
-	private get unit(): PeriodUnit {
-		return this.plugin.settings.stats.unit;
-	}
-
-	// The range the page opens on: Custom's saved days, else the current period.
-	private startRange(): DayRange {
-		const custom = this.plugin.settings.stats.custom;
-		if (this.unit === "custom" && custom !== null) return custom;
-		return periodAround(this.unit, todayString());
+	// Called when switching back to Statistics from Shelf / Import / Settings: greet with This week.
+	resetToCurrent(): void {
+		this.currentUnit = "week";
+		this.range = periodAround("week", todayString());
+		this.heatMonth = null;
+		this.showAllLanguages = false;
+		this.showAllBooks = false;
+		this.dayMoreOpen = false;
+		this.wordsPair = { ...this.plugin.settings.stats.pinnedPair };
 	}
 
 	private async chooseUnit(unit: PeriodUnit): Promise<void> {
-		if (unit === this.unit) return;
-		const stats = this.plugin.settings.stats;
-		stats.unit = unit;
+		if (unit === this.currentUnit) return;
+		this.currentUnit = unit;
+		this.heatMonth = null;
+		this.showAllLanguages = false;
+		this.showAllBooks = false;
+		const today = todayString();
 		if (unit === "custom") {
-			// Custom starts on the range shown (All time: this month), or the one you picked before.
-			const shown = this.range.from === null ? periodAround("custom", todayString()) : this.range;
+			const stats = this.plugin.settings.stats;
+			const shown = this.range.from === null ? periodAround("custom", today) : this.range;
 			stats.custom = stats.custom ?? customRange(shown.from ?? shown.to, shown.to);
 			this.range = stats.custom;
-		} else {
-			this.range = periodAround(unit, todayString());
+			this.draw();
+			await this.plugin.saveSettings();
+			return;
 		}
+		this.range = periodAround(unit, today);
 		this.draw();
-		await this.plugin.saveSettings();
 	}
 
-	// A date picked in a box. Day … Year: the period around it. Custom: exactly the two days.
-	private async picked(which: "from" | "to"): Promise<void> {
+	private async pickedCustom(which: "from" | "to"): Promise<void> {
 		const box = which === "from" ? this.fromBox : this.toBox;
 		const day = box.value;
-		if (!isDay(day)) return this.draw(); // a box emptied: back as it was
-		if (this.unit !== "custom") {
-			this.range = periodAround(this.unit, day);
-			return this.draw();
-		}
+		if (!isDay(day)) return this.draw();
 		const other = which === "from" ? this.range.to : (this.range.from ?? day);
 		const range = customRange(which === "from" ? day : other, which === "from" ? other : day);
 		this.range = range;
+		this.heatMonth = null;
 		this.plugin.settings.stats.custom = range;
 		this.draw();
 		await this.plugin.saveSettings();
 	}
 
-	// ‹ = the period before, › = the one after (never past today).
 	private step(by: -1 | 1): void {
-		this.range = stepPeriod(this.unit, this.range, by);
-		if (this.unit === "custom" && this.range.from !== null) {
+		if (this.currentUnit === "all") return;
+		this.range = stepPeriod(this.currentUnit, this.range, by);
+		this.heatMonth = null;
+		if (this.currentUnit === "custom" && this.range.from !== null) {
 			this.plugin.settings.stats.custom = { from: this.range.from, to: this.range.to };
 			void this.plugin.saveSettings();
 		}
@@ -172,233 +234,388 @@ export class StatsPart {
 
 	draw(): void {
 		const today = todayString();
-		// All time always runs up to today (the page may have stayed open past midnight).
-		if (this.unit === "all") this.range = periodAround("all", today);
+		if (this.currentUnit === "all") this.range = periodAround("all", today);
 		const range = this.range;
-		this.unitBox.setValue(this.unit);
-		const all = range.from === null;
-		for (const el of [this.earlier, this.later, this.fromBox, this.toBox]) el.toggleClass("is-hidden", all);
+		const isAll = this.currentUnit === "all";
+		const isCustom = this.currentUnit === "custom";
+		const periodName = TEXTS.statsPeriodName(this.currentUnit, range.from, range.to);
+
+		// Sync top-right Period Picker controls (fixed geometry, no height jump).
+		for (const [unit, btn] of this.unitButtons) {
+			btn.setText(TEXTS.statsUnits[unit]);
+			btn.toggleClass("is-active", unit === this.currentUnit);
+		}
+		this.earlier.disabled = isAll;
 		this.later.disabled = !canStepLater(range, today);
+		this.rangeBtn.parentElement?.toggleClass("is-hidden", isCustom);
+		this.rangeBtn.setText(periodName);
+		this.rangeBtn.disabled = isAll;
+		this.jumpInput.value = range.to;
+		this.fromBox.toggleClass("is-hidden", !isCustom);
+		this.toBox.toggleClass("is-hidden", !isCustom);
 		this.fromBox.value = range.from ?? "";
 		this.toBox.value = range.to;
-		const periodName = TEXTS.statsPeriodName(this.unit, range.from, range.to);
 
 		const rows = this.plugin.statsRows();
 		const periodRows = rowsIn(rows, range);
-		const numbers = statsNumbers(rows, this.shelfPaths(), today, range);
-		this.body.empty();
+		const shelfAll = this.allShelfRecords();
+		const numbers = statsNumbers(
+			rows,
+			shelfAll.map(([path]) => path),
+			today,
+			range,
+		);
 
-		// The summary (the human's changes in step 9: small, as lines, not tiles; even across the
-		// card): one light card, a grid of 6 equal columns: the six numbers on the first line, the
-		// three insights on the second, each over 2 columns, all starting at their column's left; a
-		// narrow tab has 3 columns.
-		const summary = this.body.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-summary" });
-		const tiles = summary.createDiv({ cls: "ob-reader-stats-line" });
-		for (const tile of STATS_TILES) {
-			this.tile(tiles, TEXTS.statsLabels[tile], valueOf(tile, numbers), TEXTS.statsHints[tile]);
-		}
+		// Sync top-left "Right Now" pills.
+		this.drawNowPills(rows, today, numbers.todaySeconds, numbers.streak, numbers.readBooks, numbers.shelfBooks, shelfAll);
+
+		// Keep the page's scroll position so clicking Show all / ✕ / heatmap days / metric switches never jumps to top.
+		const scroller = this.body.parentElement;
+		const scrollTop = scroller?.scrollTop ?? 0;
+
+		this.body.empty();
 		if (numbers.empty) {
+			this.drawTopRow(periodRows, rows, range, today, periodName, numbers.totalSeconds, numbers.activeDays, numbers.sessions, numbers.averageSeconds);
 			this.body.createDiv({ cls: "ob-reader-stats-empty", text: TEXTS.statsEmpty });
+			if (scroller) scroller.scrollTop = scrollTop;
 			return;
 		}
 
-		// The insights: the value, and its time after it in grey.
-		const insights = summary.createDiv({ cls: "ob-reader-stats-line is-insights" });
+		// Row 1 (8 : 4): Period Summary + Compared with before.
+		this.drawTopRow(periodRows, rows, range, today, periodName, numbers.totalSeconds, numbers.activeDays, numbers.sessions, numbers.averageSeconds);
+
+		// Row 2 (12): Style-2 Histogram.
+		this.drawBars(rows, range, today);
+
+		// Row 3 (4 : 8): Dual Synced Month + Year Heatmaps with inline 3-chip Day-Inspector bar.
+		this.drawDualHeatmaps(rows, range, today);
+
+		// Row 4 (3.5fr : 5fr : 3.5fr): Symmetric Bottom Triad (By language + Books + Vocabulary & Words).
+		const triad = this.body.createDiv({ cls: "ob-reader-stats-triad" });
+		this.drawByLanguage(triad, periodRows);
+		this.drawBooksCard(triad, periodRows);
+		this.drawWordsCard(triad, rows, range);
+
+		if (scroller) scroller.scrollTop = scrollTop;
+	}
+
+	// --- Top Sub-Bar: "Right Now" Pills ---
+
+	private drawNowPills(
+		rows: readonly ReadRow[],
+		today: string,
+		todaySeconds: number,
+		streak: number,
+		readBooks: number,
+		shelfBooks: number,
+		shelfAll: [string, Readonly<FileRecord>][],
+	): void {
+		this.pillsEl.empty();
+
+		// 1. Today pill
+		const todayPill = this.pillsEl.createSpan({ cls: "ob-reader-stats-pill is-today-pill" });
+		todayPill.createSpan({ cls: "ob-reader-stats-today-dot" });
+		todayPill.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsLabels.today });
+		todayPill.createSpan({ cls: "ob-reader-stats-value", text: time(todaySeconds) });
+		const todaySums = sumTime(rows.filter((row) => row.date === today));
+		setTooltip(todayPill, [TEXTS.statsHints.today, ...kindLines(todaySums)].join("\n"), { delay: TOOLTIP_DELAY_MS });
+
+		// 2. Streak pill
+		const streakPill = this.pillsEl.createSpan({ cls: "ob-reader-stats-pill" });
+		streakPill.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsLabels.streak });
+		streakPill.createSpan({ cls: "ob-reader-stats-value", text: TEXTS.statsDays(streak) });
+		setTooltip(streakPill, TEXTS.statsHints.streak, { delay: TOOLTIP_DELAY_MS });
+
+		// 3. Shelf & Idle books pill
+		let readingCount = 0;
+		let finishedCount = 0;
+		for (const [, record] of shelfAll) {
+			const state = readingState(record);
+			if (state === "reading") readingCount += 1;
+			else if (state === "finished") finishedCount += 1;
+		}
+		const idle = idleBooks(rows, this.readingBooks(), today);
+		const idleLines = idle.map((book) => TEXTS.statsIdleBook(this.plugin.shownNameOf(book.path), book.days));
+		const shelfPill = this.pillsEl.createSpan({ cls: "ob-reader-stats-pill" });
+		shelfPill.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.pageParts.shelf });
+		shelfPill.createSpan({ cls: "ob-reader-stats-value", text: TEXTS.statsShelfPill(readingCount, finishedCount, idle.length) });
+		setTooltip(
+			shelfPill,
+			[`${TEXTS.statsLabels.read}: ${readBooks} / ${shelfBooks}`, TEXTS.statsInsightHints.idleBooks, ...idleLines].join("\n"),
+			{ delay: TOOLTIP_DELAY_MS },
+		);
+	}
+
+	// --- Row 1: Period Summary (8 cols) + Compared with Before (4 cols) ---
+
+	private drawTopRow(
+		periodRows: readonly ReadRow[],
+		allRows: readonly ReadRow[],
+		range: DayRange,
+		today: string,
+		periodName: string,
+		totalSeconds: number,
+		activeDays: number,
+		sessions: number,
+		averageSeconds: number,
+	): void {
+		const topRow = this.body.createDiv({ cls: "ob-reader-stats-row-top" });
+		this.drawOverviewCard(topRow, periodRows, range, periodName, totalSeconds, activeDays, sessions, averageSeconds);
+		this.drawComparisonCard(topRow, allRows, today);
+	}
+
+	private drawOverviewCard(
+		parent: HTMLElement,
+		periodRows: readonly ReadRow[],
+		range: DayRange,
+		periodName: string,
+		totalSeconds: number,
+		activeDays: number,
+		sessions: number,
+		averageSeconds: number,
+	): void {
+		const card = parent.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-overview" });
+		const sums = sumTime(periodRows);
+		const kindSum = sums.learning + sums.reading + sums.listening;
+
+		const head = card.createDiv({ cls: "ob-reader-stats-overview-head" });
+		const titleWrap = head.createDiv({ cls: "ob-reader-stats-overview-title" });
+		titleWrap.createSpan({ cls: "ob-reader-stats-label", text: periodName });
+		const hero = titleWrap.createSpan({ cls: "ob-reader-stats-hero-value", text: time(totalSeconds) });
+		setTooltip(hero, TEXTS.statsHints.total, { delay: TOOLTIP_DELAY_MS });
+
+		const shares = head.createDiv({ cls: "ob-reader-stats-overview-shares" });
+		for (const kind of TIME_KINDS) {
+			const pct = kindSum <= 0 ? 0 : Math.round((sums[kind] / kindSum) * 100);
+			const item = shares.createSpan({ cls: "ob-reader-stats-legend-item" });
+			item.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${kind}` });
+			item.appendText(`${TEXTS.statsKinds[kind]} ${pct}%`);
+			setTooltip(item, TEXTS.statsTipLine(TEXTS.statsKinds[kind], time(sums[kind])), { delay: TOOLTIP_DELAY_MS });
+		}
+
+		// Style-2 (Crisp + 1px seam) horizontal split bar.
+		const track = card.createDiv({ cls: "ob-reader-stats-split-track" });
+		if (kindSum > 0) {
+			const fill = track.createDiv({ cls: "ob-reader-stats-split-fill" });
+			for (const kind of TIME_KINDS) {
+				if (sums[kind] <= 0) continue;
+				const piece = fill.createDiv({ cls: `ob-reader-stats-hbar-piece ob-reader-stats-${kind}` });
+				piece.setCssProps({ "--ob-reader-piece": String(sums[kind]) });
+			}
+		}
+
+		// Bottom metrics row: Active days (with mini fill), Best day, Peak hours · Sessions.
+		const foot = card.createDiv({ cls: "ob-reader-stats-overview-foot" });
+
+		const periodDays = range.from === null ? null : daysBetween(range.from, range.to) + 1;
+		const activeText = periodDays === null ? String(activeDays) : `${activeDays} / ${periodDays}`;
+		const activeItem = foot.createDiv({ cls: "ob-reader-stats-mini-metric" });
+		const activeLine = activeItem.createDiv({ cls: "ob-reader-stats-item" });
+		activeLine.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsLabels.activeDays });
+		activeLine.createSpan({ cls: "ob-reader-stats-value", text: activeText });
+		if (periodDays !== null && periodDays > 0) {
+			const mini = activeItem.createDiv({ cls: "ob-reader-stats-mini-track" });
+			const miniFill = mini.createDiv({ cls: "ob-reader-stats-mini-fill" });
+			miniFill.setCssProps({ width: `${Math.min(100, Math.round((activeDays / periodDays) * 100))}%` });
+		}
+		setTooltip(activeItem, TEXTS.statsHints.activeDays, { delay: TOOLTIP_DELAY_MS });
+
 		const best = bestDay(periodRows);
-		this.tile(
-			insights,
+		const bestItem = foot.createDiv({ cls: "ob-reader-stats-mini-metric" });
+		this.metricLine(
+			bestItem,
 			TEXTS.statsInsights.bestDay,
 			best === null ? TEXTS.noNumber : TEXTS.fullDay(best.day),
 			TEXTS.statsInsightHints.bestDay,
 			best === null ? undefined : time(best.seconds),
 		);
+
 		const peak = peakHour(periodRows);
-		this.tile(
-			insights,
+		const peakItem = foot.createDiv({ cls: "ob-reader-stats-mini-metric" });
+		this.metricLine(
+			peakItem,
 			TEXTS.statsInsights.peakHours,
 			peak === null ? TEXTS.noNumber : `${hour(peak.hour)}–${hour(peak.hour + 1)}`,
-			TEXTS.statsInsightHints.peakHours,
-			peak === null ? undefined : time(peak.seconds),
+			`${TEXTS.statsInsightHints.peakHours}\n${TEXTS.statsHints.sessions}: ${sessions} · ${time(averageSeconds)}`,
+			sessions === 0 ? undefined : `${sessions} · ${time(averageSeconds)}`,
 		);
-		const idle = idleBooks(rows, this.readingBooks(), today);
-		const idleLines = idle.map((book) => TEXTS.statsIdleBook(this.plugin.shownNameOf(book.path), book.days));
-		this.tile(insights, TEXTS.statsInsights.idleBooks, String(idle.length), [TEXTS.statsInsightHints.idleBooks, ...idleLines].join("\n"));
-
-		// The bars, for the period, with their drop-downs; the heatmap right under them (the human's
-		// wish): the calendar Month or Year around the period's last day.
-		this.drawBars(rows, range, periodName);
-		this.drawHeatmap(rows, today);
-
-		// By language and the comparison, side by side (one under the other when narrow).
-		const pair = this.body.createDiv({ cls: "ob-reader-stats-pair" });
-		this.drawByLanguage(pair, periodRows, periodName);
-		this.drawComparison(pair, rows, today);
-
 	}
 
-	// By language (B): one long bar per language, its length the time (the longest = the whole
-	// track), split into the three kinds; the time, Words read and Pages read written after it.
-	private drawByLanguage(parent: HTMLElement, periodRows: readonly ReadRow[], periodName: string): void {
-		const card = this.card(parent, `${TEXTS.statsByLanguage} · ${periodName}`, TEXTS.statsWordsHint);
-		const languages = byLanguage(periodRows);
-		if (languages.length === 0) {
-			card.createDiv({ cls: "ob-reader-stats-empty", text: TEXTS.statsPeriodEmpty });
-			return;
-		}
-		const longest = Math.max(...languages.map((line) => line.time.total));
-		const list = card.createDiv({ cls: "ob-reader-stats-hbars" });
-		for (const line of languages) {
-			const words =
-				line.words === null && (line.wordsEstimated ?? 0) === 0
-					? null
-					: TEXTS.statsWords(
-							line.words === null ? null : count(line.words),
-							line.wordsEstimated === null || line.wordsEstimated === 0 ? null : count(line.wordsEstimated),
-						);
-			const { track } = this.hbar(
-				list,
-				line.name || TEXTS.statsNoLanguage,
-				TIME_KINDS.map((kind) => ({ cls: `ob-reader-stats-${kind}`, value: line.time[kind] })),
-				longest,
-				TEXTS.statsLanguageLine(time(line.time.total), words, line.pages === 0 ? null : line.pages),
-			);
-			setTooltip(track, kindLines(line.time).join("\n"), { delay: TOOLTIP_DELAY_MS });
-		}
-	}
-
-	// Compared with before (C): this week over last week, this month over last month, each a pair of
-	// long bars (the longer of the two = the whole track), the change in its own column at the right.
-	private drawComparison(parent: HTMLElement, rows: readonly ReadRow[], today: string): void {
+	private drawComparisonCard(parent: HTMLElement, rows: readonly ReadRow[], today: string): void {
 		const card = this.card(parent, TEXTS.statsComparison, TEXTS.statsCompareHint);
+		card.addClass("ob-reader-stats-pace");
+		const heading = card.querySelector<HTMLElement>(".ob-reader-stats-heading") ?? card;
+		heading.createSpan({ cls: "ob-reader-stats-heading-note", text: TEXTS.statsToSameDay });
+
 		const compared = comparison(rows, today);
-		// One list, so all four bars start at the same place; a small heading over each pair (Week,
-		// Month) and a thin line between them (the human's wish: two parts, clearer).
-		// The change has its own column at the right edge (the human's wish), so it never moves.
-		const list = card.createDiv({ cls: "ob-reader-stats-hbars has-change" });
+		const grid = card.createDiv({ cls: "ob-reader-stats-pace-grid" });
 		for (const which of ["week", "month"] as const) {
 			const change = compared[which];
 			const longest = Math.max(change.now, change.before);
-			const [nowName = "", beforeName = ""] = TEXTS.statsCompareNames[which];
-			list.createDiv({ cls: "ob-reader-stats-subheading", text: TEXTS.statsUnits[which] });
-			this.hbar(list, nowName, [{ cls: "ob-reader-stats-now", value: change.now }], longest, time(change.now));
-			const mark = list.createDiv({ cls: "ob-reader-stats-change", text: changeText(change.percent) });
-			if (change.percent !== null && change.percent !== 0) mark.addClass(change.percent > 0 ? "ob-reader-stats-up" : "ob-reader-stats-down");
-			this.hbar(list, beforeName, [{ cls: "ob-reader-stats-before", value: change.before }], longest, time(change.before));
-			list.createDiv({ cls: "ob-reader-stats-change" }); // nothing after last week's
+			const [nowName = ""] = TEXTS.statsCompareNames[which];
+			const block = grid.createDiv({ cls: "ob-reader-stats-pace-col" });
+
+			const topLine = block.createDiv({ cls: "ob-reader-stats-pace-head" });
+			topLine.createSpan({ cls: "ob-reader-stats-pace-name", text: nowName });
+			const mark = topLine.createSpan({ cls: "ob-reader-stats-change", text: changeText(change.percent) });
+			if (change.percent !== null && change.percent !== 0) {
+				mark.addClass(change.percent > 0 ? "ob-reader-stats-up" : "ob-reader-stats-down");
+			}
+
+			const barsWrap = block.createDiv({ cls: "ob-reader-stats-pace-bars" });
+			const nowTrack = barsWrap.createDiv({ cls: "ob-reader-stats-pace-track" });
+			if (change.now > 0 && longest > 0) {
+				const fill = nowTrack.createDiv({ cls: "ob-reader-stats-hbar-piece ob-reader-stats-now" });
+				fill.setCssProps({ width: `${(change.now / longest) * 100}%` });
+			}
+			const beforeTrack = barsWrap.createDiv({ cls: "ob-reader-stats-pace-track" });
+			if (change.before > 0 && longest > 0) {
+				const fill = beforeTrack.createDiv({ cls: "ob-reader-stats-hbar-piece ob-reader-stats-before" });
+				fill.setCssProps({ width: `${(change.before / longest) * 100}%` });
+			}
+
+			block.createDiv({
+				cls: "ob-reader-stats-pace-sub",
+				text: TEXTS.statsVs(time(change.now), time(change.before)),
+			});
 		}
 	}
 
-	// One long bar in an hbars list: the name, the track with its coloured pieces (as parts of
-	// "longest"), the value text. Returns the track (for a hover text) and the value.
-	private hbar(
-		list: HTMLElement,
-		name: string,
-		pieces: { cls: string; value: number }[],
-		longest: number,
-		value: string,
-	): { track: HTMLElement; value: HTMLElement } {
-		list.createDiv({ cls: "ob-reader-stats-hbar-name", text: name });
-		const track = list.createDiv({ cls: "ob-reader-stats-hbar-track" });
-		for (const piece of pieces) {
-			if (piece.value <= 0 || longest <= 0) continue;
-			const el = track.createDiv({ cls: `ob-reader-stats-hbar-piece ${piece.cls}` });
-			el.style.width = `${(piece.value / longest) * 100}%`;
-		}
-		return { track, value: list.createDiv({ cls: "ob-reader-stats-hbar-value", text: value }) };
-	}
+	// --- Row 2: Style-2 Activity Histogram ---
 
-	// --- The time bars (step 9) ---
-
-	// The bars (A): what they show is chosen in the drop-downs on the right of the heading (Show,
-	// Kind for Time, Language when there's more than one), remembered in data.json.
-	private drawBars(rows: readonly ReadRow[], range: DayRange, periodName: string): void {
-		const languages = byLanguage(rows); // every language you've read, so a choice stays there
+	private drawBars(rows: readonly ReadRow[], range: DayRange, today: string): void {
+		const languages = byLanguage(rows);
 		const shown = this.barChoice(rows);
-		const language = shown.language;
-		const { step, bars } = timeBars(rows, range, language);
-		const card = this.card(this.body, `${TEXTS.statsBarHeading(shown.show, step)} · ${periodName}`);
-		const heading = card.querySelector<HTMLElement>(".ob-reader-stats-heading") ?? card;
-		const controls = heading.createDiv({ cls: "ob-reader-stats-heading-end" });
+		const isWeek = this.currentUnit === "week";
+		const { step, bars } = timeBars(rows, range, shown.language);
+
+		const card = this.body.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-bars-card" });
+		const heading = card.createDiv({ cls: "ob-reader-stats-heading" });
+		const headStart = heading.createDiv({ cls: "ob-reader-stats-heading-start" });
+		headStart.createSpan({ text: TEXTS.statsBarHeading(shown.show, step, isWeek) });
+
 		const choose = (change: Partial<BarChoice>) => {
 			this.plugin.settings.stats.bars = barChoiceFrom({ ...shown, ...change });
 			this.draw();
 			void this.plugin.saveSettings();
 		};
-		const showBox = new DropdownComponent(controls);
-		for (const show of BAR_SHOWS) showBox.addOption(show, TEXTS.statsBarShows[show]);
-		showBox.setValue(shown.show).onChange((value) => choose({ show: value as BarChoice["show"] }));
-		if (shown.show === "time") {
-			const kindBox = new DropdownComponent(controls);
-			for (const kind of BAR_KINDS) kindBox.addOption(kind, kind === "all" ? TEXTS.statsAllKinds : TEXTS.statsKinds[kind]);
-			kindBox.setValue(shown.kind).onChange((value) => choose({ kind: value as BarChoice["kind"] }));
+
+		// Inline legend in the card header (0 px height jump; clickable chips for Time replace All kinds ▾).
+		this.drawInlineLegend(headStart, shown, (kind) => choose({ kind: shown.kind === kind ? "all" : kind }));
+
+		const controls = heading.createDiv({ cls: "ob-reader-stats-heading-end" });
+		const showSeg = controls.createDiv({ cls: "ob-reader-stats-seg is-compact" });
+		for (const show of BAR_SHOWS) {
+			const btn = showSeg.createEl("button", {
+				cls: "ob-reader-stats-seg-btn",
+				text: TEXTS.statsBarShowsShort[show],
+			});
+			btn.toggleClass("is-active", shown.show === show);
+			setTooltip(btn, TEXTS.statsBarShows[show], { delay: TOOLTIP_DELAY_MS });
+			btn.addEventListener("click", () => choose({ show }));
 		}
 		if (languages.length > 1) {
 			const languageBox = new DropdownComponent(controls);
 			languageBox.addOption("", TEXTS.statsAllLanguages);
 			for (const line of languages) languageBox.addOption(line.code, line.name || TEXTS.statsNoLanguage);
-			languageBox.setValue(language).onChange((value) => choose({ language: value }));
+			languageBox.setValue(shown.language).onChange((value) => choose({ language: value }));
 		}
-		if (bars.length === 0) return;
-		const top = scaleTop(Math.max(...bars.map((bar) => barTotal(bar, shown))), shown.show);
+
+		const top = scaleTop(Math.max(0, ...bars.map((bar) => barTotal(bar, shown))), shown.show);
 		const amount = (value: number) => (shown.show === "time" ? time(value) : count(value));
+
 		const chart = card.createDiv({ cls: "ob-reader-stats-chart" });
-		// The grey amounts on the left: the top and the middle line.
 		const axis = chart.createDiv({ cls: "ob-reader-stats-axis" });
 		axis.createDiv({ text: amount(top) });
 		axis.createDiv({ text: amount(top / 2) });
 		axis.createDiv({ text: "0" });
-		const slots = slotCount(bars);
-		const width = slots * BAR_SLOT;
-		// The plot: the SVG stretched to the card's width, and the hover box over it (as in the
-		// Bookshelf plugin, the human's wish in step 9: the numbers show in the chart, at the bar).
+
 		const plot = chart.createDiv({ cls: "ob-reader-stats-plot" });
-		const svg = plot.createSvg("svg", {
-			cls: "ob-reader-stats-bars",
-			attr: { viewBox: `0 0 ${width} ${CHART_HEIGHT}`, preserveAspectRatio: "none" },
+		plot.createDiv({ cls: "ob-reader-stats-gridline is-top" });
+		plot.createDiv({ cls: "ob-reader-stats-gridline is-mid" });
+		plot.createDiv({ cls: "ob-reader-stats-gridline is-bot" });
+		const hover = plot.createDiv({ cls: "ob-reader-stats-hover is-hidden" });
+		const slotsEl = plot.createDiv({ cls: "ob-reader-stats-bar-slots" });
+
+		bars.forEach((bar, i) => {
+			const slot = slotsEl.createDiv({ cls: "ob-reader-stats-bar-slot" });
+			const pieces = barPieces(bar, shown).filter((piece) => piece.value > 0);
+			const total = pieces.reduce((sum, piece) => sum + piece.value, 0);
+			const pctHeight = top <= 0 ? 0 : Math.min(100, (total / top) * 100);
+			const isTodayBar = bar.from <= today && today <= bar.to;
+
+			if (total > 0) {
+				const stack = slot.createDiv({ cls: "ob-reader-stats-bar-stack" });
+				if (isTodayBar) stack.addClass("is-today");
+				stack.setCssProps({ height: `${pctHeight}%` });
+				for (const piece of pieces) {
+					const el = stack.createDiv({ cls: `ob-reader-stats-bar-piece ob-reader-stats-${piece.part}` });
+					el.setCssProps({ "--ob-reader-piece": String(piece.value) });
+				}
+			}
+			const centre = ((i + 0.5) / Math.max(1, bars.length)) * 100;
+			const topPct = 100 - pctHeight;
+			slot.addEventListener("mouseenter", () => this.showHover(hover, bar, step, shown, centre, topPct));
+			slot.addEventListener("mouseleave", () => hover.addClass("is-hidden"));
 		});
-		for (const y of [0, CHART_HEIGHT / 2, CHART_HEIGHT]) {
-			svg.createSvg("line", {
-				cls: "ob-reader-stats-grid",
-				attr: { x1: 0, x2: width, y1: y, y2: y, "vector-effect": "non-scaling-stroke" },
+
+		// X-axis labels: Mon–Sun for Week, Jan–Dec for <=12 months, ~8 labels otherwise.
+		const daysEl = chart.createDiv({ cls: "ob-reader-stats-days" });
+		const firstYear = bars[0]?.from.slice(0, 4);
+		const lastYear = bars[bars.length - 1]?.from.slice(0, 4);
+		const crossesYears = firstYear !== undefined && firstYear !== lastYear;
+
+		if (isWeek || (step === "month" && bars.length > 0 && bars.length <= 12)) {
+			daysEl.addClass("is-even");
+			for (const bar of bars) {
+				const isTodayBar = bar.from <= today && today <= bar.to;
+				const text = isWeek
+					? `${TEXTS.statsWeekdays[weekdayOf(bar.from)] ?? ""}${isTodayBar ? " •" : ""}`
+					: TEXTS.statsShortMonth(bar.from, crossesYears);
+				const span = daysEl.createSpan({ cls: "ob-reader-stats-day-even", text });
+				if (isTodayBar) span.addClass("is-today");
+			}
+		} else {
+			bars.forEach((bar, i) => {
+				if (!labelled(i, bars.length)) return;
+				const labelText = step === "month" ? TEXTS.statsShortMonth(bar.from, crossesYears) : TEXTS.statsShortDay(bar.from);
+				const label = daysEl.createSpan({ cls: "ob-reader-stats-day-pos", text: labelText });
+				label.setCssProps({ left: `${((i + 0.5) / bars.length) * 100}%` });
 			});
 		}
-		const hover = plot.createDiv({ cls: "ob-reader-stats-hover is-hidden" });
-		const shapes = barShapes(bars, shown, top);
-		shapes.forEach((shape, i) => {
-			const bar = bars[i];
-			if (!bar) return;
-			for (const piece of shape.pieces) {
-				svg.createSvg("rect", {
-					cls: `ob-reader-stats-${piece.part}`,
-					attr: { x: shape.x, y: piece.y, width: BAR_WIDTH, height: piece.height },
-				});
-			}
-			// The whole slot points, so a short bar is easy to point at.
-			const hit = svg.createSvg("rect", {
-				cls: "ob-reader-stats-hit",
-				attr: { x: shape.x - (BAR_SLOT - BAR_WIDTH) / 2, y: 0, width: BAR_SLOT, height: CHART_HEIGHT },
-			});
-			const centre = ((shape.x + BAR_WIDTH / 2) / width) * 100; // % of the plot's width
-			const barTop = Math.min(CHART_HEIGHT, ...shape.pieces.map((piece) => piece.y));
-			hit.addEventListener("mouseenter", () => this.showHover(hover, bar, step, shown, centre, (barTop / CHART_HEIGHT) * 100));
-			hit.addEventListener("mouseleave", () => hover.addClass("is-hidden"));
-		});
-		// The days under the bars, each under its bar (only some when there are many: about 8).
-		const days = chart.createDiv({ cls: "ob-reader-stats-days" });
-		shapes.forEach((shape, i) => {
-			const bar = bars[i];
-			if (!bar || !labelled(i, bars.length)) return;
-			const label = days.createSpan({ text: TEXTS.statsShortDay(bar.from) });
-			label.style.left = `${((shape.x + BAR_WIDTH / 2) / width) * 100}%`;
-		});
-		this.legend(card, shown);
 	}
 
-	// The hover box over a bar: the day (or week) in bold, then each piece with its colour and amount,
-	// then Total when there's more than one. Left/top: the bar's top centre, in % of the plot.
+	private drawInlineLegend(parent: HTMLElement, choice: BarChoice, onToggleKind: (kind: TimeKind) => void): void {
+		const legend = parent.createDiv({ cls: "ob-reader-stats-inline-legend" });
+		if (choice.show === "time") {
+			for (const kind of TIME_KINDS) {
+				const chip = legend.createEl("button", { cls: "ob-reader-stats-legend-chip" });
+				if (choice.kind === kind) chip.addClass("is-active");
+				else if (choice.kind !== "all") chip.addClass("is-dimmed");
+				chip.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${kind}` });
+				chip.appendText(partName(kind));
+				setTooltip(chip, `${TEXTS.statsKindHints[kind]}\n${TEXTS.statsSoloKindHint}`, { delay: TOOLTIP_DELAY_MS });
+				chip.addEventListener("click", () => onToggleKind(kind));
+			}
+			return;
+		}
+		const parts: PiecePart[] = choice.show === "words" ? ["words", "estimated"] : ["pages"];
+		for (const part of parts) {
+			const item = legend.createSpan({ cls: "ob-reader-stats-legend-item" });
+			item.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${part}` });
+			item.appendText(partName(part));
+			setTooltip(item, TEXTS.statsWordsHint, { delay: TOOLTIP_DELAY_MS });
+		}
+	}
+
 	private showHover(hover: HTMLElement, bar: Bar, step: BarStep, choice: BarChoice, left: number, top: number): void {
 		hover.empty();
-		const when = step === "day" ? TEXTS.fullDay(bar.from) : TEXTS.statsPeriodName("custom", bar.from, bar.to);
+		const when =
+			step === "day"
+				? TEXTS.fullDay(bar.from)
+				: bar.from.slice(8) === "01" && bar.to === periodAround("month", bar.from).to
+					? TEXTS.statsPeriodName("month", bar.from, bar.to)
+					: TEXTS.statsPeriodName("custom", bar.from, bar.to);
 		hover.createDiv({ cls: "ob-reader-stats-hover-when", text: when });
 		const amount = (value: number) => (choice.show === "time" ? time(value) : count(value));
 		const pieces = barPieces(bar, choice).filter((piece) => piece.value > 0);
@@ -409,103 +626,217 @@ export class StatsPart {
 			line.appendText(TEXTS.statsTipLine(partName(piece.part), amount(piece.value)));
 		}
 		if (pieces.length > 1) {
-			hover.createDiv({ cls: "ob-reader-stats-hover-total", text: TEXTS.statsTipLine(TEXTS.statsKinds.total, amount(barTotal(bar, choice))) });
+			hover.createDiv({
+				cls: "ob-reader-stats-hover-total",
+				text: TEXTS.statsTipLine(TEXTS.statsKinds.total, amount(barTotal(bar, choice))),
+			});
 		}
-		hover.style.left = `${left}%`;
-		hover.style.top = `${top}%`;
-		// Near an edge the box turns inward, so it stays inside the card.
+		hover.setCssProps({ left: `${left}%`, top: `${top}%` });
 		hover.toggleClass("is-left-edge", left < 15);
 		hover.toggleClass("is-right-edge", left > 85);
 		hover.removeClass("is-hidden");
 	}
 
-	// The legend under the bars, on the right: the pieces the bars can have (none for Pages read).
-	private legend(card: HTMLElement, choice: BarChoice): void {
-		const parts: PiecePart[] =
-			choice.show === "words"
-				? ["words", "estimated"]
-				: choice.show === "pages"
-					? []
-					: TIME_KINDS.filter((kind) => choice.kind === "all" || choice.kind === kind);
-		if (parts.length === 0) return;
-		const legend = card.createDiv({ cls: "ob-reader-stats-legend" });
-		for (const part of parts) {
-			const item = legend.createSpan({ cls: "ob-reader-stats-legend-item" });
-			item.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${part}` });
-			item.appendText(partName(part));
-			const hint = part === "words" || part === "estimated" || part === "pages" ? TEXTS.statsWordsHint : TEXTS.statsKindHints[part];
-			setTooltip(item, hint, { delay: TOOLTIP_DELAY_MS });
-		}
-	}
+	// --- Row 3: Dual Synced Month + Year Heatmaps & Fixed Day-Inspector Bar ---
 
-	// --- The heatmap (step 9) ---
-
-	// The bars' drop-downs as chosen; a language you no longer have rows in counts as all languages.
 	private barChoice(rows: readonly ReadRow[]): BarChoice {
 		const choice = this.plugin.settings.stats.bars;
 		const known = rows.some((row) => languageKey(row) === choice.language);
 		return { ...choice, language: known ? choice.language : "" };
 	}
 
-	// The heatmap: a fixed calendar Month or Year (its own drop-down, remembered), the one around the
-	// period picker's last day (All time: today's). It shows what the bars show (their drop-downs).
-	// Its days in order from the 1st, as boxes in a grid filling the card's width (stats-chart.ts
-	// heatPlace): a Month in 2 lines with each day's number and weekday; a Year in columns of 5
-	// small squares, no names. Both take the same place. Pointing at a day: its number; a click: its books.
-	private drawHeatmap(rows: readonly ReadRow[], today: string): void {
-		const unit = this.plugin.settings.stats.heat;
-		const range = periodAround(unit, this.range.to);
-		const from = range.from ?? range.to;
-		const card = this.card(this.body, `${TEXTS.statsHeatmap} · ${TEXTS.statsPeriodName(unit, from, range.to)}`, TEXTS.statsHeatmapHint);
-		const heading = card.querySelector<HTMLElement>(".ob-reader-stats-heading") ?? card;
-		const unitBox = new DropdownComponent(heading.createDiv({ cls: "ob-reader-stats-heading-end" }));
-		for (const heat of HEAT_UNITS) unitBox.addOption(heat, TEXTS.statsHeatUnits[heat]);
-		unitBox.setValue(unit);
-		unitBox.onChange((value) => {
-			this.plugin.settings.stats.heat = heatUnitFrom(value);
-			this.draw();
-			void this.plugin.saveSettings();
-		});
+	private drawDualHeatmaps(rows: readonly ReadRow[], range: DayRange, today: string): void {
 		const choice = this.barChoice(rows);
 		const amount = (value: number) => (choice.show === "time" ? time(value) : count(value));
 		const what = choice.show === "time" && choice.kind !== "all" ? TEXTS.statsKinds[choice.kind] : TEXTS.statsBarShows[choice.show];
-		const { days, top } = heatDays(rows, range, today, choice);
-		const year = unit === "year";
-		const grid = card.createDiv({ cls: "ob-reader-stats-heat-box" }).createDiv({ cls: ["ob-reader-stats-heat", year ? "is-year" : "is-month"] });
-		// Both fill the card's width and take the same place; a Year's boxes are squares (the human's
-		// wishes; styles.css).
-		grid.setCssProps({ "grid-template-columns": `repeat(${heatColumns(unit, days.length)}, minmax(0, 1fr))` });
-		days.forEach((day, i) => {
-			const place = heatPlace(unit, i, days.length);
-			const cell = grid.createDiv({ cls: ["ob-reader-stats-heat-cell", `ob-reader-stats-shade-${day.shade}`] });
+
+		const anchorDay = this.heatMonth ?? range.to;
+		const yearRange = periodAround("year", anchorDay);
+		const yearFrom = yearRange.from ?? anchorDay;
+		const yearHeat = heatDays(rows, yearRange, today, choice);
+		const monthCal = monthCalendar(rows, anchorDay, today, choice, yearHeat.top);
+
+		const card = this.body.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-heat-card" });
+		const split = card.createDiv({ cls: "ob-reader-stats-heat-split" });
+
+		// 1. Left (4 cols): 7-column Monday-first Month Calendar (42 fixed cells).
+		const monthPane = split.createDiv({ cls: "ob-reader-stats-month-pane" });
+		const monthHead = monthPane.createDiv({ cls: "ob-reader-stats-subhead" });
+		const monthTitle = monthHead.createSpan({
+			cls: "ob-reader-stats-subhead-title",
+			text: `${TEXTS.statsHeatUnits.month} · ${TEXTS.statsMonthShort(monthCal.range.from)}`,
+		});
+		setTooltip(monthTitle, TEXTS.statsHeatmapHint, { delay: TOOLTIP_DELAY_MS });
+
+		const firstRowDay = rows.reduce<string | null>((min, row) => (isDay(row.date) && (min === null || row.date < min) ? row.date : min), null);
+		const minAllowed = range.from ?? firstRowDay ?? range.to;
+		const multiMonth = minAllowed.slice(0, 7) < range.to.slice(0, 7);
+		if (multiMonth) {
+			const peek = monthHead.createDiv({ cls: "ob-reader-stats-peek-group" });
+			const prevM = peek.createEl("button", { cls: "clickable-icon ob-reader-stats-peek" });
+			setIcon(prevM, "chevron-left");
+			prevM.disabled = monthCal.range.from <= `${minAllowed.slice(0, 7)}-01`;
+			prevM.addEventListener("click", () => {
+				this.heatMonth = stepPeriod("month", monthCal.range, -1).from;
+				this.draw();
+			});
+			const nextM = peek.createEl("button", { cls: "clickable-icon ob-reader-stats-peek" });
+			setIcon(nextM, "chevron-right");
+			nextM.disabled = monthCal.range.to >= range.to;
+			nextM.addEventListener("click", () => {
+				this.heatMonth = stepPeriod("month", monthCal.range, 1).from;
+				this.draw();
+			});
+		} else if (this.currentUnit === "week" || this.currentUnit === "custom") {
+			monthHead.createSpan({
+				cls: "ob-reader-stats-subhead-note",
+				text: TEXTS.statsOutlineNote(this.currentUnit === "week" ? "week" : "custom"),
+			});
+		}
+
+		const wdRow = monthPane.createDiv({ cls: "ob-reader-stats-cal-weekdays" });
+		for (const wd of TEXTS.statsWeekdayNarrow) wdRow.createSpan({ text: wd });
+
+		const calGrid = monthPane.createDiv({ cls: "ob-reader-stats-cal-grid" });
+		const highlightRange = this.currentUnit === "week" || this.currentUnit === "custom";
+		for (const cellData of monthCal.cells) {
+			if (cellData === null) {
+				calGrid.createDiv({ cls: "ob-reader-stats-cal-empty" });
+				continue;
+			}
+			const cell = calGrid.createDiv({
+				cls: ["ob-reader-stats-heat-cell", "is-cal-cell", `ob-reader-stats-shade-${cellData.shade}`],
+			});
+			cell.createSpan({ cls: "ob-reader-stats-cal-num", text: String(Number(cellData.day.slice(8))) });
+			if (highlightRange && inRange(cellData.day, range)) cell.addClass("is-in-range");
+			this.wireHeatCell(cell, cellData, what, amount);
+		}
+
+		// 2. Right (8 cols): 73 × 5 Square Year Grid.
+		const yearPane = split.createDiv({ cls: "ob-reader-stats-year-pane" });
+		const yearHead = yearPane.createDiv({ cls: "ob-reader-stats-subhead" });
+		const yearTitle = yearHead.createSpan({
+			cls: "ob-reader-stats-subhead-title",
+			text: `${TEXTS.statsHeatUnits.year} · ${TEXTS.statsPeriodName("year", yearFrom, yearRange.to)}`,
+		});
+		yearTitle.createSpan({ cls: "ob-reader-stats-subhead-metric", text: ` (${what})` });
+		setTooltip(yearTitle, TEXTS.statsHeatmapHint, { delay: TOOLTIP_DELAY_MS });
+
+		const yearActive = yearHeat.days.filter((d) => !d.future && d.value > 0).length;
+		const yearTotalVal = yearHeat.days.reduce((sum, d) => sum + (d.future ? 0 : d.value), 0);
+		yearHead.createSpan({
+			cls: "ob-reader-stats-subhead-note",
+			text: TEXTS.statsHeatSummary(choice.show, count(yearTotalVal), yearActive),
+		});
+
+		const yearGrid = yearPane
+			.createDiv({ cls: "ob-reader-stats-heat-box" })
+			.createDiv({ cls: ["ob-reader-stats-heat", "is-year"] });
+		yearGrid.setCssProps({
+			"grid-template-columns": `repeat(${heatColumns("year", yearHeat.days.length)}, minmax(0, 1fr))`,
+			"grid-template-rows": `repeat(${YEAR_LINES}, minmax(0, 1fr))`,
+		});
+		yearHeat.days.forEach((day, i) => {
+			const place = heatPlace("year", i, yearHeat.days.length);
+			const cell = yearGrid.createDiv({ cls: ["ob-reader-stats-heat-cell", `ob-reader-stats-shade-${day.shade}`] });
 			cell.setCssProps({ "grid-row": String(place.line + 1), "grid-column": String(place.column + 1) });
-			if (!year) {
-				cell.createDiv({ cls: "ob-reader-stats-heat-number", text: String(Number(day.day.slice(8))) });
-				cell.createDiv({ cls: "ob-reader-stats-heat-weekday", text: TEXTS.statsWeekdays[weekdayOf(day.day)] ?? "" });
-			}
-			if (day.future) {
-				cell.addClass("is-future");
-				return;
-			}
-			cell.setAttribute("data-day", day.day);
-			if (day.day === this.heatDay) cell.addClass("is-chosen");
-			// Short (the human's wish): the day, and the one number the bars show.
-			const value = day.value === 0 ? TEXTS.statsNothing : TEXTS.statsTipLine(what, amount(day.value));
-			setTooltip(cell, `${TEXTS.fullDay(day.day)}\n${value}`, { delay: TOOLTIP_DELAY_MS });
+			this.wireHeatCell(cell, day, what, amount);
 		});
-		grid.addEventListener("click", (event) => {
-			const day = (event.target as Element | null)?.closest("[data-day]")?.getAttribute("data-day") ?? null;
-			if (day === null) return;
-			this.heatDay = day === this.heatDay ? null : day; // the same day again: the list closes
+
+		const onPickDay = (event: MouseEvent) => {
+			const picked = (event.target as Element | null)?.closest("[data-day]")?.getAttribute("data-day") ?? null;
+			if (picked === null) return;
+			this.heatDay = picked === this.heatDay ? null : picked;
+			this.dayMoreOpen = false;
 			this.draw();
-		});
-		this.heatLegend(card, top, amount);
-		if (this.heatDay !== null && this.heatDay >= from && this.heatDay <= range.to) this.drawDayBooks(card, rows, this.heatDay);
+		};
+		calGrid.addEventListener("click", onPickDay);
+		yearGrid.addEventListener("click", onPickDay);
+
+		// 3. Shared Fixed Bottom Bar: clicked day's book chips (max 3 + "+N more" popover) + Less/More legend.
+		const foot = card.createDiv({ cls: "ob-reader-stats-heat-foot" });
+		const validDay = this.heatDay !== null && this.heatDay >= yearFrom && this.heatDay <= yearRange.to ? this.heatDay : null;
+		this.drawDayInspector(foot, rows, validDay, choice);
+		this.heatLegend(foot, yearHeat.top, amount);
 	}
 
-	// Less □ □ □ □ □ More, each square with its range on hover ("15 min–30 min").
-	private heatLegend(card: HTMLElement, top: number, amount: (value: number) => string): void {
-		const legend = card.createDiv({ cls: "ob-reader-stats-heat-legend" });
+	private wireHeatCell(cell: HTMLElement, day: HeatDay, what: string, amount: (v: number) => string): void {
+		if (day.future) {
+			cell.addClass("is-future");
+			return;
+		}
+		cell.setAttribute("data-day", day.day);
+		if (day.day === this.heatDay) cell.addClass("is-chosen");
+		const value = day.value === 0 ? TEXTS.statsNothing : TEXTS.statsTipLine(what, amount(day.value));
+		setTooltip(cell, `${TEXTS.fullDay(day.day)}\n${value}`, { delay: TOOLTIP_DELAY_MS });
+	}
+
+	private drawDayInspector(foot: HTMLElement, rows: readonly ReadRow[], day: string | null, choice: BarChoice): void {
+		const bar = foot.createDiv({ cls: "ob-reader-stats-day-bar" });
+		if (day === null) {
+			bar.createSpan({ cls: "ob-reader-stats-day-hint", text: TEXTS.statsClickDayHint });
+			return;
+		}
+		bar.createSpan({ cls: "ob-reader-stats-day-date", text: `${TEXTS.fullDay(day)}:` });
+		const books = dayBooks(rows, day, choice);
+		if (books.length === 0) {
+			bar.createSpan({ cls: "ob-reader-stats-day-hint", text: TEXTS.statsDayEmpty });
+		} else {
+			for (const book of books.slice(0, MAX_DAY_BOOK_CHIPS)) {
+				this.drawDayBookChip(bar, book, choice);
+			}
+			const hidden = books.slice(MAX_DAY_BOOK_CHIPS);
+			if (hidden.length > 0) {
+				const moreWrap = bar.createSpan({ cls: "ob-reader-stats-more-wrap" });
+				const moreBtn = moreWrap.createEl("button", {
+					cls: "ob-reader-stats-day-more",
+					text: TEXTS.statsMoreCount(hidden.length),
+				});
+				moreBtn.addEventListener("click", () => {
+					this.dayMoreOpen = !this.dayMoreOpen;
+					this.draw();
+				});
+				if (this.dayMoreOpen) {
+					const pop = moreWrap.createDiv({ cls: "ob-reader-stats-more-pop" });
+					for (const book of hidden) this.drawDayBookChip(pop, book, choice);
+				}
+			}
+		}
+		const close = bar.createEl("button", { cls: "clickable-icon ob-reader-stats-day-close" });
+		setIcon(close, "x");
+		setTooltip(close, TEXTS.statsCloseDay, { delay: TOOLTIP_DELAY_MS });
+		close.addEventListener("click", () => {
+			this.heatDay = null;
+			this.dayMoreOpen = false;
+			this.draw();
+		});
+	}
+
+	private drawDayBookChip(parent: HTMLElement, book: DayBook, choice: BarChoice): void {
+		const chip = parent.createSpan({ cls: "ob-reader-stats-day-chip" });
+		const file = this.plugin.app.vault.getFileByPath(book.file);
+		const name = chip.createSpan({ cls: "ob-reader-stats-day-name", text: this.plugin.shownNameOf(book.file) });
+		if (file === null) {
+			chip.addClass("is-away");
+			setTooltip(name, TEXTS.notInThisVault, { delay: TOOLTIP_DELAY_MS });
+		} else {
+			name.addClass("is-link");
+			setTooltip(name, book.file, { delay: TOOLTIP_DELAY_MS });
+			name.addEventListener("click", (event) => this.open(file, event));
+		}
+		if (choice.show === "time" && choice.kind === "all") {
+			for (const kind of TIME_KINDS) {
+				if (book.time[kind] > 0) chip.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${kind}` });
+			}
+		} else {
+			const swatchCls = choice.show === "time" ? choice.kind : choice.show === "words" ? "words" : "pages";
+			chip.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${swatchCls}` });
+		}
+		chip.createSpan({ cls: "ob-reader-stats-day-val", text: formatBookMetric(book, choice) });
+	}
+
+	private heatLegend(parent: HTMLElement, top: number, amount: (value: number) => string): void {
+		const legend = parent.createDiv({ cls: "ob-reader-stats-heat-legend" });
 		legend.createSpan({ text: TEXTS.statsLess });
 		for (let shade = 0; shade <= SHADES; shade++) {
 			const square = legend.createSpan({ cls: ["ob-reader-stats-heat-square", `ob-reader-stats-shade-${shade}`] });
@@ -515,51 +846,320 @@ export class StatsPart {
 		legend.createSpan({ text: TEXTS.statsMore });
 	}
 
-	// The clicked day's books, most time first; a click opens one (a grey card's can't).
-	private drawDayBooks(card: HTMLElement, rows: readonly ReadRow[], day: string): void {
-		const list = card.createDiv({ cls: "ob-reader-stats-day-list" });
-		const books = dayBooks(rows, day);
-		const head = list.createDiv({ cls: "ob-reader-stats-day-head" });
-		const total = books.reduce((sum, book) => sum + book.time.total, 0);
-		head.createSpan({ text: books.length === 0 ? TEXTS.fullDay(day) : `${TEXTS.fullDay(day)} · ${time(total)}` });
-		const close = head.createEl("button", { cls: "clickable-icon ob-reader-stats-day-close" });
-		setIcon(close, "x");
-		setTooltip(close, TEXTS.statsCloseDay, { delay: TOOLTIP_DELAY_MS });
-		close.addEventListener("click", () => {
-			this.heatDay = null;
-			this.draw();
-		});
-		if (books.length === 0) {
-			list.createDiv({ cls: "ob-reader-stats-empty", text: TEXTS.statsDayEmpty });
-			return;
+	// --- Row 4: Symmetric Triad (By Language now; Books & Words in steps 10 & 11) ---
+
+	private drawByLanguage(parent: HTMLElement, periodRows: readonly ReadRow[]): void {
+		const card = parent.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-triad-card" });
+		const heading = card.createDiv({ cls: "ob-reader-stats-heading" });
+		const titleEl = heading.createSpan({ text: TEXTS.statsByLanguage });
+		setTooltip(titleEl, TEXTS.statsWordsHint, { delay: TOOLTIP_DELAY_MS });
+
+		const controls = heading.createDiv({ cls: "ob-reader-stats-heading-end" });
+		const seg = controls.createDiv({ cls: "ob-reader-stats-seg is-compact" });
+		for (const show of BAR_SHOWS) {
+			const btn = seg.createEl("button", {
+				cls: "ob-reader-stats-seg-btn",
+				text: TEXTS.statsBarShowsShort[show],
+			});
+			btn.toggleClass("is-active", this.langShow === show);
+			btn.addEventListener("click", () => {
+				this.langShow = show;
+				this.draw();
+			});
 		}
-		for (const book of books) {
-			const line = list.createDiv({ cls: "ob-reader-stats-day-book" });
-			const file = this.plugin.app.vault.getFileByPath(book.file);
-			const name = line.createSpan({ cls: "ob-reader-stats-day-name", text: this.plugin.shownNameOf(book.file) });
-			if (file === null) {
-				line.addClass("is-away");
-				setTooltip(name, TEXTS.notInThisVault, { delay: TOOLTIP_DELAY_MS });
-			} else {
-				name.addClass("is-link");
-				setTooltip(name, book.file, { delay: TOOLTIP_DELAY_MS });
-				name.addEventListener("click", (event) => this.open(file, event));
+
+		const languages = [...byLanguage(periodRows)].sort(
+			(a, b) => languageMetric(b, this.langShow) - languageMetric(a, this.langShow) || b.time.total - a.time.total || a.name.localeCompare(b.name),
+		);
+		const longest = Math.max(1, ...languages.map((line) => languageMetric(line, this.langShow)));
+
+		const list = card.createDiv({ cls: "ob-reader-stats-hbars is-fixed-slots" });
+		for (let i = 0; i < MAX_CARD_ROWS; i++) {
+			const line = languages[i];
+			if (!line) {
+				list.createDiv({ cls: "ob-reader-stats-hbar-name is-placeholder", text: TEXTS.noNumber });
+				list.createDiv({ cls: "ob-reader-stats-hbar-track is-placeholder" });
+				list.createDiv({ cls: "ob-reader-stats-hbar-value is-placeholder", text: TEXTS.noNumber });
+				continue;
 			}
-			const kinds = line.createSpan({ cls: "ob-reader-stats-day-kinds" });
-			for (const kind of TIME_KINDS) {
-				if (book.time[kind] <= 0) continue;
-				const piece = kinds.createSpan({ cls: "ob-reader-stats-day-kind" });
-				piece.createSpan({ cls: `ob-reader-stats-swatch ob-reader-stats-${kind}` });
-				piece.appendText(time(book.time[kind]));
-				setTooltip(piece, TEXTS.statsKinds[kind], { delay: TOOLTIP_DELAY_MS });
-			}
+			this.drawLanguageRow(list, line, longest);
+		}
+
+		// Fixed bottom footer slot (never shifts card height).
+		const foot = card.createDiv({ cls: "ob-reader-stats-card-foot" });
+		if (languages.length === 0) {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsPeriodEmpty });
+		} else if (languages.length > MAX_CARD_ROWS) {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsMoreLanguages(languages.length - MAX_CARD_ROWS) });
+			const allBtn = foot.createEl("button", { cls: "ob-reader-stats-link-btn", text: TEXTS.statsShowAll });
+			allBtn.addEventListener("click", () => {
+				this.showAllLanguages = true;
+				this.draw();
+			});
+		} else {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsLanguagesCount(languages.length) });
+		}
+
+		// In-card overlay when "Show all ▸" is clicked (0 px card height change).
+		if (this.showAllLanguages && languages.length > MAX_CARD_ROWS) {
+			const overlay = card.createDiv({ cls: "ob-reader-stats-card-overlay" });
+			const overHead = overlay.createDiv({ cls: "ob-reader-stats-overlay-head" });
+			overHead.createSpan({ text: `${TEXTS.statsByLanguage} (${languages.length})` });
+			const close = overHead.createEl("button", { cls: "clickable-icon" });
+			setIcon(close, "x");
+			setTooltip(close, TEXTS.statsCloseDay, { delay: TOOLTIP_DELAY_MS });
+			close.addEventListener("click", () => {
+				this.showAllLanguages = false;
+				this.draw();
+			});
+			const overList = overlay.createDiv({ cls: "ob-reader-stats-overlay-body ob-reader-stats-hbars" });
+			for (const line of languages) this.drawLanguageRow(overList, line, longest);
 		}
 	}
 
-	// --- Drawing helpers ---
+	private drawLanguageRow(list: HTMLElement, line: LanguageLine, longest: number): void {
+		const nameEl = list.createDiv({ cls: "ob-reader-stats-hbar-name", text: line.name || TEXTS.statsNoLanguage });
+		const track = list.createDiv({ cls: "ob-reader-stats-hbar-track" });
+		const rowTotal = languageMetric(line, this.langShow);
+		const pieces =
+			this.langShow === "time"
+				? TIME_KINDS.map((kind) => ({ cls: `ob-reader-stats-${kind}`, value: line.time[kind] }))
+				: this.langShow === "words"
+					? [
+							{ cls: "ob-reader-stats-words", value: line.words ?? 0 },
+							{ cls: "ob-reader-stats-estimated", value: line.wordsEstimated ?? 0 },
+						]
+					: [{ cls: "ob-reader-stats-pages", value: line.pages }];
+		if (rowTotal > 0 && longest > 0) {
+			const fill = track.createDiv({ cls: "ob-reader-stats-hbar-fill" });
+			fill.setCssProps({ width: `${Math.min(100, (rowTotal / longest) * 100)}%` });
+			for (const piece of pieces) {
+				if (piece.value <= 0) continue;
+				const el = fill.createDiv({ cls: `ob-reader-stats-hbar-piece ${piece.cls}` });
+				el.setCssProps({ "--ob-reader-piece": String(piece.value) });
+			}
+		}
+		const valEl = list.createDiv({ cls: "ob-reader-stats-hbar-value", text: formatLanguageMetric(line, this.langShow) });
+		const fullWords = formatWordsText(line.words, line.wordsEstimated);
+		const fullLine = TEXTS.statsLanguageLine(time(line.time.total), fullWords, line.pages === 0 ? null : line.pages);
+		const tip = [fullLine, ...kindLines(line.time)].join("\n");
+		setTooltip(nameEl, tip, { delay: TOOLTIP_DELAY_MS });
+		setTooltip(track, tip, { delay: TOOLTIP_DELAY_MS });
+		setTooltip(valEl, tip, { delay: TOOLTIP_DELAY_MS });
+	}
 
-	// One number in a summary line: "Total time 3 h 53 min", "Best day 12 Dec 2026 (35 min)".
-	private tile(parent: HTMLElement, label: string, value: string, hint: string, under?: string): void {
+	// --- Row 4 Center (5fr): Books / Time by book (Step 10, spec §9.3) ---
+
+	private drawBooksCard(parent: HTMLElement, periodRows: readonly ReadRow[]): void {
+		const card = parent.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-triad-card ob-reader-stats-books-card" });
+		const books = booksInPeriod(periodRows);
+		const longest = Math.max(1, ...books.map((book) => book.time.total));
+
+		const heading = card.createDiv({ cls: "ob-reader-stats-heading" });
+		heading.createSpan({ text: TEXTS.statsBooksTitle });
+		heading.createSpan({ cls: "ob-reader-stats-heading-note", text: TEXTS.statsBooksRead(books.length) });
+
+		const list = card.createDiv({ cls: "ob-reader-stats-book-list" });
+		for (let i = 0; i < MAX_CARD_ROWS; i++) {
+			const book = books[i];
+			if (!book) {
+				const slot = list.createDiv({ cls: "ob-reader-stats-book-slot is-placeholder" });
+				const top = slot.createDiv({ cls: "ob-reader-stats-book-top" });
+				top.createSpan({ text: TEXTS.noNumber });
+				top.createSpan({ text: TEXTS.noNumber });
+				slot.createDiv({ cls: "ob-reader-stats-book-track" });
+				continue;
+			}
+			this.drawBookRow(list, book, longest);
+		}
+
+		const foot = card.createDiv({ cls: "ob-reader-stats-card-foot" });
+		if (books.length === 0) {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsPeriodEmpty });
+		} else if (books.length > MAX_CARD_ROWS) {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsMoreBooks(books.length - MAX_CARD_ROWS) });
+			const allBtn = foot.createEl("button", { cls: "ob-reader-stats-link-btn", text: TEXTS.statsShowAll });
+			allBtn.addEventListener("click", () => {
+				this.showAllBooks = true;
+				this.draw();
+			});
+		} else {
+			foot.createSpan({ cls: "ob-reader-stats-foot-note", text: TEXTS.statsBooksCount(books.length) });
+		}
+
+		if (this.showAllBooks && books.length > MAX_CARD_ROWS) {
+			const overlay = card.createDiv({ cls: "ob-reader-stats-card-overlay" });
+			const overHead = overlay.createDiv({ cls: "ob-reader-stats-overlay-head" });
+			overHead.createSpan({ text: `${TEXTS.statsBooksTitle} (${books.length})` });
+			const close = overHead.createEl("button", { cls: "clickable-icon" });
+			setIcon(close, "x");
+			setTooltip(close, TEXTS.statsCloseDay, { delay: TOOLTIP_DELAY_MS });
+			close.addEventListener("click", () => {
+				this.showAllBooks = false;
+				this.draw();
+			});
+			const overList = overlay.createDiv({ cls: "ob-reader-stats-overlay-body ob-reader-stats-book-list" });
+			for (const book of books) this.drawBookRow(overList, book, longest);
+		}
+	}
+
+	private drawBookRow(list: HTMLElement, book: BookLine, longest: number): void {
+		const slot = list.createDiv({ cls: "ob-reader-stats-book-slot" });
+		const top = slot.createDiv({ cls: "ob-reader-stats-book-top" });
+		const left = top.createDiv({ cls: "ob-reader-stats-book-left" });
+
+		const type = fileType(book.file).toUpperCase();
+		if (type !== "") left.createSpan({ cls: "ob-reader-stats-book-tag", text: type });
+
+		const file = this.plugin.app.vault.getFileByPath(book.file);
+		const nameEl = left.createSpan({ cls: "ob-reader-stats-book-name", text: this.plugin.shownNameOf(book.file) });
+		const fullWords = formatWordsText(book.words, book.wordsEstimated);
+		const tipLines = [
+			file === null ? `${book.file} (${TEXTS.notInThisVault})` : book.file,
+			TEXTS.statsLanguageLine(time(book.time.total), fullWords, book.pages === 0 ? null : book.pages),
+			...kindLines(book.time),
+		];
+		setTooltip(nameEl, tipLines.join("\n"), { delay: TOOLTIP_DELAY_MS });
+		if (file === null) {
+			nameEl.addClass("is-away");
+		} else {
+			nameEl.addClass("is-link");
+			nameEl.addEventListener("click", (event) => this.open(file, event));
+		}
+
+		top.createSpan({ cls: "ob-reader-stats-book-val", text: `${time(book.time.total)} · ${book.share}%` });
+
+		const track = slot.createDiv({ cls: "ob-reader-stats-book-track" });
+		if (book.time.total > 0 && longest > 0) {
+			const fill = track.createDiv({ cls: "ob-reader-stats-hbar-fill" });
+			fill.setCssProps({ width: `${Math.min(100, (book.time.total / longest) * 100)}%` });
+			for (const kind of TIME_KINDS) {
+				if (book.time[kind] <= 0) continue;
+				const piece = fill.createDiv({ cls: `ob-reader-stats-hbar-piece ob-reader-stats-${kind}` });
+				piece.setCssProps({ "--ob-reader-piece": String(book.time[kind]) });
+			}
+		}
+		setTooltip(track, tipLines.slice(1).join("\n"), { delay: TOOLTIP_DELAY_MS });
+	}
+
+	// --- Row 4 Right (3.5fr): Vocabulary & Words (Step 11, spec §9.4) ---
+
+	private drawWordsCard(parent: HTMLElement, allRows: readonly ReadRow[], range: DayRange): void {
+		const card = parent.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-triad-card ob-reader-stats-words-card" });
+		const allVocabs = this.plugin.statsVocabularies();
+		const nonEmpty = allVocabs.filter((v) => v.entries.length > 0);
+		const vocabs = nonEmpty.length > 0 ? nonEmpty : allVocabs;
+		const savedCode = this.plugin.settings.stats.wordsLanguage;
+		const chosen = vocabs.find((v) => v.code === savedCode) ?? vocabs[0];
+
+		const heading = card.createDiv({ cls: "ob-reader-stats-heading" });
+		heading.createSpan({ text: TEXTS.statsWordsTitle });
+
+		if (chosen === undefined) {
+			card.createDiv({ cls: "ob-reader-stats-words-empty", text: TEXTS.statsWordsEmpty });
+			card.createDiv({ cls: "ob-reader-stats-card-foot" });
+			return;
+		}
+
+		const controls = heading.createDiv({ cls: "ob-reader-stats-heading-end" });
+		const langBox = new DropdownComponent(controls);
+		for (const v of vocabs) langBox.addOption(v.code, `${v.name} (${count(v.entries.length)})`);
+		langBox.setValue(chosen.code).onChange((code) => {
+			this.plugin.settings.stats.wordsLanguage = code;
+			this.draw();
+			void this.plugin.saveSettings();
+		});
+
+		const changes = this.plugin.wordChangeRows();
+		const stats = wordStats(chosen.entries, changes, allRows, chosen.code, range);
+
+		// 1. Vocabulary Now: full-width Status bar + Known / Learning summary line.
+		const nowSection = card.createDiv({ cls: "ob-reader-stats-words-now" });
+		const statusTrack = nowSection.createDiv({ cls: "ob-reader-stats-status-track" });
+		const statusOrder: SavedStatus[] = ["known", "learning-1", "learning-2", "learning-3", "ignored"];
+		if (stats.now.total > 0) {
+			const fill = statusTrack.createDiv({ cls: "ob-reader-stats-split-fill" });
+			for (const status of statusOrder) {
+				if (stats.now[status] <= 0) continue;
+				const piece = fill.createDiv({ cls: `ob-reader-stats-hbar-piece ob-reader-stats-status-${status}` });
+				piece.setCssProps({ "--ob-reader-piece": String(stats.now[status]) });
+			}
+		}
+		setTooltip(statusTrack, statusBreakdownLines(stats.now).join("\n"), { delay: TOOLTIP_DELAY_MS });
+
+		const countsRow = nowSection.createDiv({ cls: "ob-reader-stats-words-counts" });
+		const knownSpan = countsRow.createSpan({ cls: "ob-reader-stats-words-count-item" });
+		knownSpan.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statusNames.known });
+		knownSpan.createSpan({ cls: "ob-reader-stats-value", text: count(stats.now.known) });
+		const learnSpan = countsRow.createSpan({ cls: "ob-reader-stats-words-count-item" });
+		learnSpan.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsWordsLearning });
+		learnSpan.createSpan({ cls: "ob-reader-stats-value", text: count(stats.now.learning) });
+		setTooltip(countsRow, statusBreakdownLines(stats.now).join("\n"), { delay: TOOLTIP_DELAY_MS });
+
+		// 2. Period tiles: Words saved + Became Known.
+		const tiles = card.createDiv({ cls: "ob-reader-stats-words-tiles" });
+		const savedTile = tiles.createDiv({ cls: "ob-reader-stats-words-tile" });
+		savedTile.createDiv({ cls: "ob-reader-stats-words-tile-label", text: TEXTS.statsWordsSaved });
+		savedTile.createDiv({ cls: "ob-reader-stats-words-tile-val", text: `+${count(stats.saved.total)}` });
+		const savedTip = stats.saved.total > 0 ? statusBreakdownLines(stats.saved).join("\n") : TEXTS.statsNothing;
+		setTooltip(savedTile, savedTip, { delay: TOOLTIP_DELAY_MS });
+
+		const knownTile = tiles.createDiv({ cls: "ob-reader-stats-words-tile" });
+		knownTile.createDiv({ cls: "ob-reader-stats-words-tile-label", text: TEXTS.statsWordsBecameKnown });
+		const knownVal = knownTile.createDiv({ cls: "ob-reader-stats-words-tile-val is-known" });
+		knownVal.setText(`★ ${count(stats.becameKnown)}`);
+		const knownTipLines = [TEXTS.statsWordsMovedUp(stats.movedUp)];
+		const readWordsText = formatWordsText(stats.wordsRead, stats.wordsEstimated);
+		if (readWordsText !== null) knownTipLines.push(TEXTS.statsWordsReadLine(readWordsText));
+		if (needsCountedSinceNote(range, stats.countedSince) && stats.countedSince !== null) {
+			knownTipLines.push(TEXTS.statsWordsCountedSince(TEXTS.fullDay(stats.countedSince)));
+		}
+		setTooltip(knownTile, knownTipLines.join("\n"), { delay: TOOLTIP_DELAY_MS });
+
+		// 3. Footer: [From ▾] → [To ▾] = N 📌
+		const foot = card.createDiv({ cls: "ob-reader-stats-card-foot ob-reader-stats-words-foot" });
+		const pairRow = foot.createDiv({ cls: "ob-reader-stats-pair-controls" });
+		const fromSel = pairRow.createEl("select", { cls: "ob-reader-stats-pair-select" });
+		for (const s of STATUSES) fromSel.createEl("option", { value: s, text: TEXTS.statusNames[s] });
+		fromSel.value = this.wordsPair.from;
+		fromSel.addEventListener("change", () => {
+			this.wordsPair = { ...this.wordsPair, from: fromSel.value as Status };
+			this.draw();
+		});
+
+		pairRow.createSpan({ cls: "ob-reader-stats-pair-arrow", text: "→" });
+
+		const toSel = pairRow.createEl("select", { cls: "ob-reader-stats-pair-select" });
+		for (const s of STATUSES) toSel.createEl("option", { value: s, text: TEXTS.statusNames[s] });
+		toSel.value = this.wordsPair.to;
+		toSel.addEventListener("change", () => {
+			this.wordsPair = { ...this.wordsPair, to: toSel.value as Status };
+			this.draw();
+		});
+
+		const rightFoot = foot.createDiv({ cls: "ob-reader-stats-pair-right" });
+		const n = pairCount(changes, chosen.code, range, this.wordsPair.from, this.wordsPair.to);
+		const numEl = rightFoot.createSpan({ cls: "ob-reader-stats-value", text: count(n) });
+		if (needsCountedSinceNote(range, stats.countedSince) && stats.countedSince !== null) {
+			setTooltip(numEl, TEXTS.statsWordsCountedSince(TEXTS.fullDay(stats.countedSince)), { delay: TOOLTIP_DELAY_MS });
+		}
+
+		const pinned = this.plugin.settings.stats.pinnedPair;
+		const isPinned = pinned.from === this.wordsPair.from && pinned.to === this.wordsPair.to;
+		const pinBtn = rightFoot.createEl("button", { cls: "clickable-icon ob-reader-stats-pin-btn" });
+		setIcon(pinBtn, "pin");
+		pinBtn.toggleClass("is-pinned", isPinned);
+		setTooltip(pinBtn, isPinned ? TEXTS.statsWordsPinnedHint : TEXTS.statsWordsPinHint, { delay: TOOLTIP_DELAY_MS });
+		pinBtn.addEventListener("click", () => {
+			this.plugin.settings.stats.pinnedPair = { ...this.wordsPair };
+			this.draw();
+			void this.plugin.saveSettings();
+		});
+	}
+
+	// --- Helpers ---
+
+	private metricLine(parent: HTMLElement, label: string, value: string, hint: string, under?: string): void {
 		const el = parent.createSpan({ cls: "ob-reader-stats-item" });
 		el.createSpan({ cls: "ob-reader-stats-label", text: label });
 		el.createSpan({ cls: "ob-reader-stats-value", text: value });
@@ -567,29 +1167,21 @@ export class StatsPart {
 		setTooltip(el, hint, { delay: TOOLTIP_DELAY_MS });
 	}
 
-	// A light grey card with a small grey heading.
 	private card(parent: HTMLElement, heading: string, hint?: string): HTMLElement {
 		const card = parent.createDiv({ cls: "ob-reader-stats-card" });
-		const el = card.createDiv({ cls: "ob-reader-stats-heading", text: heading });
-		if (hint !== undefined) setTooltip(el, hint, { delay: TOOLTIP_DELAY_MS });
+		const el = card.createDiv({ cls: "ob-reader-stats-heading" });
+		const span = el.createSpan({ text: heading });
+		if (hint !== undefined) setTooltip(span, hint, { delay: TOOLTIP_DELAY_MS });
 		return card;
 	}
 
-	// --- Books ---
-
-	// Every book the Shelf shows a card for, as its "23 books" line counts them: the Shelf books in
-	// the vault, and (the human's choice in step 5) the grey cards, books Not in this vault. Their
-	// Reading log rows are still there, under the same path.
-	private shelfPaths(): string[] {
+	private allShelfRecords(): [string, Readonly<FileRecord>][] {
 		const away = this.plugin.fileRecords
 			.awayBooks()
-			.map(([path]) => path)
-			.filter((path) => BOOK_FILE_EXTENSIONS.includes(fileType(path)));
-		return [...this.vaultBooks().map(([path]) => path), ...away];
+			.filter(([path]) => BOOK_FILE_EXTENSIONS.includes(fileType(path)));
+		return [...this.vaultBooks(), ...away];
 	}
 
-	// Idle books' candidates (spec §9.1): Shelf books in the vault in the Reading state (a grey card
-	// can't be opened).
 	private readingBooks(): string[] {
 		return this.vaultBooks()
 			.filter(([, record]) => readingState(record) === "reading")
@@ -604,14 +1196,19 @@ export class StatsPart {
 	}
 }
 
-// --- Values ---
+// --- Pure Formatting Helpers ---
 
-// "Learning: 30 min" lines for the kinds with time.
 function kindLines(sums: { learning: number; reading: number; listening: number }): string[] {
 	return TIME_KINDS.filter((kind) => sums[kind] > 0).map((kind) => TEXTS.statsTipLine(TEXTS.statsKinds[kind], time(sums[kind])));
 }
 
-// A bar piece's name: a kind, Counted / ≈ Estimated, Pages read.
+function statusBreakdownLines(counts: StatusCounts): string[] {
+	const order: SavedStatus[] = ["known", "learning-1", "learning-2", "learning-3", "ignored"];
+	return order
+		.filter((s) => counts[s] > 0)
+		.map((s) => TEXTS.statsTipLine(TEXTS.statusNames[s], count(counts[s])));
+}
+
 function partName(part: PiecePart): string {
 	if (part === "words") return TEXTS.statsCounted;
 	if (part === "estimated") return TEXTS.statsEstimated;
@@ -619,42 +1216,50 @@ function partName(part: PiecePart): string {
 	return TEXTS.statsKinds[part];
 }
 
+function formatWordsText(words: number | null, estimated: number | null): string | null {
+	if (words === null && (estimated ?? 0) === 0) return null;
+	return TEXTS.statsWords(
+		words === null ? null : count(words),
+		estimated === null || estimated === 0 ? null : count(estimated),
+	);
+}
+
+function languageMetric(line: LanguageLine, show: BarShow): number {
+	if (show === "words") return (line.words ?? 0) + (line.wordsEstimated ?? 0);
+	if (show === "pages") return line.pages;
+	return line.time.total;
+}
+
+function formatLanguageMetric(line: LanguageLine, show: BarShow): string {
+	if (show === "words") return formatWordsText(line.words, line.wordsEstimated) ?? TEXTS.noNumber;
+	if (show === "pages") return line.pages === 0 ? TEXTS.noNumber : TEXTS.statsPagesShort(line.pages);
+	return time(line.time.total);
+}
+
+function formatBookMetric(book: DayBook, choice: BarChoice): string {
+	if (choice.show === "words") {
+		const wText = formatWordsText(book.words === 0 ? null : book.words, book.wordsEstimated === 0 ? null : book.wordsEstimated);
+		return wText === null ? TEXTS.statsWordsShort("0") : TEXTS.statsWordsShort(wText);
+	}
+	if (choice.show === "pages") return TEXTS.statsPagesShort(book.pages);
+	return time(dayBookValue(book, choice));
+}
+
 function time(seconds: number): string {
 	return TEXTS.statsTime(timeParts(seconds));
 }
 
-// 12400 → "12,400" (the same in both text sets).
 function count(value: number): string {
 	return Math.round(value).toLocaleString("en-US");
 }
 
-// 7 → "07:00"; 24 → "24:00".
 function hour(value: number): string {
 	return `${String(value).padStart(2, "0")}:00`;
 }
 
-// +35 → "↑ 35%", −20 → "↓ 20%", 0 → "0%", no time before → "—".
 function changeText(percent: number | null): string {
 	if (percent === null) return TEXTS.noNumber;
 	if (percent > 0) return `↑ ${percent}%`;
 	if (percent < 0) return `↓ ${-percent}%`;
 	return "0%";
-}
-
-// A tile's value as it shows: "3 h 27 min", "11", "4 days", "34 · 6 min", "12 / 30".
-function valueOf(tile: StatsTile, numbers: StatsNumbers): string {
-	switch (tile) {
-		case "total":
-			return time(numbers.totalSeconds);
-		case "today":
-			return time(numbers.todaySeconds);
-		case "activeDays":
-			return String(numbers.activeDays);
-		case "streak":
-			return TEXTS.statsDays(numbers.streak);
-		case "sessions":
-			return `${numbers.sessions} · ${time(numbers.averageSeconds)}`;
-		case "read":
-			return `${numbers.readBooks} / ${numbers.shelfBooks}`;
-	}
 }

@@ -159,6 +159,51 @@ export function wordChangesFrom(saved: unknown): WordChange[] {
 	return Array.isArray(saved) ? saved.filter(isChange).map((change) => ({ ...change })) : [];
 }
 
+// Read Word changes.csv into rows (stage 11.5 step 11, spec §9.4). A broken file gives [].
+export function readChangeRows(text: string, computerOrder: DateOrder): WordChange[] {
+	const read = readTable(text);
+	if ("problem" in read) return [];
+	const { table, header, columns } = read;
+	const order = dateOrderOf(
+		table.slice(header + 1).map((row) => row[columns.date] ?? ""),
+		computerOrder,
+	);
+	const out: WordChange[] = [];
+	for (const row of table.slice(header + 1)) {
+		const rawDate = row[columns.date] ?? "";
+		const date = readDate(rawDate, order) ?? rawDate.trim();
+		const count = Number((row[columns.count] ?? "").trim());
+		if (count <= 0) continue;
+		out.push({
+			date,
+			language: (row[columns.language] ?? "").trim(),
+			languageCode: (row[columns.languageCode] ?? "").trim(),
+			from: (row[columns.from] ?? "").trim(),
+			to: (row[columns.to] ?? "").trim(),
+			count,
+		});
+	}
+	return out;
+}
+
+// Combine rows read from disk with counts still waiting in data.json (including negative Undo counts).
+export function withWaitingChanges(rows: readonly WordChange[], waiting: readonly WordChange[]): WordChange[] {
+	const combined: WordChange[] = rows.map((row) => ({ ...row }));
+	for (const change of waiting) {
+		const key = keyOf(change);
+		const index = combined.findIndex((other) => keyOf(other) === key);
+		if (index < 0) {
+			if (change.count > 0) combined.push({ ...change });
+			continue;
+		}
+		const old = combined[index] as WordChange;
+		const next = Math.max(0, old.count + change.count);
+		if (next === 0) combined.splice(index, 1);
+		else combined[index] = { ...old, count: next };
+	}
+	return combined;
+}
+
 // --- Helpers ---
 
 interface Columns {

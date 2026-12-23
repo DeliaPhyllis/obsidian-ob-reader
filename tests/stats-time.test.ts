@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReadRow } from "../src/records/reading-log.ts";
-import { bestDay, byLanguage, comparison, idleBooks, peakHour, sumTime } from "../src/stats/stats-time.ts";
+import { bestDay, booksInPeriod, byLanguage, comparison, idleBooks, peakHour, sumTime } from "../src/stats/stats-time.ts";
 import { statsNumbers } from "../src/stats/stats-numbers.ts";
 import { periodAround } from "../src/stats/stats-periods.ts";
 
@@ -117,8 +117,23 @@ test("the number row follows the period; Today and Streak don't", () => {
 	assert.equal(week.readBooks, 1);
 	assert.equal(week.todaySeconds, 60);
 	assert.equal(week.streak, 2);
-	const today = statsNumbers([row("2026-12-21", 120)], [], TODAY, periodAround("day", TODAY));
+	const today = statsNumbers([row("2026-12-21", 120)], [], TODAY, { from: TODAY, to: TODAY });
 	assert.equal(today.totalSeconds, 0);
 	assert.equal(today.streak, 1); // up to yesterday
 	assert.equal(today.empty, false); // the Reading log has rows; only the period has none
+});
+
+test("booksInPeriod groups by book, computes share %, and sorts most time first", () => {
+	const rows = [
+		row(TODAY, 300, { file: "Books/B.pdf", view: "Plain view" }),
+		row(TODAY, 600, { file: "Books/A.epub", view: "Reader" }),
+		row(TODAY, 100, { file: "Books/A.epub", view: "Audio" }),
+	];
+	const books = booksInPeriod(rows);
+	assert.equal(books.length, 2);
+	assert.equal(books[0]?.file, "Books/A.epub");
+	assert.equal(books[0]?.time.total, 700);
+	assert.equal(books[0]?.share, 70);
+	assert.equal(books[1]?.file, "Books/B.pdf");
+	assert.equal(books[1]?.share, 30);
 });

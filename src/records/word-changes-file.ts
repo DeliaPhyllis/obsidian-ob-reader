@@ -19,7 +19,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { VOCABULARY_FOLDER, computerDateOrder, isLockError } from "../words/vocabulary-file";
 import { BACKUP_FOLDER_NAME, BACKUPS_KEPT, WORD_CHANGES_BACKUP, backupName, backupsToDelete, needsBackup } from "./backups";
-import { STATUS_WORDS, type WordChange, updateChanges, withChange } from "./word-changes";
+import { STATUS_WORDS, type WordChange, readChangeRows, updateChanges, withChange, withWaitingChanges } from "./word-changes";
 import type { Status } from "../words/statuses";
 import type { LanguageRecord } from "../language-records";
 import { todayString } from "../words/vocabulary";
@@ -111,6 +111,20 @@ export class WordChangesFile {
 			count,
 		});
 		this.writeSoon();
+	}
+
+	// Stage 11.5 step 11 (spec §9.4): every row in Word changes.csv plus counts waiting in data.json.
+	rows(): WordChange[] {
+		const fullPath = this.fullPath();
+		let disk: WordChange[] = [];
+		if (fullPath !== null && fs.existsSync(fullPath)) {
+			try {
+				disk = readChangeRows(fs.readFileSync(fullPath, "utf8"), computerDateOrder());
+			} catch {
+				disk = [];
+			}
+		}
+		return withWaitingChanges(disk, this.waiting);
 	}
 
 	// --- Writing ---

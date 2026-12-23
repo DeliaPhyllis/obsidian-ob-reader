@@ -87,6 +87,40 @@ export function byLanguage(rows: readonly ReadRow[]): LanguageLine[] {
 	return lines.sort((a, b) => b.time.total - a.time.total || a.name.localeCompare(b.name));
 }
 
+// --- Time by book (stage 11.5 step 10, spec §9.3): one line per book/note in the period ---
+
+export interface BookLine {
+	file: string;
+	time: TimeSums;
+	share: number; // whole % of total time in the period (0–100)
+	pages: number;
+	words: number | null;
+	wordsEstimated: number | null;
+}
+
+// Most time first; the same time: most pages, then by path.
+export function booksInPeriod(rows: readonly ReadRow[]): BookLine[] {
+	const groups = new Map<string, ReadRow[]>();
+	for (const row of rows) {
+		if (row.file === "") continue;
+		groups.set(row.file, [...(groups.get(row.file) ?? []), row]);
+	}
+	const totals = [...groups].map(([file, group]) => ({
+		file,
+		time: sumTime(group),
+		pages: group.reduce((sum, row) => sum + Math.max(0, row.pages ?? 0), 0),
+		words: sumOrNull(group.map((row) => row.words)),
+		wordsEstimated: sumOrNull(group.map((row) => row.wordsEstimated)),
+	}));
+	const allTime = totals.reduce((sum, item) => sum + item.time.total, 0);
+	return totals
+		.map((item): BookLine => ({
+			...item,
+			share: allTime <= 0 ? 0 : Math.round((item.time.total / allTime) * 100),
+		}))
+		.sort((a, b) => b.time.total - a.time.total || b.pages - a.pages || a.file.localeCompare(b.file));
+}
+
 // --- The comparison: this week vs last week, this month vs last month (both up to the same day) ---
 
 export interface Change {

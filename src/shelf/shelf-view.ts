@@ -236,6 +236,7 @@ export class ShelfView extends ItemView {
 		// opens and draws again only the tab's title, so it's written here. (titleEl isn't in
 		// Obsidian's public API; if it's ever gone, only that line keeps its first title.)
 		(this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(partTitle(part));
+		if (part === "stats" && before !== "stats") this.statsPart?.resetToCurrent();
 		this.drawPart();
 		this.contentEl.scrollTop = this.partScroll.get(part) ?? 0;
 		if (part === "import" && before !== "import") this.importPart?.focus();
