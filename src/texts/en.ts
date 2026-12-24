@@ -230,6 +230,24 @@ export const EN = {
 	sentenceFrom: (path: string) => `From ${path}`, // the whole path, when you hold the mouse over the Text's name
 	sentenceDeletedMessage: (word: string) => `Sentence deleted from "${word}".`,
 
+	// Stage 5 step 1: 🔊 Read aloud (spec §2), on the Word card and in Settings
+	readWordAloud: "Read the Word aloud",
+	readSentenceAloud: "Read this sentence aloud",
+	readAloudStop: "Stop",
+	// On a grey 🔊 (its tooltip, and the message when you click it), and in Settings. "German".
+	readAloudNoVoice: (language: string) =>
+		`This computer has no ${language} voice. Add one in Windows: Settings → Time & language → Speech. Then restart Obsidian.`,
+	readAloudFailed: "The voice couldn't read this aloud. Try another voice in Settings → Ob Reader → Read aloud.",
+	settingsReadAloud: "Read aloud",
+	settingsReadAloudHelp: "🔊 uses the voices installed in Windows. Nothing is sent to the internet.",
+	settingsVoice: (language: string) => `Voice: ${language}`, // "Voice: Deutsch (German)"
+	settingsNoVoice: "No voice",
+	settingsTryVoice: "🔊 Try",
+	settingsReadAloudSpeed: "Speed",
+	settingsReadAloudSpeedHelp: "For every language. 1× is the voice's own speed.",
+	settingsReadOnClick: "Read a Word aloud when you click it",
+	settingsReadOnClickHelp: "In the Reader. You can still click 🔊 to hear it again.",
+
 	// Step 16: ✨ Ask AI (spec §6, §12)
 	askAi: "✨ Ask AI",
 	askAiHelp: "Ask the AI for the one meaning that fits this sentence",
@@ -800,6 +818,7 @@ export const EN = {
 	summaryPlainView: (books: string, comics: string) => `Books: ${books}; Comics: ${comics}`,
 	summaryNotSetUp: "Not set up",
 	summaryAnkiExport: (language: string) => `Anki export: ${language}`,
+	summaryVoice: (language: string, voice: string | null) => `${language}: ${voice ?? "no voice"}`,
 	summaryDictionaries: (downloaded: number, total: number) => `${downloaded} of ${total} downloaded`,
 	summaryDictionaryDownloading: "Downloading…",
 	shelfEmpty: "Your Shelf is empty",

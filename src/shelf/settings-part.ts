@@ -16,6 +16,7 @@
 //   (settings-summary.ts shownSettingsKey) differ from the ones drawn, the part draws itself again:
 //   at once while it's shown (Obsidian's window is over it), or when it's shown next.
 // - A Dictionary download: its lines follow by themselves (the drawer), and so does the summary.
+// - Windows' voices arriving a moment after the start (stage 5): the same, through plugin.readAloud.
 
 import { setIcon } from "obsidian";
 import type ObReaderPlugin from "../main";
@@ -32,6 +33,7 @@ const GROUP_ICONS: Record<SettingsGroup, string> = {
 	comicReader: ICONS.pageText,
 	plainView: ICONS.plainView,
 	vocabulary: ICONS.settingsVocabulary,
+	readAloud: ICONS.readAloud,
 	dictionary: ICONS.wordCard,
 };
 
@@ -40,6 +42,7 @@ export class SettingsPart {
 	private open = new Set<SettingsGroup>();
 	private summaries = new Map<SettingsGroup, HTMLElement>();
 	private drawnKey: string | null = null;
+	private readonly stopVoices: () => void;
 	private readonly showSummaries = () => {
 		for (const [group, el] of this.summaries) el.setText(this.drawer.summary(group));
 	};
@@ -50,6 +53,7 @@ export class SettingsPart {
 	) {
 		this.drawer = new SettingsDrawer(plugin);
 		plugin.dictionaryWatchers.add(this.showSummaries);
+		this.stopVoices = plugin.readAloud.listenToVoices(this.showSummaries);
 	}
 
 	// Draw the cards, unless the settings drawn are still the ones in data.json (then only the
@@ -81,6 +85,7 @@ export class SettingsPart {
 	close(): void {
 		this.drawer.clear();
 		this.plugin.dictionaryWatchers.delete(this.showSummaries);
+		this.stopVoices();
 	}
 
 	private drawCard(list: HTMLElement, group: SettingsGroup): void {

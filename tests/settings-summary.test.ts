@@ -56,6 +56,7 @@ function settings(): ObReaderSettings {
 		},
 		shelf: {} as ObReaderSettings["shelf"],
 		audio: {} as ObReaderSettings["audio"],
+		readAloud: { voices: {}, speed: 1, onClick: false },
 	} as unknown as ObReaderSettings;
 }
 
@@ -63,17 +64,22 @@ const LABELS: Record<string, string> = { zh: "中文 (Chinese)", en: "English", 
 const FACTS: SummaryFacts = {
 	languageLabel: (code) => LABELS[code] ?? code,
 	askAiReady: true,
+	voices: [
+		{ language: "English", voice: "Zira" },
+		{ language: "Deutsch", voice: null },
+		{ language: "Dansk", voice: "Helle" },
+	],
 	dictionaries: { downloaded: 2, total: 3, downloading: false },
 };
 
-test("seven groups, each view's settings together (the order of Obsidian's Settings list too)", () => {
+test("eight groups, each view's settings together (the order of Obsidian's Settings list too)", () => {
 	assert.deepEqual(
 		SETTINGS_GROUPS.map((group) => groupName(group, EN)),
-		["General", "Reader", "✨ Ask AI", "Comics in the Reader", "Plain view", "Vocabulary", "Dictionary"],
+		["General", "Reader", "✨ Ask AI", "Comics in the Reader", "Plain view", "Vocabulary", "Read aloud", "Dictionary"],
 	);
 	assert.deepEqual(
 		SETTINGS_GROUPS.map((group) => groupName(group, ZH)),
-		["常规", "学习视图", "✨ 问 AI", "学习视图中的漫画", "阅读视图", "生词本", "词典"],
+		["常规", "学习视图", "✨ 问 AI", "学习视图中的漫画", "阅读视图", "生词本", "朗读", "词典"],
 	);
 });
 
@@ -92,6 +98,7 @@ test("every group's summary with the settings a new Ob Reader starts with", () =
 		"Gemini (Google) · Only when I click",
 		"Books: Turn pages · 100% · 1.7 · Two pages; Comics: Two pages · Whole page",
 		"Anki export: English",
+		"English: Zira · Deutsch: no voice · Dansk: Helle",
 		"2 of 3 downloaded",
 	]);
 });
@@ -105,6 +112,7 @@ test("the same in 简体中文", () => {
 		"Gemini（Google） · 仅在点击时",
 		"书籍：翻页 · 100% · 1.7 · 双页；漫画：双页 · 整页",
 		"Anki 导出：English",
+		"English：Zira · Deutsch：无语音 · Dansk：Helle",
 		"已下载 2/3",
 	]);
 });
@@ -130,6 +138,7 @@ test("summaries follow the settings", () => {
 			"Ollama (this computer) · The whole comic when I open it",
 			"Books: Scroll · 120% · 1.7; Comics: Two pages · Page width",
 			"Anki export: Deutsch (German)",
+			"English: Zira · Deutsch: no voice · Dansk: Helle",
 			"Downloading…",
 		],
 	);
@@ -148,4 +157,7 @@ test("the shown settings' key changes with a setting, not with what changes whil
 	const comic = settings();
 	comic.comics.reader.readWhen = "next";
 	assert.notEqual(shownSettingsKey(comic), before);
+	const voice = settings();
+	voice.readAloud.voices.en = "Microsoft Zira - English (United States)";
+	assert.notEqual(shownSettingsKey(voice), before);
 });

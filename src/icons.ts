@@ -20,6 +20,7 @@ export const ICONS = {
 	settingsGeneral: "sliders-horizontal", // General
 	settingsAskAi: "sparkles", // ✨ Ask AI
 	settingsVocabulary: "list", // Vocabulary
+	readAloud: "volume-2", // 🔊 Read aloud (stage 5 step 1): by a Word and a Sentence, and its settings group
 	settingsFold: "chevron-down", // ▾ at a card's right end (turned over while open)
 	downloadAgain: "refresh-cw", // ⟳ on a downloaded Dictionary's line in Settings: Download again
 	sortDescending: "arrow-down-wide-narrow", // ⇅ on the Shelf: Z → A, most first, newest first

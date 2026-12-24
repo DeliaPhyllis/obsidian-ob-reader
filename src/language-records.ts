@@ -178,6 +178,7 @@ export interface LanguageRecord {
 	askAiName: string; // "English": the name Ask AI is told ("You help … read English.")
 	askAiTips: readonly string[]; // ✨'s extra lines for this language, each starting "- " (none for English)
 	wordRules: WordRules; // how the tokenizer cuts its Texts into Words (spec §5)
+	voiceTest: string; // stage 5: the short sentence 🔊 Try reads in Settings → Read aloud, in this language
 }
 
 // English's Word rules: exactly the lists words/tokenizer.ts had before stage 11 (spec §8.3, §8.4, §8.7).
@@ -204,6 +205,7 @@ export const ENGLISH: LanguageRecord = {
 	askAiName: "English",
 	askAiTips: [],
 	wordRules: ENGLISH_WORD_RULES,
+	voiceTest: "Hello! This is how I read your words.",
 };
 
 // German's Word rules (stage 11 step 4, spec §5).
@@ -247,6 +249,7 @@ export const GERMAN: LanguageRecord = {
 		"- If the word is a German noun, start the meaning with its article and the noun, like this: das Haus: …",
 	],
 	wordRules: GERMAN_WORD_RULES,
+	voiceTest: "Hallo! So lese ich deine Wörter vor.",
 };
 
 // Danish's Word rules (stage 11.1 step 2, spec §5).
@@ -287,6 +290,7 @@ export const DANISH: LanguageRecord = {
 		"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
 	],
 	wordRules: DANISH_WORD_RULES,
+	voiceTest: "Hej! Sådan læser jeg dine ord op.",
 };
 
 // The languages the Reader reads (stage 11 step 2, spec §4.1; German since step 4, Danish since

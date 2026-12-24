@@ -30,6 +30,8 @@ import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../t
 import { translateKey } from "../tools/translate";
 import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
+import { SpeakButtons } from "../speech/speak-buttons";
+import { sentenceSpeech, wordSpeech } from "../speech/speech-rules";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 import { READER_EXTRA_KEYS, READER_KEYS } from "../reader/reader-moving";
@@ -62,9 +64,12 @@ export class WordCardView extends ItemView {
 		(timer) => window.clearTimeout(timer),
 	);
 
+	private speakButtons: SpeakButtons; // stage 5: the 🔊s on the card now
+
 	constructor(leaf: WorkspaceLeaf, plugin: ObReaderPlugin) {
 		super(leaf);
 		this.plugin = plugin;
+		this.speakButtons = new SpeakButtons(plugin);
 		// Stage 4, step 4 (the human's wish): after a click on the card, the Reader's keys
 		// (← → Page Up Page Down Enter) still move the Reader. The card gets its own key list (Scope),
 		// which hands each key to the Reader in front. Typing in a box (the meaning box, Ask AI): the
@@ -112,6 +117,7 @@ export class WordCardView extends ItemView {
 	// The card closes (the tab in front isn't a Reader): a wait that hasn't ended yet asks nothing.
 	async onClose(): Promise<void> {
 		this.askByItself.cancel();
+		this.speakButtons.clear();
 	}
 
 	// The Reader calls this (through the plugin) when you click a Word.
@@ -201,6 +207,7 @@ export class WordCardView extends ItemView {
 	private draw(): void {
 		const card = this.contentEl;
 		const scrolled = card.scrollTop;
+		this.speakButtons.clear();
 		card.empty();
 		card.addClass("ob-reader-card");
 
@@ -225,8 +232,11 @@ export class WordCardView extends ItemView {
 
 		// 1. The Word in small letters, on one line. A very long Word ends in "…"
 		//    (so it can't push the buttons down); hold the mouse over it to see it whole.
-		const title = card.createEl("h2", { text: word, cls: "ob-reader-card-word" });
+		//    Stage 5: 🔊 right after it (never cut off), lower than the line, so the line keeps its height.
+		const wordLine = card.createDiv({ cls: "ob-reader-card-word-line" });
+		const title = wordLine.createEl("h2", { text: word, cls: "ob-reader-card-word" });
 		setTooltip(title, word);
+		this.speakButtons.add(wordLine, wordSpeech(clicked, language.code), TEXTS.readWordAloud);
 
 		// 2. The phonetics (音标), on their own line. When there are none ("well-known"),
 		//    the line stays, empty, with the same height. Shown between slashes: /rʌn/ (step 17).
@@ -588,7 +598,7 @@ export class WordCardView extends ItemView {
 	// --- Sentences (step 12, spec §5.4) ---
 	//
 	//   Sentences
-	//   They run a small shop in the town.            ×
+	//   They run a small shop in the town.         🔊 ×
 	//   Short story
 	//   + Add this sentence
 	//
@@ -612,6 +622,7 @@ export class WordCardView extends ItemView {
 			const from = body.createDiv({ text: textName(saved.text), cls: "ob-reader-sentence-from" });
 			setTooltip(from, TEXTS.sentenceFrom(saved.text), { delay: 600 });
 
+			this.speakButtons.add(row, sentenceSpeech(saved.sentence, language.code), TEXTS.readSentenceAloud);
 			const remove = row.createEl("button", { text: TEXTS.removeMark, cls: "ob-reader-own-remove" });
 			setTooltip(remove, TEXTS.removeSentence);
 			// Deleted at once; the Undo message brings it back (spec §7).

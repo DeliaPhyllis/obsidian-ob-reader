@@ -12,6 +12,7 @@
 //   Plain view   Books: Turn pages · 100% · 1.7 · Two pages; Comics: Two pages · Whole page
 //                (Scroll: the books' Pages isn't said)
 //   Vocabulary   Anki export: English
+//   Read aloud   English: Zira · Deutsch: no voice · Dansk: Helle
 //   Dictionary   2 of 3 downloaded                         (Downloading…, while one downloads)
 
 import type { ObReaderSettings } from "./settings";
@@ -21,7 +22,7 @@ import { INTERFACE_LANGUAGE_NAMES } from "./texts.ts";
 // The groups, in the order both places show them. Step 6 (the human's change): the settings of each
 // view together. Message time moved from "Reading" to General (it's for every view), "Reading"
 // became Reader (Page size, Exam labels), followed by the Reader's two AI groups; Books and Comics
-// became one Plain view group, with Books and Comics as its two parts.
+// became one Plain view group, with Books and Comics as its two parts. Stage 5 step 1: Read aloud, the eighth.
 export const SETTINGS_GROUPS = [
 	"general",
 	"reader",
@@ -29,6 +30,7 @@ export const SETTINGS_GROUPS = [
 	"comicReader",
 	"plainView",
 	"vocabulary",
+	"readAloud",
 	"dictionary",
 ] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
@@ -37,6 +39,7 @@ export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 export interface SummaryFacts {
 	languageLabel: (code: string) => string; // "zh" → "中文 (Chinese)", as the drop-downs show it
 	askAiReady: boolean; // address, model and key all there (tools/ask-ai.ts isSetUp)
+	voices: { language: string; voice: string | null }[]; // each Reader language's voice: "Deutsch", "Katja" or none
 	dictionaries: { downloaded: number; total: number; downloading: boolean };
 }
 
@@ -55,6 +58,8 @@ export function groupName(group: SettingsGroup, texts: Texts): string {
 			return texts.settingsComicReader;
 		case "vocabulary":
 			return texts.settingsVocabulary;
+		case "readAloud":
+			return texts.settingsReadAloud;
 		case "dictionary":
 			return texts.settingsDictionary;
 	}
@@ -112,6 +117,9 @@ export function groupSummary(group: SettingsGroup, settings: ObReaderSettings, f
 		case "vocabulary":
 			parts.push(texts.summaryAnkiExport(facts.languageLabel(settings.ankiExportLanguage)));
 			break;
+		case "readAloud":
+			parts.push(...facts.voices.map(({ language, voice }) => texts.summaryVoice(language, voice)));
+			break;
 		case "dictionary": {
 			const { downloaded, total, downloading } = facts.dictionaries;
 			parts.push(downloading ? texts.summaryDictionaryDownloading : texts.summaryDictionaries(downloaded, total));
@@ -137,5 +145,6 @@ export function shownSettingsKey(settings: ObReaderSettings): string {
 		settings.askAi,
 		settings.books,
 		{ pages, fit, reader },
+		settings.readAloud,
 	]);
 }

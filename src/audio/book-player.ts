@@ -50,6 +50,9 @@ export class BookPlayer {
 	// Where to go once the file loading now knows its length, and whether to play then.
 	private pending: AudioTarget | null = null;
 	private playAfterLoad = false;
+	// Stage 5 (spec §2.4): paused for a moment because a 🔊 speaks (hold), to go on after it (release).
+	// The Player bar still shows "playing" then, so a click on it is a real pause, and it stays paused.
+	private held = false;
 	// A click on the seek line before the file's length was known: that share of the file, once it is.
 	private pendingFraction: number | null = null;
 	private readonly listeners = new Set<() => void>();
@@ -101,8 +104,22 @@ export class BookPlayer {
 		return this.book;
 	}
 
+	// (Also while it's held for a 🔊: for you, the book is still playing.)
 	isPlaying(): boolean {
-		return this.book !== null && !this.audio.paused;
+		return this.book !== null && (!this.audio.paused || this.held);
+	}
+
+	// Stage 5 (spec §2.4): a 🔊 starts speaking: a playing book waits. Not playing: nothing to do.
+	hold(): void {
+		if (this.held || this.book === null || (this.audio.paused && !this.playAfterLoad)) return;
+		this.held = true;
+		this.playAfterLoad = false; // it was about to play, once its file is loaded
+		this.audio.pause();
+	}
+
+	// The 🔊 ended: the book goes on, unless you pressed play or pause meanwhile (then held is off).
+	release(): void {
+		if (this.held && this.book !== null) this.play(this.book);
 	}
 
 	// What a bar for this book shows: the player itself if it has the book, else the saved place.
@@ -111,7 +128,7 @@ export class BookPlayer {
 		if (this.book === bookPath && this.file !== null) {
 			const length = this.fileLength(bookPath, this.file);
 			const second = this.pending && "second" in this.pending ? this.pending.second : this.audio.currentTime;
-			return { live: true, playing: !this.audio.paused, file: this.file, second, length, speed };
+			return { live: true, playing: this.isPlaying(), file: this.file, second, length, speed };
 		}
 		const group = this.plugin.fileRecords.audioGroup(bookPath);
 		const target = group ? startTarget(group.files, group.place, this.exists) : null;
@@ -128,11 +145,12 @@ export class BookPlayer {
 
 	// ▶ / ⏸ in a bar.
 	toggle(bookPath: string): void {
-		if (this.book === bookPath && !this.audio.paused) this.pause();
+		if (this.book === bookPath && this.isPlaying()) this.pause();
 		else this.play(bookPath);
 	}
 
 	play(bookPath: string): void {
+		this.held = false;
 		if (this.book !== bookPath) {
 			this.load(bookPath, true); // one book at a time: the other one's place is saved first
 			return;
@@ -154,9 +172,12 @@ export class BookPlayer {
 	}
 
 	pause(): void {
+		const wasHeld = this.held; // the sound is off already, so no "pause" event comes
+		this.held = false;
 		this.playAfterLoad = false;
 		this.savePlace(); // now: the "pause" event comes later, maybe after another book is loaded
 		if (!this.audio.paused) this.audio.pause();
+		else if (wasHeld) this.changed();
 	}
 
 	// ⏮5s: back 5 seconds, across into the end of the file before (spec §4).
@@ -286,12 +307,13 @@ export class BookPlayer {
 	// Tabs opened, closed or changed: closing the book's LAST tab pauses (spec §2). "open": the books
 	// open in some tab now.
 	tabsChanged(open: Set<string>): void {
-		if (this.book !== null && !open.has(this.book) && !this.audio.paused) this.pause();
+		if (this.book !== null && !open.has(this.book) && this.isPlaying()) this.pause();
 	}
 
 	// Obsidian quits, or Ob Reader stops: the place is saved, and the sound stops.
 	close(): void {
 		this.savePlace();
+		this.held = false;
 		this.playAfterLoad = false;
 		this.audio.pause();
 		this.audio.removeAttribute("src");
@@ -341,6 +363,7 @@ export class BookPlayer {
 		this.pending = target;
 		this.pendingFraction = null;
 		this.playAfterLoad = playNow;
+		if (playNow) this.held = false;
 		this.audio.src = this.plugin.app.vault.getResourcePath(file);
 		this.audio.defaultPlaybackRate = this.plugin.settings.audio.speed;
 		if (before !== path) this.savePlace(); // a file change saves the place (the new file, its target)
@@ -383,6 +406,7 @@ export class BookPlayer {
 		console.warn("Ob Reader couldn't play", this.file, this.audio.error);
 		new Notice(TEXTS.playerCantPlay(this.file.slice(this.file.lastIndexOf("/") + 1)));
 		this.pending = null;
+		this.held = false;
 		this.playAfterLoad = false;
 		this.changed();
 	}
@@ -427,6 +451,7 @@ export class BookPlayer {
 		this.book = null;
 		this.file = null;
 		this.pending = null;
+		this.held = false;
 		this.playAfterLoad = false;
 		this.audio.removeAttribute("src");
 		this.audio.load();
@@ -440,7 +465,8 @@ export class BookPlayer {
 
 	// Step 4: a book started or stopped playing since the last time? Tell the play-state listeners.
 	private tellPlayState(): void {
-		const playing = this.isPlaying() ? this.book : null;
+		// (Held for a 🔊 isn't Listening time: the sound itself counts here.)
+		const playing = !this.audio.paused ? this.book : null;
 		if (playing === this.toldPlaying) return;
 		this.toldPlaying = playing;
 		for (const listener of this.playStateListeners) listener(playing);
@@ -527,7 +553,7 @@ export class BookPlayer {
 					? null
 					: new MediaMetadata({ title: fileTitle(this.file), artist: fileTitle(this.book), album: fileTitle(this.book) });
 		}
-		session.playbackState = this.book === null ? "none" : this.audio.paused ? "paused" : "playing";
+		session.playbackState = this.book === null ? "none" : this.isPlaying() ? "playing" : "paused";
 	}
 
 	private closeMediaSession(): void {

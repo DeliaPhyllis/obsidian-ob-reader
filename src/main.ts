@@ -71,6 +71,8 @@ import { type PageResult, readPicture, testPicture } from "./comics/page-request
 import { type InterfaceLanguage, TEXTS, interfaceLanguageOf, useTextSet } from "./texts";
 import { BookPlayer } from "./audio/book-player";
 import { ListeningTracker } from "./audio/listening-session";
+import { ReadAloud } from "./speech/read-aloud";
+import { wordSpeech } from "./speech/speech-rules";
 import { PdfOpen, isShelfPdf, pdfLanguageLabel } from "./pdf/pdf-open";
 import { PdfReading } from "./pdf/pdf-reading";
 
@@ -131,6 +133,18 @@ export default class ObReaderPlugin extends Plugin {
 	readonly readAllPages = new ReadAllPages(this); // stage 4.1: the Reader starts it too
 	// Stage 4.5 (spec §2): the one player. It lives as long as Ob Reader, so 🎓 / ✕ don't stop it.
 	readonly player = new BookPlayer(this);
+	// Stage 5 (spec §2): the one speaker behind every 🔊. A playing book waits while it speaks.
+	readonly readAloud = new ReadAloud({
+		engine: window.speechSynthesis,
+		newUtterance: (text) => new SpeechSynthesisUtterance(text),
+		settings: () => this.settings.readAloud,
+		player: this.player,
+		failed: () => new Notice(TEXTS.readAloudFailed, this.settings.undoSeconds * 1000),
+		later: (job, ms) => {
+			const timer = window.setTimeout(job, ms);
+			return () => window.clearTimeout(timer);
+		},
+	});
 	// Stage 4.5, step 4 (spec §8): Listening time, fed by the player's "started / stopped playing".
 	private listening = new ListeningTracker();
 	// Stage 4.7, step 3 (spec §6): Reading time and your page in Shelf PDF tabs (pdf/pdf-reading.ts).
@@ -422,6 +436,8 @@ export default class ObReaderPlugin extends Plugin {
 	onunload() {
 		// Stage 4, step 7: "Read all pages" starts no new page.
 		this.readAllPages.stop();
+		// Stage 5: 🔊 stops (before the player: it would tell a waiting book to go on).
+		this.readAloud.close();
 		// Stage 4.5: the sound stops, and the Audio place is saved (before Files.json is written below).
 		this.player.close();
 		// Step 14: reading sessions end, and their rows are written now.
@@ -966,6 +982,11 @@ export default class ObReaderPlugin extends Plugin {
 		new Notice(TEXTS.askAiSetUpHelp, this.settings.undoSeconds * 1000);
 	}
 
+	// Stage 5: what a grey 🔊 says: "This computer has no German voice. Add one in Windows: …".
+	noVoiceHelp(code: string): string {
+		return TEXTS.readAloudNoVoice(browserName(code, this.interfaceLanguage) ?? code);
+	}
+
 	// Redraw the Word card (after the exam labels or ✨ Ask AI settings changed).
 	refreshWordCards(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
@@ -1217,6 +1238,10 @@ export default class ObReaderPlugin extends Plugin {
 	// "byClick": you clicked the Word in the Text (true), or the card came back with the Word you
 	// clicked last when its Reader came to the front (false). Only a click may ask by itself (§13.3).
 	async showWordCard(clicked: ClickedWord | null, byClick = false): Promise<void> {
+		// Stage 5 (spec §2.3): "Read a Word aloud when you click it". No voice for its language: silence.
+		if (clicked && byClick && this.settings.readAloud.onClick) {
+			this.readAloud.speak(wordSpeech(clicked, this.languageRecordOf(clicked.textPath).code));
+		}
 		const card = await this.openWordCard();
 		card?.showWord(clicked, byClick);
 	}

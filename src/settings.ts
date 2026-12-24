@@ -28,6 +28,14 @@ import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-cs
 import { customFrom } from "./stats/stats-periods";
 import { type BarChoice, barChoiceFrom } from "./stats/stats-chart";
 import { type StatusPair, statusPairFrom } from "./stats/stats-words";
+import {
+	READ_ALOUD_SPEEDS,
+	type ReadAloudSettings,
+	readAloudSettingsFrom,
+	trySpeech,
+	voiceMenuName,
+	voiceShortName,
+} from "./speech/speech-rules";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
 import { dictionaryFileBytes } from "./words/dictionary-file";
@@ -36,7 +44,7 @@ import { ICONS } from "./icons";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./comics/comic-layout";
-import { type AudioSettings, audioSettingsFrom } from "./audio/audio-moving";
+import { type AudioSettings, audioSettingsFrom, speedText } from "./audio/audio-moving";
 import { SETTINGS_GROUPS, type SettingsGroup, type SummaryFacts, groupName, groupSummary } from "./settings-summary";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
@@ -187,6 +195,9 @@ export interface ObReaderSettings {
 	stats: StatsSettings;
 	// Stage 4.5 (spec §4, §9): the Player bar's speed (one for all books) and whether it shows (🎧).
 	audio: AudioSettings;
+	// Stage 5 (spec §2.5): Settings → Read aloud: each language's voice, the speed, and "Read a Word aloud
+	// when you click it".
+	readAloud: ReadAloudSettings;
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
 	// With it here, the upgrade never runs again. You never set this yourself.
 	shelfUpgraded?: string;
@@ -227,6 +238,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		comics,
 		shelf,
 		audio: audioSettingsFrom(data.audio),
+		readAloud: readAloudSettingsFrom(data.readAloud),
 		stats: statsSettingsFrom(data.stats),
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json
@@ -290,6 +302,8 @@ export class SettingsDrawer {
 				return this.displayComicReader(containerEl, place);
 			case "vocabulary":
 				return this.displayVocabulary(containerEl, place);
+			case "readAloud":
+				return this.displayReadAloud(containerEl, place);
 			case "dictionary":
 				return this.displayDictionary(containerEl, place);
 		}
@@ -301,6 +315,13 @@ export class SettingsDrawer {
 		const facts: SummaryFacts = {
 			languageLabel: (code) => plugin.languages.labelOf(code),
 			askAiReady: isSetUp(plugin.settings.askAi, plugin.app.secretStorage.listSecrets()),
+			voices: READER_LANGUAGES.map(({ code }) => {
+				const voice = plugin.readAloud.voiceOf(code);
+				return {
+					language: plugin.languages.find(code)?.ownName ?? code,
+					voice: voice === null ? null : voiceShortName(voice.name),
+				};
+			}),
 			dictionaries: {
 				downloaded: DICTIONARIES.filter((dictionary) => plugin.hasDictionary(dictionary)).length,
 				total: DICTIONARIES.length,
@@ -446,6 +467,64 @@ export class SettingsDrawer {
 					button.setDisabled(true); // one export at a time
 					await this.plugin.exportForAnki(language);
 					button.setDisabled(false);
+				}),
+			);
+	}
+
+	// Stage 5 step 1 (spec §2.5): Read aloud: a voice for each language the Reader reads, with 🔊 Try;
+	// one speed; "Read a Word aloud when you click it". The voice lines are drawn again when Windows'
+	// voices arrive (a moment after Obsidian's start).
+	private displayReadAloud(containerEl: HTMLElement, place: SettingsPlace): void {
+		this.heading(containerEl, place, "readAloud", TEXTS.settingsReadAloudHelp);
+		const { readAloud: speaker, languages } = this.plugin;
+		const readAloud = this.plugin.settings.readAloud;
+
+		const box = containerEl.createDiv();
+		const drawVoices = () => {
+			box.empty();
+			for (const language of READER_LANGUAGES) {
+				const { code } = language;
+				const voices = speaker.voicesOf(code);
+				const line = new Setting(box).setName(TEXTS.settingsVoice(languages.labelOf(code)));
+				if (voices.length === 0) line.setDesc(this.plugin.noVoiceHelp(code));
+				line.addDropdown((dropdown) => {
+					if (voices.length === 0) dropdown.addOption("", TEXTS.settingsNoVoice).setDisabled(true);
+					for (const voice of voices) dropdown.addOption(voice.name, voiceMenuName(voice.name));
+					// The voice used now. (Yours isn't on this computer: the first one shows, yours stays saved.)
+					dropdown.setValue(speaker.voiceOf(code)?.name ?? "").onChange(async (name) => {
+						readAloud.voices[code] = name;
+						await this.save();
+					});
+				});
+				line.addButton((button) =>
+					button
+						.setButtonText(TEXTS.settingsTryVoice)
+						.setDisabled(voices.length === 0)
+						.onClick(() => speaker.toggle(trySpeech(language))),
+				);
+			}
+		};
+		this.stops.push(speaker.listenToVoices(drawVoices));
+		drawVoices();
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsReadAloudSpeed)
+			.setDesc(TEXTS.settingsReadAloudSpeedHelp)
+			.addDropdown((dropdown) => {
+				for (const speed of READ_ALOUD_SPEEDS) dropdown.addOption(String(speed), speedText(speed));
+				dropdown.setValue(String(readAloud.speed)).onChange(async (value) => {
+					readAloud.speed = Number(value);
+					await this.save();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName(TEXTS.settingsReadOnClick)
+			.setDesc(TEXTS.settingsReadOnClickHelp)
+			.addToggle((toggle) =>
+				toggle.setValue(readAloud.onClick).onChange(async (value) => {
+					readAloud.onClick = value;
+					await this.save();
 				}),
 			);
 	}

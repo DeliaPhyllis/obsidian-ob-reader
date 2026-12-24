@@ -39,6 +39,7 @@ test("the English record", () => {
 		askAiName: "English",
 		askAiTips: [],
 		wordRules: ENGLISH_WORD_RULES,
+		voiceTest: "Hello! This is how I read your words.",
 	});
 });
 
@@ -70,6 +71,7 @@ test("the German record", () => {
 			"- If the word is a German noun, start the meaning with its article and the noun, like this: das Haus: …",
 		],
 		wordRules: GERMAN_WORD_RULES,
+		voiceTest: "Hallo! So lese ich deine Wörter vor.",
 	});
 	assert.equal(backupName("2026-12-17", GERMAN.vocabularyBackup), "German Vocabulary 2026-12-17.csv");
 });
@@ -129,6 +131,7 @@ test("the Danish record", () => {
 			"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
 		],
 		wordRules: DANISH_WORD_RULES,
+		voiceTest: "Hej! Sådan læser jeg dine ord op.",
 	});
 	assert.equal(backupName("2026-12-17", DANISH.vocabularyBackup), "Danish Vocabulary 2026-12-17.csv");
 	// Each tip names Danish, so an English word in a Danish book gets none of them.

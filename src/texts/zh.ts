@@ -207,6 +207,23 @@ export const ZH: Texts = {
 	sentenceFrom: (path: string) => `来自 ${path}`, // the whole path, when you hold the mouse over the Text's name
 	sentenceDeletedMessage: (word: string) => `已为“${word}”删除一个例句。`,
 
+	// Stage 5 step 1: 🔊 Read aloud (spec §2), on the Word card and in Settings
+	readWordAloud: "朗读单词",
+	readSentenceAloud: "朗读例句",
+	readAloudStop: "停止",
+	readAloudNoVoice: (language: string) =>
+		`这台电脑没有${language}语音。请在 Windows 中添加：设置 → 时间和语言 → 语音，然后重启 Obsidian。`,
+	readAloudFailed: "该语音无法朗读此内容。请在 设置 → Ob Reader → 朗读 中选择其他语音。",
+	settingsReadAloud: "朗读",
+	settingsReadAloudHelp: "🔊 使用 Windows 中已安装的语音，不会向互联网发送任何内容。",
+	settingsVoice: (language: string) => `语音：${language}`,
+	settingsNoVoice: "无语音",
+	settingsTryVoice: "🔊 试听",
+	settingsReadAloudSpeed: "语速",
+	settingsReadAloudSpeedHelp: "适用于所有语言。1× 为语音本身的速度。",
+	settingsReadOnClick: "点击单词时自动朗读",
+	settingsReadOnClickHelp: "适用于学习视图。仍可点击 🔊 再听一遍。",
+
 	// Step 16: ✨ Ask AI (spec §6, §12)
 	askAi: "✨ 问 AI",
 	askAiHelp: "让 AI 给出一个最符合这个句子的释义",
@@ -734,6 +751,7 @@ export const ZH: Texts = {
 	summaryPlainView: (books: string, comics: string) => `书籍：${books}；漫画：${comics}`,
 	summaryNotSetUp: "未设置",
 	summaryAnkiExport: (language: string) => `Anki 导出：${language}`,
+	summaryVoice: (language: string, voice: string | null) => `${language}：${voice ?? "无语音"}`,
 	summaryDictionaries: (downloaded: number, total: number) => `已下载 ${downloaded}/${total}`,
 	summaryDictionaryDownloading: "正在下载…",
 	shelfEmpty: "你的书架是空的",
