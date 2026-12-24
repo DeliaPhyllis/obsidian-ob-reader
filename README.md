@@ -10,7 +10,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English, German or Danish EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English, German or Danish comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
-The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). It's one part of the **Ob Reader page**, beside **Statistics** (📊: your reading time, active days and streak), **Import** (⬇) and **Settings** (⚙) (see [The Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). It's one part of the **Ob Reader page**, beside **Statistics** (📊: your reading time day by day, your books, your languages and how your Words grow), **Import** (⬇) and **Settings** (⚙) (see [The Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
 While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place; mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 
@@ -32,11 +32,11 @@ While you read, select words and click **📝** to keep them in an **Excerpt not
 <td><b>The Shelf:</b> your books as covers (here in Groups), with how far you are, how long you've read and when you last read. 📚 on the left edge (red box) opens it. Its top bar: 📚 Shelf and 📊 Statistics on the left, ⬇ Import and ⚙ Settings on the right.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/statistics-en.png" alt="Statistics: six numbers about your reading"></td>
+<td width="50%"><img src="docs/images/statistics-en.png" alt="Statistics in version 1.12.0: six numbers about your reading"></td>
 <td width="50%"><img src="docs/images/settings-en.png" alt="Settings in the Ob Reader page: seven folded groups with a summary each"></td>
 </tr>
 <tr>
-<td><b>Statistics (📊, red box):</b> Total time, Today, Active days, Streak, Sessions · avg and Read / on Shelf, from your Reading log (see <a href="#statistics">Statistics</a>).</td>
+<td><b>Statistics (📊):</b> your Learning, Reading and Listening time for a week, a month, a year or any days you pick: bars, two calendars, your languages, your books, and how your Vocabulary grows (see <a href="#statistics">Statistics</a>). <i>The picture is from version 1.12.0, which had only six numbers.</i></td>
 <td><b>Settings (⚙, red box):</b> Ob Reader's settings in seven folded groups, each with a one-line summary; click one to open it (see <a href="#settings">Settings</a>).</td>
 </tr>
 </table>
@@ -74,6 +74,8 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary**: under **Download a Dictionary**, pick **English → Chinese (ECDICT)** in the drop-down and click **Download**. After a few seconds its line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German or Danish too**, pick **German → English (Wiktionary)** or **Danish → English (Wiktionary)** in the same drop-down and click **Download** again (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its release notes will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
+
+> **Updating to 1.13.0:** nothing to do; your files don't change. Open **📊** to see the new page (see [Statistics](#statistics) and [Changed in version 1.13.0](#changed-in-version-1130)). If you come from a version before 1.12.0, read the next box too.
 
 > **Updating to 1.12.0:** nothing to do. At its first start, 1.12.0 adds two columns to `Reading log.csv`, **Seconds** and **Words estimated**, after a backup in `_Ob Reader/Backups/` (see [The Reading log](#the-reading-log)); no row is lost, and your own columns stay. If Excel holds the file then, it waits until Excel closes. From then on, `_Ob Reader/Word changes.csv` counts your Status changes (see [Word changes](#word-changes)). See [Changed in version 1.12.0](#changed-in-version-1120).
 
@@ -928,22 +930,55 @@ Switching parts isn't a step in Obsidian's ← → history: ← doesn't go from 
 
 ### Statistics
 
-**📊 Statistics** shows six numbers about all your reading, from the [Reading log](#the-reading-log) (since 1.12.0; more comes in a later version). Point at a number to see what it counts.
+**📊 Statistics** shows how much you read, study and listen, and how your Words grow. Everything comes from two files: the [Reading log](#the-reading-log) and [Word changes](#word-changes), plus your Vocabularies. The full page is new in 1.13.0 (1.12.0 had only six numbers).
 
-| Number | What it counts |
+**Point at anything** to see more: a bar, a day, a language, a book, a number.
+
+**The colors** mean the same everywhere: **blue = Learning** (the Reader), **green = Reading** (Plain view), **orange = Listening** ([Audio](#audiobooks)), **purple = words and pages**. In the calendars, darker = more.
+
+**The top row, left: right now.** These three don't follow the period.
+
+| | What it shows |
 |---|---|
-| **Total time** | Learning, Reading and Listening time together: every row of the Reading log |
 | **Today** | The time of the sessions that started today |
-| **Active days** | Days with at least one Reading log row |
 | **Streak** | Days in a row with reading or listening, up to today (or up to yesterday, if you haven't read yet today) |
-| **Sessions · avg** | How many Reading log rows, and their average length: "66 · 4 min" |
-| **Read / on Shelf** | Shelf books with at least one Reading log row, of all Shelf books ([grey cards](#books-not-in-this-vault) too) |
+| **Shelf** | How many books are Reading, Finished and **idle**. Idle = in the Reading state, but not opened for 14 days or more; point at it for their names, and for **Read / on Shelf** |
 
+**The top row, right: the period** (时间段). Choose **Week, Month, Year, All time** or **Custom**.
+
+- **‹ ›** go one period back or forward. **Click the date between them** to pick any day in a calendar and jump to its week, month or year.
+- **Custom** has two date boxes, the first and the last day. Ob Reader remembers them for the next time you click Custom.
+- A week runs from Monday to Sunday. Statistics always opens on **this week**.
+
+**The parts of the page,** from top to bottom:
+
+| Part | What it shows |
+|---|---|
+| **The summary** | The period's total time, split into Learning, Reading and Listening; **Active days** (days with at least one Reading log row); **Best day** (the day with the most time); **Peak hours** (the hour in which the sessions with the most time started), then the number of sessions and their average length |
+| **Compared with before** | This week and last week, this month and last month, each **up to the same day**, so a Monday is compared with a Monday. It doesn't follow the period |
+| **The bars** | One bar per day, or per month when the period is longer than 62 days. **Time \| Words \| Pages** chooses what they count. Click **Learning**, **Reading** or **Listening** to show only that kind (click again for all). With more than one language, a drop-down shows one language |
+| **Month and Year** | Two calendars with a square per day. They show what the bars show, for the end of the period (or today, while the period is still going on). **Click a day** to see its books below; click a book to open it |
+| **By language** | Time, words or pages per language |
+| **Books** | The books and notes with the most time, each with its time and its share of the period. **Click a title to open it.** A gray title is [not in this vault](#books-not-in-this-vault) |
+| **Vocabulary & Words** | One language's Vocabulary: see below |
+
+By language and Books show five lines; **Show all ▸** opens the whole list inside the card.
+
+**Vocabulary & Words** (choose the language at its top right):
+
+- **The bar, Known and Learning:** your Vocabulary as it is **now**. Point at it to see Learning 1, 2, 3 and Ignored apart.
+- **Saved in period:** Words added to the Vocabulary in the period, also those Finish page set to Known.
+- **Became Known:** how many times a Word changed to Known in the period. Point at it for **Moved up a level** (Learning 1 → 2, 2 → 3, any Learning → Known) and the words you read. [Undo](#word-changes) takes its count back.
+- **From → to,** at the bottom: choose two Statuses, such as New → Known, to see how many changes there were. The last pair is remembered.
+- Status changes are counted **only since you installed 1.12.0**. When the period starts before that, the date shows when you point at the number.
+
+**Good to know:**
+
+- **≈ means estimated:** words on pages Ob Reader couldn't read (scanned PDF pages without Page text, comic pages no engine has read). In the bars they are the pale purple part.
+- If you read while listening, both times count.
 - Times show as "3 h 27 min", "12 min" or "45 s".
-- **The numbers stay up to date:** a session going on now counts too, and a new row shows without reopening the page.
-- **Nothing is worked out ahead and saved.** The numbers are added up from the Reading log each time they're shown, so a row you change or delete in Excel shows next time.
-- A book you removed from the Shelf still counts in Total time (its rows stay in the Reading log), but not in Read / on Shelf.
-- With no Reading log yet, the numbers are 0, with the line "Your reading time shows here once you read a book from your Shelf."
+- **The numbers stay up to date:** a session going on now counts too.
+- **No result is saved.** The numbers are added up from your files each time they're shown, so a row you change or delete in Excel shows next time.
 
 ### A Book card
 
@@ -1481,9 +1516,11 @@ The Shelf adds up each book's Reading time and Last read day (and, for Show Read
 
 <a id="changed-in-version-1120"></a>**Changed in version 1.12.0 (records and the new page):** **the Shelf's tab is now the [Ob Reader page](#the-ob-reader-page-shelf-statistics-import-settings)**: 📚 Shelf and 📊 [Statistics](#statistics) on the left of its top bar, ⬇ Import and ⚙ Settings on the right; the tab remembers its part, and the commands **"Open statistics"** and **"Import books"** are new. **Statistics** shows six numbers: Total time, Today, Active days, Streak, Sessions · avg, Read / on Shelf. **Import is a part of the page** (no more box and purple button), with **each file's size**; the big-file message and Find the file… show sizes too. **Settings are also in the page** (⚙), as folded cards with a one-line summary, and **the groups changed in both places**: General (with Message time), Reader (was "Reading"), ✨ Ask AI, Comics in the Reader, Plain view (Books and Comics together), Vocabulary, Dictionary. **Dictionary** lists only the Dictionaries you have, with their size and ⟳ (Download again); the others are in the "Download a Dictionary" drop-down. **This file** gets **Seconds** and **Words estimated** (old rows: Seconds = Minutes × 60; a backup first), and Book cards add up Seconds, so short sessions count. **Words read for Shelf PDFs and comics in Plain view:** counted where the words are known (a PDF page's text, Page text, a comic's Comic text file), else guessed in Words estimated. **The page stop:** a page you turn away from counts only after a 2-second stop; flipping doesn't count. **A session with nothing read** is written only from 30 seconds on. New file: **[`Word changes.csv`](#word-changes)**, your Status changes counted per day. Also: a cover that took too long to make is tried again at the next start, and in Plain view **↑ ↓** scroll a zoomed or Page-width comic and a scrolling book also after a click on →. Your Vocabularies, `Files.json` and settings don't change.
 
+<a id="changed-in-version-1130"></a>**Changed in version 1.13.0 (the Statistics page):** **[Statistics](#statistics)** is now a full page instead of six numbers. **A period** (Week, Month, Year, All time, Custom) with ‹ › and a calendar to jump to any day. **The summary** with Best day and Peak hours, and **Compared with before** (this week and month against the last ones). **Bars** per day or month for Time, Words or Pages, for one kind of time or one language if you like. **Two calendars,** a month and a year; click a day to see its books. **By language,** **Books** (click a title to open it) and **Vocabulary & Words:** your Vocabulary now, the Words saved, the Words that became Known, and any from → to change. **Idle books** (Reading, but not opened for 14 days or more) are counted at the top. The six numbers of 1.12.0 are all still there: Today and Streak at the top, Total time, Active days and Sessions · avg in the summary, Read / on Shelf when you point at Shelf. Your files don't change.
+
 ### Word changes
 
-Since 1.12.0, `_Ob Reader/Word changes.csv` counts **how many Words changed Status each day**, per language and per from → to pair. It's for the Statistics page of a later version (Words that became Known, Words moved up a level); the Vocabulary itself keeps only each Word's last change. **Counts only, not which Words.** It starts the day you install 1.12.0: changes before that can't be known.
+Since 1.12.0, `_Ob Reader/Word changes.csv` counts **how many Words changed Status each day**, per language and per from → to pair. The [Statistics](#statistics) page uses it for Became Known, Moved up a level and from → to; the Vocabulary itself keeps only each Word's last change. **Counts only, not which Words.** It starts the day you install 1.12.0: changes before that can't be known.
 
 ```
 Date,Language,Language code,From,To,Count
