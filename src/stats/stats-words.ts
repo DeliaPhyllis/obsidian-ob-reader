@@ -19,13 +19,13 @@ export interface StatusPair {
 	to: Status;
 }
 
-export const DEFAULT_PINNED_PAIR: StatusPair = { from: "new", to: "known" };
+export const DEFAULT_STATUS_PAIR: StatusPair = { from: "new", to: "known" };
 
 // data.json → a saved From → To Status pair. Anything invalid falls back to New → Known.
 export function statusPairFrom(saved: unknown): StatusPair {
 	const data = (saved ?? {}) as Partial<Record<keyof StatusPair, unknown>>;
-	const from = STATUSES.find((s) => s === data.from) ?? DEFAULT_PINNED_PAIR.from;
-	const to = STATUSES.find((s) => s === data.to) ?? DEFAULT_PINNED_PAIR.to;
+	const from = STATUSES.find((s) => s === data.from) ?? DEFAULT_STATUS_PAIR.from;
+	const to = STATUSES.find((s) => s === data.to) ?? DEFAULT_STATUS_PAIR.to;
 	return { from, to };
 }
 

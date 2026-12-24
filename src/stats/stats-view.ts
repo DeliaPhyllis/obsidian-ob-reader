@@ -83,6 +83,7 @@ import {
 	barTotal,
 	dayBookValue,
 	dayBooks,
+	heatAnchor,
 	heatColumns,
 	heatDays,
 	heatPlace,
@@ -114,8 +115,6 @@ export class StatsPart {
 	private langShow: BarShow = "time";
 	private showAllLanguages = false;
 	private showAllBooks = false;
-	// Words card's currently displayed From → To pair (defaults to saved pinnedPair).
-	private wordsPair: StatusPair;
 
 	constructor(
 		private readonly plugin: ObReaderPlugin,
@@ -124,7 +123,6 @@ export class StatsPart {
 		private readonly open: (file: TFile, event: MouseEvent) => void,
 	) {
 		this.range = periodAround("week", todayString());
-		this.wordsPair = { ...this.plugin.settings.stats.pinnedPair };
 		row.addClass("ob-reader-stats-top");
 
 		// Left side of top sub-bar: live "Right Now" pills (Today, Streak, Shelf / Idle).
@@ -185,7 +183,6 @@ export class StatsPart {
 		this.showAllLanguages = false;
 		this.showAllBooks = false;
 		this.dayMoreOpen = false;
-		this.wordsPair = { ...this.plugin.settings.stats.pinnedPair };
 	}
 
 	private async chooseUnit(unit: PeriodUnit): Promise<void> {
@@ -650,7 +647,8 @@ export class StatsPart {
 		const amount = (value: number) => (choice.show === "time" ? time(value) : count(value));
 		const what = choice.show === "time" && choice.kind !== "all" ? TEXTS.statsKinds[choice.kind] : TEXTS.statsBarShows[choice.show];
 
-		const anchorDay = this.heatMonth ?? range.to;
+		const lastDay = heatAnchor(range, today);
+		const anchorDay = this.heatMonth ?? lastDay;
 		const yearRange = periodAround("year", anchorDay);
 		const yearFrom = yearRange.from ?? anchorDay;
 		const yearHeat = heatDays(rows, yearRange, today, choice);
@@ -669,8 +667,8 @@ export class StatsPart {
 		setTooltip(monthTitle, TEXTS.statsHeatmapHint, { delay: TOOLTIP_DELAY_MS });
 
 		const firstRowDay = rows.reduce<string | null>((min, row) => (isDay(row.date) && (min === null || row.date < min) ? row.date : min), null);
-		const minAllowed = range.from ?? firstRowDay ?? range.to;
-		const multiMonth = minAllowed.slice(0, 7) < range.to.slice(0, 7);
+		const minAllowed = range.from ?? firstRowDay ?? lastDay;
+		const multiMonth = minAllowed.slice(0, 7) < lastDay.slice(0, 7);
 		if (multiMonth) {
 			const peek = monthHead.createDiv({ cls: "ob-reader-stats-peek-group" });
 			const prevM = peek.createEl("button", { cls: "clickable-icon ob-reader-stats-peek" });
@@ -682,7 +680,7 @@ export class StatsPart {
 			});
 			const nextM = peek.createEl("button", { cls: "clickable-icon ob-reader-stats-peek" });
 			setIcon(nextM, "chevron-right");
-			nextM.disabled = monthCal.range.to >= range.to;
+			nextM.disabled = monthCal.range.to >= lastDay;
 			nextM.addEventListener("click", () => {
 				this.heatMonth = stepPeriod("month", monthCal.range, 1).from;
 				this.draw();
@@ -733,11 +731,11 @@ export class StatsPart {
 			.createDiv({ cls: "ob-reader-stats-heat-box" })
 			.createDiv({ cls: ["ob-reader-stats-heat", "is-year"] });
 		yearGrid.setCssProps({
-			"grid-template-columns": `repeat(${heatColumns("year", yearHeat.days.length)}, minmax(0, 1fr))`,
+			"grid-template-columns": `repeat(${heatColumns(yearHeat.days.length)}, minmax(0, 1fr))`,
 			"grid-template-rows": `repeat(${YEAR_LINES}, minmax(0, 1fr))`,
 		});
 		yearHeat.days.forEach((day, i) => {
-			const place = heatPlace("year", i, yearHeat.days.length);
+			const place = heatPlace(i);
 			const cell = yearGrid.createDiv({ cls: ["ob-reader-stats-heat-cell", `ob-reader-stats-shade-${day.shade}`] });
 			cell.setCssProps({ "grid-row": String(place.line + 1), "grid-column": String(place.column + 1) });
 			this.wireHeatCell(cell, day, what, amount);
@@ -1116,45 +1114,37 @@ export class StatsPart {
 		}
 		setTooltip(knownTile, knownTipLines.join("\n"), { delay: TOOLTIP_DELAY_MS });
 
-		// 3. Footer: [From ▾] → [To ▾] = N 📌
+		// 3. Footer: [From ▾] → [To ▾] = N. The last pair chosen is remembered (the human's change: no pin).
 		const foot = card.createDiv({ cls: "ob-reader-stats-card-foot ob-reader-stats-words-foot" });
 		const pairRow = foot.createDiv({ cls: "ob-reader-stats-pair-controls" });
+		const pair = this.plugin.settings.stats.statusPair;
+		const choosePair = (chosenPair: StatusPair) => {
+			this.plugin.settings.stats.statusPair = chosenPair;
+			this.draw();
+			void this.plugin.saveSettings();
+		};
 		const fromSel = pairRow.createEl("select", { cls: "ob-reader-stats-pair-select" });
 		for (const s of STATUSES) fromSel.createEl("option", { value: s, text: TEXTS.statusNames[s] });
-		fromSel.value = this.wordsPair.from;
+		fromSel.value = pair.from;
 		fromSel.addEventListener("change", () => {
-			this.wordsPair = { ...this.wordsPair, from: fromSel.value as Status };
-			this.draw();
+			choosePair({ ...pair, from: fromSel.value as Status });
 		});
 
 		pairRow.createSpan({ cls: "ob-reader-stats-pair-arrow", text: "→" });
 
 		const toSel = pairRow.createEl("select", { cls: "ob-reader-stats-pair-select" });
 		for (const s of STATUSES) toSel.createEl("option", { value: s, text: TEXTS.statusNames[s] });
-		toSel.value = this.wordsPair.to;
+		toSel.value = pair.to;
 		toSel.addEventListener("change", () => {
-			this.wordsPair = { ...this.wordsPair, to: toSel.value as Status };
-			this.draw();
+			choosePair({ ...pair, to: toSel.value as Status });
 		});
 
 		const rightFoot = foot.createDiv({ cls: "ob-reader-stats-pair-right" });
-		const n = pairCount(changes, chosen.code, range, this.wordsPair.from, this.wordsPair.to);
+		const n = pairCount(changes, chosen.code, range, pair.from, pair.to);
 		const numEl = rightFoot.createSpan({ cls: "ob-reader-stats-value", text: count(n) });
 		if (needsCountedSinceNote(range, stats.countedSince) && stats.countedSince !== null) {
 			setTooltip(numEl, TEXTS.statsWordsCountedSince(TEXTS.fullDay(stats.countedSince)), { delay: TOOLTIP_DELAY_MS });
 		}
-
-		const pinned = this.plugin.settings.stats.pinnedPair;
-		const isPinned = pinned.from === this.wordsPair.from && pinned.to === this.wordsPair.to;
-		const pinBtn = rightFoot.createEl("button", { cls: "clickable-icon ob-reader-stats-pin-btn" });
-		setIcon(pinBtn, "pin");
-		pinBtn.toggleClass("is-pinned", isPinned);
-		setTooltip(pinBtn, isPinned ? TEXTS.statsWordsPinnedHint : TEXTS.statsWordsPinHint, { delay: TOOLTIP_DELAY_MS });
-		pinBtn.addEventListener("click", () => {
-			this.plugin.settings.stats.pinnedPair = { ...this.wordsPair };
-			this.draw();
-			void this.plugin.saveSettings();
-		});
 	}
 
 	// --- Helpers ---

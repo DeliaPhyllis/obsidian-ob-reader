@@ -25,8 +25,8 @@ import { ASK_AI_BUTTONS, type AskAiSettings, TEST_SENTENCE, TEST_WORD, answerMea
 import { DEFAULT_SENTENCE_PROMPT, DEFAULT_WORD_PROMPT, promptToSave } from "./tools/ai-prompts";
 import { LanguageSuggest } from "./modals/language-modal";
 import { FONT_SIZE, LINE_SPACING, allSteps, withinLimits } from "./books/book-css";
-import { type PeriodUnit, customFrom, unitFrom } from "./stats/stats-periods";
-import { type BarChoice, type HeatUnit, barChoiceFrom, heatUnitFrom } from "./stats/stats-chart";
+import { customFrom } from "./stats/stats-periods";
+import { type BarChoice, barChoiceFrom } from "./stats/stats-chart";
 import { type StatusPair, statusPairFrom } from "./stats/stats-words";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
@@ -124,28 +124,22 @@ function shelfSettingsFrom(saved: unknown): ShelfSettings {
 	};
 }
 
-// Stage 11.5 step 8 (spec §9.1): the Statistics page's period unit (Day, Week …, Custom), as you
-// left it. Day … Year: only the unit; the page always opens on the current day, week, month or year.
-// Custom: its two days too ("2026-03-17"), so it opens on the range you picked.
-// Step 9: the heatmap's Month or Year (its own drop-down).
+// Stage 11.5: what the Statistics page remembers. Not the period: the page always opens on This week
+// (step 12); only Custom keeps its two days ("2026-03-17").
 export interface StatsSettings {
-	unit: PeriodUnit;
 	custom: { from: string; to: string } | null;
-	heat: HeatUnit;
 	bars: BarChoice; // the bars' drop-downs: Show, Kind, Language
 	wordsLanguage: string; // step 11: last chosen Vocabulary language code ("en", "de", …)
-	pinnedPair: StatusPair; // step 11: pinned From → To Status pair
+	statusPair: StatusPair; // step 11: the From → To Status pair chosen last
 }
 
 function statsSettingsFrom(saved: unknown): StatsSettings {
 	const data = (saved ?? {}) as Partial<Record<keyof StatsSettings, unknown>>;
 	return {
-		unit: unitFrom(data.unit),
 		custom: customFrom(data.custom),
-		heat: heatUnitFrom(data.heat),
 		bars: barChoiceFrom(data.bars),
 		wordsLanguage: typeof data.wordsLanguage === "string" ? data.wordsLanguage : "",
-		pinnedPair: statusPairFrom(data.pinnedPair),
+		statusPair: statusPairFrom(data.statusPair),
 	};
 }
 
@@ -189,7 +183,7 @@ export interface ObReaderSettings {
 	comics: ComicSettings;
 	// Stage 3: the Shelf page's "Show LWT progress" (off at first).
 	shelf: ShelfSettings;
-	// Stage 11.5 step 8 (spec §9.1): the Statistics page's period unit, remembered (All at first).
+	// Stage 11.5: what the Statistics page remembers.
 	stats: StatsSettings;
 	// Stage 4.5 (spec §4, §9): the Player bar's speed (one for all books) and whether it shows (🎧).
 	audio: AudioSettings;

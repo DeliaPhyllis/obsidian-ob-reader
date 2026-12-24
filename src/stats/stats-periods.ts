@@ -21,11 +21,6 @@ export interface DayRange {
 	to: string; // the last day
 }
 
-// data.json → a unit. Anything else (including step 8's old "day"): Week.
-export function unitFrom(saved: unknown): PeriodUnit {
-	return UNITS.find((unit) => unit === saved) ?? "week";
-}
-
 // data.json → a Custom range, or null when there's none (then Custom starts on this month).
 export function customFrom(saved: unknown): { from: string; to: string } | null {
 	const data = (saved ?? {}) as { from?: unknown; to?: unknown };

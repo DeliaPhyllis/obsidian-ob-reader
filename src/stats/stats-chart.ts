@@ -1,14 +1,12 @@
 // The Statistics page's two charts (stage 11.5 step 9, spec §9.2 second half): the time bars and the
 // heatmap (热力图), with no Obsidian, so the tests can check them (tests/stats-chart.test.ts).
-// stats-view.ts draws the bars as SVG and the heatmap as a grid of boxes from what these give.
+// stats-view.ts draws both from what these give.
 //
 // The time bars follow the period picker's range:
-// - one bar per day while the range is 62 days or shorter (BAR_DAYS_UP_TO: Day, Week, Month, a Custom
-//   of up to about two months); one bar per week (Monday–Sunday) when it's longer (Year, All time, a
-//   longer Custom). 62 = the longest two months in a row (July + August), so a two-month Custom still
-//   has its days; past that, daily bars get too thin to point at. (Claude's detail, step 9.)
-// - A week bar at the range's edge covers only the range's days in it (a year's first week can
-//   start in December). All time starts at the first row's week.
+// - one bar per day while the range is 62 days or shorter (BAR_DAYS_UP_TO: Week, Month, a Custom of
+//   up to about two months); one bar per calendar month when it's longer (Year, All time, a longer
+//   Custom). 62 = the longest two months in a row (July + August).
+// - A month bar at the range's edge covers only the range's days in it.
 // - Each bar is split into Learning / Reading / Listening (by View, as stats-time.ts sumTime and timeKindOf), bottom up in
 //   that order. Rows with a View Ob Reader doesn't know (a hand edit) aren't in a bar.
 // - Drop-downs choose what the bars show (BarChoice): Time / Words read / Pages read, one kind, one
@@ -142,44 +140,6 @@ export function scaleTop(tallest: number, show: BarShow): number {
 	return ([2, 4, 6, 8, 10].map((n) => n * power).find((top) => top >= tallest) ?? 10 * power);
 }
 
-// The chart is drawn in its own units: each bar a slot BAR_SLOT wide, the chart CHART_HEIGHT high
-// (the SVG stretches it to the card's width, so a narrow window still shows every bar).
-export const BAR_SLOT = 10;
-export const BAR_WIDTH = 7; // the gap between bars is the rest of the slot
-export const CHART_HEIGHT = 100;
-// At least this many slots, so a Day's one bar isn't as wide as the card: fewer bars sit in the middle.
-export const MIN_SLOTS = 7;
-
-export function slotCount(bars: readonly Bar[]): number {
-	return Math.max(MIN_SLOTS, bars.length);
-}
-
-export interface BarPiece {
-	part: PiecePart;
-	y: number; // its top
-	height: number;
-}
-
-export interface BarShape {
-	x: number;
-	pieces: BarPiece[]; // bottom up; a piece with nothing in it has none
-}
-
-export function barShapes(bars: readonly Bar[], choice: BarChoice, top: number): BarShape[] {
-	const first = ((slotCount(bars) - bars.length) / 2) * BAR_SLOT;
-	return bars.map((bar, i) => {
-		let bottom = CHART_HEIGHT;
-		const pieces: BarPiece[] = [];
-		for (const { part, value } of barPieces(bar, choice)) {
-			if (value <= 0) continue;
-			const height = Math.min(bottom, (value / top) * CHART_HEIGHT);
-			bottom -= height;
-			pieces.push({ part, y: bottom, height });
-		}
-		return { x: first + i * BAR_SLOT + (BAR_SLOT - BAR_WIDTH) / 2, pieces };
-	});
-}
-
 // The days under the bars: every bar up to 12 (7 weekdays for a Week, 12 months for a Year),
 // else every 2nd, 3rd … bar's so about 8 show (always the first one).
 export const ALL_BAR_LABELS_UP_TO = 12;
@@ -192,24 +152,12 @@ export function labelled(index: number, count: number): boolean {
 
 // --- The heatmap ---
 
-// The heatmap shows a fixed calendar Month or Year (the human's change in step 9: never a rolling
-// "last 52 weeks"; always a clear first and last day). Which month or year: the one around the
-// period picker's last day (stats-view.ts), so ‹ › and the date boxes move it too.
-// It follows the bars' drop-downs (the human's change): a day's number is what its bar would show
-// (Time, one kind, Words read, Pages read; one language), and the shades are quarters of the round
-// top over the busiest day (scaleTop, as the bars' grey lines), so one rule fits minutes, words and
-// pages alike.
-// Its days are in order from the 1st, no weekdays (the human's change): a Month in 2 lines across
-// (1–16, 17–31), a Year in columns of 5 days from 1 January, top to bottom, left to right, so time
-// runs left to right. Both fill the card's width and take the same place; no weekday or month names.
-export const HEAT_UNITS = ["month", "year"] as const;
-export type HeatUnit = (typeof HEAT_UNITS)[number];
-
-// data.json → a unit. Anything else: Year (at first).
-export function heatUnitFrom(saved: unknown): HeatUnit {
-	return HEAT_UNITS.find((unit) => unit === saved) ?? "year";
-}
-
+// A Month calendar (Monday first) and a Year grid side by side, always whole calendar periods (the
+// human's change in step 9: never a rolling "last 52 weeks"). Which ones: around heatAnchor, so ‹ ›
+// moves them too. They follow the bars' choice: a day's number is what its bar would show (Time, one
+// kind, Words read, Pages read; one language), and the shades are quarters of the round top over the
+// busiest day (scaleTop), so one rule fits minutes, words and pages alike.
+// The Year's days are in order, no weekdays: columns of 5 days from 1 January.
 export const SHADES = 4;
 export type Shade = 0 | 1 | 2 | 3 | 4;
 
@@ -272,24 +220,25 @@ export function monthCalendar(
 	return { range, cells, top };
 }
 
-export const MONTH_LINES = 2;
+// The day the heatmaps follow: the period's last day, or today while the period is still running
+// (a week that ends in January still shows December until January comes; a Year shows this month).
+// A period wholly after today (a date jumped to): its last day.
+export function heatAnchor(range: DayRange, today: string): string {
+	const running = range.to > today && (range.from === null || range.from <= today);
+	return running ? today : range.to;
+}
+
 export const YEAR_LINES = 5; // the human's change: no month names, square boxes filling the width (styles.css uses 73 / 5)
 
-// How many columns a Month or Year needs: 31 days → 16; 365 days → 73.
-export function heatColumns(unit: HeatUnit, days: number): number {
-	return Math.ceil(days / (unit === "month" ? MONTH_LINES : YEAR_LINES));
+// How many columns a Year needs: 365 days → 73.
+export function heatColumns(days: number): number {
+	return Math.ceil(days / YEAR_LINES);
 }
 
-// The place of the day at "index" (0 = the 1st): a Month fills its lines left to right, a Year its
-// columns top to bottom.
-export function heatPlace(unit: HeatUnit, index: number, days: number): { line: number; column: number } {
-	if (unit === "month") {
-		const columns = heatColumns(unit, days);
-		return { line: Math.floor(index / columns), column: index % columns };
-	}
+// The place of the day at "index" (0 = 1 January): columns top to bottom, left to right.
+export function heatPlace(index: number): { line: number; column: number } {
 	return { line: index % YEAR_LINES, column: Math.floor(index / YEAR_LINES) };
 }
-
 
 // --- A day's books (a click on the heatmap) ---
 
@@ -310,7 +259,8 @@ export function dayBookValue(book: DayBook, choice: BarChoice): number {
 	return choice.kind === "all" ? book.time.total : book.time[choice.kind];
 }
 
-// The files read on a day, sorted by the active metric (or total time) most first.
+// The files read on a day, sorted by the active metric (or total time) most first; a file with
+// nothing of what's shown (no Listening, say) is left out.
 export function dayBooks(
 	rows: readonly ReadRow[],
 	day: string,
@@ -330,6 +280,7 @@ export function dayBooks(
 			wordsEstimated: sumOf(group.map((row) => row.wordsEstimated)),
 			pages: sumOf(group.map((row) => row.pages)),
 		}))
+		.filter((book) => dayBookValue(book, choice) > 0)
 		.sort((a, b) => dayBookValue(b, choice) - dayBookValue(a, choice) || b.time.total - a.time.total || a.file.localeCompare(b.file));
 }
 

@@ -15,7 +15,6 @@ import {
 	customRange,
 	periodAround,
 	stepPeriod,
-	unitFrom,
 } from "../src/stats/stats-periods.ts";
 import { EN } from "../src/texts/en.ts";
 import { ZH } from "../src/texts/zh.ts";
@@ -53,14 +52,6 @@ test("a Custom range: the earlier day first; a saved one is read back, a broken 
 	assert.deepEqual(customFrom({ from: "2026-11-19", to: "2026-03-17" }), { from: "2026-03-17", to: "2026-11-19" });
 	assert.equal(customFrom({ from: "March", to: "2026-03-17" }), null);
 	assert.equal(customFrom(undefined), null);
-});
-
-test("a saved unit: anything unknown (or old \"day\" / \"7days\") becomes Week", () => {
-	assert.equal(unitFrom("week"), "week");
-	assert.equal(unitFrom("custom"), "custom");
-	assert.equal(unitFrom("day"), "week");
-	assert.equal(unitFrom("7days"), "week");
-	assert.equal(unitFrom(undefined), "week");
 });
 
 test("weeks start on Monday; a Monday is its own, a Sunday belongs to the week before", () => {

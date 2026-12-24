@@ -655,9 +655,7 @@ export const ZH: Texts = {
 	},
 	statsByLanguage: "按语言",
 	statsNoLanguage: "无语言",
-	statsWordsRead: "阅读词数",
 	statsWordsHint: "统计的词数。≈ 为估算值：没有页面文字的扫描版 PDF 页、尚未被识别引擎识别的漫画页",
-	statsPagesRead: "阅读页数",
 	statsWords: (counted: string | null, estimated: string | null) => {
 		if (counted !== null && estimated !== null) return `${counted}（≈ ${estimated}）`;
 		if (estimated !== null) return `≈ ${estimated}`;
@@ -672,7 +670,6 @@ export const ZH: Texts = {
 		const what = { time: "时长", words: "阅读词数", pages: "阅读页数" }[show];
 		return week ? `按星期统计${what}` : `${step === "day" ? "每日" : "每月"}${what}`;
 	},
-	statsAllKinds: "全部类型",
 	statsAllLanguages: "全部语言",
 	statsSoloKindHint: "点击只显示这一类（再次点击显示全部）",
 	statsCounted: "已统计",
@@ -698,7 +695,6 @@ export const ZH: Texts = {
 		const [year, month] = day.split("-").map(Number);
 		return `${year ?? ""}年${MONTHS[(month ?? 1) - 1] ?? ""}`;
 	},
-	statsHeatmap: "热力图",
 	statsHeatUnits: { month: "月", year: "年" },
 	statsHeatmapHint: "每个方块代表一天，颜色越深数值越大。随所选时间段和指标（时长、词数或页数）同步切换。点击任意一天查看当天读过的书。",
 	// The weekdays, Monday first.
@@ -718,19 +714,17 @@ export const ZH: Texts = {
 	statsBooksRead: (count: number) => `已读 ${count} 本`,
 	statsMoreBooks: (count: number) => `另有 ${count} 本书`,
 	statsBooksCount: (count: number) => `该时间段共 ${count} 本书`,
-	statsWordsTitle: "生词本与词汇",
+	statsWordsTitle: "生词本",
 	statsWordsLearning: "学习中",
 	statsWordsSaved: "该时间段收录",
-	statsWordsBecameKnown: "变为认识",
+	statsWordsBecameKnown: "变为“已掌握”",
 	statsWordsMovedUp: (count: number) => `提升等级：${count}`,
 	statsWordsReadLine: (words: string) => `该时间段阅读词数：${words}`,
 	statsWordsCountedSince: (day: string) => `状态变化自 ${day} 起统计`,
-	statsWordsPinHint: "固定这组状态变化，默认优先显示",
-	statsWordsPinnedHint: "已固定这组状态变化",
 	statsWordsEmpty: "生词本中还没有词。",
 	statsLess: "少",
 	statsMore: "多",
-	statsDayEmpty: "这一天没有阅读记录。",
+	statsDayEmpty: "这一天没有可显示的记录。",
 	statsCloseDay: "关闭",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards' grey summaries.
 	summaryInterface: (language: string) => `界面语言：${language}`,

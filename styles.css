@@ -1788,8 +1788,14 @@
 .ob-reader-stats-heat-cell.is-future .ob-reader-stats-cal-num {
 	color: var(--text-faint);
 }
-.ob-reader-stats-heat-cell.is-in-range {
+/* The chosen period's frame lies over the fill (::before), so an empty day's solid grey can't hide it. */
+.ob-reader-stats-heat-cell.is-in-range::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
 	box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
+	pointer-events: none;
 }
 .ob-reader-stats-heat-cell.is-chosen {
 	outline: 1.5px solid var(--text-normal);
@@ -2135,15 +2141,6 @@
 	align-items: center;
 	gap: 4px;
 	flex-shrink: 0;
-}
-
-.ob-reader-stats-pin-btn {
-	padding: 2px;
-	opacity: 0.55;
-}
-.ob-reader-stats-pin-btn.is-pinned {
-	opacity: 1;
-	color: var(--text-accent);
 }
 
 .ob-reader-stats-hbars {

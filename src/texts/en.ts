@@ -25,7 +25,7 @@ import type { PagePart } from "../shelf/page-tabs";
 import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
 import type { TimeKind } from "../stats/stats-time";
-import type { BarShow, BarStep, HeatUnit } from "../stats/stats-chart";
+import type { BarShow, BarStep } from "../stats/stats-chart";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
@@ -707,9 +707,7 @@ export const EN = {
 	} satisfies Record<TimeKind | "total", string>,
 	statsByLanguage: "By language",
 	statsNoLanguage: "No language",
-	statsWordsRead: "Words read",
 	statsWordsHint: "Counted words. ≈ = estimated: scanned PDF pages without Page text, comic pages no engine has read",
-	statsPagesRead: "Pages read",
 	// A Words read cell: "12,400 (≈ 3,100)", "≈ 3,100" when everything was guessed, "—" when nothing counted.
 	statsWords: (counted: string | null, estimated: string | null) => {
 		if (counted !== null && estimated !== null) return `${counted} (≈ ${estimated})`;
@@ -727,7 +725,6 @@ export const EN = {
 		const what = { time: "Time", words: "Words read", pages: "Pages read" }[show];
 		return week ? `${what} by weekday` : `${what} per ${step}`;
 	},
-	statsAllKinds: "All kinds",
 	statsAllLanguages: "All languages",
 	statsSoloKindHint: "Click to show only this kind (click again to show all)",
 	statsCounted: "Counted",
@@ -758,8 +755,7 @@ export const EN = {
 		const [year, month] = day.split("-").map(Number);
 		return `${MONTHS[(month ?? 1) - 1] ?? ""} ${year ?? ""}`;
 	},
-	statsHeatmap: "Heatmap",
-	statsHeatUnits: { month: "Month", year: "Year" } satisfies Record<HeatUnit, string>,
+	statsHeatUnits: { month: "Month", year: "Year" },
 	statsHeatmapHint: "Each square is a day; darker = more. Synced to your chosen period and metric (Time, Words or Pages). Click any day to see what you read.",
 	// The weekdays, Monday first.
 	statsWeekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -789,12 +785,10 @@ export const EN = {
 	statsWordsMovedUp: (count: number) => `Moved up a level: ${count}`,
 	statsWordsReadLine: (words: string) => `Words read in period: ${words}`,
 	statsWordsCountedSince: (day: string) => `Status changes counted since ${day}`,
-	statsWordsPinHint: "Pin this Status pair so it shows first",
-	statsWordsPinnedHint: "Pinned Status pair (saved)",
 	statsWordsEmpty: "No Vocabulary words yet.",
 	statsLess: "Less",
 	statsMore: "More",
-	statsDayEmpty: "Nothing read on this day.",
+	statsDayEmpty: "Nothing to show for this day.",
 	statsCloseDay: "Close",
 	// Stage 11.5 step 6 (spec §8): the Settings part's folded cards. Each card's grey one-line summary
 	// is made of these (settings-summary.ts), with the settings' own names (Turn pages, 100%, Whole

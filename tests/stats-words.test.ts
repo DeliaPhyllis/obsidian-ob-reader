@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readChangeRows, withWaitingChanges } from "../src/records/word-changes.ts";
 import {
-	DEFAULT_PINNED_PAIR,
+	DEFAULT_STATUS_PAIR,
 	needsCountedSinceNote,
 	pairCount,
 	statusPairFrom,
@@ -77,7 +77,7 @@ describe("stats-words", () => {
 	});
 
 	it("sanitizes saved status pairs with fallback to New → Known", () => {
-		assert.deepEqual(statusPairFrom(null), DEFAULT_PINNED_PAIR);
+		assert.deepEqual(statusPairFrom(null), DEFAULT_STATUS_PAIR);
 		assert.deepEqual(statusPairFrom({ from: "learning-1", to: "known" }), { from: "learning-1", to: "known" });
 		assert.deepEqual(statusPairFrom({ from: "bogus", to: "ignored" }), { from: "new", to: "ignored" });
 	});

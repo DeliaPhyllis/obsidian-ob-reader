@@ -4,18 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReadRow } from "../src/records/reading-log.ts";
 import {
-	BAR_SLOT,
 	CALENDAR_CELLS,
-	CHART_HEIGHT,
 	barChoiceFrom,
 	barPieces,
-	barShapes,
 	barTotal,
 	barStepFor,
 	dayBookValue,
 	dayBooks,
 	labelled,
-	heatUnitFrom,
+	heatAnchor,
 	heatColumns,
 	heatDays,
 	heatPlace,
@@ -109,10 +106,20 @@ test("All time starts at the first row's month and clips its edges; no rows, no 
 	assert.equal(bars.length, 19);
 });
 
-test("the heatmap's unit: Month or Year; anything else Year", () => {
-	assert.equal(heatUnitFrom("month"), "month");
-	assert.equal(heatUnitFrom("week"), "year");
-	assert.equal(heatUnitFrom(undefined), "year");
+test("the heatmaps follow the period's last day, but not past today while it's running", () => {
+	assert.equal(heatAnchor(periodAround("week", "2026-12-29"), "2026-12-29"), "2026-12-29"); // ends 3 Jan 2027
+	assert.equal(heatAnchor(periodAround("year", "2027-03-10"), "2027-03-10"), "2027-03-10"); // not December
+	assert.equal(heatAnchor(periodAround("week", "2026-12-15"), TODAY), "2026-12-20"); // over: its last day
+	assert.equal(heatAnchor(periodAround("all", TODAY), TODAY), TODAY);
+	assert.equal(heatAnchor(periodAround("month", "2027-02-01"), TODAY), "2027-02-28"); // wholly after today
+});
+
+test("a day's books leave out a book with nothing of what's shown", () => {
+	const rows = [row(TODAY, 60), row(TODAY, 90, { file: "Books/B.epub", view: "Audio", words: null, pages: null })];
+	const files = (choice: typeof ALL) => dayBooks(rows, TODAY, choice).map((book) => book.file);
+	assert.deepEqual(files(ALL), ["Books/B.epub", "Books/Alice.epub"]);
+	assert.deepEqual(files({ ...ALL, kind: "listening" }), ["Books/B.epub"]);
+	assert.deepEqual(files({ ...ALL, show: "words" }), ["Books/Alice.epub"]);
 });
 
 test("a day's books: time, words and pages, sorted by the active metric", () => {
@@ -159,24 +166,13 @@ test("the chart's top: round, with a round half", () => {
 	assert.equal(scaleTop(1_234, "words"), 2_000);
 });
 
-test("bar pieces stack bottom up: Learning, Reading, Listening; none for no time", () => {
+test("bar pieces stack bottom up: Learning, Reading, Listening", () => {
 	const { bars } = timeBars(
 		[row(TODAY, 900, { view: "Reader" }), row(TODAY, 450, { view: "Audio" }), row(TODAY, 999, { view: "Typed by hand" })],
 		periodAround("week", TODAY),
 	);
 	assert.equal(barTotal(bars[1]!, ALL), 1350); // a hand-edited View is in no bar
-	const shapes = barShapes(bars, ALL, 1800);
-	assert.equal(shapes.length, 7);
-	assert.equal(shapes[1]?.x, BAR_SLOT * 1 + 1.5);
-	assert.deepEqual(shapes[1]?.pieces, [
-		{ part: "learning", y: CHART_HEIGHT - 50, height: 50 },
-		{ part: "listening", y: CHART_HEIGHT - 75, height: 25 },
-	]);
-	assert.deepEqual(shapes[0]?.pieces, []);
-	// A 1-day Custom range's one bar sits in the middle of 7 slots.
-	const day = barShapes(timeBars([], { from: TODAY, to: TODAY }).bars, ALL, 1800);
-	assert.equal(day.length, 1);
-	assert.equal(day[0]?.x, 3 * BAR_SLOT + 1.5);
+	assert.deepEqual(barPieces(bars[1]!, ALL).map((piece) => piece.value), [900, 0, 450]);
 });
 
 test("the drop-downs: one kind, Words read (counted, then ≈), Pages read, one language", () => {
@@ -247,9 +243,9 @@ test("monthCalendar: 42 fixed Monday-first slots, synced to sharedTop, plus Year
 	assert.equal(cal.cells[31]?.future, true);
 	assert.equal(cal.cells[32], null);
 	// Year grid stays 73 columns of 5 squares.
-	assert.equal(heatColumns("year", 365), 73);
-	assert.deepEqual(heatPlace("year", 0, 365), { line: 0, column: 0 });
-	assert.deepEqual(heatPlace("year", 5, 365), { line: 0, column: 1 });
-	assert.deepEqual(heatPlace("year", 364, 365), { line: 4, column: 72 });
+	assert.equal(heatColumns(365), 73);
+	assert.deepEqual(heatPlace(0), { line: 0, column: 0 });
+	assert.deepEqual(heatPlace(5), { line: 0, column: 1 });
+	assert.deepEqual(heatPlace(364), { line: 4, column: 72 });
 });
 
