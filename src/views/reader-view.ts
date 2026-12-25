@@ -37,7 +37,9 @@ import {
 	placeToOpen,
 	readerRule,
 } from "../reader/reader-bookmark";
-import { HeaderPanel, drawContents } from "./plain-panels";
+import { drawContents } from "./plain-panels";
+import { ContentsPanel } from "./contents-panel";
+import { newFolds } from "./contents-rows";
 import { doneItems, donePages, doneTexts, hasNewWord } from "../reader/chapters-done";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
@@ -110,6 +112,10 @@ const SCROLL_CHECK_DELAY = 500;
 // small book shows no flash of text.
 const OPENING_MESSAGE_DELAY = 300;
 
+// Stage 5 step 5a: ☰ on the left waits this long after a change (asking a whole book's Statuses for ✓
+// takes 10-20 ms, and Finish page or a quick → → → brings many changes at once).
+const CONTENTS_DELAY = 100;
+
 // Stage 3 (spec §6.3): a key on a tall Page scrolls this much of the screen, so the last lines you
 // saw are still at the top.
 const KEY_SCROLL_SHARE = 0.9;
@@ -131,7 +137,11 @@ export class ReaderView extends FileView {
 	private backButton: HTMLElement;
 	// Stage 3 (spec §7): ☰ and its panel, left of ✕, only in a book.
 	private contentsIcon: HTMLElement;
-	private contentsPanel: HeaderPanel;
+	private contentsPanel: ContentsPanel;
+	// Stage 5 step 5a: which of ☰'s lines are folded in the open book.
+	private contentsFolds = newFolds();
+	// ☰ on the left drawn again a moment after a move or a Status change (its marked line and ✓).
+	private contentsChanged = debounce(() => this.contentsPanel.redraw(), CONTENTS_DELAY, true);
 	// Stage 3 (spec §10): ⟳ "Sync reading progress", between ☰ and ✕, only in a book (stage 4: a comic too).
 	private syncIcon: HTMLElement;
 	// Stage 4.5 (spec §4): 🎧 and the Player bar, under the whole page.
@@ -183,7 +193,15 @@ export class ReaderView extends FileView {
 		this.syncIcon.hide();
 		this.contentsIcon = this.addAction(ICONS.contents, TEXTS.contentsPanel, () => this.contentsPanel.toggle());
 		this.contentsIcon.hide();
-		this.contentsPanel = new HeaderPanel(this.containerEl, this.contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
+		this.contentsPanel = new ContentsPanel(this.containerEl, this.contentsIcon, {
+			draw: (panelEl) => this.drawContentsPanel(panelEl),
+			keepPlace: () => this.keepPlace(),
+			remember: (open) => {
+				if (this.file && !isComic(this.file)) void this.plugin.rememberContentsOpen(open);
+			},
+			width: () => this.plugin.settings.contentsWidth,
+			saveWidth: (width) => void this.plugin.rememberContentsWidth(width),
+		});
 		// Stage 4.5 (spec §4.1): 🎧, added last so it sits left of ☰: "🎧 ☰ ⟳ ✕". Shown on Shelf books.
 		this.viewAudio = new ViewAudio(this, plugin);
 		// Stage 3 (spec §6.3): the keys, in every Text (books and notes). A "scope" (按键范围) is
@@ -291,7 +309,6 @@ export class ReaderView extends FileView {
 		setTooltip(this.backButton, isBookFile(file) ? TEXTS.backToPlainView : TEXTS.backToNote);
 		// Stage 3: a book opens at the Reader's own Bookmark (spec §8, loadBook).
 		// Stage 4: a comic has ☰ (its pages) and ⟳ too, whose tooltip says "page" (spec §11.2).
-		this.contentsPanel.close();
 		this.closeComic();
 		this.contentsIcon.toggle(isReaderBook(file));
 		this.syncIcon.toggle(isReaderBook(file));
@@ -301,6 +318,9 @@ export class ReaderView extends FileView {
 		this.bookWords = [];
 		this.textIndex = 0;
 		this.bookProblem = null;
+		// Stage 5 step 5a: ☰ on the left, if you left it open (a book; a comic starts without it).
+		this.contentsFolds = newFolds();
+		this.contentsPanel.newFile(isReaderBook(file) && !isComic(file) && this.plugin.settings.contentsOpen);
 		// Step 14: a new reading session for this Text. Opening it yourself counts as a click.
 		// (When Obsidian starts with this tab open, nothing counts until you do something.)
 		// Step 15: its row says how you read it (the Reader) and the Text's language. Stage 11 step 2
@@ -382,8 +402,9 @@ export class ReaderView extends FileView {
 		this.bookWords = words;
 		this.bookProblem = problem;
 		this.notText = notText;
-		this.contentsPanel.close();
+		this.contentsPanel.closeSmall();
 		if (!book) {
+			this.contentsPanel.redraw();
 			this.useBlocks([], 0);
 			return;
 		}
@@ -694,7 +715,8 @@ export class ReaderView extends FileView {
 		if (this.comic) return this.drawComicContents(panelEl, this.comic);
 		const book = this.book;
 		if (!book) {
-			drawContents(panelEl, null, () => {});
+			// Still opening (or it couldn't be opened): nothing on the left.
+			if (!this.contentsPanel.isOnSide) drawContents(panelEl, null, this.contentsFolds, () => {});
 			return;
 		}
 		const chapter = book.book.chapters[book.book.texts[this.textIndex]?.chapter ?? 0];
@@ -705,11 +727,37 @@ export class ReaderView extends FileView {
 		// screen: its Bookmark is saved after every move), or every one on the book's last Page.
 		const hasNew = this.bookWords.map((words) => hasNewWord(words, (word) => this.plugin.statusOf(word, this.language)));
 		const done = doneItems(book, doneTexts(hasNew, this.textIndex, isEndOfAll(this.place())));
-		drawContents(panelEl, { items: book.contents, current: null, marked, done }, (item) => {
-			this.contentsPanel.close();
+		drawContents(panelEl, { items: book.contents, current: null, marked, done }, this.contentsFolds, (item) => {
+			this.contentsPanel.closeSmall();
 			const index = book.opens.get(item);
 			if (index !== undefined) this.openText(index);
 		});
+	}
+
+	// Stage 5 step 5a: ☰ on the left opens or closes (or its line is dragged), so the page gets narrower
+	// or wider and its lines break in other places. What comes back puts the block that is at the top of
+	// the screen now at the top again.
+	private keepPlace(): () => void {
+		const scroller = this.scroller();
+		const top = () => scroller.getBoundingClientRect().top;
+		const first = this.blockEls.find(({ el }) => el.getBoundingClientRect().bottom > top())?.el;
+		// How much of that block is above the screen, as a share of its height (0: its first line shows).
+		const before = first?.getBoundingClientRect();
+		const above = before && before.height > 0 ? Math.max(0, (top() - before.top) / before.height) : 0;
+		const scrolled = scroller.scrollTop > 0;
+		const gap = before ? Math.max(0, before.top - top()) : 0; // a block that starts lower stays that much lower
+		return () => {
+			this.comic?.side.resetCtrlZoom(); // the picture's side has a new size
+			if (!first || !scrolled) return;
+			const now = first.getBoundingClientRect();
+			scroller.scrollTop += now.top - top() + above * now.height - gap;
+		};
+	}
+
+	// The tab changed size: ☰ on the left, when there's room for it.
+	onResize(): void {
+		super.onResize();
+		this.contentsPanel.fit();
 	}
 
 	// Stage 4 (spec §9): ☰ in a comic lists every page, "Page 1 … Page 24", the page on screen marked.
@@ -730,8 +778,8 @@ export class ReaderView extends FileView {
 		const doneList = donePages(pageWords, (word) => this.plugin.statusOf(word, this.language), this.textIndex, isEndOfAll(this.place()));
 		const done = new Set(items.filter((_item, index) => doneList[index]));
 		const current = items[this.textIndex] ?? null;
-		drawContents(panelEl, { items, current, done }, (item) => {
-			this.contentsPanel.close();
+		drawContents(panelEl, { items, current, done }, this.contentsFolds, (item) => {
+			this.contentsPanel.closeSmall();
 			const index = items.indexOf(item);
 			if (index >= 0) void this.openComicPage(index);
 		});
@@ -889,6 +937,7 @@ export class ReaderView extends FileView {
 	private drawPage(): void {
 		const file = this.file;
 		if (!file) return;
+		if (this.contentsPanel.isOnSide) this.contentsChanged();
 
 		// Start from an empty page, then add one element (元素) per text block.
 		// createEl only puts text into the page, never code, so a Text can't break anything.
@@ -1371,6 +1420,7 @@ export class ReaderView extends FileView {
 	repaintStatuses(): void {
 		this.drawCountBar();
 		this.updateFinishButton();
+		if (this.contentsPanel.isOnSide) this.contentsChanged(); // its ✓
 		this.contentEl.querySelectorAll<HTMLElement>(".ob-reader-word").forEach((wordEl) => {
 			const word = wordEl.dataset.word;
 			if (!word) return;

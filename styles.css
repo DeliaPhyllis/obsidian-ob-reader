@@ -778,8 +778,9 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 /* ☰: the chapters, a long list scrolls inside the panel. "position: relative" lets the code
    measure where the marked chapter is inside the list. */
-.ob-reader-contents-panel {
-	min-width: 240px;
+.ob-reader-panel.ob-reader-contents-panel,
+.ob-reader-panel .ob-reader-contents-panel {
+	min-width: 240px; /* only the small panel: the one on the left has your width */
 }
 .ob-reader-contents-list {
 	position: relative;
@@ -802,6 +803,124 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 .ob-reader-contents-item.is-heading:hover {
 	background-color: transparent;
+}
+/* Stage 5 step 5a: a long name is cut with "…", one line each, as in Obsidian's own sidebar (the
+   whole name shows with the mouse on it). */
+.ob-reader-contents-item {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* Stage 5 step 5a: the lines fold. An arrow at the start of a line with lines under it; in such a
+   book every line keeps room for one, so the names of one level start at the same place. */
+.ob-reader-contents-item.is-heading.folds {
+	cursor: pointer;
+}
+.ob-reader-contents-list.has-folds .ob-reader-contents-item {
+	position: relative;
+	padding-left: calc(var(--size-4-1) + 1.4em + var(--ob-reader-depth, 0) * var(--size-4-4));
+}
+.ob-reader-contents-arrow {
+	position: absolute;
+	left: calc(var(--ob-reader-depth, 0) * var(--size-4-4));
+	top: 0;
+	bottom: 0;
+	width: calc(var(--size-4-1) + 1.4em);
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: calc(var(--size-4-1) + 0.2em);
+	color: var(--text-faint);
+	--icon-size: 1em;
+}
+.ob-reader-contents-arrow:hover {
+	color: var(--text-normal);
+}
+/* "Fold all" / "Unfold all", above the list. */
+.ob-reader-contents-all {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-1);
+	font-size: var(--font-ui-smaller);
+	--icon-size: var(--icon-xs);
+}
+/* ☰ on the left inside the tab (views/contents-panel.ts). The tab's box, a column (header, page,
+   Player bar), becomes a grid while it's open: the header and the bar over the whole width, the list
+   and the page side by side between them. */
+.workspace-leaf-content.ob-reader-has-contents {
+	display: grid;
+	/* Your width, or about a quarter of the tab; never under 180px, and the page keeps 400px (the same
+	   numbers as in views/contents-rows.ts). */
+	grid-template-columns:
+		clamp(180px, var(--ob-reader-contents-width, clamp(220px, 26%, 320px)), calc(100% - 400px))
+		minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.ob-reader-has-contents > .view-header,
+.ob-reader-has-contents > .ob-reader-player-bar {
+	grid-column: 1 / -1;
+}
+.ob-reader-has-contents > .view-header {
+	grid-row: 1;
+}
+.ob-reader-has-contents > .ob-reader-contents-side {
+	grid-column: 1;
+	grid-row: 2;
+}
+/* The line you drag, on the list's right edge: easy to take, and seen only with the mouse on it. */
+.ob-reader-has-contents > .ob-reader-contents-line {
+	grid-column: 1;
+	grid-row: 2;
+	justify-self: end;
+	width: 7px;
+	margin-right: -3px;
+	z-index: 1;
+	cursor: col-resize;
+	touch-action: none;
+}
+.ob-reader-contents-line:hover,
+.ob-reader-contents-line.is-dragged {
+	background-color: var(--interactive-accent);
+	opacity: 0.6;
+}
+.ob-reader-has-contents > .view-content {
+	grid-column: 2;
+	grid-row: 2;
+	min-width: 0;
+}
+.ob-reader-has-contents > .ob-reader-player-bar {
+	grid-row: 3;
+}
+.ob-reader-contents-side {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	padding: var(--size-4-2);
+	border-right: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+}
+/* Only the list scrolls: the tabs and "Fold all" stay above it. */
+.ob-reader-contents-side .ob-reader-contents-part {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+.ob-reader-contents-side .ob-reader-contents-list {
+	flex: 1 1 auto;
+	min-height: 0;
+	max-height: none;
+}
+.ob-reader-contents-side .ob-reader-contents-tabs,
+.ob-reader-contents-side .ob-reader-contents-all {
+	flex: 0 0 auto;
+	align-self: flex-start;
+}
+.ob-reader-contents-side .ob-reader-contents-tabs {
+	align-self: stretch;
 }
 /* Stage 3.5 (spec §11): the Reader's ☰ keeps room on the right of every line for ✓, so a ✓ never
    moves the text. The ✓ is small and grey-green, at the line's right end. */
@@ -3616,7 +3735,8 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-bookmark-label {
 	flex: 1;
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .ob-reader-bookmark-input {
 	flex: 1;

@@ -42,6 +42,7 @@ import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-do
 import { dictionaryFileBytes } from "./words/dictionary-file";
 import { fileSize } from "./shelf/import-names";
 import { ICONS } from "./icons";
+import { contentsWidthFrom } from "./views/contents-rows";
 import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } from "./comics/engines";
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./comics/comic-layout";
@@ -201,6 +202,9 @@ export interface ObReaderSettings {
 	readAloud: ReadAloudSettings;
 	// Stage 5 step 2 (spec §9): what you chose last on the Vocabulary page: language, Statuses, order, 👁.
 	vocabularyPage: VocabularyPageSettings;
+	// Stage 5 step 5a: ☰ is open on the left in books (one choice for Plain view and the Reader).
+	contentsOpen: boolean;
+	contentsWidth: number | null; // how wide you dragged it, in pixels (null: never)
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
 	// With it here, the upgrade never runs again. You never set this yourself.
 	shelfUpgraded?: string;
@@ -243,6 +247,8 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		audio: audioSettingsFrom(data.audio),
 		readAloud: readAloudSettingsFrom(data.readAloud),
 		vocabularyPage: vocabularyPageFrom(data.vocabularyPage),
+		contentsOpen: data.contentsOpen === true,
+		contentsWidth: contentsWidthFrom(data.contentsWidth),
 		stats: statsSettingsFrom(data.stats),
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json

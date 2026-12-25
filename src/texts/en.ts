@@ -540,6 +540,11 @@ export const EN = {
 	contentsPanel: "Contents",
 	lookPanel: "Font size, line spacing and pages",
 	noContents: "This book has no contents list.",
+	// Stage 5 step 5a: the arrows on ☰'s lines, and the button above them.
+	contentsFold: "Fold",
+	contentsUnfold: "Unfold",
+	contentsFoldAll: "Fold all",
+	contentsUnfoldAll: "Unfold all",
 	// Stage 3.5 (spec §11): the hover text of ✓ on a Chapter in the Reader's ☰.
 	contentsDone: "Read, with 0 New Words",
 	lookMove: "Move:",

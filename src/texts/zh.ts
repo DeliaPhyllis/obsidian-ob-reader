@@ -505,6 +505,11 @@ export const ZH: Texts = {
 	contentsPanel: "目录",
 	lookPanel: "字号、行距和页面布局",
 	noContents: "这本书没有目录。",
+	// Stage 5 step 5a: the arrows on ☰'s lines, and the button above them.
+	contentsFold: "折叠",
+	contentsUnfold: "展开",
+	contentsFoldAll: "全部折叠",
+	contentsUnfoldAll: "全部展开",
 	// Stage 3.5 (spec §11): the hover text of ✓ on a Chapter in the Reader's ☰.
 	contentsDone: "已读完，“新词”为 0",
 	lookMove: "翻页方式：",

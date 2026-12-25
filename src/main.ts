@@ -1340,6 +1340,20 @@ export default class ObReaderPlugin extends Plugin {
 		});
 	}
 
+	// Stage 5 step 5a: ☰ was opened or closed in a book, in a tab with room for it on the left: the
+	// next book opens the same way (tabs already open stay as they are).
+	async rememberContentsOpen(open: boolean): Promise<void> {
+		if (this.settings.contentsOpen === open) return;
+		this.settings.contentsOpen = open;
+		await this.saveSettings();
+	}
+
+	// Its line was dragged: this width from now on (another open tab takes it when ☰ opens there again).
+	async rememberContentsWidth(width: number): Promise<void> {
+		this.settings.contentsWidth = width;
+		await this.saveSettings();
+	}
+
 	// Stage 2a: every open book in Plain view takes the Books settings again (after a change).
 	applyBookSettings(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {

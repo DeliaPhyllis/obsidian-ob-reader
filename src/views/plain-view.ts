@@ -19,11 +19,13 @@
 // Stage 4.8 step 2: 📝 by the words you select (EPUB, .txt; not comics), and the floating box for an
 // Excerpt note (spec §3.1, §4); the command "New excerpt note from the selection" (main.ts).
 // Stage 4.8 step 4: 🔖 page bookmarks (spec §6.1): 🔖 in the top bar, filled when the page on screen
-// has one; ☰ with two tabs, Contents | Bookmarks (a comic gets ☰ back, with Bookmarks only).
+// has one; ☰ with two tabs, Contents | Bookmarks (a comic gets ☰ back, with Bookmarks only; since
+// stage 5 step 5a with its pages too, as in the Reader).
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
 import {
+	type BookContents,
 	type BookOptions,
 	type BookPages,
 	type BookPlace,
@@ -44,6 +46,8 @@ import { type TxtBook, makeTxtBook, txtRule } from "../books/txt-book";
 import { LANGUAGE_CODES } from "../languages";
 import { bookCss } from "../books/book-css";
 import { type BookmarkRow, type ContentsTab, HeaderPanel, drawComicLook, drawContentsPanel, drawLook } from "./plain-panels";
+import { ContentsPanel } from "./contents-panel";
+import { newFolds } from "./contents-rows";
 import {
 	type PageBookmark,
 	type PageOnScreen,
@@ -117,11 +121,15 @@ export class PlainView extends FileView {
 	private languageBox: LanguageBox | null = null;
 	private waitingForLanguage = false;
 	// Step 5: the panels under ☰ and Aa in the tab header (made in onload).
-	private contentsPanel: HeaderPanel | null = null;
+	private contentsPanel: ContentsPanel | null = null;
+	// Stage 5 step 5a: which of ☰'s lines are folded in the open book, and the line it marks now.
+	private contentsFolds = newFolds();
+	private markedChapter = "";
+	private comicPages: ContentsItem[] = []; // a comic's ☰ lines: "Page 1, Page 2 …"
 	private lookPanel: HeaderPanel | null = null;
 	// Step 8: 🎓 in the tab header (made in onload; shown only on a .txt).
 	private readerIcon: HTMLElement | null = null;
-	// Step 9: a comic has no ☰ (spec §8). Step 10: Aa shows the comic's own panel.
+	// Step 10: Aa shows the comic's own panel.
 	private lookIcon: HTMLElement | null = null;
 	private contentsIcon: HTMLElement | null = null;
 	// Stage 4.5 (spec §4): 🎧 and the Player bar (made in onload, after the other icons).
@@ -281,7 +289,16 @@ export class PlainView extends FileView {
 				drawLook(panelEl, this.plugin.settings.books, (changed) => void this.changeLook(changed));
 			}
 		});
-		this.contentsPanel = new HeaderPanel(this.containerEl, contentsIcon, (panelEl) => this.drawContentsPanel(panelEl));
+		this.contentsPanel = new ContentsPanel(this.containerEl, contentsIcon, {
+			draw: (panelEl) => this.drawContentsPanel(panelEl),
+			// foliate sees the new width by itself, and stays at the same words.
+			keepPlace: () => () => this.pageResized(),
+			remember: (open) => {
+				if (!this.isComicFile()) void this.plugin.rememberContentsOpen(open);
+			},
+			width: () => this.plugin.settings.contentsWidth,
+			saveWidth: (width) => void this.plugin.rememberContentsWidth(width),
+		});
 		// Stage 4.5 (spec §4.1): 🎧, added after ☰ so it sits left of it: "🎧 ☰ Aa 🎓".
 		this.viewAudio = new ViewAudio(this, this.plugin);
 		// Stage 4.8 step 4 (spec §6.1): 🔖, added last: "🔖 🎧 ☰ Aa 🎓".
@@ -291,6 +308,7 @@ export class PlainView extends FileView {
 
 	onunload(): void {
 		this.closePanels();
+		this.contentsPanel?.close();
 		this.hideSelectButton();
 		closeNoteBox(this.containerEl);
 		super.onunload();
@@ -301,11 +319,14 @@ export class PlainView extends FileView {
 		await super.onLoadFile(file);
 		// 🎓 on a .txt, (since stage 3, spec §2) an EPUB and (since stage 4) a comic.
 		this.readerIcon?.toggle(READER_BOOK_EXTENSIONS.includes(file.extension));
-		// Its Aa has its own panel and tooltip (spec §8.3). Stage 4.8: a comic's ☰ is back, with its page
-		// bookmarks only.
+		// Its Aa has its own panel and tooltip (spec §8.3). Stage 5 step 5a: its ☰ is the same as a
+		// book's: Contents (its pages) and Bookmarks.
 		const comic = file.extension === "cbz";
-		this.contentsIcon?.setAttr("aria-label", comic ? TEXTS.bookmarksPanel : TEXTS.contentsAndBookmarksPanel);
-		this.contentsPanel?.close(); // it may show a book's contents, and this may be a comic now
+		this.contentsIcon?.setAttr("aria-label", TEXTS.contentsAndBookmarksPanel);
+		// Stage 5 step 5a: ☰ on the left, if you left it open (a book; a comic starts without it). It stays
+		// empty until the book shows.
+		this.contentsFolds = newFolds();
+		this.contentsPanel?.newFile(!comic && this.plugin.settings.contentsOpen);
 		this.showBookmarkState();
 		this.lookIcon?.setAttr("aria-label", comic ? TEXTS.comicLookPanel : TEXTS.lookPanel);
 		this.lookPanel?.close(); // it may show a book's choices, and this may be a comic now
@@ -416,6 +437,7 @@ export class PlainView extends FileView {
 					this.lastPlace = place;
 					line.show(place);
 					this.keepBookmark(place);
+					this.showChapterInContents();
 					this.showBookmarkState(); // 🔖 filled or not, for the page on screen now
 				},
 				onMoveFailed: (error) => this.moveFailed(error),
@@ -456,6 +478,7 @@ export class PlainView extends FileView {
 					return;
 				}
 				this.comicPageNames = comic.pages;
+				this.comicPages = comic.pages.map((_name, index) => ({ label: TEXTS.comicPageName(index + 1), href: String(index), children: [] }));
 				const page = startAt ? null : comicStartPage(comic.pages, this.plugin.fileRecords.comicBookmark(file.path));
 				const direction = this.plugin.fileRecords.directionOf(file.path);
 				const comics = this.plugin.settings.comics;
@@ -477,6 +500,7 @@ export class PlainView extends FileView {
 				return;
 			}
 			this.book = book;
+			this.contentsPanel?.redraw(); // stage 5 step 5a: its contents list is known now
 			this.startReading(file);
 			const place = this.placeToGo;
 			this.placeToGo = null;
@@ -788,19 +812,21 @@ export class PlainView extends FileView {
 
 	// --- Page bookmarks (stage 4.8 step 4, spec §6.1; records/page-bookmarks.ts) ---
 
-	// ☰: a book's Contents | Bookmarks; a comic's Bookmarks only.
+	// ☰: Contents (a comic: its pages) | Bookmarks.
 	private drawContentsPanel(panelEl: HTMLElement): void {
+		if (!this.book && this.contentsPanel?.isOnSide) return; // still opening: nothing on the left yet
 		const rows = this.bookmarkRows();
 		this.drawnBookmarkRows = JSON.stringify(rows);
+		const contents = this.contentsNow();
+		this.markedChapter = this.markNow();
 		drawContentsPanel(panelEl, {
 			tab: this.contentsTab,
-			chooseTab: this.isComicFile()
-				? null
-				: (tab) => {
-						this.contentsTab = tab;
-						this.contentsPanel?.redraw();
-					},
-			contents: this.book?.contents() ?? null,
+			chooseTab: (tab) => {
+				this.contentsTab = tab;
+				this.contentsPanel?.redraw();
+			},
+			contents,
+			folds: this.contentsFolds,
 			pickChapter: (item) => this.goToChapter(item),
 			bookmarks: rows,
 			actions: {
@@ -809,6 +835,30 @@ export class PlainView extends FileView {
 				remove: (key) => this.savePageBookmarks(removePageBookmark(this.pageBookmarks(), key)),
 			},
 		});
+	}
+
+	// Stage 5 step 5a: you moved to another chapter: ☰ on the left marks it.
+	private showChapterInContents(): void {
+		if (!this.contentsPanel?.isOnSide || this.contentsTab !== "contents") return;
+		if (this.markNow() !== this.markedChapter) this.contentsPanel.redraw();
+	}
+
+	// ☰'s Contents: a book's own list, or (the human's rule: the same as in the Reader) a comic's pages,
+	// with the page or the pair on screen marked. No ✓ here: that's about New Words, the Reader's.
+	private contentsNow(): BookContents | null {
+		const book = this.book;
+		if (!book) return null;
+		if (!book.isComic) return book.contents();
+		const shown = this.lastPlace?.comic?.shown;
+		return { items: this.comicPages, current: null, marked: shown ? this.comicPages.slice(shown.first, shown.last + 1) : [] };
+	}
+
+	// The marked line(s), as a text to compare: a comic's pages, or a chapter's place in the book.
+	private markNow(): string {
+		const shown = this.lastPlace?.comic?.shown;
+		if (shown) return `${shown.first}-${shown.last}`;
+		const current = this.book?.contents().current;
+		return current ? `${current.href ?? ""} ${current.label}` : "";
 	}
 
 	private isComicFile(): boolean {
@@ -898,7 +948,7 @@ export class PlainView extends FileView {
 		const filled = rows.some((row) => row.current);
 		icon.toggleClass("is-filled", filled);
 		icon.setAttr("aria-label", filled ? TEXTS.pageBookmarkRemove : TEXTS.pageBookmarkAdd);
-		const showsBookmarks = this.contentsTab === "bookmarks" || this.isComicFile();
+		const showsBookmarks = this.contentsTab === "bookmarks";
 		if (this.contentsPanel?.isOpen && showsBookmarks && JSON.stringify(rows) !== this.drawnBookmarkRows) this.contentsPanel.redraw();
 	}
 
@@ -909,7 +959,7 @@ export class PlainView extends FileView {
 		const bookmark = this.pageBookmarks().find((entry) => bookmarkKey(entry) === key);
 		const target = bookmark ? bookmarkTarget(bookmark, this.txtStamps ?? undefined) : null;
 		if (!book || !target) return;
-		this.contentsPanel?.close();
+		this.contentsPanel?.closeSmall();
 		book.deselect();
 		const going = "page" in target ? book.goToPage(target.page - 1) : "cfi" in target ? book.goToCfi(target.cfi) : book.goToFraction(target.fraction);
 		going.catch((error) => this.moveFailed(error));
@@ -917,12 +967,17 @@ export class PlainView extends FileView {
 
 	// A chapter picked in ☰: the panel closes, and the book jumps there (spec §5).
 	private goToChapter(item: ContentsItem): void {
-		this.contentsPanel?.close();
+		this.contentsPanel?.closeSmall();
+		if (this.book?.isComic) {
+			this.goToPage(Number(item.href));
+			return;
+		}
 		this.book?.goToChapter(item).catch((error) => this.moveFailed(error));
 	}
 
+	// The panels over the page (☰ on the left stays).
 	private closePanels(): void {
-		this.contentsPanel?.close();
+		this.contentsPanel?.closeSmall();
 		this.lookPanel?.close();
 	}
 
@@ -932,7 +987,7 @@ export class PlainView extends FileView {
 	}
 
 	private closeBook(): void {
-		this.contentsPanel?.close(); // its chapters were this book's
+		this.contentsPanel?.closeSmall(); // its chapters were this book's
 		this.opening++; // an opening still going on isn't wanted any more
 		// A language box still waiting for this tab isn't wanted any more either.
 		this.languageBox?.close();
@@ -970,6 +1025,11 @@ export class PlainView extends FileView {
 	// its Progress line is drawn again ("Page 6" ↔ "Pages 6–7").
 	onResize(): void {
 		super.onResize();
+		this.contentsPanel?.fit(); // stage 5 step 5a: ☰ on the left, when there's room for it
+		this.pageResized();
+	}
+
+	private pageResized(): void {
 		this.resetComicZoom(); // the fit has a new size
 		this.book?.showPlaceAgain();
 	}

@@ -9,6 +9,10 @@ export const ICONS = {
 	plainView: "book", // Plain view's tab (stage 2a): a closed book, not Obsidian's "book-open"
 	language: "languages", // the right-click item "Change language…" (stage 2a, spec §9.4)
 	contents: "menu", // ☰ in Plain view's tab header: the contents panel (spec §5)
+	contentsOpen: "chevron-down", // ⌄ on a ☰ line: the lines under it show (stage 5 step 5a)
+	contentsFolded: "chevron-right", // › on a ☰ line: the lines under it are folded
+	contentsFoldAll: "chevrons-down-up", // ☰'s "Fold all"
+	contentsUnfoldAll: "chevrons-up-down", // ☰'s "Unfold all"
 	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
 	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
 	statistics: "chart-column", // 📊 the Ob Reader page's Statistics tab (stage 11.5 step 4)

@@ -7,15 +7,20 @@
 // Stage 4.5 step 3: the Player bar's ♫ Playlist uses it too, opening ABOVE its icon (the bar is at
 // the tab's bottom).
 // Stage 5 step 2: the Vocabulary page's Status box uses it too (vocabulary-page/status-box.ts).
-// Stage 4.8 step 4 (spec §6.1): ☰ gets two tabs, Contents | Bookmarks (a comic: Bookmarks only), and
+// Stage 4.8 step 4 (spec §6.1): ☰ gets two tabs, Contents | Bookmarks (a comic too since stage 5 step 5a:
+// its Contents are its pages, as in the Reader), and
 // the page bookmarks' rows (drawBookmarkRows), which a Shelf PDF's ☰ panel uses too (pdf/pdf-bookmarks.ts).
+// Stage 5 step 5a: ☰'s lines fold (contents-rows.ts), and ☰ in a wide tab is on the left inside it
+// (contents-panel.ts); HeaderPanel is then for narrow tabs.
 
 import type { BookContents, ContentsItem } from "../books/foliate";
 import { FONT_SIZE, LINE_SPACING, type StepLimits, stepped } from "../books/book-css";
 import type { BookSettings, ComicSettings } from "../settings";
 import { TEXTS } from "../texts";
 import { ICONS } from "../icons";
-import { setIcon } from "obsidian";
+import { TOOLTIP_DELAY_MS } from "./tooltips";
+import { setIcon, setTooltip } from "obsidian";
+import { type ContentsFolds, type ContentsRow, anyOpen, contentsRows, foldAllClicked, foldClicked, listScroll } from "./contents-rows";
 
 export class HeaderPanel {
 	private readonly host: HTMLElement; // the tab's own box (the panel is placed inside it)
@@ -119,40 +124,99 @@ export class HeaderPanel {
 
 // The book's chapters, sub-chapters pushed in; the one you're in is marked and shown.
 // contents is null while no book is open.
-export function drawContents(panelEl: HTMLElement, contents: BookContents | null, pick: (item: ContentsItem) => void): void {
+// Stage 5 step 5a: a line with lines under it has an arrow that folds them (contents-rows.ts), and
+// "folds" keeps what you folded and where the list is scrolled, so it can be drawn again any time.
+export function drawContents(
+	panelEl: HTMLElement,
+	contents: BookContents | null,
+	folds: ContentsFolds,
+	pick: (item: ContentsItem) => void,
+): void {
 	panelEl.addClass("ob-reader-contents-panel");
 	if (!contents || contents.items.length === 0) {
 		panelEl.createDiv({ cls: "ob-reader-panel-empty", text: TEXTS.noContents });
 		return;
 	}
+	// "Fold all" / "Unfold all", only in a book with something to fold.
+	const foldable = contents.items.some((item) => item.children.length > 0);
+	const allEl = foldable ? panelEl.createEl("button", { cls: "clickable-icon ob-reader-contents-all" }) : null;
 	const listEl = panelEl.createDiv({ cls: "ob-reader-contents-list" });
 	// The Reader's ☰ keeps room for ✓ on every line, so a ✓ never moves the text (spec §11).
 	listEl.toggleClass("has-done", contents.done !== undefined);
-	const drawItems = (items: ContentsItem[], depth: number) => {
-		for (const item of items) {
-			const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item", text: item.label });
-			rowEl.setCssProps({ "--ob-reader-depth": String(depth) });
-			if (item.href === null) {
-				rowEl.addClass("is-heading"); // a heading with no place of its own: not a link
-			} else {
-				rowEl.addEventListener("click", () => pick(item));
+	listEl.toggleClass("has-folds", foldable); // every line keeps room for an arrow
+	const isHere = (item: ContentsItem) => item === contents.current || contents.marked?.includes(item) === true;
+	let rows: ContentsRow[] = [];
+	const drawRow = (row: ContentsRow) => {
+		const { item } = row;
+		const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item" });
+		rowEl.setCssProps({ "--ob-reader-depth": String(row.depth) });
+		const fold = () => {
+			foldClicked(folds, row);
+			drawRows();
+		};
+		if (row.foldable) {
+			const arrow = rowEl.createSpan({ cls: "ob-reader-contents-arrow", attr: { "aria-label": row.open ? TEXTS.contentsFold : TEXTS.contentsUnfold } });
+			setIcon(arrow, row.open ? ICONS.contentsOpen : ICONS.contentsFolded);
+			arrow.addEventListener("click", (event) => {
+				event.stopPropagation(); // not a click on the line (no jump)
+				fold();
+			});
+		}
+		rowEl.appendText(item.label);
+		if (item.href !== null) rowEl.addEventListener("click", () => pick(item));
+		else {
+			rowEl.addClass("is-heading"); // a heading with no place of its own: not a link
+			if (row.foldable) {
+				rowEl.addClass("folds"); // a click on its name folds it
+				rowEl.addEventListener("click", fold);
 			}
-			if (item === contents.current || contents.marked?.includes(item)) rowEl.addClass("is-current");
-			// Stage 3.5 (spec §11): ✓ at the right end of a read line (only in the Reader's ☰).
-			if (contents.done?.has(item)) rowEl.createSpan({ cls: "ob-reader-contents-done", text: "✓", attr: { "aria-label": TEXTS.contentsDone } });
-			drawItems(item.children, depth + 1);
+		}
+		showWholeName(rowEl, rowEl, item.label);
+		if (row.marked) rowEl.addClass("is-current");
+		// Stage 3.5 (spec §11): ✓ at the right end of a read line (only in the Reader's ☰).
+		if (contents.done?.has(item)) rowEl.createSpan({ cls: "ob-reader-contents-done", text: "✓", attr: { "aria-label": TEXTS.contentsDone } });
+	};
+	const drawRows = () => {
+		rows = contentsRows(contents.items, isHere, folds);
+		const scrolled = folds.scrollTop; // emptying the list scrolls it to its top
+		listEl.empty();
+		rows.forEach(drawRow);
+		listEl.scrollTop = scrolled;
+		folds.scrollTop = scrolled;
+		if (allEl) {
+			allEl.empty();
+			setIcon(allEl, anyOpen(rows) ? ICONS.contentsFoldAll : ICONS.contentsUnfoldAll);
+			allEl.createSpan({ text: anyOpen(rows) ? TEXTS.contentsFoldAll : TEXTS.contentsUnfoldAll });
 		}
 	};
-	drawItems(contents.items, 0);
-	// The chapter you're in, in the middle of the list (scrolled into view, spec §5).
+	drawRows();
+	allEl?.addEventListener("click", () => {
+		foldAllClicked(folds, rows);
+		drawRows();
+	});
+	// The chapter you're in, in the middle of the list (scrolled into view, spec §5); drawn again for
+	// the same chapter, the list stays where you scrolled it.
 	const shown = listEl.querySelector<HTMLElement>(".is-current");
-	if (shown) listEl.scrollTop = Math.max(0, shown.offsetTop - (listEl.clientHeight - shown.offsetHeight) / 2);
+	const markedKeys = rows.filter((row) => row.marked).map((row) => row.key).join(" ");
+	const line = shown ? { top: shown.offsetTop, height: shown.offsetHeight } : null;
+	listEl.scrollTop = listScroll(folds, markedKeys, line, listEl.clientHeight);
+	folds.scrollTop = listEl.scrollTop;
+	listEl.addEventListener("scroll", () => {
+		if (listEl.isConnected) folds.scrollTop = listEl.scrollTop;
+	});
+}
+
+// A name cut with "…": the whole name in a small hint, with the mouse on the row. Asked each time, as
+// the list can get wider or narrower. "textEl": the element whose text is cut.
+function showWholeName(rowEl: HTMLElement, textEl: HTMLElement, name: string): void {
+	rowEl.addEventListener("mouseenter", () => {
+		setTooltip(rowEl, textEl.scrollWidth > textEl.clientWidth ? name : "", { placement: "right", delay: TOOLTIP_DELAY_MS });
+	});
 }
 
 // --- ☰ with page bookmarks (stage 4.8 step 4, spec §6.1) ---
 //   [Contents] [Bookmarks]
 //   the chosen tab's list
-// A comic has no contents list: its ☰ shows the Bookmarks part only, with no tabs.
 
 export type ContentsTab = "contents" | "bookmarks";
 
@@ -175,27 +239,25 @@ export function drawContentsPanel(
 	panelEl: HTMLElement,
 	options: {
 		tab: ContentsTab;
-		chooseTab: ((tab: ContentsTab) => void) | null; // null: no tabs (a comic: Bookmarks only)
+		chooseTab: (tab: ContentsTab) => void;
 		contents: BookContents | null;
+		folds: ContentsFolds; // which lines are folded (stage 5 step 5a)
 		pickChapter: (item: ContentsItem) => void;
 		bookmarks: BookmarkRow[];
 		actions: BookmarkActions;
 	},
 ): void {
-	const { chooseTab } = options;
-	const tab = chooseTab ? options.tab : "bookmarks";
-	if (chooseTab) {
-		const tabsEl = panelEl.createDiv({ cls: "ob-reader-contents-tabs" });
-		for (const [value, label] of [["contents", TEXTS.contentsTab], ["bookmarks", TEXTS.bookmarksTab]] as const) {
-			const button = tabsEl.createEl("button", { text: label, cls: "ob-reader-contents-tab" });
-			if (value === tab) button.addClass("is-chosen");
-			button.addEventListener("click", () => {
-				if (value !== tab) chooseTab(value);
-			});
-		}
+	const { tab, chooseTab } = options;
+	const tabsEl = panelEl.createDiv({ cls: "ob-reader-contents-tabs" });
+	for (const [value, label] of [["contents", TEXTS.contentsTab], ["bookmarks", TEXTS.bookmarksTab]] as const) {
+		const button = tabsEl.createEl("button", { text: label, cls: "ob-reader-contents-tab" });
+		if (value === tab) button.addClass("is-chosen");
+		button.addEventListener("click", () => {
+			if (value !== tab) chooseTab(value);
+		});
 	}
-	const partEl = panelEl.createDiv();
-	if (tab === "contents") drawContents(partEl, options.contents, options.pickChapter);
+	const partEl = panelEl.createDiv({ cls: "ob-reader-contents-part" });
+	if (tab === "contents") drawContents(partEl, options.contents, options.folds, options.pickChapter);
 	else {
 		panelEl.addClass("ob-reader-contents-panel");
 		drawBookmarkRows(partEl, options.bookmarks, options.actions);
@@ -215,6 +277,7 @@ export function drawBookmarkRows(parentEl: HTMLElement, rows: BookmarkRow[], act
 		const rowEl = listEl.createDiv({ cls: "ob-reader-contents-item ob-reader-bookmark-row" });
 		if (row.current) rowEl.addClass("is-current");
 		const labelEl = rowEl.createSpan({ cls: "ob-reader-bookmark-label", text: row.label });
+		showWholeName(rowEl, labelEl, row.label);
 		rowEl.addEventListener("click", () => actions.go(row.key));
 		const button = (icon: string, help: string, click: () => void) => {
 			const el = rowEl.createEl("button", { cls: "clickable-icon ob-reader-bookmark-button", attr: { "aria-label": help } });
