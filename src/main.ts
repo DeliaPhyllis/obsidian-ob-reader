@@ -1147,13 +1147,17 @@ export default class ObReaderPlugin extends Plugin {
 		this.offerUndo(TEXTS.finishedMessage(words.length), { language, picture, page });
 	}
 
-	// Statuses changed: repaint every open Reader (Words, Count bar, Finish button), and the card.
+	// Statuses changed: repaint every open Reader (Words, Count bar, Finish button), the card, and
+	// (stage 5 step 3) the Vocabulary page's rows.
 	private statusesChanged(): void {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_READER).forEach((leaf) => {
 			if (leaf.view instanceof ReaderView) leaf.view.repaintStatuses();
 		});
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.refresh();
+		});
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_SHELF).forEach((leaf) => {
+			if (leaf.view instanceof ShelfView) leaf.view.statusesChanged();
 		});
 	}
 

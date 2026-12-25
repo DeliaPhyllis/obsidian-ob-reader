@@ -7,7 +7,9 @@ import {
 	LEARNING_STATUSES,
 	LIST_STATUSES,
 	type ListChoice,
-	sameRow,
+	changedCount,
+	rowNow,
+	sameRowText,
 	tickedSummary,
 	vocabularyPageFrom,
 	withTick,
@@ -27,7 +29,7 @@ const words = (entries: VocabularyEntry[], choice: Partial<ListChoice> = {}) =>
 
 // --- Rows ---
 
-test("a row: all Meanings with · between, and the first saved Sentence", () => {
+test("a row: all Meanings, the first saved Sentence, the Status", () => {
 	const monat = entry("monat", "learning-1", {
 		meanings: ["n. month", "my own meaning"],
 		sentences: [
@@ -37,16 +39,39 @@ test("a row: all Meanings with · between, and the first saved Sentence", () => 
 	});
 	assert.deepEqual(wordRow(monat), {
 		word: "monat",
-		meanings: "n. month · my own meaning",
+		status: "learning-1",
+		meanings: ["n. month", "my own meaning"],
 		sentence: "Seit einem Monat wohne ich in Berlin.",
 	});
-	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", meanings: "", sentence: "" });
+	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", status: "known", meanings: [], sentence: "" });
 });
 
-test("sameRow: only what the row shows counts, not its Status", () => {
+test("sameRowText: a Status alone doesn't make a row's words different", () => {
 	const before = wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的"] }));
-	assert.equal(sameRow(before, wordRow(entry("stiff", "known", { meanings: ["adj. 坚硬的"] }))), true);
-	assert.equal(sameRow(before, wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的", "adj. 僵硬的"] }))), false);
+	assert.equal(sameRowText(before, wordRow(entry("stiff", "known", { meanings: ["adj. 坚硬的"] }))), true);
+	assert.equal(sameRowText(before, wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的", "adj. 僵硬的"] }))), false);
+});
+
+test("a row's Meanings are its own: a later change in the Vocabulary doesn't change them unseen", () => {
+	const stiff = entry("stiff", "learning-1", { meanings: ["adj. 坚硬的"] });
+	const before = wordRow(stiff);
+	stiff.meanings.push("adj. 僵硬的");
+	assert.equal(sameRowText(before, wordRow(stiff)), false);
+});
+
+test("rowNow: a Word that is New now keeps its row's words", () => {
+	const before = wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的"] }));
+	assert.deepEqual(rowNow(before, undefined), { ...before, status: "new" });
+	assert.equal(rowNow(before, entry("stiff", "learning-2")).status, "learning-2");
+});
+
+test("changedCount: another Status than at first; put back isn't counted; New is", () => {
+	const row = (status: SavedStatus) => wordRow(entry("a", status));
+	const first = ["learning-1", "learning-1", "known"] as const;
+	assert.equal(changedCount([row("learning-1"), row("learning-1"), row("known")], first), 0);
+	assert.equal(changedCount([row("learning-2"), row("learning-1"), row("ignored")], first), 2);
+	assert.equal(changedCount([rowNow(row("learning-1"), undefined), row("learning-1"), row("known")], first), 1);
+	assert.equal(changedCount([], []), 0);
 });
 
 // --- Statuses ---
@@ -150,15 +175,15 @@ test("the search stays inside the ticked Statuses", () => {
 // --- data.json ---
 
 test("the page's choices: missing or wrong → the first ones", () => {
-	const first = { language: "", statuses: ["learning-1", "learning-2", "learning-3"], order: "unchanged", showMeanings: true };
+	const first = { language: "", statuses: ["learning-1", "learning-2", "learning-3"], order: "unchanged", showMeanings: true, showArticles: true };
 	assert.deepEqual(vocabularyPageFrom(undefined), first);
 	assert.deepEqual(vocabularyPageFrom(null), first);
-	assert.deepEqual(vocabularyPageFrom({ language: 3, statuses: "known", order: "best", showMeanings: "no" }), first);
+	assert.deepEqual(vocabularyPageFrom({ language: 3, statuses: "known", order: "best", showMeanings: "no", showArticles: 0 }), first);
 	assert.deepEqual(vocabularyPageFrom({ statuses: ["new", "learned"] }), first);
 });
 
 test("the page's choices: what you chose comes back, also with nothing ticked", () => {
-	const chosen = { language: "de", statuses: ["learning-2", "known"], order: "a-z", showMeanings: false };
+	const chosen = { language: "de", statuses: ["learning-2", "known"], order: "a-z", showMeanings: true, showArticles: false };
 	assert.deepEqual(vocabularyPageFrom(JSON.parse(JSON.stringify(chosen))), chosen);
 	assert.deepEqual(vocabularyPageFrom({ statuses: [] }).statuses, []);
 	assert.deepEqual(vocabularyPageFrom({ statuses: ["known", "new", "learning-1"] }).statuses, ["learning-1", "known"]);

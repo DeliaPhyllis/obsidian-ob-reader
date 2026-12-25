@@ -624,7 +624,11 @@ export const ZH: Texts = {
 	vocabularyOrders: { unchanged: "状态最久未变", added: "最近添加", "a-z": "A–Z" },
 	showMeanings: "显示释义",
 	hideMeanings: "隐藏释义",
-	vocabularyCount: (count: number) => `${count.toLocaleString("zh")} 个词`,
+	showArticles: "显示冠词",
+	hideArticles: "隐藏冠词",
+	vocabularyCount: (count: number, changed: number) =>
+		`${count.toLocaleString("zh")} 个词` + (changed > 0 ? ` · ${changed.toLocaleString("zh")} 个已更改` : ""),
+	vocabularyStatusButtons: { "learning-1": "1", "learning-2": "2", "learning-3": "3", known: "已掌握" },
 	vocabularyNoStatus: "请至少选择一个状态",
 	vocabularyNoMatch: "没有符合条件的单词",
 	vocabularyClearSearch: "清除搜索",

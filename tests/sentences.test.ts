@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sentenceAround } from "../src/words/sentences.ts";
+import { sentenceAround, writtenIn } from "../src/words/sentences.ts";
 import { type HasWord, tokenize } from "../src/words/tokenizer.ts";
 import { DANISH, GERMAN } from "../src/language-records.ts";
 
@@ -104,4 +104,20 @@ test("Danish quotes »…« and „…“ close a sentence with their end mark; 
 	assert.equal(danishSentenceOf(text, "kommer"), "„Kommer du?“");
 	assert.equal(danishSentenceOf(text, "mia"), "Han så Mia.");
 	assert.equal(danishSentenceOf(text, "smilede"), "Hun smilede.");
+});
+
+// Stage 5 step 3: a Word as it's written in a saved Sentence.
+test("writtenIn: only the capitals and the apostrophe style may differ", () => {
+	assert.equal(writtenIn("Seit einem Monat wohne ich in Berlin.", "monat"), "Monat");
+	assert.equal(writtenIn("The FBI is here.", "fbi"), "FBI");
+	assert.equal(writtenIn("It’s late.", "it's"), "It’s");
+	assert.equal(writtenIn("Das ist schön.", "schön"), "schön");
+	assert.equal(writtenIn("Ask Mr. Smith.", "mr."), "Mr.");
+});
+
+test("writtenIn: a whole word only, else null", () => {
+	assert.equal(writtenIn("Eine Monatskarte, bitte.", "monat"), null);
+	assert.equal(writtenIn("Er fällt hin.", "f"), null);
+	assert.equal(writtenIn("Monatlich? Nein, ein Monat.", "monat"), "Monat");
+	assert.equal(writtenIn("", "monat"), null);
 });

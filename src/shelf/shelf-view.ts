@@ -268,6 +268,13 @@ export class ShelfView extends ItemView {
 		else if (this.part === "vocabulary") this.vocabularyPart?.draw(); // stage 5: the same list, brought up to date
 	}
 
+	// Stage 5 step 3 (spec §5): a Word changed somewhere (this list, the Word card, a Reader, Undo, Excel;
+	// main.ts statusesChanged): its row follows at once, in its place. Only while you see the list: else it
+	// follows when the part is drawn next, when you come back to this tab.
+	statusesChanged(): void {
+		if (this.partShown && this.part === "vocabulary" && this.contentEl.isShown()) this.vocabularyPart?.draw();
+	}
+
 	// Stage 11.5 step 6: a setting changed (main.ts settingsChanged): the ⚙ part follows.
 	settingsChanged(from: SettingsDrawer): void {
 		this.settingsPart?.changed(from, this.partShown && this.part === "settings");

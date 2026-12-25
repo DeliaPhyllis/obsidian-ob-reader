@@ -11,7 +11,7 @@
 //
 // Like the tokenizer, this file knows nothing about Obsidian (tests/sentences.test.ts).
 
-import type { Token } from "./tokenizer";
+import { type Token, normalize } from "./tokenizer.ts";
 
 // The Word you clicked, and where you met it. The Reader makes this; the Word card keeps it,
 // so a first save can store the sentence with the Word.
@@ -28,6 +28,20 @@ export interface ClickedWord {
 	// Only the Reader fills it in; no field = no Sentence part on the card.
 	translate?: { sentence: string; context: string };
 }
+
+// Stage 5 step 3: a Word as it's written in a saved Sentence: "monat" → "Monat", "it's" → "It’s".
+// Only the capitals and the apostrophe style may differ; the first place it's found counts.
+// null: it isn't there as a word of its own (the Sentence has "teacher's", or none was saved).
+export function writtenIn(sentence: string, word: string): string | null {
+	const small = normalize(sentence);
+	if (word === "" || small.length !== sentence.length) return null; // (a rare capital, "İ", becomes two pieces)
+	for (let start = small.indexOf(word); start !== -1; start = small.indexOf(word, start + 1)) {
+		const end = start + word.length;
+		if (!LETTER_OR_DIGIT.test(small.charAt(start - 1)) && !LETTER_OR_DIGIT.test(small.charAt(end))) return sentence.slice(start, end);
+	}
+	return null;
+}
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 // End marks, in English and in Chinese (a Text can quote some Chinese).
 const END_MARK = /[.!?…。！？]/;

@@ -178,6 +178,9 @@ export interface LanguageRecord {
 	askAiName: string; // "English": the name Ask AI is told ("You help … read English.")
 	askAiTips: readonly string[]; // ✨'s extra lines for this language, each starting "- " (none for English)
 	wordRules: WordRules; // how the tokenizer cuts its Texts into Words (spec §5)
+	// Stage 5 step 3: does this language write every noun with a capital letter (German: "der Monat")? The
+	// Vocabulary keeps Words in small letters, so its page needs to know (vocabulary-page/articles.ts).
+	nounsHaveCapital: boolean;
 	voiceTest: string; // stage 5: the short sentence 🔊 Try reads in Settings → Read aloud, in this language
 }
 
@@ -205,6 +208,7 @@ export const ENGLISH: LanguageRecord = {
 	askAiName: "English",
 	askAiTips: [],
 	wordRules: ENGLISH_WORD_RULES,
+	nounsHaveCapital: false,
 	voiceTest: "Hello! This is how I read your words.",
 };
 
@@ -249,6 +253,7 @@ export const GERMAN: LanguageRecord = {
 		"- If the word is a German noun, start the meaning with its article and the noun, like this: das Haus: …",
 	],
 	wordRules: GERMAN_WORD_RULES,
+	nounsHaveCapital: true,
 	voiceTest: "Hallo! So lese ich deine Wörter vor.",
 };
 
@@ -290,6 +295,7 @@ export const DANISH: LanguageRecord = {
 		"- If the word is a Danish noun, start the meaning with its indefinite article and the noun's base form, like this: et hus: …",
 	],
 	wordRules: DANISH_WORD_RULES,
+	nounsHaveCapital: false,
 	voiceTest: "Hej! Sådan læser jeg dine ord op.",
 };
 

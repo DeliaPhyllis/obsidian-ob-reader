@@ -124,6 +124,9 @@ const SAME_IN_BOTH = [
 	"cardSizes.m",
 	"cardSizes.l",
 	"vocabularyOrders.a-z", // stage 5: "A–Z"
+	"vocabularyStatusButtons.learning-1", // "1": only a number (stage 5 step 3)
+	"vocabularyStatusButtons.learning-2",
+	"vocabularyStatusButtons.learning-3",
 ].sort();
 
 test("no 简体中文 text is still the English one, except the allowed list (spec §17)", () => {

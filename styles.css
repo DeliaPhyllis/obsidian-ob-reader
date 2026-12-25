@@ -3861,19 +3861,50 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-variant-numeric: tabular-nums;
 }
 
-/* A row, two lines (layout B): the Word and its Meanings; the whole Sentence. */
+/* A row, two lines (layout B): the article, the Word, 🔊 and the Meanings; the whole Sentence. The
+   Status buttons are on the right; in a narrow tab they go under the Sentence. */
 .ob-reader-vocabulary-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--size-4-1) var(--size-4-4);
 	padding: var(--size-4-2) var(--size-4-1);
 	border-top: 1px solid var(--background-modifier-border);
 	line-height: var(--line-height-normal);
 	overflow-wrap: anywhere;
 	user-select: text;
 }
+.ob-reader-vocabulary-text {
+	flex: 1 1 300px;
+	min-width: 0;
+}
+/* Step 3: the words of a row whose Status changed turn pale. Not its buttons (the new Status is easy to
+   see), and not 🔊 (a pale 🔊 means "no voice"). */
+.ob-reader-vocabulary-row.is-changed
+	:is(.ob-reader-vocabulary-article, .ob-reader-vocabulary-word, .ob-reader-vocabulary-meanings, .ob-reader-vocabulary-sentence) {
+	opacity: 0.5;
+}
 .ob-reader-vocabulary-line {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
 	gap: 0 var(--size-4-4);
+}
+/* The article, the Word and 🔊 stay together. */
+.ob-reader-vocabulary-name {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--size-4-1);
+	min-width: 0;
+}
+.ob-reader-vocabulary-article {
+	color: var(--text-muted);
+}
+.ob-reader-vocabulary-article:empty {
+	display: none;
+}
+.ob-reader-vocabulary-name .ob-reader-speak {
+	align-self: center;
 }
 .ob-reader-vocabulary-word {
 	font-size: 1.1em;
@@ -3886,15 +3917,43 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	margin-top: var(--size-4-1);
 }
 
-/* 👁 off: a grey bar covers each row's Meanings. The words are still there, see-through, so no row
-   changes its height. A click on the bar shows them (.is-revealed). */
-.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-revealed) .ob-reader-vocabulary-meanings {
+/* Step 3: a row's Status buttons. The grey "Ignored" or "New" before them always has its room, so a row
+   doesn't change its height when it comes or goes. */
+.ob-reader-vocabulary-row-statuses {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin-left: auto;
+}
+.ob-reader-vocabulary-row-mark {
+	min-width: 4.5em;
+	text-align: right;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* The article button beside 👁 ("der/die/das"): pale and struck through while the articles are hidden. */
+button.clickable-icon.ob-reader-vocabulary-article-button {
+	width: auto;
+	font-size: var(--font-ui-small);
+}
+button.clickable-icon.ob-reader-vocabulary-article-button.is-off {
+	text-decoration: line-through;
+	color: var(--text-faint);
+}
+
+/* 👁 off: a grey bar covers each row's Meanings; the article button off: one covers each article. The
+   words are still there, see-through, so no row changes its height. A click on a bar opens only that one. */
+.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-meanings-revealed) .ob-reader-vocabulary-meanings,
+.is-hiding-articles .ob-reader-vocabulary-row:not(.is-article-revealed) .ob-reader-vocabulary-article {
 	color: transparent;
 	background-color: var(--background-modifier-border);
 	border-radius: var(--radius-s);
 	cursor: pointer;
 	user-select: none;
 }
-.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-revealed) .ob-reader-vocabulary-meanings:hover {
+.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-meanings-revealed) .ob-reader-vocabulary-meanings:hover,
+.is-hiding-articles .ob-reader-vocabulary-row:not(.is-article-revealed) .ob-reader-vocabulary-article:hover {
 	background-color: var(--background-modifier-border-hover);
 }

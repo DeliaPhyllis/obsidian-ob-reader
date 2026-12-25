@@ -26,7 +26,7 @@ import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
 import type { TimeKind } from "../stats/stats-time";
 import type { BarShow, BarStep } from "../stats/stats-chart";
-import type { WordOrder } from "../vocabulary-page/word-list";
+import type { RowStatus, WordOrder } from "../vocabulary-page/word-list";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
@@ -668,7 +668,13 @@ export const EN = {
 	} satisfies Record<WordOrder, string>,
 	showMeanings: "Show Meanings",
 	hideMeanings: "Hide Meanings",
-	vocabularyCount: (count: number) => (count === 1 ? "1 Word" : `${count.toLocaleString("en")} Words`),
+	showArticles: "Show articles", // the "der/die/das" button (step 3)
+	hideArticles: "Hide articles",
+	// "108 Words · 12 changed" (step 3): 12 rows have another Status than when the list was made.
+	vocabularyCount: (count: number, changed: number) =>
+		(count === 1 ? "1 Word" : `${count.toLocaleString("en")} Words`) + (changed > 0 ? ` · ${changed.toLocaleString("en")} changed` : ""),
+	// Step 3: a row's Status buttons, short ("1" has the tooltip "Learning 1").
+	vocabularyStatusButtons: { "learning-1": "1", "learning-2": "2", "learning-3": "3", known: "Known" } satisfies Record<RowStatus, string>,
 	vocabularyNoStatus: "Choose at least one Status",
 	vocabularyNoMatch: "No Words match",
 	vocabularyClearSearch: "Clear search",

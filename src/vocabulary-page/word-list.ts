@@ -1,6 +1,7 @@
 // The Vocabulary page's list rules (生词本, stage 5 step 2, spec §3.5, §4.1, §4.2), with no Obsidian in
 // it, so the tests can check them (tests/word-list.test.ts):
-// - what one row shows: the Word, its Meanings, one Sentence;
+// - what one row shows: the Word, its Meanings, one Sentence, its Status (its article: articles.ts);
+// - how many rows changed their Status since the list was made (step 3, spec §5);
 // - which Words are in the list: the ticked Statuses, and the search in Words and Meanings;
 // - in which order: Longest without a Status change, Newest added, A–Z;
 // - the Status box: "All Learning" and "All", and what the closed box says;
@@ -8,6 +9,7 @@
 // vocabulary-part.ts draws the page, status-box.ts the Status box.
 
 import { matchesSearch, searchWords } from "../shelf/shelf-list.ts";
+import type { Status } from "../words/statuses.ts";
 import type { SavedStatus, VocabularyEntry } from "../words/vocabulary.ts";
 
 // --- The Statuses ---
@@ -15,6 +17,10 @@ import type { SavedStatus, VocabularyEntry } from "../words/vocabulary.ts";
 // The Statuses in the box, in its order. (New isn't there: a New Word has no row in the Vocabulary.)
 export const LIST_STATUSES: readonly SavedStatus[] = ["learning-1", "learning-2", "learning-3", "known", "ignored"];
 export const LEARNING_STATUSES: readonly SavedStatus[] = ["learning-1", "learning-2", "learning-3"];
+
+// The Status buttons of a row (spec §3.2). New and Ignored stay on the Word card.
+export const ROW_STATUSES = ["learning-1", "learning-2", "learning-3", "known"] as const;
+export type RowStatus = (typeof ROW_STATUSES)[number];
 
 // One Status ticked or unticked. The ticks always stay in the box's order.
 export function withTick(ticked: readonly SavedStatus[], status: SavedStatus, on: boolean): SavedStatus[] {
@@ -67,16 +73,31 @@ function inOrder(entries: VocabularyEntry[], order: WordOrder, language: string)
 // What one row shows.
 export interface WordRow {
 	word: string;
-	meanings: string; // all of them: "n. month · n. moon"; "" without any
+	status: Status; // "new": it was taken out of the Vocabulary while its row was in the list
+	meanings: readonly string[]; // all of them: ["n. month", "n. moon"]
 	sentence: string; // the first saved one; "" without any
 }
 
 export function wordRow(entry: VocabularyEntry): WordRow {
-	return { word: entry.word, meanings: entry.meanings.join(" · "), sentence: entry.sentences[0]?.sentence ?? "" };
+	return { word: entry.word, status: entry.status, meanings: [...entry.meanings], sentence: entry.sentences[0]?.sentence ?? "" };
 }
 
-export function sameRow(a: WordRow, b: WordRow): boolean {
-	return a.word === b.word && a.meanings === b.meanings && a.sentence === b.sentence;
+// The same words in the row? Not its Status: that is shown by its buttons, which change in place, so
+// only a row with other words is drawn again.
+export function sameRowText(a: WordRow, b: WordRow): boolean {
+	return a.word === b.word && a.sentence === b.sentence && a.meanings.join("\n") === b.meanings.join("\n");
+}
+
+// A row of the list whose Word is as it is in the Vocabulary now. No entry: the Word is New now. Its
+// row keeps its words (spec §5), so you still see which Word it was, and Undo can bring it back.
+export function rowNow(before: WordRow, entry: VocabularyEntry | undefined): WordRow {
+	return entry === undefined ? { ...before, status: "new" } : wordRow(entry);
+}
+
+// "· 12 changed" (spec §5): the rows with another Status than when the list was made ("first", in the
+// same order). A Word put back to its first Status isn't counted.
+export function changedCount(rows: readonly WordRow[], first: readonly Status[]): number {
+	return rows.filter((row, index) => row.status !== first[index]).length;
 }
 
 // What you chose above the list.
@@ -111,6 +132,7 @@ export interface VocabularyPageSettings {
 	statuses: SavedStatus[]; // Learning 1–3 at first; [] = you unticked them all
 	order: WordOrder;
 	showMeanings: boolean; // 👁
+	showArticles: boolean; // the article button, apart from 👁 (step 3); one choice for every language with articles
 }
 
 // Missing or wrong values → Learning 1–3, Longest without a Status change, Meanings shown.
@@ -123,5 +145,6 @@ export function vocabularyPageFrom(saved: unknown): VocabularyPageSettings {
 		statuses: known.length > 0 || statuses?.length === 0 ? known : [...LEARNING_STATUSES],
 		order: WORD_ORDERS.find((order) => order === data.order) ?? "unchanged",
 		showMeanings: data.showMeanings !== false,
+		showArticles: data.showArticles !== false,
 	};
 }
