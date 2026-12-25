@@ -246,6 +246,8 @@ export default class ObReaderPlugin extends Plugin {
 		// Stage 11.5 step 4 (spec §5.2): the Ob Reader page at its Statistics part, or at Import.
 		this.addCommand({ id: "open-statistics", name: TEXTS.openStatistics, callback: () => void this.openShelf("stats") });
 		this.addCommand({ id: "import-books", name: TEXTS.importBooks, callback: () => void this.openShelf("import") });
+		// Stage 5 step 2 (spec §7): the Ob Reader page at its Vocabulary part.
+		this.addCommand({ id: "open-vocabulary", name: TEXTS.openVocabulary, callback: () => void this.openShelf("vocabulary") });
 		// Stage 3 (spec §10): "Sync reading progress", like ⟳ in the Reader. Only while a Reader with a
 		// book is in front (on a note it isn't in the list, so it does nothing).
 		this.addCommand({
@@ -673,8 +675,9 @@ export default class ObReaderPlugin extends Plugin {
 		return withOpenSessions(this.readingLogFile.rows(), this.openSessions());
 	}
 
-	// Stage 11.5 step 11 (spec §9.4): every Vocabulary's saved entries for the Statistics Words card.
-	statsVocabularies(): { code: string; name: string; entries: VocabularyEntry[] }[] {
+	// Stage 11.5 step 11 (spec §9.4): every language's saved Words, in the file's order, for the
+	// Statistics Words card and (stage 5) the Vocabulary page.
+	savedVocabularies(): { code: string; name: string; entries: VocabularyEntry[] }[] {
 		return READER_LANGUAGES.map((language) => {
 			const file = this.vocabularies.get(language.code);
 			const entries = file ? file.vocabulary.allEntries() : [];

@@ -608,9 +608,28 @@ export const ZH: Texts = {
 	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
 	openShelf: "打开书架", // the ribbon icon's hint and the command
 	// Stage 11.5 step 4 (spec §5): the Ob Reader page's four parts, their icons' hover texts, the new command.
-	pageParts: { shelf: "书架", stats: "统计", import: "导入", settings: "设置" },
-	pagePartHints: { shelf: "书架", stats: "统计", import: "导入书籍", settings: "设置" },
+	pageParts: { shelf: "书架", stats: "统计", vocabulary: "生词本", import: "导入", settings: "设置" },
+	pagePartHints: { shelf: "书架", stats: "统计", vocabulary: "生词本", import: "导入书籍", settings: "设置" },
 	openStatistics: "打开统计",
+	// Stage 5 step 2: the Vocabulary page.
+	openVocabulary: "打开生词本",
+	vocabularySearch: "搜索单词或释义…",
+	vocabularyStatusBox: (ticked: string) => `状态：${ticked}`,
+	vocabularyStatuses: (count: number) => `${count} 个状态`,
+	vocabularyNoneTicked: "未选择",
+	vocabularyLearning: "学习中",
+	vocabularyAllLearning: "全部“学习中”",
+	vocabularyAll: "全部",
+	vocabularyNumber: (count: number) => count.toLocaleString("zh"),
+	vocabularyOrders: { unchanged: "状态最久未变", added: "最近添加", "a-z": "A–Z" },
+	showMeanings: "显示释义",
+	hideMeanings: "隐藏释义",
+	vocabularyCount: (count: number) => `${count.toLocaleString("zh")} 个词`,
+	vocabularyNoStatus: "请至少选择一个状态",
+	vocabularyNoMatch: "没有符合条件的单词",
+	vocabularyClearSearch: "清除搜索",
+	vocabularyEmpty: "生词本中还没有单词",
+	vocabularyEmptyTip: "在学习视图中保存的单词会显示在这里。",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time.
 	statsLabels: {
 		total: "总时长",

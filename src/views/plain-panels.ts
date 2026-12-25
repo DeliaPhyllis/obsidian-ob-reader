@@ -6,6 +6,7 @@
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
 // Stage 4.5 step 3: the Player bar's ♫ Playlist uses it too, opening ABOVE its icon (the bar is at
 // the tab's bottom).
+// Stage 5 step 2: the Vocabulary page's Status box uses it too (vocabulary-page/status-box.ts).
 // Stage 4.8 step 4 (spec §6.1): ☰ gets two tabs, Contents | Bookmarks (a comic: Bookmarks only), and
 // the page bookmarks' rows (drawBookmarkRows), which a Shelf PDF's ☰ panel uses too (pdf/pdf-bookmarks.ts).
 
@@ -31,9 +32,10 @@ export class HeaderPanel {
 	};
 	private readonly onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
-		// Stage 4.8: Esc while renaming a page bookmark is for its text box (it stops renaming).
-		const target = event.target as Node | null;
-		if (target && this.panelEl?.contains(target) && (target as HTMLElement).tagName === "INPUT") return;
+		// Stage 4.8: Esc while renaming a page bookmark is for its text box (it stops renaming). Stage 5:
+		// not for a checkbox (the Vocabulary page's Status box): there Esc closes the panel.
+		const target = event.target as HTMLInputElement | null;
+		if (target && this.panelEl?.contains(target) && target.tagName === "INPUT" && target.type !== "checkbox") return;
 		event.preventDefault();
 		event.stopPropagation(); // Esc closes only the panel, nothing else in Obsidian
 		this.close();

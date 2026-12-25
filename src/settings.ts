@@ -36,6 +36,7 @@ import {
 	voiceMenuName,
 	voiceShortName,
 } from "./speech/speech-rules";
+import { type VocabularyPageSettings, vocabularyPageFrom } from "./vocabulary-page/word-list";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
 import { dictionaryFileBytes } from "./words/dictionary-file";
@@ -198,6 +199,8 @@ export interface ObReaderSettings {
 	// Stage 5 (spec §2.5): Settings → Read aloud: each language's voice, the speed, and "Read a Word aloud
 	// when you click it".
 	readAloud: ReadAloudSettings;
+	// Stage 5 step 2 (spec §9): what you chose last on the Vocabulary page: language, Statuses, order, 👁.
+	vocabularyPage: VocabularyPageSettings;
 	// Stage 2b (spec §13): the day the upgrade put your started books on the Shelf, "2026-12-04".
 	// With it here, the upgrade never runs again. You never set this yourself.
 	shelfUpgraded?: string;
@@ -239,6 +242,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		shelf,
 		audio: audioSettingsFrom(data.audio),
 		readAloud: readAloudSettingsFrom(data.readAloud),
+		vocabularyPage: vocabularyPageFrom(data.vocabularyPage),
 		stats: statsSettingsFrom(data.stats),
 	};
 	if (readingPlaces) settings.readingPlaces = readingPlaces; // still to move into Files.json

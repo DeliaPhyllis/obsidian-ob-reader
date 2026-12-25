@@ -1,10 +1,11 @@
-// The Ob Reader page (Ob Reader 页面, stage 11.5 step 4, spec §5): one tab with four parts, Shelf,
-// Statistics, Import and Settings, switched in its top bar (page-tabs.ts). Until stage 11.5 it was
+// The Ob Reader page (Ob Reader 页面, stage 11.5 step 4, spec §5): one tab with five parts, Shelf,
+// Statistics, Vocabulary (stage 5), Import and Settings, switched in its top bar (page-tabs.ts). Until stage 11.5 it was
 // the Shelf page (书架页, stage 2b, spec §2, §3), and the Shelf is still its first part.
 //
 // It's a view that isn't a file (like the Word card): one tab shows many books. It opens from the
 // 📚 ribbon icon or the command "Open the Shelf" (main.ts), and there is only ever one. Stage 11.5:
-// "Open statistics" and "Import books" open it at those parts (main.ts openShelf(part)).
+// "Open statistics" and "Import books" open it at those parts (main.ts openShelf(part)); stage 5:
+// "Open the Vocabulary page" too.
 //
 // The parts (stage 11.5): the top bar and, under it, the row of the part shown (the Shelf's row, or
 // Import's) stay at the top while you scroll (".ob-reader-page-head"). Each part has its own
@@ -15,6 +16,8 @@
 // Statistics: stats/stats-view.ts (StatsPart, step 5: the number row; step 9: a heatmap day's books open as a card does).
 // Settings: settings-part.ts (SettingsPart, step 6: folded groups, drawn by settings.ts's drawer).
 // Import: import-list.ts (ImportPart).
+// Vocabulary: vocabulary-page/vocabulary-part.ts (VocabularyPart, stage 5 step 2). Its list keeps still while
+// the part is drawn again; only coming to it from another part makes a new list (startVisit).
 //
 // What the Shelf part draws, top to bottom:
 // - the Shelf's row (step 4, spec §3, §6), under the top bar, only on the Shelf: the search box, the
@@ -85,6 +88,7 @@ import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportPart } from "./import-list";
 import { StatsPart } from "../stats/stats-view";
 import { SettingsPart } from "./settings-part";
+import { VocabularyPart } from "../vocabulary-page/vocabulary-part";
 import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
@@ -121,6 +125,7 @@ export class ShelfView extends ItemView {
 	private importPart: ImportPart | null = null;
 	private statsPart: StatsPart | null = null; // step 5
 	private settingsPart: SettingsPart | null = null; // step 6
+	private vocabularyPart: VocabularyPart | null = null; // stage 5 step 2
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -173,6 +178,8 @@ export class ShelfView extends ItemView {
 		this.partRows.set("import", importRow);
 		const statsRow = head.createDiv({ cls: "ob-reader-part-row" }); // step 8: the period chips
 		this.partRows.set("stats", statsRow);
+		const vocabularyRow = head.createDiv({ cls: "ob-reader-part-row" }); // stage 5: search, language, Status, order, 👁
+		this.partRows.set("vocabulary", vocabularyRow);
 		// Each part's place. The Shelf's is "body", as before stage 11.5.
 		for (const part of PAGE_PARTS) {
 			this.partEls.set(part, el.createDiv({ cls: `ob-reader-page-part ob-reader-${part}-part` }));
@@ -182,6 +189,7 @@ export class ShelfView extends ItemView {
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
 		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el, (file, event) => void this.openBook(file, event));
 		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
+		this.vocabularyPart = new VocabularyPart(this.plugin, vocabularyRow, this.partEls.get("vocabulary") ?? el, el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		// Obsidian calls setState right after this, with the part saved in the tab, and that draws
@@ -237,6 +245,12 @@ export class ShelfView extends ItemView {
 		// Obsidian's public API; if it's ever gone, only that line keeps its first title.)
 		(this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(partTitle(part));
 		if (part === "stats" && before !== "stats") this.statsPart?.resetToCurrent();
+		// Stage 5 (spec §5): coming to the Vocabulary part from another part makes a new list, from the top.
+		if (before === "vocabulary" && part !== "vocabulary") this.vocabularyPart?.leave();
+		if (part === "vocabulary" && before !== "vocabulary") {
+			this.vocabularyPart?.startVisit();
+			this.partScroll.delete("vocabulary");
+		}
 		this.drawPart();
 		this.contentEl.scrollTop = this.partScroll.get(part) ?? 0;
 		if (part === "import" && before !== "import") this.importPart?.focus();
@@ -251,6 +265,7 @@ export class ShelfView extends ItemView {
 			this.contentEl.scrollTop = scrollTop;
 		} else if (this.part === "stats") this.statsPart?.draw(); // step 5
 		else if (this.part === "settings") this.settingsPart?.draw(); // step 6: redrawn only if a setting changed elsewhere
+		else if (this.part === "vocabulary") this.vocabularyPart?.draw(); // stage 5: the same list, brought up to date
 	}
 
 	// Stage 11.5 step 6: a setting changed (main.ts settingsChanged): the ⚙ part follows.
@@ -262,6 +277,7 @@ export class ShelfView extends ItemView {
 		this.stopTimer();
 		closeNoteBox(this.containerEl); // stage 4.8: a Book note's box over the Shelf
 		this.settingsPart?.close(); // stage 11.5 step 6: stop following Dictionary downloads
+		this.vocabularyPart?.leave(); // stage 5: its Status box may be open
 
 		// Stop making covers, and free the pictures kept in memory.
 		this.plugin.covers.forget();

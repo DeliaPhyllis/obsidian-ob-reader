@@ -1,0 +1,165 @@
+// Automatic tests for vocabulary-page/word-list.ts: the Vocabulary page's rows, filters, search and
+// orders (stage 5 spec §3.5, §4.2), and its choices read back from data.json.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+	LEARNING_STATUSES,
+	LIST_STATUSES,
+	type ListChoice,
+	sameRow,
+	tickedSummary,
+	vocabularyPageFrom,
+	withTick,
+	wordRow,
+	wordRows,
+} from "../src/vocabulary-page/word-list.ts";
+import type { SavedStatus, VocabularyEntry } from "../src/words/vocabulary.ts";
+
+function entry(word: string, status: SavedStatus, facts: Partial<VocabularyEntry> = {}): VocabularyEntry {
+	return { word, status, added: "2026-12-01", statusChanged: "2026-12-01", sentences: [], meanings: [], ownCells: [], ...facts };
+}
+
+const ALL: ListChoice = { language: "en", statuses: LIST_STATUSES, order: "unchanged", search: "" };
+
+const words = (entries: VocabularyEntry[], choice: Partial<ListChoice> = {}) =>
+	wordRows(entries, { ...ALL, ...choice }).map((row) => row.word);
+
+// --- Rows ---
+
+test("a row: all Meanings with · between, and the first saved Sentence", () => {
+	const monat = entry("monat", "learning-1", {
+		meanings: ["n. month", "my own meaning"],
+		sentences: [
+			{ sentence: "Seit einem Monat wohne ich in Berlin.", text: "Cafe.epub" },
+			{ sentence: "Ein Monat ist lang.", text: "Cafe.epub" },
+		],
+	});
+	assert.deepEqual(wordRow(monat), {
+		word: "monat",
+		meanings: "n. month · my own meaning",
+		sentence: "Seit einem Monat wohne ich in Berlin.",
+	});
+	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", meanings: "", sentence: "" });
+});
+
+test("sameRow: only what the row shows counts, not its Status", () => {
+	const before = wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的"] }));
+	assert.equal(sameRow(before, wordRow(entry("stiff", "known", { meanings: ["adj. 坚硬的"] }))), true);
+	assert.equal(sameRow(before, wordRow(entry("stiff", "learning-1", { meanings: ["adj. 坚硬的", "adj. 僵硬的"] }))), false);
+});
+
+// --- Statuses ---
+
+test("only Words with a ticked Status; none ticked: no Words", () => {
+	const all = [entry("a", "learning-1"), entry("b", "learning-3"), entry("c", "known"), entry("d", "ignored")];
+	assert.deepEqual(words(all), ["a", "b", "c", "d"]);
+	assert.deepEqual(words(all, { statuses: LEARNING_STATUSES }), ["a", "b"]);
+	assert.deepEqual(words(all, { statuses: ["ignored", "known"] }), ["c", "d"]);
+	assert.deepEqual(words(all, { statuses: [] }), []);
+});
+
+test("ticking keeps the box's order", () => {
+	assert.deepEqual(withTick(["known"], "learning-2", true), ["learning-2", "known"]);
+	assert.deepEqual(withTick(LEARNING_STATUSES, "learning-1", false), ["learning-2", "learning-3"]);
+	assert.deepEqual(withTick(["known"], "known", false), []);
+	assert.deepEqual(withTick(["known"], "known", true), ["known"]);
+});
+
+test("what the closed Status box says", () => {
+	assert.deepEqual(tickedSummary([]), { kind: "none" });
+	assert.deepEqual(tickedSummary(LEARNING_STATUSES), { kind: "learning" });
+	assert.deepEqual(tickedSummary(LIST_STATUSES), { kind: "all" });
+	assert.deepEqual(tickedSummary(["known"]), { kind: "one", status: "known" });
+	assert.deepEqual(tickedSummary(["learning-1", "learning-2"]), { kind: "some", count: 2 });
+	// Three Statuses, but not the three Learning ones.
+	assert.deepEqual(tickedSummary(["learning-1", "learning-2", "known"]), { kind: "some", count: 3 });
+});
+
+// --- Orders ---
+
+test("Longest without a Status change: oldest first; the same day keeps the file's order", () => {
+	const all = [
+		entry("zebra", "learning-1", { statusChanged: "2026-12-16" }),
+		entry("late", "learning-1", { statusChanged: "2026-12-18" }),
+		entry("apple", "learning-1", { statusChanged: "2026-12-16" }),
+		entry("old", "learning-1", { statusChanged: "2026-11-28" }),
+	];
+	assert.deepEqual(words(all), ["old", "zebra", "apple", "late"]);
+});
+
+test("Newest added: newest first; the same day keeps the file's order", () => {
+	const all = [
+		entry("zebra", "learning-1", { added: "2026-12-16" }),
+		entry("old", "learning-1", { added: "2026-11-28" }),
+		entry("late", "learning-1", { added: "2026-12-18" }),
+		entry("apple", "learning-1", { added: "2026-12-16" }),
+	];
+	assert.deepEqual(words(all, { order: "added" }), ["late", "zebra", "apple", "old"]);
+});
+
+test("a date that can't be read goes last, in both date orders", () => {
+	const all = [
+		entry("empty", "learning-1", { added: "", statusChanged: "" }),
+		entry("odd", "learning-1", { added: "last week", statusChanged: "last week" }),
+		entry("dated", "learning-1"),
+	];
+	assert.deepEqual(words(all), ["dated", "empty", "odd"]);
+	assert.deepEqual(words(all, { order: "added" }), ["dated", "empty", "odd"]);
+});
+
+test("A–Z follows the language's alphabet", () => {
+	const german = [entry("zeit", "known"), entry("ähnlich", "known"), entry("apfel", "known")];
+	assert.deepEqual(words(german, { order: "a-z", language: "de" }), ["ähnlich", "apfel", "zeit"]);
+	const danish = [entry("øl", "known"), entry("zoo", "known"), entry("arm", "known"), entry("år", "known")];
+	assert.deepEqual(words(danish, { order: "a-z", language: "da" }), ["arm", "zoo", "øl", "år"]);
+});
+
+test("the Vocabulary's own entries aren't reordered", () => {
+	const all = [entry("b", "known"), entry("a", "known")];
+	words(all, { order: "a-z" });
+	assert.deepEqual(all.map((one) => one.word), ["b", "a"]);
+});
+
+// --- Search ---
+
+test("the search looks in Words and Meanings, not in Sentences", () => {
+	const all = [
+		entry("stretcher", "learning-1", { meanings: ["n. 担架"] }),
+		entry("paramedic", "learning-1", {
+			meanings: ["n. 急救员"],
+			sentences: [{ sentence: "A paramedic nearly drops the stretcher.", text: "Batman.cbz" }],
+		}),
+		entry("schön", "learning-1", { meanings: ["adj. beautiful"] }),
+		entry("don't", "learning-1", { meanings: ["v. do not"] }),
+	];
+	assert.deepEqual(words(all, { search: "stretch" }), ["stretcher"]);
+	assert.deepEqual(words(all, { search: "担架" }), ["stretcher"]);
+	assert.deepEqual(words(all, { search: " SCHON " }), ["schön"]);
+	assert.deepEqual(words(all, { search: "don’t" }), ["don't"]);
+	assert.deepEqual(words(all, { search: "adj beau" }), ["schön"]); // every word, any order
+	assert.deepEqual(words(all, { search: "xyz" }), []);
+	assert.equal(words(all, { search: "   " }).length, 4);
+});
+
+test("the search stays inside the ticked Statuses", () => {
+	const all = [entry("stretch", "known"), entry("stretcher", "learning-1")];
+	assert.deepEqual(words(all, { statuses: LEARNING_STATUSES, search: "stretch" }), ["stretcher"]);
+});
+
+// --- data.json ---
+
+test("the page's choices: missing or wrong → the first ones", () => {
+	const first = { language: "", statuses: ["learning-1", "learning-2", "learning-3"], order: "unchanged", showMeanings: true };
+	assert.deepEqual(vocabularyPageFrom(undefined), first);
+	assert.deepEqual(vocabularyPageFrom(null), first);
+	assert.deepEqual(vocabularyPageFrom({ language: 3, statuses: "known", order: "best", showMeanings: "no" }), first);
+	assert.deepEqual(vocabularyPageFrom({ statuses: ["new", "learned"] }), first);
+});
+
+test("the page's choices: what you chose comes back, also with nothing ticked", () => {
+	const chosen = { language: "de", statuses: ["learning-2", "known"], order: "a-z", showMeanings: false };
+	assert.deepEqual(vocabularyPageFrom(JSON.parse(JSON.stringify(chosen))), chosen);
+	assert.deepEqual(vocabularyPageFrom({ statuses: [] }).statuses, []);
+	assert.deepEqual(vocabularyPageFrom({ statuses: ["known", "new", "learning-1"] }).statuses, ["learning-1", "known"]);
+});

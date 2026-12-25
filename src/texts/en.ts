@@ -26,6 +26,7 @@ import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
 import type { TimeKind } from "../stats/stats-time";
 import type { BarShow, BarStep } from "../stats/stats-chart";
+import type { WordOrder } from "../vocabulary-page/word-list";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
@@ -644,11 +645,35 @@ export const EN = {
 
 	// Stage 2b, step 2: the Shelf page and its cards (spec §2, §3, §4).
 	openShelf: "Open the Shelf", // the ribbon icon's hint and the command
-	// Stage 11.5 step 4 (spec §5): the Ob Reader page's four parts: the top bar's words and the
+	// Stage 11.5 step 4 (spec §5): the Ob Reader page's parts (five since stage 5): the top bar's words and the
 	// tab's title; the hover texts of the two icons on the right; the two new commands.
-	pageParts: { shelf: "Shelf", stats: "Statistics", import: "Import", settings: "Settings" } satisfies Record<PagePart, string>,
-	pagePartHints: { shelf: "Shelf", stats: "Statistics", import: "Import books", settings: "Settings" } satisfies Record<PagePart, string>,
+	pageParts: { shelf: "Shelf", stats: "Statistics", vocabulary: "Vocabulary", import: "Import", settings: "Settings" } satisfies Record<PagePart, string>,
+	pagePartHints: { shelf: "Shelf", stats: "Statistics", vocabulary: "Vocabulary", import: "Import books", settings: "Settings" } satisfies Record<PagePart, string>,
 	openStatistics: "Open statistics",
+	// Stage 5 step 2 (spec §3–§5): the Vocabulary page and its command. The Status box's words are
+	// "Status: Learning", "Status: All", "Status: Known" (statusNames), "Status: 2 Statuses".
+	openVocabulary: "Open the Vocabulary page",
+	vocabularySearch: "Search Words and Meanings…",
+	vocabularyStatusBox: (ticked: string) => `Status: ${ticked}`,
+	vocabularyStatuses: (count: number) => `${count} Statuses`,
+	vocabularyNoneTicked: "none",
+	vocabularyLearning: "Learning",
+	vocabularyAllLearning: "All Learning",
+	vocabularyAll: "All",
+	vocabularyNumber: (count: number) => count.toLocaleString("en"),
+	vocabularyOrders: {
+		unchanged: "Longest without a Status change",
+		added: "Newest added",
+		"a-z": "A–Z",
+	} satisfies Record<WordOrder, string>,
+	showMeanings: "Show Meanings",
+	hideMeanings: "Hide Meanings",
+	vocabularyCount: (count: number) => (count === 1 ? "1 Word" : `${count.toLocaleString("en")} Words`),
+	vocabularyNoStatus: "Choose at least one Status",
+	vocabularyNoMatch: "No Words match",
+	vocabularyClearSearch: "Clear search",
+	vocabularyEmpty: "No saved Words yet",
+	vocabularyEmptyTip: "Words you save in the Reader show here.",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time. Each number's label,
 	// its hover text, and how its value is written.
 	statsLabels: {

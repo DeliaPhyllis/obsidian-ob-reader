@@ -3805,3 +3805,96 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	display: flex;
 	justify-content: flex-end;
 }
+
+/* ---------- Stage 5 step 2: the Vocabulary page (生词本, spec §3, §4) ----------
+   The row of controls uses the page's own row (.ob-reader-part-row); the count line and the messages
+   use the Shelf's looks (.ob-reader-shelf-count, .ob-reader-shelf-no-match). */
+
+/* No saved Words at all: there's nothing to search or choose. */
+.ob-reader-part-row.is-empty-vocabulary {
+	display: none;
+}
+
+/* The Status box: looks like the drop-downs beside it, and its panel opens right under it. */
+.ob-reader-vocabulary-status {
+	position: relative;
+}
+.ob-reader-vocabulary-status-panel {
+	left: 0;
+	right: auto;
+	width: max-content;
+	min-width: 200px;
+	max-width: none;
+}
+.ob-reader-vocabulary-status-panel.opens-left {
+	left: auto;
+	right: 0;
+}
+.ob-reader-vocabulary-status-shortcuts {
+	display: flex;
+	gap: var(--size-4-1);
+	padding-bottom: var(--size-4-2);
+	margin-bottom: var(--size-4-1);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.ob-reader-vocabulary-status-shortcuts button {
+	flex: 1 1 auto;
+	font-size: var(--font-ui-small);
+}
+.ob-reader-vocabulary-status-line {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-1) var(--size-4-2);
+	border-radius: var(--radius-s);
+}
+.ob-reader-vocabulary-status-line:hover {
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-vocabulary-status-line input[type="checkbox"] {
+	margin: 0;
+}
+.ob-reader-vocabulary-status-count {
+	margin-left: auto;
+	padding-left: var(--size-4-4);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* A row, two lines (layout B): the Word and its Meanings; the whole Sentence. */
+.ob-reader-vocabulary-row {
+	padding: var(--size-4-2) var(--size-4-1);
+	border-top: 1px solid var(--background-modifier-border);
+	line-height: var(--line-height-normal);
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+.ob-reader-vocabulary-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--size-4-4);
+}
+.ob-reader-vocabulary-word {
+	font-size: 1.1em;
+	font-weight: var(--font-semibold);
+}
+.ob-reader-vocabulary-meanings {
+	color: var(--text-muted);
+}
+.ob-reader-vocabulary-sentence {
+	margin-top: var(--size-4-1);
+}
+
+/* 👁 off: a grey bar covers each row's Meanings. The words are still there, see-through, so no row
+   changes its height. A click on the bar shows them (.is-revealed). */
+.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-revealed) .ob-reader-vocabulary-meanings {
+	color: transparent;
+	background-color: var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	cursor: pointer;
+	user-select: none;
+}
+.is-hiding-meanings .ob-reader-vocabulary-row:not(.is-revealed) .ob-reader-vocabulary-meanings:hover {
+	background-color: var(--background-modifier-border-hover);
+}

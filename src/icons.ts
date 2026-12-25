@@ -12,6 +12,9 @@ export const ICONS = {
 	look: "a-large-small", // Aa in Plain view's tab header: the look panel (spec §6)
 	shelf: "library", // 📚 the Shelf (stage 2b): the ribbon icon, its tab, the empty Shelf
 	statistics: "chart-column", // 📊 the Ob Reader page's Statistics tab (stage 11.5 step 4)
+	vocabulary: "notebook-text", // the Ob Reader page's Vocabulary tab (生词本, stage 5 step 2)
+	meaningsShown: "eye", // 👁 on the Vocabulary page: the Meanings show; a click hides them
+	meaningsHidden: "eye-off", // the Meanings are hidden; a click shows them
 	importBooks: "download", // ⬇ the Ob Reader page's Import icon (stage 11.5 step 4)
 	settings: "settings", // ⚙ the Ob Reader page's Settings icon (stage 11.5 step 4)
 	// Stage 11.5 step 6: the folded cards in the page's Settings part (the other groups use icons

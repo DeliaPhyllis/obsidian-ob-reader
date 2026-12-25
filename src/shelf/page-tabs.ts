@@ -1,9 +1,10 @@
 // The Ob Reader page's top bar (stage 11.5 step 4, spec §5.1, style A, chosen 2026-12-19):
 //
-//   [📚]  [📊]                                                    [⬇]  [⚙]
+//   [📚]  [📊]  [📓]                                              [⬇]  [⚙]
 //   ─────────────────────────────────────────────────────────────────────
 //
-// - Left: two tabs, Shelf and Statistics; the one shown is underlined. Icons only, with a tooltip
+// - Left: three tabs, Shelf, Statistics and (stage 5 step 2) Vocabulary; the one shown is underlined.
+//   Icons only, with a tooltip
 //   (the human's change while checking step 4: the words looked heavy, and the tab's title already
 //   says which part is shown).
 // - Right: two icons, Import and Settings, each with a tooltip; the icon of the part shown is in
@@ -12,24 +13,25 @@
 // 1.12.0 keeps working. The part shown is saved in the tab's state ({ part: "stats" }), so Obsidian
 // reopens the page where you were; the tab's title follows it (partTitle).
 //
-// How a part is added (steps 5 and 6): it's already in PAGE_PARTS; shelf-view.ts gives each part an
-// element of its own (partEl) and draws it in drawPart().
+// How a part is added: into PAGE_PARTS, LEFT_TABS or RIGHT_ICONS, and PART_ICONS here; shelf-view.ts
+// gives each part an element of its own (partEls) and draws it in drawPart().
 
 import { setIcon, setTooltip } from "obsidian";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
 
-// The four parts, in the bar's order: two tabs on the left, then two icons on the right.
-export const PAGE_PARTS = ["shelf", "stats", "import", "settings"] as const;
+// The five parts, in the bar's order: three tabs on the left, then two icons on the right.
+export const PAGE_PARTS = ["shelf", "stats", "vocabulary", "import", "settings"] as const;
 export type PagePart = (typeof PAGE_PARTS)[number];
 
-const LEFT_TABS: readonly PagePart[] = ["shelf", "stats"];
+const LEFT_TABS: readonly PagePart[] = ["shelf", "stats", "vocabulary"];
 const RIGHT_ICONS: readonly PagePart[] = ["import", "settings"];
 
 const PART_ICONS: Record<PagePart, string> = {
 	shelf: ICONS.shelf,
 	stats: ICONS.statistics,
+	vocabulary: ICONS.vocabulary,
 	import: ICONS.importBooks,
 	settings: ICONS.settings,
 };
@@ -41,7 +43,7 @@ export function partInState(state: unknown): PagePart | null {
 	return PAGE_PARTS.find((known) => known === part) ?? null;
 }
 
-// The tab's title: "Shelf", "Statistics", "Import", "Settings" (书架、统计、导入、设置).
+// The tab's title: "Shelf", "Statistics", "Vocabulary", "Import", "Settings" (书架、统计、生词本、导入、设置).
 export function partTitle(part: PagePart): string {
 	return TEXTS.pageParts[part];
 }

@@ -1044,7 +1044,7 @@ export class StatsPart {
 
 	private drawWordsCard(parent: HTMLElement, allRows: readonly ReadRow[], range: DayRange): void {
 		const card = parent.createDiv({ cls: "ob-reader-stats-card ob-reader-stats-triad-card ob-reader-stats-words-card" });
-		const allVocabs = this.plugin.statsVocabularies();
+		const allVocabs = this.plugin.savedVocabularies();
 		const nonEmpty = allVocabs.filter((v) => v.entries.length > 0);
 		const vocabs = nonEmpty.length > 0 ? nonEmpty : allVocabs;
 		const savedCode = this.plugin.settings.stats.wordsLanguage;
