@@ -1474,6 +1474,10 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_WORD_CARD).forEach((leaf) => {
 			if (leaf.view instanceof WordCardView) leaf.view.textRenamed(oldPath, file.path);
 		});
+		// The book chosen on the Vocabulary page too (stage 5 step 5).
+		this.app.workspace.getLeavesOfType(VIEW_TYPE_SHELF).forEach((leaf) => {
+			if (leaf.view instanceof ShelfView) leaf.view.textRenamed(oldPath, file.path);
+		});
 
 		if (!isOwnFile) {
 			this.fileRecords.renamed(oldPath, file.path);

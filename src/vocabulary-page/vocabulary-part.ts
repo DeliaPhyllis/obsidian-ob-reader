@@ -1,7 +1,7 @@
-// The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 4, spec §3–§6): your saved Words of one
+// The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 5, spec §3–§7): your saved Words of one
 // language, for going through your Learning Words.
 //
-//   [Search…] [Deutsch ▾] [Status: Learning ▾] [Longest without a Status change ▾]  [👁]
+//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾] [Longest without a Status change ▾]  [👁]
 //   108 Words · 1 changed
 //   ──────────────────────────────────────────────────────────────────────
 //   die Welt 🔊   n. world                             [1] [2] [3] [Known]
@@ -10,7 +10,14 @@
 //
 // The row of controls (under the page's top bar) is drawn ONCE, so typing in the search box never
 // loses its place. The list under it is drawn from word-list.ts's rows. What you choose is saved in
-// data.json ("vocabularyPage"); the search isn't.
+// data.json ("vocabularyPage"); the search, the Book and the Chapter aren't.
+//
+// Book and Chapter (step 5): every saved Word that appears in that text. The rules are in book-words.ts, the
+// reading in book-words-file.ts. A long book takes a moment, so newList() may have to wait for it (openBook):
+// the old list stays, then "Opening the book…" shows, then the new list comes.
+//
+// A visit (step 5): a click on a number in Statistics opens this part with that language and those
+// Statuses, for that visit only (startVisit … leave). What you choose yourself meanwhile is saved as always.
 //
 // IMPORTANT: the list keeps still while you read it (spec §5). There are two different things:
 // - newList(): a new list, from the top. Only when you ask for one: another language, Status or order,
@@ -43,9 +50,12 @@ import { wordSpeech } from "../speech/speech-rules";
 import type { ClickedWord } from "../words/sentences";
 import type { Status } from "../words/statuses";
 import type { VocabularyEntry } from "../words/vocabulary";
+import { renamedPath } from "../words/sentence-list";
 import { countStatuses } from "../stats/stats-words";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { articleOf, articlesOf, shownWord } from "./articles";
+import { type BookLine, type ChapterLine, bookMenu, entriesIn } from "./book-words";
+import { BookWordsFiles, type TextWords } from "./book-words-file";
 import { StatusBox } from "./status-box";
 import {
 	ROW_STATUSES,
@@ -65,6 +75,10 @@ import { TEXTS } from "../texts";
 const ROWS_AT_A_TIME = 200;
 // More rows are drawn when less than this is left under what you see.
 const NEAR_THE_END_PX = 2000;
+// "Opening the book…" shows only when it takes longer than this, as in the Reader.
+const OPENING_MESSAGE_DELAY = 300;
+// Pushes a sub-line in, in the Chapter menu (a normal space at the start of a menu line isn't shown).
+const PUSHED_IN = "\u2003";
 // On a row whose grey bar you clicked, one for each bar.
 const MEANINGS_REVEALED = "is-meanings-revealed";
 const ARTICLE_REVEALED = "is-article-revealed";
@@ -78,6 +92,16 @@ interface LanguageWords {
 	entries: VocabularyEntry[];
 }
 
+// What a visit from Statistics chose for you.
+export type VisitChoice = Pick<VocabularyPageSettings, "language" | "statuses">;
+
+// The book you chose, in the menu of one language, and the number of its Chapter's line (null: All chapters).
+interface ChosenBook {
+	path: string;
+	language: string;
+	chapter: number | null;
+}
+
 // The list on the screen: whose Words; its rows in order, and each one's Status when the list was made;
 // the elements of the rows drawn so far (the first ones); and the line "108 Words · 1 changed".
 interface WordList {
@@ -87,6 +111,8 @@ interface WordList {
 	drawn: HTMLElement[];
 	el: HTMLElement;
 	count: HTMLElement;
+	words: ReadonlySet<string> | null; // the chosen book's or Chapter's Words (null: All books)
+	note: string; // "12 of 68 pages read", after the count
 }
 
 export class VocabularyPart {
@@ -94,6 +120,9 @@ export class VocabularyPart {
 	private readonly searchBox: HTMLInputElement;
 	private readonly languageSelect: HTMLSelectElement;
 	private readonly statusBox: StatusBox;
+	private readonly bookSelect: HTMLSelectElement;
+	private readonly chapterSelect: HTMLSelectElement;
+	private menuDrawn = ""; // what the Book menu shows, so it's filled again only when it changed
 	private readonly eyeButton: HTMLElement;
 	private readonly articleButton: HTMLElement;
 
@@ -105,6 +134,12 @@ export class VocabularyPart {
 	// Step 4: the Word you clicked last, with its row as it was then. null: none yet.
 	private clicked: { row: WordRow; language: LanguageRecord } | null = null;
 
+	// Step 5: the book chosen (null: All books), the Texts read so far, and the one being read now.
+	private book: ChosenBook | null = null;
+	private readonly bookWords: BookWordsFiles;
+	private opening: string | null = null;
+	private visit: Partial<VisitChoice> | null = null; // a visit from Statistics
+
 	// "row": the row under the top bar; "body": the list's place; "scroller": the page, which scrolls.
 	constructor(
 		private readonly plugin: ObReaderPlugin,
@@ -113,6 +148,7 @@ export class VocabularyPart {
 		private readonly scroller: HTMLElement,
 	) {
 		this.speakButtons = new SpeakButtons(plugin);
+		this.bookWords = new BookWordsFiles(plugin);
 		this.searchBox = row.createEl("input", {
 			type: "search",
 			cls: "ob-reader-shelf-search",
@@ -128,8 +164,24 @@ export class VocabularyPart {
 
 		this.statusBox = new StatusBox(row, {
 			ticked: () => this.settings.statuses,
-			counts: () => countStatuses(this.chosenWords()?.entries ?? []),
+			counts: () => countStatuses(entriesIn(this.chosenWords()?.entries ?? [], this.list?.words ?? null)),
 			choose: (statuses) => this.choose({ statuses }),
+		});
+
+		this.bookSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book" });
+		this.bookSelect.addEventListener("change", () => {
+			const language = this.chosenWords()?.code;
+			const path = this.bookSelect.value;
+			this.book = path === "" || language === undefined ? null : { path, language, chapter: null };
+			this.chapterSelect.hide(); // until the book is read
+			this.newList();
+		});
+		this.chapterSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book" });
+		this.chapterSelect.hide();
+		this.chapterSelect.addEventListener("change", () => {
+			if (this.book === null) return;
+			this.book.chapter = this.chapterSelect.value === "" ? null : Number(this.chapterSelect.value);
+			this.newList();
 		});
 
 		const orderSelect = row.createEl("select", { cls: "dropdown" });
@@ -139,14 +191,14 @@ export class VocabularyPart {
 
 		this.eyeButton = row.createEl("button", { cls: "clickable-icon" });
 		this.eyeButton.addEventListener("click", () => {
-			this.settings.showMeanings = !this.settings.showMeanings;
+			this.saved.showMeanings = !this.saved.showMeanings;
 			void this.plugin.saveSettings();
 			this.list?.drawn.forEach((rowEl) => rowEl.removeClass(MEANINGS_REVEALED));
 			this.drawHiding();
 		});
 		this.articleButton = row.createEl("button", { cls: "clickable-icon ob-reader-vocabulary-article-button" });
 		this.articleButton.addEventListener("click", () => {
-			this.settings.showArticles = !this.settings.showArticles;
+			this.saved.showArticles = !this.saved.showArticles;
 			void this.plugin.saveSettings();
 			this.list?.drawn.forEach((rowEl) => rowEl.removeClass(ARTICLE_REVEALED));
 			this.drawHiding();
@@ -178,15 +230,33 @@ export class VocabularyPart {
 		scroller.addEventListener("scroll", () => this.drawMoreIfNear(), { passive: true });
 	}
 
-	// You came here from another part of the page: the next draw() makes a new list.
-	startVisit(): void {
+	// You came here from another part of the page: the next draw() makes a new list. With "visit" you clicked
+	// a number in Statistics (step 5, spec §7): its language and Statuses count for this visit. All books and
+	// no search then, so the list has as many Words as the number you clicked.
+	startVisit(visit: VisitChoice | null = null): void {
 		this.list = null;
+		this.visit = visit === null ? null : { ...visit };
+		if (visit !== null) {
+			this.book = null;
+			this.setSearch("");
+		}
 	}
 
 	// You left for another part, or the tab closes.
 	leave(): void {
 		this.statusBox.close();
 		this.speakButtons.clear();
+		this.visit = null;
+		this.opening = null; // a book still being read draws nothing here any more; its Words are kept
+	}
+
+	// A file or a folder was renamed or moved: the chosen book, and the rows' Sentences, follow it.
+	textRenamed(oldPath: string, newPath: string): void {
+		const moved = (path: string) => renamedPath(path, oldPath, newPath);
+		const movedRow = (row: WordRow): WordRow => ({ ...row, textPath: moved(row.textPath), book: moved(row.book) });
+		if (this.book) this.book.path = moved(this.book.path);
+		if (this.clicked) this.clicked.row = movedRow(this.clicked.row);
+		if (this.list) this.list.rows = this.list.rows.map(movedRow);
 	}
 
 	// The page draws its part again (often: see the top of this file).
@@ -223,12 +293,21 @@ export class VocabularyPart {
 
 	// --- What you choose ---
 
-	private get settings(): VocabularyPageSettings {
+	// What data.json remembers. Changed only by you: choose(), 👁 and the article button.
+	private get saved(): VocabularyPageSettings {
 		return this.plugin.settings.vocabularyPage;
 	}
 
+	// What counts now: a visit from Statistics goes before what is remembered.
+	private get settings(): Readonly<VocabularyPageSettings> {
+		return { ...this.saved, ...this.visit };
+	}
+
+	// You chose something: it's remembered, and in a visit it takes the place of what the visit chose.
 	private choose(choice: Partial<VocabularyPageSettings>): void {
-		Object.assign(this.settings, choice);
+		Object.assign(this.saved, choice);
+		if (choice.language !== undefined) delete this.visit?.language;
+		if (choice.statuses !== undefined) delete this.visit?.statuses;
 		void this.plugin.saveSettings();
 		this.newList();
 	}
@@ -257,7 +336,73 @@ export class VocabularyPart {
 		const articles = language ? articlesOf(language.dictionary.meaningShape) : [];
 		this.articleButton.setText(articles.join("/"));
 		this.articleButton.toggle(articles.length > 0);
+		this.drawBookMenu(chosen);
 		this.statusBox.refresh();
+	}
+
+	// "All books", your Shelf books of this language, then the other Texts your saved Sentences come from.
+	private drawBookMenu(chosen: LanguageWords): void {
+		const { fileRecords, comicTexts } = this.plugin;
+		const card = (path: string, away: boolean) => ({
+			path,
+			title: this.plugin.shownNameOf(path),
+			language: languageRecordFor(fileRecords.languageOf(path))?.code,
+			away,
+		});
+		const { shelf, others } = bookMenu({
+			language: chosen.code,
+			entries: chosen.entries,
+			cards: [...fileRecords.shelfBooks().map(([path]) => card(path, false)), ...fileRecords.awayBooks().map(([path]) => card(path, true))],
+			comicTexts: comicTexts.books(),
+			chosen: this.book?.path ?? "",
+		});
+		const select = this.bookSelect;
+		const menu = JSON.stringify([shelf, others]);
+		if (menu !== this.menuDrawn) {
+			this.menuDrawn = menu;
+			select.empty();
+			select.createEl("option", { value: "", text: TEXTS.vocabularyAllBooks });
+			const part = (label: string, lines: BookLine[]) => {
+				if (lines.length === 0) return;
+				const group = select.createEl("optgroup", { attr: { label } });
+				for (const { path, title } of lines) group.createEl("option", { value: path, text: title });
+			};
+			part(TEXTS.vocabularyShelfBooks, shelf);
+			part(TEXTS.vocabularyOtherTexts, others);
+		}
+		select.value = this.book?.path ?? "";
+	}
+
+	// The chosen book's Chapters, or nothing. Drawn with each new list.
+	private drawChapterMenu(lines: readonly ChapterLine[]): void {
+		const select = this.chapterSelect;
+		select.toggle(lines.length > 0);
+		select.empty();
+		if (lines.length === 0) return;
+		select.createEl("option", { value: "", text: TEXTS.vocabularyAllChapters });
+		lines.forEach(({ label, depth, texts }, index) => {
+			const option = select.createEl("option", { value: String(index), text: PUSHED_IN.repeat(depth) + label });
+			option.disabled = texts.length === 0; // a heading with nothing under it
+		});
+		const chapter = this.book?.chapter ?? null;
+		select.value = chapter === null ? "" : String(chapter);
+	}
+
+	// The chosen book must be read before its list can be made. Then the list is made, unless you chose
+	// something else (or left) meanwhile.
+	private async openBook(path: string, language: LanguageRecord): Promise<void> {
+		if (this.opening === path) return;
+		this.opening = path;
+		const timer = window.setTimeout(() => {
+			if (this.opening !== path) return;
+			this.clearList();
+			this.message(TEXTS.openingBook);
+		}, OPENING_MESSAGE_DELAY);
+		await this.bookWords.read(path, language);
+		window.clearTimeout(timer);
+		if (this.opening !== path) return;
+		this.opening = null;
+		this.newList();
 	}
 
 	// 👁 and the article button, and what they hide.
@@ -277,26 +422,43 @@ export class VocabularyPart {
 	private newList(): void {
 		const languages = this.languages();
 		const chosen = this.chosenWords(languages);
-		this.list = null;
-		this.speakButtons.clear();
-		this.body.empty();
-		this.row.toggleClass("is-empty-vocabulary", chosen === undefined);
 		const language = languageRecordFor(chosen?.code);
+		this.row.toggleClass("is-empty-vocabulary", chosen === undefined);
+		if (this.book?.language !== chosen?.code) this.book = null; // another language: All books again
+		const book = this.book;
+		let text: TextWords | null = null;
+		if (book !== null && chosen !== undefined && language !== undefined) {
+			text = this.bookWords.now(book.path, language, chosen.entries);
+			if (text === null) {
+				this.drawControls(languages, chosen);
+				void this.openBook(book.path, language);
+				return;
+			}
+		}
+		this.opening = null;
+		this.clearList();
 		if (chosen === undefined || language === undefined) {
 			const empty = this.message(TEXTS.vocabularyEmpty);
 			empty.createDiv({ text: TEXTS.vocabularyEmptyTip });
 			return;
 		}
-		this.drawControls(languages, chosen);
+		// The book changed since you chose the Chapter, and has fewer lines now: All chapters.
+		const chapter = text?.chapters[book?.chapter ?? -1] ?? null;
+		if (book !== null && chapter === null) book.chapter = null;
+		const words = text?.words(chapter) ?? null;
 
 		const { statuses, order } = this.settings;
-		const rows = wordRows(chosen.entries, { language: chosen.code, statuses, order, search: this.search });
+		const choice = { language: chosen.code, statuses, order, search: this.search, book: book?.path };
+		const rows = wordRows(entriesIn(chosen.entries, words), choice);
 		const count = this.body.createDiv({ cls: "ob-reader-shelf-count" });
 		const el = this.body.createDiv({ cls: "ob-reader-vocabulary-list" });
-		const list: WordList = { language, rows, first: rows.map((row) => row.status), drawn: [], el, count };
+		const list: WordList = { language, rows, first: rows.map((row) => row.status), drawn: [], el, count, words, note: text?.note ?? "" };
 		this.list = list;
+		this.drawControls(languages, chosen); // after the list: the Status box counts its book's Words
+		this.drawChapterMenu(text?.chapters ?? []);
 		this.showCount(list);
-		if (statuses.length === 0) this.message(TEXTS.vocabularyNoStatus);
+		if (text !== null && text.problem !== null) this.message(text.problem);
+		else if (statuses.length === 0) this.message(TEXTS.vocabularyNoStatus);
 		else if (rows.length === 0) this.drawNoMatch();
 		this.drawMore();
 		this.scroller.scrollTop = 0;
@@ -308,8 +470,16 @@ export class VocabularyPart {
 		}
 	}
 
+	// The list goes from the screen.
+	private clearList(): void {
+		this.list = null;
+		this.speakButtons.clear();
+		this.body.empty();
+	}
+
 	private showCount(list: WordList): void {
-		list.count.setText(TEXTS.vocabularyCount(list.rows.length, changedCount(list.rows, list.first)));
+		const count = TEXTS.vocabularyCount(list.rows.length, changedCount(list.rows, list.first));
+		list.count.setText(list.note === "" ? count : `${count} · ${list.note}`);
 	}
 
 	// A click on 1, 2, 3 or Known (spec §5): saved as on the Word card, but with no Sentence: a Word
@@ -437,11 +607,17 @@ export class VocabularyPart {
 
 	private drawNoMatch(): void {
 		const el = this.message(TEXTS.vocabularyNoMatch);
-		if (this.search.trim() === "") return; // nothing to clear: no Word has these Statuses
-		el.createEl("button", { text: TEXTS.vocabularyClearSearch }).addEventListener("click", () => {
-			this.search = "";
-			this.searchBox.value = "";
+		if (this.search.trim() === "" && this.book === null) return; // nothing to clear: no Word has these Statuses
+		const text = this.book === null ? TEXTS.vocabularyClearSearch : TEXTS.vocabularyClearSearchAndBook;
+		el.createEl("button", { text }).addEventListener("click", () => {
+			this.setSearch("");
+			this.book = null;
 			this.newList();
 		});
+	}
+
+	private setSearch(search: string): void {
+		this.search = search;
+		this.searchBox.value = search;
 	}
 }

@@ -9,7 +9,7 @@ import type ObReaderPlugin from "../main";
 import { pageWithBlock, splitIntoPages } from "../books/pages";
 import { WORDS_PER_PAGE } from "../settings";
 import { TextBlock, readTextBlocks } from "../books/text-blocks";
-import { Token, tokenize } from "../words/tokenizer";
+import type { Token } from "../words/tokenizer";
 import { ENGLISH, type LanguageRecord } from "../language-records";
 import { STATUSES, STATUS_CLASSES, statusClass } from "../words/statuses";
 import { NEW_ONLY, UNFAMILIAR, barShare, countStatuses, differentWords, newWordShare, wordCount, wordsWithStatus } from "./count-bar";
@@ -23,9 +23,10 @@ import { PLAIN_VIEW_EXTENSIONS, isTypingIn } from "./plain-view";
 import { READER_EXTRA_KEYS, READER_KEYS, type ReaderExtraKey, type ReaderKey, type ReaderPlace, isEndOfAll, keyScrollsFirst, whereTo } from "../reader/reader-moving";
 import { READER_BOOK_EXTENSIONS } from "../records/last-view";
 import { type ContentsItem, problemOf } from "../books/foliate";
-import { type ReaderBookShown, readEpubBook, txtReaderBook } from "../reader/reader-book";
+import type { ReaderBookShown } from "../reader/reader-book";
+import { readBook, tokensOf } from "../reader/read-book";
 import { type ComicSyncPlace, type SyncTarget, comicSyncPlace, syncTarget } from "../reader/sync-place";
-import { makeTxtBook, txtRule } from "../books/txt-book";
+import { txtRule } from "../books/txt-book";
 import {
 	type BookStamps,
 	bookFraction,
@@ -37,7 +38,7 @@ import {
 	readerRule,
 } from "../reader/reader-bookmark";
 import { HeaderPanel, drawContents } from "./plain-panels";
-import { doneItems, donePages, doneTexts, hasNewWord, textWordLists } from "../reader/chapters-done";
+import { doneItems, donePages, doneTexts, hasNewWord } from "../reader/chapters-done";
 import { TOOLTIP_DELAY_MS } from "./tooltips";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -372,41 +373,13 @@ export class ReaderView extends FileView {
 			this.contentEl.empty();
 			this.contentEl.createDiv({ cls: "ob-reader-page" }).createEl("p", { text: TEXTS.openingBook, cls: "ob-reader-empty" });
 		}, OPENING_MESSAGE_DELAY);
-		let book: ReaderBookShown | null = null;
-		const blockWords = new Map<string, string[]>();
-		let problem: string | null = null;
-		let notText = false;
-		try {
-			// The Words are counted with the Dictionary (multi-word Words): wait until it's read.
-			await this.plugin.dictionaryReady(this.language);
-			// Each block's Words are kept while they're counted, for ✓ in ☰ (stage 3.5, spec §11: cutting
-			// the whole book into Words again each time ☰ opens is too slow on a long book).
-			const countWords = (text: string) => {
-				const words = this.tokensOf(text).flatMap((token) => token.word ?? []);
-				blockWords.set(text, words);
-				return words.length;
-			};
-			if (file.extension === "txt") {
-				const read = await this.plugin.readTxt(file);
-				notText = "problem" in read;
-				// The .txt's headings are found by its language's list (stage 11 step 2; before, English's).
-				if ("text" in read) {
-					const txt = makeTxtBook(read.text, { title: file.basename, language: this.language.code, partLabel: TEXTS.txtPart });
-					book = txtReaderBook(txt, countWords);
-				}
-			} else {
-				book = await readEpubBook(await this.app.vault.readBinary(file), file.name, file.basename, countWords);
-			}
-		} catch (error) {
-			console.warn("Ob Reader couldn't read the book for the Reader", error);
-			problem = TEXTS.bookOpenFailed(problemOf(error));
-		} finally {
-			window.clearTimeout(timer);
-		}
+		// Stage 5 step 5: the reading itself is in reader/read-book.ts (the Vocabulary page reads books too).
+		const { book, words, problem, notText } = await readBook(this.plugin, file, this.language);
+		window.clearTimeout(timer);
 		// While it was read, another file may have been opened. Then stop here.
 		if (this.file !== file) return;
 		this.book = book;
-		this.bookWords = book ? textWordLists(book.book.texts, (text) => blockWords.get(text) ?? []) : [];
+		this.bookWords = words;
 		this.bookProblem = problem;
 		this.notText = notText;
 		this.contentsPanel.close();
@@ -774,7 +747,7 @@ export class ReaderView extends FileView {
 	// Stage 11 step 2 (spec §5): one text cut into Words, with the open file's language's Dictionary
 	// and Word rules.
 	private tokensOf(text: string): Token[] {
-		return tokenize(text, this.plugin.hasWordIn(this.language), this.language.wordRules);
+		return tokensOf(this.plugin, this.language, text);
 	}
 
 	// The open Text's blocks, cut into Words (not drawn yet). Stage 4, step 6: a fixed Bubble uses it too.

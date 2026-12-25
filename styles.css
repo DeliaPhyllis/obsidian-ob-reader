@@ -2100,6 +2100,14 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	gap: 5px;
 }
 
+/* Stage 5 step 5: a number, or a piece of the bar, that opens the Vocabulary page. */
+.ob-reader-stats-to-words {
+	cursor: pointer;
+}
+.ob-reader-stats-words-count-item.ob-reader-stats-to-words:hover {
+	text-decoration: underline;
+}
+
 .ob-reader-stats-words-tiles {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -3859,6 +3867,12 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	padding-left: var(--size-4-4);
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
+}
+
+/* Step 5: the Book and Chapter menus. A long name is cut in the closed box; the open menu shows it whole. */
+.ob-reader-vocabulary-book {
+	max-width: 220px;
+	text-overflow: ellipsis;
 }
 
 /* A row, two lines (layout B): the article, the Word, 🔊 and the Meanings; the whole Sentence. The

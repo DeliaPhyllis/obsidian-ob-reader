@@ -17,7 +17,8 @@
 // Settings: settings-part.ts (SettingsPart, step 6: folded groups, drawn by settings.ts's drawer).
 // Import: import-list.ts (ImportPart).
 // Vocabulary: vocabulary-page/vocabulary-part.ts (VocabularyPart, stage 5 step 2). Its list keeps still while
-// the part is drawn again; only coming to it from another part makes a new list (startVisit).
+// the part is drawn again; only coming to it from another part makes a new list (startVisit). A click in the Statistics page's Words card
+// opens it with those Statuses, for that visit only (showWords, step 5).
 //
 // What the Shelf part draws, top to bottom:
 // - the Shelf's row (step 4, spec §3, §6), under the top bar, only on the Shelf: the search box, the
@@ -88,7 +89,7 @@ import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ImportPart } from "./import-list";
 import { StatsPart } from "../stats/stats-view";
 import { SettingsPart } from "./settings-part";
-import { VocabularyPart } from "../vocabulary-page/vocabulary-part";
+import { type VisitChoice, VocabularyPart } from "../vocabulary-page/vocabulary-part";
 import type { ClickedWord } from "../words/sentences";
 import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
@@ -127,6 +128,7 @@ export class ShelfView extends ItemView {
 	private statsPart: StatsPart | null = null; // step 5
 	private settingsPart: SettingsPart | null = null; // step 6
 	private vocabularyPart: VocabularyPart | null = null; // stage 5 step 2
+	private nextVisit: VisitChoice | null = null; // stage 5 step 5: what a click in Statistics chose
 
 	// What you chose in the top row. The search isn't saved; the filters and the sort are (stage 4.6:
 	// read from data.json when the tab opens, saved at each change, remember()).
@@ -188,7 +190,10 @@ export class ShelfView extends ItemView {
 		this.body = this.partEls.get("shelf") ?? null;
 		this.body?.addClass("ob-reader-shelf-body");
 		this.importPart = new ImportPart(this.plugin, importRow, this.partEls.get("import") ?? el, () => this.choosePart("shelf"));
-		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el, (file, event) => void this.openBook(file, event));
+		this.statsPart = new StatsPart(this.plugin, statsRow, this.partEls.get("stats") ?? el, {
+			book: (file, event) => void this.openBook(file, event),
+			words: (visit) => this.showWords(visit),
+		});
 		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
 		this.vocabularyPart = new VocabularyPart(this.plugin, vocabularyRow, this.partEls.get("vocabulary") ?? el, el);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
@@ -231,6 +236,14 @@ export class ShelfView extends ItemView {
 		void this.leaf.setViewState({ type: VIEW_TYPE_SHELF, state: { part } });
 	}
 
+	// Stage 5 step 5 (spec §7): a click on a number or the bar in the Statistics page's Words card: the
+	// Vocabulary part with those Statuses and that language, for this visit only (it isn't in the tab's
+	// saved state).
+	private showWords(visit: VisitChoice): void {
+		this.nextVisit = visit;
+		this.choosePart("vocabulary");
+	}
+
 	// Show one part: its element and its row; each part keeps where it was scrolled to.
 	private showPart(part: PagePart): void {
 		const before = this.part;
@@ -249,9 +262,10 @@ export class ShelfView extends ItemView {
 		// Stage 5 (spec §5): coming to the Vocabulary part from another part makes a new list, from the top.
 		if (before === "vocabulary" && part !== "vocabulary") this.vocabularyPart?.leave();
 		if (part === "vocabulary" && before !== "vocabulary") {
-			this.vocabularyPart?.startVisit();
+			this.vocabularyPart?.startVisit(this.nextVisit);
 			this.partScroll.delete("vocabulary");
 		}
+		this.nextVisit = null;
 		this.drawPart();
 		this.contentEl.scrollTop = this.partScroll.get(part) ?? 0;
 		if (part === "import" && before !== "import") this.importPart?.focus();
@@ -282,6 +296,13 @@ export class ShelfView extends ItemView {
 	// follows when the part is drawn next, when you come back to this tab.
 	statusesChanged(): void {
 		if (this.partShown && this.part === "vocabulary" && this.contentEl.isShown()) this.vocabularyPart?.draw();
+	}
+
+	// Stage 5 step 5: a file or a folder was renamed or moved (main.ts followRename): the Vocabulary part's
+	// chosen book follows, and its menu when the page is drawn next.
+	textRenamed(oldPath: string, newPath: string): void {
+		this.vocabularyPart?.textRenamed(oldPath, newPath);
+		this.drawSoon();
 	}
 
 	// Stage 11.5 step 6: a setting changed (main.ts settingsChanged): the ⚙ part follows.

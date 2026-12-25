@@ -111,6 +111,14 @@ export class BookJsonFiles<T> {
 		}
 	}
 
+	// Every book that has a file here, by its path (stage 5 step 5: the Vocabulary page's Book menu).
+	books(): Set<string> {
+		const folder = this.folder();
+		if (folder === null) return new Set();
+		this.find(folder, ""); // makes sure the list of files is up to date
+		return new Set(this.names.keys());
+	}
+
 	// The name of the file that holds this book, or null. The folder is read again only when its
 	// list of files changed since the last time.
 	private find(folder: string, bookPath: string): string | null {

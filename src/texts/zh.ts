@@ -632,6 +632,13 @@ export const ZH: Texts = {
 	vocabularyNoStatus: "请至少选择一个状态",
 	vocabularyNoMatch: "没有符合条件的单词",
 	vocabularyClearSearch: "清除搜索",
+	vocabularyClearSearchAndBook: "清除搜索和书籍",
+	vocabularyAllBooks: "全部书籍",
+	vocabularyAllChapters: "全部章节",
+	vocabularyShelfBooks: "书架",
+	vocabularyOtherTexts: "其他文本",
+	vocabularyPagesRead: (read: number, pages: number | null) => (pages === null ? `已识别 ${read} 页` : `已识别 ${read} / ${pages} 页`),
+	vocabularyOnlySaved: "文件不在仓库中：仅显示从中保存的单词",
 	vocabularyEmpty: "生词本中还没有单词",
 	vocabularyEmptyTip: "在学习视图中保存的单词会显示在这里。",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time.

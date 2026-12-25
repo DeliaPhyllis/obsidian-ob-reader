@@ -45,8 +45,28 @@ test("a row: all Meanings, the first saved Sentence, the Status", () => {
 		meanings: ["n. month", "my own meaning"],
 		sentence: "Seit einem Monat wohne ich in Berlin.",
 		textPath: "Cafe.epub",
+		book: "",
 	});
-	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", status: "known", meanings: [], sentence: "", textPath: "" });
+	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", status: "known", meanings: [], sentence: "", textPath: "", book: "" });
+});
+
+// --- Step 5: the chosen book's Sentence (spec §4.3) ---
+
+test("with a book chosen, a row shows the first Sentence from it, on the card too; else the first saved one", () => {
+	const sentences = [
+		{ sentence: "Ein Monat ist lang.", text: "Other.md" },
+		{ sentence: "Seit einem Monat wohne ich in Berlin.", text: "Cafe.epub" },
+		{ sentence: "Der Monat war kalt.", text: "Cafe.epub" },
+	];
+	const monat = entry("monat", "learning-1", { sentences });
+	const [row] = wordRows([monat], { ...ALL, language: "de", book: "Cafe.epub" });
+	assert.ok(row);
+	assert.deepEqual([row.sentence, row.textPath], ["Seit einem Monat wohne ich in Berlin.", "Cafe.epub"]);
+	assert.equal(clickedRow(row, GERMAN).textPath, "Cafe.epub");
+	assert.equal(wordRow(monat, "Not saved from.epub").sentence, "Ein Monat ist lang.");
+	// The row made again after a change keeps the book's Sentence, and falls back when it's deleted.
+	assert.equal(rowNow(row, { ...monat, status: "learning-2" }).sentence, "Seit einem Monat wohne ich in Berlin.");
+	assert.equal(rowNow(row, { ...monat, sentences: sentences.slice(0, 1) }).sentence, "Ein Monat ist lang.");
 });
 
 // --- Step 4: a row's Word on the Word card (spec §6) ---

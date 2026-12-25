@@ -4,6 +4,7 @@
 // - the Word card's Word when you click a row (step 4, spec §6);
 // - how many rows changed their Status since the list was made (step 3, spec §5);
 // - which Words are in the list: the ticked Statuses, and the search in Words and Meanings;
+// - which saved Sentence it shows: the chosen book's, if it has one (step 5, spec §4.3);
 // - in which order: Longest without a Status change, Newest added, A–Z;
 // - the Status box: "All Learning" and "All", and what the closed box says;
 // - the page's choices read back from data.json ("vocabularyPage").
@@ -79,13 +80,17 @@ export interface WordRow {
 	word: string;
 	status: Status; // "new": it was taken out of the Vocabulary while its row was in the list
 	meanings: readonly string[]; // all of them: ["n. month", "n. moon"]
-	sentence: string; // the first saved one; "" without any
+	sentence: string; // the first saved one, or the first from the chosen book; "" without any
 	textPath: string; // the Text that Sentence came from; "" without one
+	book: string; // the book chosen when the list was made ("" = All books), so rowNow picks its Sentence again
 }
 
-export function wordRow(entry: VocabularyEntry): WordRow {
-	const { sentence, text } = entry.sentences[0] ?? { sentence: "", text: "" };
-	return { word: entry.word, status: entry.status, meanings: [...entry.meanings], sentence, textPath: text };
+// "book": the chosen book's path. A Sentence saved from it comes first (step 5); without one, the row
+// shows the Word's first Sentence, from another Text.
+export function wordRow(entry: VocabularyEntry, book = ""): WordRow {
+	const saved = entry.sentences.find((one) => book !== "" && one.text === book) ?? entry.sentences[0];
+	const { sentence, text } = saved ?? { sentence: "", text: "" };
+	return { word: entry.word, status: entry.status, meanings: [...entry.meanings], sentence, textPath: text, book };
 }
 
 // Step 4 (spec §6): a row's Word as the Word card, 🔊 and ✨ need it: with its Sentence, the Text beside
@@ -106,7 +111,7 @@ export function sameRowText(a: WordRow, b: WordRow): boolean {
 // A row of the list whose Word is as it is in the Vocabulary now. No entry: the Word is New now. Its
 // row keeps its words (spec §5), so you still see which Word it was, and Undo can bring it back.
 export function rowNow(before: WordRow, entry: VocabularyEntry | undefined): WordRow {
-	return entry === undefined ? { ...before, status: "new" } : wordRow(entry);
+	return entry === undefined ? { ...before, status: "new" } : wordRow(entry, before.book);
 }
 
 // "· 12 changed" (spec §5): the rows with another Status than when the list was made ("first", in the
@@ -121,6 +126,7 @@ export interface ListChoice {
 	statuses: readonly SavedStatus[];
 	order: WordOrder;
 	search: string;
+	book?: string; // the chosen book's path, for the rows' Sentences; none: All books
 }
 
 // The list: the Words with a ticked Status that match the search, in the chosen order. The search is
@@ -131,7 +137,7 @@ export function wordRows(entries: readonly VocabularyEntry[], choice: ListChoice
 		(entry) =>
 			choice.statuses.includes(entry.status) && matchesSearch(typed, [entry.word, ...entry.meanings].map(plainApostrophes)),
 	);
-	return inOrder(shown, choice.order, choice.language).map(wordRow);
+	return inOrder(shown, choice.order, choice.language).map((entry) => wordRow(entry, choice.book));
 }
 
 // "don’t" finds "don't": the Vocabulary keeps Words with a straight '.

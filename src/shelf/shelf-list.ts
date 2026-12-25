@@ -158,7 +158,7 @@ export function sortFrom(saved: unknown): Sort {
 // Natural title order: "Vol 2" before "Vol 10"; capitals don't matter.
 const titles = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-export function compareTitles(a: ListBook, b: ListBook): number {
+export function compareTitles(a: Pick<ListBook, "title" | "path">, b: Pick<ListBook, "title" | "path">): number {
 	return titles.compare(a.title, b.title) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 

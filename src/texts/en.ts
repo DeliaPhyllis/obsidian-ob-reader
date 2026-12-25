@@ -678,6 +678,16 @@ export const EN = {
 	vocabularyNoStatus: "Choose at least one Status",
 	vocabularyNoMatch: "No Words match",
 	vocabularyClearSearch: "Clear search",
+	vocabularyClearSearchAndBook: "Clear search and book", // step 5: when a book is chosen
+	// Step 5 (spec §4.3): the Book and Chapter menus, and the grey line's words about the chosen book.
+	vocabularyAllBooks: "All books",
+	vocabularyAllChapters: "All chapters",
+	vocabularyShelfBooks: "Shelf", // the Book menu's two parts
+	vocabularyOtherTexts: "Other Texts",
+	// A comic: "12 of 68 pages read"; without its file (Not in this vault): "12 pages read".
+	vocabularyPagesRead: (read: number, pages: number | null) =>
+		pages === null ? `${read} ${read === 1 ? "page" : "pages"} read` : `${read} of ${pages} ${pages === 1 ? "page" : "pages"} read`,
+	vocabularyOnlySaved: "the file isn't in this vault: only Words you saved from it",
 	vocabularyEmpty: "No saved Words yet",
 	vocabularyEmptyTip: "Words you save in the Reader show here.",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time. Each number's label,

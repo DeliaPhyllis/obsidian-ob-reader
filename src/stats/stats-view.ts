@@ -65,6 +65,8 @@ import {
 	pairCount,
 	wordStats,
 } from "./stats-words";
+import type { VisitChoice } from "../vocabulary-page/vocabulary-part";
+import { LEARNING_STATUSES } from "../vocabulary-page/word-list";
 import {
 	BAR_SHOWS,
 	MAX_CARD_ROWS,
@@ -93,6 +95,13 @@ import {
 	timeBars,
 } from "./stats-chart";
 
+// What a click in the Statistics part opens: a book, as a Book card does, or (stage 5 step 5) the
+// Vocabulary part with some Statuses ticked.
+export interface StatsClicks {
+	book: (file: TFile, event: MouseEvent) => void;
+	words: (visit: VisitChoice) => void;
+}
+
 export class StatsPart {
 	private pillsEl: HTMLElement;
 	private unitButtons = new Map<PeriodUnit, HTMLButtonElement>();
@@ -120,7 +129,7 @@ export class StatsPart {
 		private readonly plugin: ObReaderPlugin,
 		row: HTMLElement,
 		private readonly body: HTMLElement,
-		private readonly open: (file: TFile, event: MouseEvent) => void,
+		private readonly open: StatsClicks,
 	) {
 		this.range = periodAround("week", todayString());
 		row.addClass("ob-reader-stats-top");
@@ -820,7 +829,7 @@ export class StatsPart {
 		} else {
 			name.addClass("is-link");
 			setTooltip(name, book.file, { delay: TOOLTIP_DELAY_MS });
-			name.addEventListener("click", (event) => this.open(file, event));
+			name.addEventListener("click", (event) => this.open.book(file, event));
 		}
 		if (choice.show === "time" && choice.kind === "all") {
 			for (const kind of TIME_KINDS) {
@@ -1022,7 +1031,7 @@ export class StatsPart {
 			nameEl.addClass("is-away");
 		} else {
 			nameEl.addClass("is-link");
-			nameEl.addEventListener("click", (event) => this.open(file, event));
+			nameEl.addEventListener("click", (event) => this.open.book(file, event));
 		}
 
 		top.createSpan({ cls: "ob-reader-stats-book-val", text: `${time(book.time.total)} · ${book.share}%` });
@@ -1071,6 +1080,12 @@ export class StatsPart {
 		const changes = this.plugin.wordChangeRows();
 		const stats = wordStats(chosen.entries, changes, allRows, chosen.code, range);
 
+		// Stage 5 step 5 (spec §7): a click on a number or a piece of the bar opens the Vocabulary page there.
+		const toWords = (el: HTMLElement, statuses: SavedStatus[]) => {
+			el.addClass("ob-reader-stats-to-words");
+			el.addEventListener("click", () => this.open.words({ language: chosen.code, statuses: [...statuses] }));
+		};
+
 		// 1. Vocabulary Now: full-width Status bar + Known / Learning summary line.
 		const nowSection = card.createDiv({ cls: "ob-reader-stats-words-now" });
 		const statusTrack = nowSection.createDiv({ cls: "ob-reader-stats-status-track" });
@@ -1080,6 +1095,7 @@ export class StatsPart {
 			for (const status of statusOrder) {
 				if (stats.now[status] <= 0) continue;
 				const piece = fill.createDiv({ cls: `ob-reader-stats-hbar-piece ob-reader-stats-status-${status}` });
+				toWords(piece, [status]);
 				piece.setCssProps({ "--ob-reader-piece": String(stats.now[status]) });
 			}
 		}
@@ -1089,9 +1105,11 @@ export class StatsPart {
 		const knownSpan = countsRow.createSpan({ cls: "ob-reader-stats-words-count-item" });
 		knownSpan.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statusNames.known });
 		knownSpan.createSpan({ cls: "ob-reader-stats-value", text: count(stats.now.known) });
+		toWords(knownSpan, ["known"]);
 		const learnSpan = countsRow.createSpan({ cls: "ob-reader-stats-words-count-item" });
 		learnSpan.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsWordsLearning });
 		learnSpan.createSpan({ cls: "ob-reader-stats-value", text: count(stats.now.learning) });
+		toWords(learnSpan, [...LEARNING_STATUSES]);
 		setTooltip(countsRow, statusBreakdownLines(stats.now).join("\n"), { delay: TOOLTIP_DELAY_MS });
 
 		// 2. Period tiles: Words saved + Became Known.
