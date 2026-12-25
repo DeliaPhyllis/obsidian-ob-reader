@@ -8,6 +8,7 @@ import {
 	LIST_STATUSES,
 	type ListChoice,
 	changedCount,
+	clickedRow,
 	rowNow,
 	sameRowText,
 	tickedSummary,
@@ -17,6 +18,7 @@ import {
 	wordRows,
 } from "../src/vocabulary-page/word-list.ts";
 import type { SavedStatus, VocabularyEntry } from "../src/words/vocabulary.ts";
+import { ENGLISH, GERMAN } from "../src/language-records.ts";
 
 function entry(word: string, status: SavedStatus, facts: Partial<VocabularyEntry> = {}): VocabularyEntry {
 	return { word, status, added: "2026-12-01", statusChanged: "2026-12-01", sentences: [], meanings: [], ownCells: [], ...facts };
@@ -42,8 +44,37 @@ test("a row: all Meanings, the first saved Sentence, the Status", () => {
 		status: "learning-1",
 		meanings: ["n. month", "my own meaning"],
 		sentence: "Seit einem Monat wohne ich in Berlin.",
+		textPath: "Cafe.epub",
 	});
-	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", status: "known", meanings: [], sentence: "" });
+	assert.deepEqual(wordRow(entry("the", "known")), { word: "the", status: "known", meanings: [], sentence: "", textPath: "" });
+});
+
+// --- Step 4: a row's Word on the Word card (spec §6) ---
+
+test("clickedRow: the row's Sentence, its Text, the Word as written there, and its own language", () => {
+	const sentences = [
+		{ sentence: "Seit einem Monat wohne ich in Berlin.", text: "Cafe.epub" },
+		{ sentence: "Ein Monat ist lang.", text: "Other.md" },
+	];
+	assert.deepEqual(clickedRow(wordRow(entry("monat", "learning-1", { sentences })), GERMAN), {
+		word: "monat",
+		written: "Monat",
+		sentence: "Seit einem Monat wohne ich in Berlin.",
+		textPath: "Cafe.epub",
+		fromList: { language: "de" },
+	});
+});
+
+test("clickedRow: without a Sentence it's empty, and only a German noun gets its capital", () => {
+	const known = (word: string, meanings: string[]) => wordRow(entry(word, "known", { meanings }));
+	const haus = clickedRow(known("haus", ["n. house"]), GERMAN);
+	assert.deepEqual([haus.written, haus.sentence, haus.textPath], ["Haus", "", ""]);
+	assert.equal(clickedRow(known("gehen", ["v. to go"]), GERMAN).written, "gehen");
+	assert.equal(clickedRow(known("house", ["n. 房子"]), ENGLISH).written, "house");
+});
+
+test("clickedRow: 🌐 has nothing to translate, so the card has no Sentence part", () => {
+	assert.equal("translate" in clickedRow(wordRow(entry("the", "known")), ENGLISH), false);
 });
 
 test("sameRowText: a Status alone doesn't make a row's words different", () => {

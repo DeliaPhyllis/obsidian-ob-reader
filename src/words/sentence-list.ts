@@ -93,11 +93,14 @@ export function withRenamedText(saved: SavedSentence[], oldPath: string, newPath
 //   Learning 1, 2 or 3: yes. You're learning it now, so it gets the sentence you met it in
 //   (your choice C in build step 12, 2026-11-27).
 // - Anything else (Known → Ignored, Learning → Known, a Word that has Sentences): no.
+// Stage 5 step 4: "fromList": the card shows a Word of the Vocabulary page's list. You aren't reading a
+// sentence there, so only the first rule holds (a Word you made New by mistake and save again gets its
+// row's Sentence back). Without this, a Sentence you had just deleted would come back by itself.
 // (Only plain strings, so this file needs nothing from statuses.ts.)
-export function statusSavesSentence(before: string, after: string, sentenceCount: number): boolean {
+export function statusSavesSentence(before: string, after: string, sentenceCount: number, fromList = false): boolean {
 	if (after === "new") return false;
 	if (before === "new") return true;
-	return sentenceCount === 0 && after.startsWith("learning");
+	return !fromList && sentenceCount === 0 && after.startsWith("learning");
 }
 
 // The name of a Text as the card shows it under a Sentence: the file name without its folder

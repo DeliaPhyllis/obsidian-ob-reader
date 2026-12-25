@@ -3910,6 +3910,17 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-size: 1.1em;
 	font-weight: var(--font-semibold);
 }
+/* Step 4: a click anywhere on a row, but not beside its buttons, opens its Word in the Word card. */
+.ob-reader-vocabulary-row {
+	cursor: pointer;
+}
+.ob-reader-vocabulary-text:hover .ob-reader-vocabulary-word {
+	color: var(--text-accent);
+}
+/* Step 4: the row of the Word on the card. Only a color: the row keeps its height. */
+.ob-reader-vocabulary-row.is-on-card {
+	background-color: var(--background-modifier-hover);
+}
 .ob-reader-vocabulary-meanings {
 	color: var(--text-muted);
 }
@@ -3925,6 +3936,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	align-items: center;
 	gap: var(--size-4-1);
 	margin-left: auto;
+	cursor: default;
 }
 .ob-reader-vocabulary-row-mark {
 	min-width: 4.5em;

@@ -1,4 +1,4 @@
-// The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 and 3, spec §3–§5): your saved Words of one
+// The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 4, spec §3–§6): your saved Words of one
 // language, for going through your Learning Words.
 //
 //   [Search…] [Deutsch ▾] [Status: Learning ▾] [Longest without a Status change ▾]  [👁]
@@ -25,8 +25,12 @@
 //
 // 👁 hides the Meanings, and the article button beside it ("der/die/das") hides the articles, each on its
 // own (the human's change in step 3). Only a CSS class on the list, so nothing moves. A grey bar covers
-// each; a click on a bar shows only what is under it, until its button is clicked again or the list is
-// new. The article button is there only for a language with articles (articlesOf).
+// each; a click on a bar shows only what is under it, and another click there hides it again. So does its
+// button, or a new list. The article button is there only for a language with articles (articlesOf).
+//
+// A click on a row opens its Word in the Word card (step 4). The part remembers it, as the Reader does with
+// its outlined Word: its row stays marked, and the card shows it again when you come back here
+// (getClickedWord; main.ts frontCard decides when the card is open).
 //
 // The articles (articles.ts) need the Dictionary. Its first reading takes a moment, so the rows show at
 // once and get their articles when it's there.
@@ -36,7 +40,7 @@ import type ObReaderPlugin from "../main";
 import { type LanguageRecord, languageRecordFor } from "../language-records";
 import { SpeakButtons } from "../speech/speak-buttons";
 import { wordSpeech } from "../speech/speech-rules";
-import { writtenIn } from "../words/sentences";
+import type { ClickedWord } from "../words/sentences";
 import type { Status } from "../words/statuses";
 import type { VocabularyEntry } from "../words/vocabulary";
 import { countStatuses } from "../stats/stats-words";
@@ -50,6 +54,7 @@ import {
 	type WordOrder,
 	type WordRow,
 	changedCount,
+	clickedRow,
 	rowNow,
 	sameRowText,
 	wordRows,
@@ -63,6 +68,8 @@ const NEAR_THE_END_PX = 2000;
 // On a row whose grey bar you clicked, one for each bar.
 const MEANINGS_REVEALED = "is-meanings-revealed";
 const ARTICLE_REVEALED = "is-article-revealed";
+// The row whose Word you clicked last (step 4).
+const ON_CARD = "is-on-card";
 
 // One language's Words: its code, its own name ("Deutsch"), and every saved Word in the file's order.
 interface LanguageWords {
@@ -94,6 +101,9 @@ export class VocabularyPart {
 
 	// The list now. null: the next draw() makes a new one.
 	private list: WordList | null = null;
+
+	// Step 4: the Word you clicked last, with its row as it was then. null: none yet.
+	private clicked: { row: WordRow; language: LanguageRecord } | null = null;
 
 	// "row": the row under the top bar; "body": the list's place; "scroller": the page, which scrolls.
 	constructor(
@@ -147,10 +157,23 @@ export class VocabularyPart {
 			const target = event.target as HTMLElement;
 			const rowEl = target.closest<HTMLElement>(".ob-reader-vocabulary-row");
 			if (rowEl === null) return;
+			// The parts of a row with their own job come first: a Status button (and the small gaps beside
+			// it), 🔊, and, while they're hidden, the Meanings and the article: a click shows them in this row,
+			// another hides them again (the human's change in step 4). A click anywhere else opens the Word card.
 			const button = target.closest<HTMLElement>(".ob-reader-vocabulary-row-status");
-			if (button !== null) this.pickStatus(rowEl, button.dataset.status);
-			else if (target.closest(".ob-reader-vocabulary-meanings") !== null) rowEl.toggleClass(MEANINGS_REVEALED, !this.settings.showMeanings);
-			else if (target.closest(".ob-reader-vocabulary-article") !== null) rowEl.toggleClass(ARTICLE_REVEALED, !this.settings.showArticles);
+			if (button !== null) {
+				this.pickStatus(rowEl, button.dataset.status);
+				return;
+			}
+			if (target.closest(".ob-reader-vocabulary-row-statuses, .ob-reader-speak") !== null) return;
+			const { showMeanings, showArticles } = this.settings;
+			const onMeanings = target.closest(".ob-reader-vocabulary-meanings") !== null;
+			const onArticle = target.closest(".ob-reader-vocabulary-article") !== null;
+			// You just selected some of the row's text, to copy it: that isn't a click.
+			if (body.ownerDocument.getSelection()?.isCollapsed === false) return;
+			if (onMeanings && !showMeanings) rowEl.toggleClass(MEANINGS_REVEALED, !rowEl.hasClass(MEANINGS_REVEALED));
+			else if (onArticle && !showArticles) rowEl.toggleClass(ARTICLE_REVEALED, !rowEl.hasClass(ARTICLE_REVEALED));
+			else this.openOnCard(rowEl);
 		});
 		scroller.addEventListener("scroll", () => this.drawMoreIfNear(), { passive: true });
 	}
@@ -170,6 +193,32 @@ export class VocabularyPart {
 	draw(): void {
 		if (this.list === null) this.newList();
 		else this.bringUpToDate(this.list);
+	}
+
+	// --- The Word card (step 4, spec §6) ---
+
+	// The Word you clicked last, as it's saved now (its Sentence may have changed since), or null before
+	// your first click. The plugin asks when this part comes to the front, as it asks a Reader.
+	getClickedWord(): ClickedWord | null {
+		if (this.clicked === null) return null;
+		const { row, language } = this.clicked;
+		const entries = this.languages().find(({ code }) => code === language.code)?.entries;
+		return clickedRow(rowNow(row, entries?.find((entry) => entry.word === row.word)), language);
+	}
+
+	private openOnCard(rowEl: HTMLElement): void {
+		const list = this.list;
+		const row = list?.rows[list.drawn.indexOf(rowEl)];
+		if (!list || !row) return;
+		this.clicked = { row, language: list.language };
+		list.drawn.forEach((_, index) => this.showOnCard(list, index));
+		void this.plugin.showWordCard(clickedRow(row, list.language), true);
+	}
+
+	// Only a color, so the row keeps its height.
+	private showOnCard(list: WordList, index: number): void {
+		const isOnCard = this.clicked?.language.code === list.language.code && this.clicked.row.word === list.rows[index]?.word;
+		list.drawn[index]?.toggleClass(ON_CARD, isOnCard);
 	}
 
 	// --- What you choose ---
@@ -283,9 +332,9 @@ export class VocabularyPart {
 		const entries = new Map(chosen.entries.map((entry) => [entry.word, entry]));
 		list.rows.forEach((before, index) => {
 			const now = rowNow(before, entries.get(before.word));
+			list.rows[index] = now;
 			const sameText = sameRowText(before, now);
 			if (sameText && before.status === now.status) return;
-			list.rows[index] = now;
 			const old = list.drawn[index];
 			if (old === undefined) return; // not drawn yet: it will be, as it is now
 			if (sameText) {
@@ -322,16 +371,15 @@ export class VocabularyPart {
 		const row = list.rows[index];
 		if (row === undefined) return rowEl; // never: the callers stay inside the list
 		const { word, meanings, sentence } = row;
+		const { code, nounsHaveCapital } = list.language;
 
 		const text = rowEl.createDiv({ cls: "ob-reader-vocabulary-text" });
 		const line = text.createDiv({ cls: "ob-reader-vocabulary-line" });
 		const name = line.createSpan({ cls: "ob-reader-vocabulary-name" });
 		name.createSpan({ cls: "ob-reader-vocabulary-article" });
-		const shown = shownWord(word, meanings, list.language.nounsHaveCapital);
-		name.createSpan({ cls: "ob-reader-vocabulary-word", text: shown });
+		name.createSpan({ cls: "ob-reader-vocabulary-word", text: shownWord(word, meanings, nounsHaveCapital) });
 		// The voice gets the Word as it's written in its Sentence ("Monat"), like on the Word card.
-		const written = writtenIn(sentence, word) ?? shown;
-		this.speakButtons.add(name, wordSpeech({ word, written, sentence }, list.language.code), TEXTS.readWordAloud);
+		this.speakButtons.add(name, wordSpeech(clickedRow(row, list.language), code), TEXTS.readWordAloud);
 		if (meanings.length > 0) {
 			line.createSpan({ cls: "ob-reader-vocabulary-meanings", text: meanings.join(" · ") });
 		}
@@ -349,6 +397,7 @@ export class VocabularyPart {
 		}
 		this.showArticle(list, index);
 		this.showStatus(list, index);
+		this.showOnCard(list, index);
 		return rowEl;
 	}
 

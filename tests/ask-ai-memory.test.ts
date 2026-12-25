@@ -11,6 +11,7 @@ import {
 	KEPT_ANSWERS,
 	KeptAnswers,
 	askKey,
+	askKeyOf,
 	shouldAskByItself,
 } from "../src/tools/ask-ai-memory.ts";
 
@@ -24,6 +25,17 @@ test("kept answers: one per Word + sentence; the same Word in another sentence i
 	kept.set(askKey("run", "They run a shop."), ANSWER);
 	assert.deepEqual(kept.get(askKey("run", "They run a shop.")), ANSWER);
 	assert.equal(kept.has(askKey("run", "I run every day.")), false);
+});
+
+test("stage 5: the same sentence has one answer in the Reader and in the Vocabulary page's list", () => {
+	const reader = { word: "run", written: "run", sentence: "They run a shop.", textPath: "a.md" };
+	assert.equal(askKeyOf(reader), askKey("run", "They run a shop."));
+	assert.equal(askKeyOf({ ...reader, fromList: { language: "en" } }), askKeyOf(reader));
+});
+
+test("stage 5: a Word without a Sentence: English \"die\" and German \"die\" have their own answers", () => {
+	const die = (language: string) => askKeyOf({ word: "die", written: "die", sentence: "", textPath: "", fromList: { language } });
+	assert.notEqual(die("en"), die("de"));
 });
 
 test("kept answers: a new answer replaces the old one (↻); the oldest goes past the limit", () => {

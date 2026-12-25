@@ -13,8 +13,9 @@
 
 import { type Token, normalize } from "./tokenizer.ts";
 
-// The Word you clicked, and where you met it. The Reader makes this; the Word card keeps it,
-// so a first save can store the sentence with the Word.
+// The Word you clicked, and where you met it. The Reader makes this (and, since stage 5 step 4, the
+// Vocabulary page: clickedRow in vocabulary-page/word-list.ts); the Word card keeps it, so a first
+// save can store the sentence with the Word.
 export interface ClickedWord {
 	word: string; // as saved: "peter", "teacher"
 	// Stage 11 step 5: the Word as written in the Text ("Teacher's", "Haus"). The German Dictionary's
@@ -27,6 +28,11 @@ export interface ClickedWord {
 	// above, which stays as it is for the saved Sentences), and the page's Bubbles, one per line.
 	// Only the Reader fills it in; no field = no Sentence part on the card.
 	translate?: { sentence: string; context: string };
+	// Stage 5 step 4 (spec §6): only the Vocabulary page fills this in. Its Words are saved ones, so
+	// "sentence" and "textPath" are the row's saved Sentence and the Text beside it. Both are "" for a
+	// Word without one, so the Text can't say the language: "language" (its code, "de") does. The one
+	// place that asks for a clicked Word's language is main.ts languageOfClicked.
+	fromList?: { language: string };
 }
 
 // Stage 5 step 3: a Word as it's written in a saved Sentence: "monat" → "Monat", "it's" → "It’s".

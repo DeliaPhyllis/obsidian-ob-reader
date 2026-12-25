@@ -23,8 +23,7 @@ import type { WordChange } from "./records/word-changes";
 import type { LogRow, SessionSnapshot } from "./records/reading-session";
 import { VOCABULARY_FOLDER } from "./words/vocabulary-file";
 import { type AskResult, needsAskAiUpgrade } from "./tools/ask-ai";
-import { KeptAnswers, askKey } from "./tools/ask-ai-memory";
-import { textName } from "./words/sentence-list";
+import { KeptAnswers, askKeyOf } from "./tools/ask-ai-memory";
 import { askAi, askAiReady, translateSentence } from "./tools/ask-ai-request";
 import { type TranslateState, translateKey } from "./tools/translate";
 import { AnkiExportFile } from "./tools/anki-export-file";
@@ -420,12 +419,15 @@ export default class ObReaderPlugin extends Plugin {
 
 		// 6. The Word card follows the tab in front (your choice in step 5):
 		//    a Reader in front → the card is there; anything else → the card closes.
+		//    (Stage 5 step 4: the Vocabulary page, once you clicked a Word there, has the card too.)
 		//    "active-leaf-change" is sent when you click into another tab;
 		//    "layout-change" also catches ✕ (the same tab turns back into a normal note).
 		//    Wait until Obsidian has finished starting, so the Reader tabs exist.
 		this.app.workspace.onLayoutReady(() => {
 			this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.followFrontTab(leaf)));
-			this.registerEvent(this.app.workspace.on("layout-change", () => this.closeWordCardIfNoReader()));
+			this.registerEvent(this.app.workspace.on("layout-change", () => this.closeWordCardIfNotNeeded()));
+			// Obsidian was closed with the card beside the Vocabulary page: it comes back with no Word on it.
+			if (this.app.workspace.getMostRecentLeaf()?.view instanceof ShelfView) this.closeWordCardIfNotNeeded();
 		});
 
 		// Write a line in the developer console (控制台, Ctrl+Shift+I).
@@ -763,6 +765,12 @@ export default class ObReaderPlugin extends Plugin {
 		return languageRecordFor(this.fileRecords.languageOf(path)) ?? ENGLISH;
 	}
 
+	// Stage 5 step 4 (spec §6): the language of a clicked Word, the ONE place that decides it: the
+	// Vocabulary page's Words bring their own; the Reader's have their Text's.
+	languageOfClicked(clicked: ClickedWord): LanguageRecord {
+		return languageRecordFor(clicked.fromList?.language) ?? this.languageRecordOf(clicked.textPath);
+	}
+
 	// A promise that's kept when this language's Dictionary is ready (stage 11 step 2: one per pair).
 	// The first call starts reading the file; later calls wait for the same reading.
 	dictionaryReady(language: LanguageRecord): Promise<void> {
@@ -907,14 +915,17 @@ export default class ObReaderPlugin extends Plugin {
 	// Ask about the Word on the card (✨, ↻, or asking by itself), keep the answer, and tell the
 	// cards. With "Send the book name to Ask AI" on, the book's name goes with it.
 	async askAboutWord(clicked: ClickedWord): Promise<void> {
-		const key = askKey(clicked.word, clicked.sentence);
+		const key = askKeyOf(clicked);
 		this.askAnswers.set(key, { kind: "asking" });
 		this.askChanged(key);
-		const bookName = this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
+		// Stage 5 step 4 (spec §6): a Word of the Vocabulary page without a Sentence has no book, and it's
+		// asked about alone, as its row writes it ("Haus").
+		const hasText = clicked.textPath !== "";
+		const bookName = hasText && this.settings.askAi.sendBookName ? this.bookNameOf(clicked.textPath) : null;
+		const word = clicked.sentence === "" ? clicked.written : clicked.word;
 		// Stage 7 (spec §5.4): {context} is the Reader's paragraph (a comic: the page's Bubbles), or the sentence.
 		const context = clicked.translate?.context ?? clicked.sentence;
-		const language = this.languageRecordOf(clicked.textPath);
-		const result = await this.askAi(clicked.word, clicked.sentence, language, bookName, context);
+		const result = await this.askAi(word, clicked.sentence, this.languageOfClicked(clicked), bookName, context);
 		this.askAnswers.set(key, result.ok ? { kind: "answer", answer: result.answer } : { kind: "problem", problem: result.problem });
 		this.askChanged(key);
 	}
@@ -936,7 +947,7 @@ export default class ObReaderPlugin extends Plugin {
 		const result = await translateSentence(
 			this.app,
 			this.settings.askAi,
-			this.languageRecordOf(clicked.textPath),
+			this.languageOfClicked(clicked),
 			clicked.word,
 			translate.sentence,
 			translate.context,
@@ -970,7 +981,7 @@ export default class ObReaderPlugin extends Plugin {
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_READER)) {
 			if (leaf.view instanceof ReaderView && leaf.view.file?.path === path) return leaf.view.bookName();
 		}
-		return textName(path); // no Reader open on it (rare): the file name without its ending
+		return this.bookDefaultName(path); // no Reader open on it (a Word of the Vocabulary page): the same name
 	}
 
 	// Redraw the card only if it shows this Word + sentence (a redraw would empty a box you type in).
@@ -999,7 +1010,7 @@ export default class ObReaderPlugin extends Plugin {
 
 	// --- Statuses and the Vocabulary (step 6) ---
 	// Stage 11 step 3 (spec §4.2): every question about a Word names its language, the open Text's
-	// (the Reader: its own "language"; the Word card: languageRecordOf(clicked.textPath)), because the
+	// (the Reader: its own "language"; the Word card: languageOfClicked(clicked)), because the
 	// same spelling can be two Words ("die" in English and in German). Each language has its own
 	// Vocabulary file.
 
@@ -1026,7 +1037,8 @@ export default class ObReaderPlugin extends Plugin {
 	setStatus(word: string, status: Status, language: LanguageRecord, clicked: ClickedWord | null = null): void {
 		const vocabulary = this.vocabularyOf(language);
 		// Read these BEFORE the Status changes.
-		const savesSentence = statusSavesSentence(vocabulary.statusOf(word), status, vocabulary.sentencesOf(word).length);
+		const sentenceCount = vocabulary.sentencesOf(word).length;
+		const savesSentence = statusSavesSentence(vocabulary.statusOf(word), status, sentenceCount, clicked?.fromList !== undefined);
 		// Before a saved Word is removed, take its before picture: its whole row and its place.
 		const picture = status === "new" ? vocabulary.takePicture([word]) : null;
 		if (!vocabulary.setStatus(word, status)) return;
@@ -1045,7 +1057,7 @@ export default class ObReaderPlugin extends Plugin {
 	// A meaning button was clicked ("vt. 经营"). Not picked yet → save it; picked (✓) → un-pick it.
 	// (The card's Word is in the language of the Text you clicked it in.)
 	pickMeaning(clicked: ClickedWord, meaning: string): void {
-		const language = this.languageRecordOf(clicked.textPath);
+		const language = this.languageOfClicked(clicked);
 		if (this.meaningsOf(clicked.word, language).includes(meaning)) {
 			this.removeMeaning(clicked.word, meaning, language);
 			return;
@@ -1072,7 +1084,7 @@ export default class ObReaderPlugin extends Plugin {
 	// Returns false when nothing changed (the Word already had this Meaning).
 	private saveMeaning(clicked: ClickedWord, meaning: string): boolean {
 		const word = clicked.word;
-		const language = this.languageRecordOf(clicked.textPath);
+		const language = this.languageOfClicked(clicked);
 		const vocabulary = this.vocabularyOf(language);
 		const wasNew = vocabulary.statusOf(word) === "new";
 		if (wasNew) {
@@ -1087,6 +1099,7 @@ export default class ObReaderPlugin extends Plugin {
 
 	// The first save of a Word from the card: the sentence you clicked it in becomes Sentence 1,
 	// next to its Text (spec §5.3). Finish page doesn't come here, so its Words get no Sentence.
+	// (addSentence never saves an empty one: a Word of the Vocabulary page may have none.)
 	private saveSentence(word: string, clicked: ClickedWord | null, language: LanguageRecord): void {
 		if (!clicked || clicked.word !== normalize(word)) return;
 		this.vocabularyOf(language).addSentence(word, { sentence: clicked.sentence, text: clicked.textPath });
@@ -1103,7 +1116,7 @@ export default class ObReaderPlugin extends Plugin {
 	// (The card only shows the button when it can be added: not saved yet, fewer than 5.)
 	addThisSentence(clicked: ClickedWord): void {
 		const saved = { sentence: clicked.sentence, text: clicked.textPath };
-		const language = this.languageRecordOf(clicked.textPath);
+		const language = this.languageOfClicked(clicked);
 		if (this.vocabularyOf(language).addSentence(clicked.word, saved)) this.wordChanged(clicked.word, language);
 	}
 
@@ -1244,17 +1257,33 @@ export default class ObReaderPlugin extends Plugin {
 	// "clicked" also says which sentence and Text you clicked it in (step 10).
 	// "byClick": you clicked the Word in the Text (true), or the card came back with the Word you
 	// clicked last when its Reader came to the front (false). Only a click may ask by itself (§13.3).
+	// Stage 5 step 4: the Vocabulary page says the same about a Word in its list.
 	async showWordCard(clicked: ClickedWord | null, byClick = false): Promise<void> {
 		// Stage 5 (spec §2.3): "Read a Word aloud when you click it". No voice for its language: silence.
 		if (clicked && byClick && this.settings.readAloud.onClick) {
-			this.readAloud.speak(wordSpeech(clicked, this.languageRecordOf(clicked.textPath).code));
+			this.readAloud.speak(wordSpeech(clicked, this.languageOfClicked(clicked).code));
 		}
+		// The Reader waits for its Dictionary before it shows a Text; the Vocabulary page's list doesn't,
+		// so the card waits here (a moment, the first time only), else it would say "not in the Dictionary".
+		if (clicked?.fromList) await this.dictionaryReady(this.languageOfClicked(clicked));
 		const card = await this.openWordCard();
 		card?.showWord(clicked, byClick);
 	}
 
-	// You clicked into another tab. A Reader? Bring the card back, with the Word you
-	// clicked last in that Reader. Anything else? Close the card.
+	// Does the tab in front (in the middle of the window, not a sidebar) have a Word card beside it, and
+	// which Word is on it? null: no card there.
+	// - A Reader: always (clicked: null = no Word yet, the card shows its help line).
+	// - The Ob Reader page's Vocabulary part (stage 5 step 4, spec §6): once you clicked a Word there.
+	// (Clicking inside a sidebar doesn't count: getMostRecentLeaf skips the sidebars.)
+	private frontCard(): { clicked: ClickedWord | null } | null {
+		const view = this.app.workspace.getMostRecentLeaf()?.view;
+		if (view instanceof ReaderView) return { clicked: view.getClickedWord() };
+		const clicked = view instanceof ShelfView ? view.getClickedWord() : null;
+		return clicked ? { clicked } : null;
+	}
+
+	// You clicked into another tab. One with a Word card (frontCard)? Bring the card back, with the Word
+	// you clicked last there. Anything else? Close the card.
 	// "leaf" is the tab or panel you clicked into.
 	private followFrontTab(leaf: WorkspaceLeaf | null): void {
 		// A click into a sidebar (such as the Word card itself) doesn't change the tab in
@@ -1263,20 +1292,27 @@ export default class ObReaderPlugin extends Plugin {
 		const root = leaf?.getRoot();
 		if (root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit) return;
 
-		const front = this.app.workspace.getMostRecentLeaf();
-		if (front?.view instanceof ReaderView) {
-			void this.showWordCard(front.view.getClickedWord());
-		} else {
-			this.closeWordCardIfNoReader();
-		}
+		this.followFront();
 	}
 
-	// Is the tab in front (in the middle of the window, not a sidebar) a Reader?
-	// If not, close the Word card. The sidebar itself stays as it is.
-	// (Clicking inside a sidebar doesn't count: getMostRecentLeaf skips the sidebars.)
-	private closeWordCardIfNoReader(): void {
-		const front = this.app.workspace.getMostRecentLeaf();
-		if (front?.view instanceof ReaderView) return;
+	private followFront(): void {
+		const card = this.frontCard();
+		if (card) void this.showWordCard(card.clicked);
+		else this.closeWordCard();
+	}
+
+	// Stage 5 step 4: the Ob Reader page shows another of its parts. The tab in front is the same one, so
+	// Obsidian sends no event for the card. (Not in front? Then the card belongs to another tab.)
+	pagePartChanged(leaf: WorkspaceLeaf): void {
+		if (this.app.workspace.getMostRecentLeaf() === leaf) this.followFront();
+	}
+
+	// The tab in front has no card beside it: close the card. The sidebar itself stays as it is.
+	private closeWordCardIfNotNeeded(): void {
+		if (this.frontCard() === null) this.closeWordCard();
+	}
+
+	private closeWordCard(): void {
 		this.app.workspace.detachLeavesOfType(VIEW_TYPE_WORD_CARD);
 	}
 

@@ -10,6 +10,7 @@
 //   3. Debounce (防抖): wait 0.5 s after a click. Another click within that time cancels the wait
 //      and starts a new one, so of five quick clicks only the last Word is asked about.
 
+import type { ClickedWord } from "../words/sentences";
 import type { AskAiButton, AskAnswer, AskProblem } from "./ask-ai";
 
 // What happened for one Word + sentence: asking now, its answer, or why it didn't work.
@@ -26,6 +27,13 @@ export const ASK_BY_ITSELF_WAIT_MS = 500;
 // asked about again ("run" in "They run a shop" and in "I run every day").
 export function askKey(word: string, sentence: string): string {
 	return `${word}\n${sentence}`;
+}
+
+// The key of the Word on the card. Stage 5 step 4: a Word of the Vocabulary page may have no Sentence.
+// Then its language stands in the sentence's place, because two languages can have the same Word
+// ("die" in English and in German).
+export function askKeyOf(clicked: ClickedWord): string {
+	return askKey(clicked.word, clicked.sentence !== "" ? clicked.sentence : (clicked.fromList?.language ?? ""));
 }
 
 // The kept answers: newest last. When there are more than the limit, the oldest is forgotten.

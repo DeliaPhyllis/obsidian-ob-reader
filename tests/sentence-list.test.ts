@@ -117,6 +117,22 @@ test("nothing extra: a Word that has Sentences, or a move to Known, Ignored or N
 	assert.equal(statusSavesSentence("known", "new", 0), false);
 });
 
+test("stage 5: from the Vocabulary page's list, only a New Word gets the row's Sentence (back)", () => {
+	assert.equal(statusSavesSentence("known", "learning-1", 0, true), false, "a Sentence you deleted doesn't come back by itself");
+	assert.equal(statusSavesSentence("new", "learning-1", 0, true), true);
+	assert.equal(statusSavesSentence("learning-1", "new", 1, true), false);
+});
+
+test("stage 5: an empty sentence is never saved, and a Text without one neither", () => {
+	const vocabulary = new Vocabulary();
+	vocabulary.setStatus("haus", "known", "2026-12-25");
+	const before = vocabulary.toCsv();
+	assert.equal(vocabulary.addSentence("haus", one("", "")), false);
+	assert.equal(vocabulary.addSentence("haus", one("  ", "Cafe.epub")), false);
+	assert.equal(vocabulary.toCsv(), before);
+	assert.equal(renamedPath("", "Cafe.epub", "Books/Cafe.epub"), "");
+});
+
 test("the Text's name under a Sentence", () => {
 	assert.equal(textName("Sample Texts/Short story.md"), "Short story");
 	assert.equal(textName("Plain text.txt"), "Plain text");

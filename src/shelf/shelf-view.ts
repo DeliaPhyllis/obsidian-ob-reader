@@ -89,6 +89,7 @@ import { ImportPart } from "./import-list";
 import { StatsPart } from "../stats/stats-view";
 import { SettingsPart } from "./settings-part";
 import { VocabularyPart } from "../vocabulary-page/vocabulary-part";
+import type { ClickedWord } from "../words/sentences";
 import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
@@ -254,6 +255,14 @@ export class ShelfView extends ItemView {
 		this.drawPart();
 		this.contentEl.scrollTop = this.partScroll.get(part) ?? 0;
 		if (part === "import" && before !== "import") this.importPart?.focus();
+		// Stage 5 step 4 (spec §6): the Word card is there beside the Vocabulary part only.
+		if (part !== before) this.plugin.pagePartChanged(this.leaf);
+	}
+
+	// Stage 5 step 4: the Word you clicked last in the Vocabulary part, while that part is shown. null: no
+	// Word card beside this page.
+	getClickedWord(): ClickedWord | null {
+		return this.partShown && this.part === "vocabulary" ? (this.vocabularyPart?.getClickedWord() ?? null) : null;
 	}
 
 	// Draw the part shown. Parts not shown aren't drawn: each is drawn when it's shown again.

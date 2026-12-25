@@ -1,6 +1,7 @@
 // The Vocabulary page's list rules (生词本, stage 5 step 2, spec §3.5, §4.1, §4.2), with no Obsidian in
 // it, so the tests can check them (tests/word-list.test.ts):
 // - what one row shows: the Word, its Meanings, one Sentence, its Status (its article: articles.ts);
+// - the Word card's Word when you click a row (step 4, spec §6);
 // - how many rows changed their Status since the list was made (step 3, spec §5);
 // - which Words are in the list: the ticked Statuses, and the search in Words and Meanings;
 // - in which order: Longest without a Status change, Newest added, A–Z;
@@ -8,9 +9,12 @@
 // - the page's choices read back from data.json ("vocabularyPage").
 // vocabulary-part.ts draws the page, status-box.ts the Status box.
 
+import type { LanguageRecord } from "../language-records.ts";
 import { matchesSearch, searchWords } from "../shelf/shelf-list.ts";
+import { type ClickedWord, writtenIn } from "../words/sentences.ts";
 import type { Status } from "../words/statuses.ts";
 import type { SavedStatus, VocabularyEntry } from "../words/vocabulary.ts";
+import { shownWord } from "./articles.ts";
 
 // --- The Statuses ---
 
@@ -76,13 +80,24 @@ export interface WordRow {
 	status: Status; // "new": it was taken out of the Vocabulary while its row was in the list
 	meanings: readonly string[]; // all of them: ["n. month", "n. moon"]
 	sentence: string; // the first saved one; "" without any
+	textPath: string; // the Text that Sentence came from; "" without one
 }
 
 export function wordRow(entry: VocabularyEntry): WordRow {
-	return { word: entry.word, status: entry.status, meanings: [...entry.meanings], sentence: entry.sentences[0]?.sentence ?? "" };
+	const { sentence, text } = entry.sentences[0] ?? { sentence: "", text: "" };
+	return { word: entry.word, status: entry.status, meanings: [...entry.meanings], sentence, textPath: text };
 }
 
-// The same words in the row? Not its Status: that is shown by its buttons, which change in place, so
+// Step 4 (spec §6): a row's Word as the Word card, 🔊 and ✨ need it: with its Sentence, the Text beside
+// it, and its own language. "written" is the Word as its Sentence has it ("Monat"); without a Sentence a
+// German noun gets its capital, as in the row. No "translate": 🌐 needs the Reader's paragraph.
+export function clickedRow(row: WordRow, language: Pick<LanguageRecord, "code" | "nounsHaveCapital">): ClickedWord {
+	const { word, meanings, sentence, textPath } = row;
+	const written = writtenIn(sentence, word) ?? shownWord(word, meanings, language.nounsHaveCapital);
+	return { word, written, sentence, textPath, fromList: { language: language.code } };
+}
+
+// The same words in the row? Not its Sentence's Text (it isn't shown), and not its Status: that is shown by its buttons, which change in place, so
 // only a row with other words is drawn again.
 export function sameRowText(a: WordRow, b: WordRow): boolean {
 	return a.word === b.word && a.sentence === b.sentence && a.meanings.join("\n") === b.meanings.join("\n");

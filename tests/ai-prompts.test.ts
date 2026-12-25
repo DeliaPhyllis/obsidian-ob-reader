@@ -7,6 +7,8 @@ import {
 	WORD_JSON_LINE,
 	DEFAULT_SENTENCE_PROMPT,
 	DEFAULT_WORD_PROMPT,
+	NO_CONTEXT,
+	NO_SENTENCE,
 	fillPrompt,
 	promptOrDefault,
 	promptToSave,
@@ -55,6 +57,15 @@ test("a left-out {book} line between two blank lines takes one of them along", (
 
 test("Windows line ends and spaces around the whole prompt don't matter", () => {
 	assert.equal(fillPrompt("\r\n  A {word}\r\nB\r\n\r\n", FACTS, ENGLISH, CHINESE_MEANINGS), "A Peter\nB");
+});
+
+test("stage 5: a Word without a Sentence is asked about alone", () => {
+	const facts = { word: "Haus", sentence: "", context: "", bookName: null };
+	assert.equal(fillPrompt("{word}|{sentence}|{context}", facts, GERMAN, CHINESE_MEANINGS), `Haus|${NO_SENTENCE}|${NO_CONTEXT}`);
+	const lines = buildPrompt(facts, GERMAN, CHINESE_MEANINGS).split("\n");
+	assert.ok(lines.includes("Word: Haus"));
+	assert.ok(lines.includes("Sentence: (none: give the word's most usual meaning)"));
+	assert.ok(!lines.some((line) => line.startsWith("Book:")));
 });
 
 // --- The defaults (spec §5.3) ---

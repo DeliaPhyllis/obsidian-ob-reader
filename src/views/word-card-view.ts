@@ -6,6 +6,8 @@
 //   2. The Reader tells the plugin: "this Word was clicked" (showWordCard in main.ts),
 //      with the sentence and the Text you clicked it in (step 10).
 //   3. The plugin finds the card (or makes a new one) and calls its showWord().
+// Stage 5 step 4: a Word clicked in the Vocabulary page's list comes the same way (clicked.fromList). Its
+// sentence is the row's saved Sentence, or "" without one.
 // And back the other way (step 6):
 //   4. You click a Status button or a meaning button on the card. The card tells the plugin
 //      (setStatus, pickMeaning …).
@@ -26,7 +28,7 @@ import { addState, renamedPath, sameSentence, textName } from "../words/sentence
 import { type MeaningSection, type WordForm, findWordForms, formKindsText, meaningSections } from "../words/word-forms";
 import type { LanguageRecord } from "../language-records";
 import { answerMeaning } from "../tools/ask-ai";
-import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKey, shouldAskByItself } from "../tools/ask-ai-memory";
+import { ASK_BY_ITSELF_WAIT_MS, Debounce, askKeyOf, shouldAskByItself } from "../tools/ask-ai-memory";
 import { translateKey } from "../tools/translate";
 import { phoneticShown } from "../words/dictionary";
 import { STATUSES } from "../words/statuses";
@@ -114,7 +116,7 @@ export class WordCardView extends ItemView {
 		this.registerDomEvent(this.containerEl, "wheel", () => this.plugin.noteReadingActivity(), { passive: true });
 	}
 
-	// The card closes (the tab in front isn't a Reader): a wait that hasn't ended yet asks nothing.
+	// The card closes (no Reader or Vocabulary page in front): a wait that hasn't ended yet asks nothing.
 	async onClose(): Promise<void> {
 		this.askByItself.cancel();
 		this.speakButtons.clear();
@@ -132,8 +134,8 @@ export class WordCardView extends ItemView {
 		// Stage 7: another sentence starts folded again (the same one keeps how you left it).
 		const sentenceNow = clicked?.translate?.sentence;
 		if (sentenceNow !== this.clicked?.translate?.sentence) this.sentenceOpen = false;
-		const key = clicked ? askKey(clicked.word, clicked.sentence) : null;
-		const sameAsBefore = key !== null && this.clicked !== null && askKey(this.clicked.word, this.clicked.sentence) === key;
+		const key = clicked ? askKeyOf(clicked) : null;
+		const sameAsBefore = key !== null && this.clicked !== null && askKeyOf(this.clicked) === key;
 		this.clicked = clicked;
 		this.draw();
 
@@ -144,7 +146,7 @@ export class WordCardView extends ItemView {
 			this.askByItself.run(() => {
 				// Still the same Word + sentence on the card after 0.5 s, and still New?
 				const now = this.clicked;
-				if (now && askKey(now.word, now.sentence) === key && this.mayAskByItself(now)) void this.plugin.askAboutWord(now);
+				if (now && askKeyOf(now) === key && this.mayAskByItself(now)) void this.plugin.askAboutWord(now);
 			});
 		}
 	}
@@ -153,16 +155,16 @@ export class WordCardView extends ItemView {
 		return shouldAskByItself({
 			button: this.plugin.settings.askAi.button,
 			ready: this.plugin.askAiReady(),
-			byClick: true,
+			byClick: clicked.fromList === undefined, // beside the list ✨ never asks by itself (stage 5 spec §6)
 			isNew: this.plugin.statusOf(clicked.word, this.languageOf(clicked)) === "new",
-			asked: this.plugin.askAnswers.has(askKey(clicked.word, clicked.sentence)),
+			asked: this.plugin.askAnswers.has(askKeyOf(clicked)),
 		});
 	}
 
 	// The plugin calls this when an answer for this Word + sentence came in (or asking started).
 	// Only the card that shows it redraws, so a box you're typing in elsewhere isn't emptied.
 	askChanged(key: string): void {
-		if (this.clicked && askKey(this.clicked.word, this.clicked.sentence) === key) this.draw();
+		if (this.clicked && askKeyOf(this.clicked) === key) this.draw();
 	}
 
 	// Stage 7: the same for a 🌐 translation of this sentence + context.
@@ -179,7 +181,7 @@ export class WordCardView extends ItemView {
 		const shown = this.clicked;
 		const same =
 			shown !== null &&
-			askKey(shown.word, shown.sentence) === askKey(clicked.word, clicked.sentence) &&
+			askKeyOf(shown) === askKeyOf(clicked) &&
 			shown.translate !== undefined &&
 			translateKey(shown.translate.sentence, shown.translate.context) === translateKey(translate.sentence, translate.context);
 		if (!same) this.showWord(clicked);
@@ -226,7 +228,7 @@ export class WordCardView extends ItemView {
 		// Lines 1 and 2 always keep the same height, so the Status buttons are always in
 		// exactly the same place, for every Word. Everything new goes below them.
 		// Stage 11 step 2 (spec §4.1): the language of the Text you clicked it in gives the Dictionary.
-		const language = this.plugin.languageRecordOf(clicked.textPath);
+		const language = this.languageOf(clicked);
 		const lookUp = (other: string) => this.plugin.lookUp(other, language);
 		const entry = lookUp(word);
 
@@ -315,8 +317,9 @@ export class WordCardView extends ItemView {
 
 	// Stage 11 step 3 (spec §4.2): the Word on the card is a Word of the Text you clicked it in, so its
 	// Status, Meanings and Sentences are in that language's Vocabulary.
+	// (Stage 5 step 4: a Word from the Vocabulary page brings its own language.)
 	private languageOf(clicked: ClickedWord): LanguageRecord {
-		return this.plugin.languageRecordOf(clicked.textPath);
+		return this.plugin.languageOfClicked(clicked);
 	}
 
 	// --- ✨ Ask AI (step 16, spec §6) ---
@@ -332,7 +335,7 @@ export class WordCardView extends ItemView {
 	private drawAskAi(card: HTMLElement, clicked: ClickedWord, saved: string[]): string | null {
 		if (this.plugin.settings.askAi.button === "hide") return null;
 		const box = card.createDiv({ cls: "ob-reader-card-ask" });
-		const state = this.plugin.askAnswers.get(askKey(clicked.word, clicked.sentence));
+		const state = this.plugin.askAnswers.get(askKeyOf(clicked));
 
 		// The answer: one ✨ button. Clicking it saves the Meaning like any other (a New Word becomes
 		// Learning 1, with this sentence); clicking it again (✓) removes it.
@@ -631,7 +634,8 @@ export class WordCardView extends ItemView {
 
 		// "+ Add this sentence": only when the sentence you're reading isn't saved yet.
 		// At 5 it turns grey (disabled, 禁用) and says why. It never replaces a Sentence by itself.
-		const state = addState(sentences, clicked.sentence);
+		// Stage 5 step 4: beside the Vocabulary page's list you aren't reading a sentence: no button.
+		const state = clicked.fromList ? "none" : addState(sentences, clicked.sentence);
 		if (state === "can-add") {
 			const add = box.createEl("button", { text: TEXTS.addSentence, cls: "ob-reader-add-sentence" });
 			setTooltip(add, TEXTS.addSentenceHelp(clicked.sentence), { delay: 600 });

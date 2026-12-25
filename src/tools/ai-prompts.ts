@@ -26,8 +26,8 @@ import type { LanguageRecord, MeaningLanguageRecord } from "../language-records.
 // What fills the placeholders.
 export interface PromptFacts {
 	word: string; // the Word as written in the sentence ("Peter")
-	sentence: string; // the sentence, or (🌐 in a comic) the whole Bubble
-	context: string; // the paragraph, or the page's Bubbles, one per line
+	sentence: string; // the sentence, or (🌐 in a comic) the whole Bubble; "" = none (NO_SENTENCE)
+	context: string; // the paragraph, or the page's Bubbles, one per line; "" = none
 	bookName: string | null; // null or empty: the book name isn't sent → lines with {book} are left out
 }
 
@@ -39,6 +39,11 @@ export const WORD_JSON_LINE = [
 	'Reply with JSON only, like this: {"pos": "vt.", "meaning": "…", "language": "en"}',
 	'"language" is the two-letter code (ISO 639-1) of the language the word is in, in this sentence.',
 ].join("\n");
+
+// Stage 5 step 4 (spec §6): ✨ on a Word of the Vocabulary page that has no Sentence. These stand where
+// {sentence} and {context} are, so your own prompt works too.
+export const NO_SENTENCE = "(none: give the word's most usual meaning)";
+export const NO_CONTEXT = "(none)";
 
 // The book line both defaults use. Only a line with {book} can be left out, so it's one line.
 const BOOK_LINE = "Book: {book} (it may be the real title; ignore it if it looks random or wrong)";
@@ -103,8 +108,8 @@ export function fillPrompt(
 	const tips = text.askAiTips.join("\n");
 	const values: Record<string, string> = {
 		word: facts.word,
-		sentence: facts.sentence,
-		context: facts.context,
+		sentence: facts.sentence === "" ? NO_SENTENCE : facts.sentence,
+		context: facts.context === "" ? NO_CONTEXT : facts.context,
 		book,
 		language: meaning.askAiName,
 		"text language": text.askAiName,
