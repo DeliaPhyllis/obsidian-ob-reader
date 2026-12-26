@@ -94,7 +94,8 @@
    Its colors are stronger than the Word colors, so even a thin part is easy to see.
    They come from the prototype, like the Word colors. */
 .theme-light .ob-reader-page,
-.theme-light .ob-reader-stats-part {
+.theme-light .ob-reader-stats-part,
+.theme-light .ob-reader-vocabulary-part {
 	--ob-reader-bar-new: #7db7f7;
 	--ob-reader-bar-learning-1: #ffc933;
 	--ob-reader-bar-learning-2: #ffe6a3;
@@ -103,7 +104,8 @@
 	--ob-reader-bar-ignored: #c9c9cf;
 }
 .theme-dark .ob-reader-page,
-.theme-dark .ob-reader-stats-part {
+.theme-dark .ob-reader-stats-part,
+.theme-dark .ob-reader-vocabulary-part {
 	--ob-reader-bar-new: #3f86d6;
 	--ob-reader-bar-learning-1: #d9a400;
 	--ob-reader-bar-learning-2: #977b3f;
@@ -561,11 +563,17 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
    A thin line under them parts them from the labels and meanings. */
 .ob-reader-card-statuses {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--size-4-2);
 	padding-bottom: var(--size-4-3);
 	margin-bottom: var(--size-4-3);
 	border-bottom: 1px solid var(--background-modifier-border);
+}
+.ob-reader-card .ob-reader-card-statuses button.ob-reader-status-button {
+	min-width: 0;
+	padding-inline: var(--size-4-1);
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .ob-reader-status-button {
 	font-size: var(--font-ui-small);
@@ -1021,9 +1029,10 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 
 /* No room above the top bar: Obsidian gives a tab's content some padding on top, and cards
-   scrolling under the top bar would show through that gap (the human's change in step 5). */
+   scrolling under the top bar would show through that gap (the human's change in step 5).
+   16 px on each side matches .ob-reader-page-head's -16 px reach, so no sideways scrollbar appears. */
 .workspace-leaf-content .view-content.ob-reader-shelf {
-	padding-top: 0;
+	padding: 0 16px 40px;
 }
 
 /* ---------- Stage 11.5 step 4: the Ob Reader page (spec §5) ----------
@@ -1128,6 +1137,184 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 /* Pushes what follows in a row to its right end. */
 .ob-reader-part-row-space {
 	flex: 1 1 0;
+}
+
+/* ---------- Shared Ob Reader page style (stage 5 layout, modeled on Statistics) ----------
+   Two-layer Bento cards (--background-secondary card with --background-primary inner controls),
+   grouped top toolbars, accent-tinted chosen filters, pill switches, and count pills. */
+
+.ob-reader-page-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 0;
+}
+
+.ob-reader-page-toolbar.is-hidden,
+.ob-reader-page-toolbar.is-empty-vocabulary,
+.ob-reader-page-toolbar.is-empty-shelf {
+	display: none;
+}
+
+.ob-reader-page-row-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	flex: 0 0 auto;
+}
+
+.ob-reader-page-row-end {
+	margin-left: auto;
+}
+
+.ob-reader-page-row-divider {
+	width: 1px;
+	height: 16px;
+	margin: 0 2px;
+	background-color: var(--background-modifier-border);
+	flex-shrink: 0;
+}
+
+.ob-reader-shelf .ob-reader-page-search {
+	flex: 0 1 180px;
+	min-width: 120px;
+	max-width: 180px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* A narrowed filter: soft accent border and tint, matching Statistics' active chips.
+   Keep the opened <select> menu's options in normal text and background colours. */
+.ob-reader-shelf .ob-reader-page-filter.is-chosen,
+.ob-reader-shelf button.ob-reader-page-filter.is-chosen {
+	border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+	box-shadow: none;
+}
+
+.ob-reader-shelf select.ob-reader-page-filter option,
+.ob-reader-shelf select.ob-reader-page-filter optgroup {
+	color: var(--text-normal);
+	background-color: var(--background-primary);
+}
+
+/* Pill toggle buttons in the top row (👁, der/die/das, Show Reader progress). */
+.ob-reader-shelf button.ob-reader-page-toggle,
+.ob-reader-shelf button.clickable-icon.ob-reader-page-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: auto;
+	height: var(--input-height);
+	padding: 0 10px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+.ob-reader-shelf button.ob-reader-page-toggle:hover,
+.ob-reader-shelf button.clickable-icon.ob-reader-page-toggle:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+/* Joined segmented pill switch (S | M | L), matching Statistics' top switch. */
+.ob-reader-page-seg {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px;
+	gap: 2px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-shelf button.ob-reader-page-seg-btn {
+	height: auto;
+	min-width: 28px;
+	padding: 3px 9px;
+	border: none;
+	border-radius: calc(var(--radius-s) - 1px);
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.35;
+	cursor: pointer;
+}
+
+.ob-reader-shelf button.ob-reader-page-seg-btn:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.ob-reader-shelf button.ob-reader-page-seg-btn.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
+}
+
+/* Count pill ("108 Words · 1 changed", "23 books"), modeled on Statistics' Today pill. */
+.ob-reader-page-count-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 8px;
+	padding: 3px 10px;
+	border-radius: var(--radius-s);
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+	background-color: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-page-count-pill::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background-color: var(--interactive-accent);
+	flex-shrink: 0;
+}
+
+/* Shared Bento card container (--background-secondary surface, matching .ob-reader-stats-card). */
+.ob-reader-page-card {
+	border-radius: var(--radius-m);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+	min-width: 0;
+}
+
+/* Integrated count header strip at the top of a Bento list card (no extra loose row above the card). */
+.ob-reader-page-card-head {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin: 0;
+	padding: 6px 14px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	font-variant-numeric: tabular-nums;
+}
+
+.ob-reader-page-card-head::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background-color: var(--interactive-accent);
+	flex-shrink: 0;
 }
 
 /* ---------- Stage 11.5 steps 5, 8, 9 & 12: the Statistics page (spec §7, §9; layout-spec.md) ----------
@@ -3935,23 +4122,45 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 
 /* ---------- Stage 5 step 2: the Vocabulary page (生词本, spec §3, §4) ----------
-   The row of controls uses the page's own row (.ob-reader-part-row); the count line and the messages
-   use the Shelf's looks (.ob-reader-shelf-count, .ob-reader-shelf-no-match). */
+   Style 1 (modeled on Statistics): grouped top toolbar, Status checklist icon + colour swatches,
+   count pill, and a --background-secondary Bento list card with a left 3 px Status colour bar
+   and a crisp --background-primary inner [1 | 2 | 3 | Known] switch on each row. */
+
+.ob-reader-vocabulary-part {
+	padding: 4px 0 20px;
+	container-type: inline-size;
+}
 
 /* No saved Words at all: there's nothing to search or choose. */
 .ob-reader-part-row.is-empty-vocabulary {
 	display: none;
 }
 
-/* The Status box: looks like the drop-downs beside it, and its panel opens right under it. */
+/* The Status box: a drop-down with a checklist icon on its left, and its panel right under it. */
 .ob-reader-vocabulary-status {
 	position: relative;
+	display: inline-flex;
+}
+.ob-reader-shelf button.ob-reader-vocabulary-status-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.ob-reader-shelf button.ob-reader-vocabulary-status-button::before {
+	content: "";
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	background-color: currentColor;
+	opacity: 0.85;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='6' height='6' rx='1'/%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='6' height='6' rx='1'/%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .ob-reader-vocabulary-status-panel {
 	left: 0;
 	right: auto;
 	width: max-content;
-	min-width: 200px;
+	min-width: 215px;
 	max-width: none;
 }
 .ob-reader-vocabulary-status-panel.opens-left {
@@ -3975,6 +4184,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	gap: var(--size-4-2);
 	padding: var(--size-4-1) var(--size-4-2);
 	border-radius: var(--radius-s);
+	cursor: pointer;
 }
 .ob-reader-vocabulary-status-line:hover {
 	background-color: var(--background-modifier-hover);
@@ -3982,6 +4192,24 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-vocabulary-status-line input[type="checkbox"] {
 	margin: 0;
 }
+.ob-reader-vocabulary-status-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.ob-reader-vocabulary-status-name::before {
+	content: "";
+	width: 9px;
+	height: 9px;
+	border-radius: 2px;
+	flex-shrink: 0;
+	background-color: var(--ob-reader-status-swatch, var(--ob-reader-bar-ignored));
+}
+.ob-reader-vocabulary-status-line.is-status-learning-1 { --ob-reader-status-swatch: var(--ob-reader-bar-learning-1); }
+.ob-reader-vocabulary-status-line.is-status-learning-2 { --ob-reader-status-swatch: var(--ob-reader-bar-learning-2); }
+.ob-reader-vocabulary-status-line.is-status-learning-3 { --ob-reader-status-swatch: var(--ob-reader-bar-learning-3); }
+.ob-reader-vocabulary-status-line.is-status-known { --ob-reader-status-swatch: var(--ob-reader-bar-known); }
+.ob-reader-vocabulary-status-line.is-status-ignored { --ob-reader-status-swatch: var(--ob-reader-bar-ignored); }
 .ob-reader-vocabulary-status-count {
 	margin-left: auto;
 	padding-left: var(--size-4-4);
@@ -3989,24 +4217,84 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Step 5: the Book and Chapter menus. A long name is cut in the closed box; the open menu shows it whole. */
+/* Step 5: the Book, Chapter and Sort menus. Fixed widths on Book and Chapter keep the bar steady
+   when a book is picked or Chapter appears; the open menu still shows every name whole. */
 .ob-reader-vocabulary-book {
-	max-width: 220px;
+	width: 145px;
+	max-width: 145px;
+	text-overflow: ellipsis;
+}
+.ob-reader-vocabulary-book.ob-reader-vocabulary-chapter {
+	width: 135px;
+	max-width: 135px;
+}
+.ob-reader-vocabulary-order {
+	max-width: 260px;
 	text-overflow: ellipsis;
 }
 
-/* A row, two lines (layout B): the article, the Word, 🔊 and the Meanings; the whole Sentence. The
-   Status buttons are on the right; in a narrow tab they go under the Sentence. */
+/* The Bento list card; joins seamlessly with "No Words match" when the list has 0 rows. */
+.ob-reader-vocabulary-card {
+	overflow: hidden;
+}
+.ob-reader-vocabulary-card:has(.ob-reader-vocabulary-list:empty) {
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	border-bottom: none;
+}
+.ob-reader-vocabulary-card:has(.ob-reader-vocabulary-list:empty) .ob-reader-page-card-head {
+	border-bottom: none;
+}
+.ob-reader-vocabulary-list:empty {
+	display: none;
+}
+
+.ob-reader-vocabulary-part .ob-reader-shelf-no-match {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+	padding: 48px 20px;
+}
+.ob-reader-vocabulary-card + .ob-reader-shelf-no-match {
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
+/* A row, two lines (layout B): left 3 px Status colour bar, the article, the Word, 🔊 and the Meanings;
+   then the whole Sentence. The Status switch is on the right; in a narrow tab it goes under the Sentence. */
 .ob-reader-vocabulary-row {
+	--ob-reader-row-bar: var(--ob-reader-bar-ignored);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: var(--size-4-1) var(--size-4-4);
-	padding: var(--size-4-2) var(--size-4-1);
-	border-top: 1px solid var(--background-modifier-border);
+	padding: 9px 14px 9px 16px;
+	box-shadow: inset 3px 0 0 var(--ob-reader-row-bar);
 	line-height: var(--line-height-normal);
 	overflow-wrap: anywhere;
 	user-select: text;
+	cursor: pointer;
+}
+.ob-reader-vocabulary-row + .ob-reader-vocabulary-row {
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-vocabulary-row:has(.ob-reader-vocabulary-row-status[data-status="learning-1"].is-current) {
+	--ob-reader-row-bar: var(--ob-reader-bar-learning-1);
+}
+.ob-reader-vocabulary-row:has(.ob-reader-vocabulary-row-status[data-status="learning-2"].is-current) {
+	--ob-reader-row-bar: var(--ob-reader-bar-learning-2);
+}
+.ob-reader-vocabulary-row:has(.ob-reader-vocabulary-row-status[data-status="learning-3"].is-current) {
+	--ob-reader-row-bar: var(--ob-reader-bar-learning-3);
+}
+.ob-reader-vocabulary-row:has(.ob-reader-vocabulary-row-status[data-status="known"].is-current) {
+	--ob-reader-row-bar: var(--ob-reader-bar-known);
+}
+.ob-reader-vocabulary-row:has(.ob-reader-vocabulary-row-status:disabled) {
+	--ob-reader-row-bar: var(--ob-reader-bar-new);
+}
+.ob-reader-vocabulary-row:hover {
+	background-color: var(--background-modifier-hover);
 }
 .ob-reader-vocabulary-text {
 	flex: 1 1 300px;
@@ -4022,17 +4310,18 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
-	gap: 0 var(--size-4-4);
+	gap: 2px var(--size-4-3);
 }
-/* The article, the Word and 🔊 stay together. */
+/* The article, the Word and 🔊 stay together in a clear left lane. */
 .ob-reader-vocabulary-name {
 	display: inline-flex;
 	align-items: baseline;
 	gap: var(--size-4-1);
-	min-width: 0;
+	min-width: 8.5em;
 }
 .ob-reader-vocabulary-article {
 	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 .ob-reader-vocabulary-article:empty {
 	display: none;
@@ -4041,34 +4330,32 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	align-self: center;
 }
 .ob-reader-vocabulary-word {
-	font-size: 1.1em;
+	font-size: 1.05em;
 	font-weight: var(--font-semibold);
-}
-/* Step 4: a click anywhere on a row, but not beside its buttons, opens its Word in the Word card. */
-.ob-reader-vocabulary-row {
-	cursor: pointer;
 }
 .ob-reader-vocabulary-text:hover .ob-reader-vocabulary-word {
 	color: var(--text-accent);
 }
-/* Step 4: the row of the Word on the card. Only a color: the row keeps its height. */
+/* Step 4: the row of the Word on the card: crisp inner surface highlight, 0 px height shift. */
 .ob-reader-vocabulary-row.is-on-card {
-	background-color: var(--background-modifier-hover);
+	background-color: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
 }
 .ob-reader-vocabulary-meanings {
 	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 .ob-reader-vocabulary-sentence {
-	margin-top: var(--size-4-1);
+	margin-top: 3px;
+	font-size: var(--font-ui-small);
 }
 
-/* Step 3: a row's Status buttons. The grey "Ignored" or "New" before them always has its room, so a row
+/* Step 3: a row's Status switch. The grey "Ignored" or "New" before it always keeps its room, so a row
    doesn't change its height when it comes or goes. */
 .ob-reader-vocabulary-row-statuses {
 	flex: none;
 	display: flex;
 	align-items: center;
-	gap: var(--size-4-1);
+	gap: 6px;
 	margin-left: auto;
 	cursor: default;
 }
@@ -4078,15 +4365,80 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
-
-/* The article button beside 👁 ("der/die/das"): pale and struck through while the articles are hidden. */
-button.clickable-icon.ob-reader-vocabulary-article-button {
-	width: auto;
-	font-size: var(--font-ui-small);
+.ob-reader-vocabulary-row-seg {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px;
+	gap: 2px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
 }
-button.clickable-icon.ob-reader-vocabulary-article-button.is-off {
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status {
+	height: auto;
+	min-width: 26px;
+	padding: 2px 8px;
+	border: 1px solid transparent;
+	border-radius: calc(var(--radius-s) - 1px);
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status:hover:not(.is-current):not(:disabled) {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status.is-current {
+	text-shadow: 0 0 0.3px currentColor;
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status[data-status="learning-1"].is-current {
+	background-color: color-mix(in srgb, var(--ob-reader-bar-learning-1) 34%, var(--background-primary));
+	border-color: color-mix(in srgb, var(--ob-reader-bar-learning-1) 78%, var(--background-modifier-border));
+	color: var(--text-normal);
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status[data-status="learning-2"].is-current {
+	background-color: color-mix(in srgb, var(--ob-reader-bar-learning-2) 48%, var(--background-primary));
+	border-color: color-mix(in srgb, var(--ob-reader-bar-learning-1) 52%, var(--background-modifier-border));
+	color: var(--text-normal);
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status[data-status="learning-3"].is-current {
+	background-color: color-mix(in srgb, var(--ob-reader-bar-learning-3) 65%, var(--background-primary));
+	border-color: color-mix(in srgb, var(--ob-reader-bar-learning-1) 38%, var(--background-modifier-border));
+	color: var(--text-normal);
+}
+.ob-reader-vocabulary-part button.ob-reader-vocabulary-row-status[data-status="known"].is-current {
+	background-color: color-mix(in srgb, var(--ob-reader-bar-known) 32%, var(--background-primary));
+	border-color: color-mix(in srgb, var(--ob-reader-bar-known) 75%, var(--background-modifier-border));
+	color: color-mix(in srgb, var(--color-green) 72%, var(--text-normal));
+}
+
+/* 👁 and the article button ("der/die/das"): pill toggles; accented while hiding, struck through for articles. */
+.ob-reader-shelf button.clickable-icon.ob-reader-vocabulary-eye-button {
+	--icon-size: var(--icon-s);
+}
+.ob-reader-shelf button.clickable-icon.ob-reader-vocabulary-eye-button.is-off {
+	border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
+	background-color: var(--background-modifier-active-hover);
+	color: var(--text-accent);
+}
+.ob-reader-shelf button.clickable-icon.ob-reader-vocabulary-article-button {
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+}
+.ob-reader-shelf button.clickable-icon.ob-reader-vocabulary-article-button.is-off {
 	text-decoration: line-through;
 	color: var(--text-faint);
+	border-color: color-mix(in srgb, var(--interactive-accent) 45%, var(--background-modifier-border));
+	background-color: var(--background-modifier-active-hover);
 }
 
 /* 👁 off: a grey bar covers each row's Meanings; the article button off: one covers each article. The
@@ -4102,4 +4454,10 @@ button.clickable-icon.ob-reader-vocabulary-article-button.is-off {
 .is-hiding-meanings .ob-reader-vocabulary-row:not(.is-meanings-revealed) .ob-reader-vocabulary-meanings:hover,
 .is-hiding-articles .ob-reader-vocabulary-row:not(.is-article-revealed) .ob-reader-vocabulary-article:hover {
 	background-color: var(--background-modifier-border-hover);
+}
+
+@container (max-width: 560px) {
+	.ob-reader-vocabulary-name {
+		min-width: 0;
+	}
 }

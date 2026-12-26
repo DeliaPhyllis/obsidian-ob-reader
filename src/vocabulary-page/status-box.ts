@@ -36,7 +36,7 @@ export class StatusBox {
 	) {
 		const place = parent.createDiv({ cls: "ob-reader-vocabulary-status" });
 		this.button = place.createEl("button", {
-			cls: "dropdown ob-reader-vocabulary-status-button",
+			cls: "dropdown ob-reader-vocabulary-status-button ob-reader-page-filter",
 			attr: { "aria-haspopup": "true" },
 		});
 		this.panel = new HeaderPanel(place, this.button, (panelEl) => this.draw(panelEl));
@@ -49,9 +49,10 @@ export class StatusBox {
 
 	// The closed box's words, and the ticks and numbers if it's open.
 	refresh(): void {
-		this.button.setText(TEXTS.vocabularyStatusBox(this.summary()));
-		if (!this.panel.isOpen) return;
 		const ticked = this.facts.ticked();
+		this.button.setText(TEXTS.vocabularyStatusBox(this.summary()));
+		this.button.toggleClass("is-chosen", ticked.length < LIST_STATUSES.length);
+		if (!this.panel.isOpen) return;
 		const counts = this.facts.counts();
 		for (const [status, line] of this.lines) {
 			line.tick.checked = ticked.includes(status);
@@ -76,7 +77,7 @@ export class StatusBox {
 
 		this.lines.clear();
 		for (const status of LIST_STATUSES) {
-			const line = panelEl.createEl("label", { cls: "ob-reader-vocabulary-status-line" });
+			const line = panelEl.createEl("label", { cls: `ob-reader-vocabulary-status-line is-status-${status}` });
 			const tick = line.createEl("input", { type: "checkbox" });
 			tick.addEventListener("change", () => this.facts.choose(withTick(this.facts.ticked(), status, tick.checked)));
 			line.createSpan({ cls: "ob-reader-vocabulary-status-name", text: TEXTS.statusNames[status] });

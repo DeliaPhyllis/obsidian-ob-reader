@@ -149,9 +149,10 @@ export class VocabularyPart {
 	) {
 		this.speakButtons = new SpeakButtons(plugin);
 		this.bookWords = new BookWordsFiles(plugin);
+		row.addClass("ob-reader-page-toolbar", "ob-reader-vocabulary-top");
 		this.searchBox = row.createEl("input", {
 			type: "search",
-			cls: "ob-reader-shelf-search",
+			cls: "ob-reader-shelf-search ob-reader-page-search",
 			attr: { placeholder: TEXTS.vocabularySearch, spellcheck: "false" },
 		});
 		this.searchBox.addEventListener("input", () => {
@@ -168,7 +169,7 @@ export class VocabularyPart {
 			choose: (statuses) => this.choose({ statuses }),
 		});
 
-		this.bookSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book" });
+		this.bookSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book ob-reader-page-filter" });
 		this.bookSelect.addEventListener("change", () => {
 			const language = this.chosenWords()?.code;
 			const path = this.bookSelect.value;
@@ -176,7 +177,9 @@ export class VocabularyPart {
 			this.chapterSelect.hide(); // until the book is read
 			this.newList();
 		});
-		this.chapterSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book" });
+		this.chapterSelect = row.createEl("select", {
+			cls: "dropdown ob-reader-vocabulary-book ob-reader-vocabulary-chapter ob-reader-page-filter",
+		});
 		this.chapterSelect.hide();
 		this.chapterSelect.addEventListener("change", () => {
 			if (this.book === null) return;
@@ -184,19 +187,22 @@ export class VocabularyPart {
 			this.newList();
 		});
 
-		const orderSelect = row.createEl("select", { cls: "dropdown" });
+		const viewGroup = row.createDiv({ cls: "ob-reader-page-row-group ob-reader-page-row-end" });
+		const orderSelect = viewGroup.createEl("select", { cls: "dropdown ob-reader-vocabulary-order" });
 		for (const order of WORD_ORDERS) orderSelect.createEl("option", { value: order, text: TEXTS.vocabularyOrders[order] });
 		orderSelect.value = this.settings.order;
 		orderSelect.addEventListener("change", () => this.choose({ order: orderSelect.value as WordOrder }));
 
-		this.eyeButton = row.createEl("button", { cls: "clickable-icon" });
+		this.eyeButton = viewGroup.createEl("button", { cls: "clickable-icon ob-reader-page-toggle ob-reader-vocabulary-eye-button" });
 		this.eyeButton.addEventListener("click", () => {
 			this.saved.showMeanings = !this.saved.showMeanings;
 			void this.plugin.saveSettings();
 			this.list?.drawn.forEach((rowEl) => rowEl.removeClass(MEANINGS_REVEALED));
 			this.drawHiding();
 		});
-		this.articleButton = row.createEl("button", { cls: "clickable-icon ob-reader-vocabulary-article-button" });
+		this.articleButton = viewGroup.createEl("button", {
+			cls: "clickable-icon ob-reader-page-toggle ob-reader-vocabulary-article-button",
+		});
 		this.articleButton.addEventListener("click", () => {
 			this.saved.showArticles = !this.saved.showArticles;
 			void this.plugin.saveSettings();
@@ -371,6 +377,7 @@ export class VocabularyPart {
 			part(TEXTS.vocabularyOtherTexts, others);
 		}
 		select.value = this.book?.path ?? "";
+		select.toggleClass("is-chosen", this.book !== null);
 	}
 
 	// The chosen book's Chapters, or nothing. Drawn with each new list.
@@ -386,6 +393,7 @@ export class VocabularyPart {
 		});
 		const chapter = this.book?.chapter ?? null;
 		select.value = chapter === null ? "" : String(chapter);
+		select.toggleClass("is-chosen", chapter !== null);
 	}
 
 	// The chosen book must be read before its list can be made. Then the list is made, unless you chose
@@ -409,6 +417,7 @@ export class VocabularyPart {
 	private drawHiding(): void {
 		const shown = this.settings.showMeanings;
 		this.body.toggleClass("is-hiding-meanings", !shown);
+		this.eyeButton.toggleClass("is-off", !shown);
 		setIcon(this.eyeButton, shown ? ICONS.meaningsShown : ICONS.meaningsHidden);
 		setTooltip(this.eyeButton, shown ? TEXTS.hideMeanings : TEXTS.showMeanings, { delay: TOOLTIP_DELAY_MS });
 		const articlesShown = this.settings.showArticles;
@@ -450,8 +459,9 @@ export class VocabularyPart {
 		const { statuses, order } = this.settings;
 		const choice = { language: chosen.code, statuses, order, search: this.search, book: book?.path };
 		const rows = wordRows(entriesIn(chosen.entries, words), choice);
-		const count = this.body.createDiv({ cls: "ob-reader-shelf-count" });
-		const el = this.body.createDiv({ cls: "ob-reader-vocabulary-list" });
+		const card = this.body.createDiv({ cls: "ob-reader-vocabulary-card ob-reader-page-card" });
+		const count = card.createDiv({ cls: "ob-reader-shelf-count ob-reader-page-card-head" });
+		const el = card.createDiv({ cls: "ob-reader-vocabulary-list" });
 		const list: WordList = { language, rows, first: rows.map((row) => row.status), drawn: [], el, count, words, note: text?.note ?? "" };
 		this.list = list;
 		this.drawControls(languages, chosen); // after the list: the Status box counts its book's Words
@@ -557,8 +567,9 @@ export class VocabularyPart {
 
 		const statuses = rowEl.createDiv({ cls: "ob-reader-vocabulary-row-statuses" });
 		statuses.createSpan({ cls: "ob-reader-vocabulary-row-mark" });
+		const seg = statuses.createDiv({ cls: "ob-reader-vocabulary-row-seg" });
 		for (const status of ROW_STATUSES) {
-			const button = statuses.createEl("button", {
+			const button = seg.createEl("button", {
 				cls: "ob-reader-status-button ob-reader-vocabulary-row-status",
 				text: TEXTS.vocabularyStatusButtons[status],
 				attr: { "data-status": status },
