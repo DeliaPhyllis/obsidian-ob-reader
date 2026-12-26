@@ -408,6 +408,11 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	color: var(--text-accent);
 	font-size: var(--font-ui-small);
 	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		border-color 150ms ease,
+		color 150ms ease,
+		opacity 150ms ease;
 }
 .ob-reader-card button.ob-reader-show-all {
 	margin-left: auto; /* stays on the right, also when there's no "More" */
@@ -1033,6 +1038,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
    16 px on each side matches .ob-reader-page-head's -16 px reach, so no sideways scrollbar appears. */
 .workspace-leaf-content .view-content.ob-reader-shelf {
 	padding: 0 16px 40px;
+	scrollbar-gutter: stable;
 }
 
 /* ---------- Stage 11.5 step 4: the Ob Reader page (spec §5) ----------
@@ -1187,6 +1193,14 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 
 /* A narrowed filter: soft accent border and tint, matching Statistics' active chips.
    Keep the opened <select> menu's options in normal text and background colours. */
+.ob-reader-shelf .ob-reader-page-filter,
+.ob-reader-shelf button.ob-reader-page-filter {
+	transition:
+		background-color 150ms ease,
+		border-color 150ms ease,
+		color 150ms ease;
+}
+
 .ob-reader-shelf .ob-reader-page-filter.is-chosen,
 .ob-reader-shelf button.ob-reader-page-filter.is-chosen {
 	border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
@@ -1218,6 +1232,11 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	color: var(--text-normal);
 	font-size: var(--font-ui-small);
 	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		border-color 150ms ease,
+		color 150ms ease,
+		opacity 150ms ease;
 }
 
 .ob-reader-shelf button.ob-reader-page-toggle:hover,
@@ -1238,7 +1257,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 
 .ob-reader-shelf button.ob-reader-page-seg-btn {
 	height: auto;
-	min-width: 28px;
+	min-width: 30px;
 	padding: 3px 9px;
 	border: none;
 	border-radius: calc(var(--radius-s) - 1px);
@@ -1246,8 +1265,12 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	background: transparent;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
 	line-height: 1.35;
 	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
 }
 
 .ob-reader-shelf button.ob-reader-page-seg-btn:hover {
@@ -1258,7 +1281,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-shelf button.ob-reader-page-seg-btn.is-active {
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
-	font-weight: var(--font-semibold);
+	text-shadow: 0 0 0.3px currentColor;
 }
 
 /* Count pill ("108 Words · 1 changed", "23 books"), modeled on Statistics' Today pill. */
@@ -1405,6 +1428,9 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-size: var(--font-ui-smaller);
 	line-height: 1.35;
 	cursor: pointer;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease;
 }
 
 .ob-reader-stats-top button.ob-reader-stats-seg-btn:hover,
@@ -2724,14 +2750,14 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	color: var(--text-normal);
 }
 
-/* The Shelf's row (step 4, spec §3): search, filters, Reset, Sort with ⇅, Show Reader progress,
-   S M L. Under the top bar, only on the Shelf; it wraps in a narrow tab. */
+/* The Shelf's row (step 4, spec §3): Find & filters on the left; Sort + ⇅ | Show Reader progress +
+   S M L on the right. Uses the shared .ob-reader-page-toolbar, .ob-reader-page-filter and .ob-reader-page-seg. */
 .ob-reader-shelf-top {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	padding: 10px 0 6px;
+	gap: 6px;
+	padding: 8px 0;
 }
 
 /* With no Shelf books, there's nothing to search or sort. */
@@ -2742,58 +2768,62 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-shelf-search {
 	flex: 1 1 180px;
 	min-width: 140px;
-	/* Stage 4.6: no wider than this, so the row has room for Reset filters; the space before
-	   Import takes the rest. */
 	max-width: 260px;
 }
 
 /* Reset filters (stage 4.6): greyed out while every filter is on All. */
 .ob-reader-shelf-reset:disabled {
-	opacity: 0.5;
+	opacity: 0.45;
 	cursor: default;
 }
 
-/* A filter that isn't on All: a coloured border (spec §6.2). */
-.ob-reader-shelf-filter.is-chosen {
-	border-color: var(--interactive-accent);
-	box-shadow: 0 0 0 1px var(--interactive-accent);
-	color: var(--text-accent);
+/* Sort and ⇅ stay together as one pair; fixed width keeps Sort steady when Show Reader progress
+   switches "Reading progress" ↔ "Reader progress" inside its menu. */
+.ob-reader-shelf-sort-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 }
 
-/* ⇅ sits right next to Sort. */
-.ob-reader-shelf-direction {
-	margin-left: -6px;
+.ob-reader-shelf-sort {
+	width: 176px;
+	max-width: 176px;
+	text-overflow: ellipsis;
 }
 
-/* "Show LWT progress" while on (stage 3, spec §11.1): looks pressed, like a chosen filter. */
-.ob-reader-shelf-lwt.is-active {
-	border-color: var(--interactive-accent);
-	box-shadow: inset 0 0 0 1px var(--interactive-accent);
-	background-color: var(--background-modifier-active-hover);
-	color: var(--text-accent);
+.ob-reader-shelf-filter {
+	max-width: 165px;
+	text-overflow: ellipsis;
 }
 
-/* Card size S · M · L (stage 3.5, spec §10): three small buttons joined in one group; the chosen
-   one looks pressed, like "Show Reader progress". */
-.ob-reader-shelf-sizes {
-	display: flex;
+.ob-reader-shelf button.clickable-icon.ob-reader-shelf-direction {
+	padding: 0 7px;
+	--icon-size: var(--icon-s);
 }
-.ob-reader-shelf-size {
-	min-width: 30px;
-	padding: 0 8px;
-	border-radius: 0;
+
+/* "Show Reader progress" (stage 3, spec §11.1): uses Statistics' soft Learning-blue swatch and tint while on. */
+.ob-reader-shelf button.ob-reader-shelf-lwt::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	flex-shrink: 0;
+	background-color: var(--background-modifier-border);
+	transition: background-color 150ms ease;
 }
-.ob-reader-shelf-size:first-child {
-	border-radius: var(--button-radius) 0 0 var(--button-radius);
+
+.ob-reader-shelf button.ob-reader-shelf-lwt.is-active {
+	border-color: color-mix(in srgb, var(--color-blue) 45%, var(--background-modifier-border));
+	background-color: color-mix(in srgb, var(--color-blue) 14%, var(--background-primary));
+	color: var(--text-normal);
 }
-.ob-reader-shelf-size:last-child {
-	border-radius: 0 var(--button-radius) var(--button-radius) 0;
+
+.ob-reader-shelf button.ob-reader-shelf-lwt.is-active::before {
+	background-color: color-mix(in srgb, var(--color-blue) 52%, var(--background-primary));
 }
-.ob-reader-shelf-size.is-active {
-	position: relative; /* its coloured edge shows over its neighbours' */
-	box-shadow: inset 0 0 0 1px var(--interactive-accent);
-	background-color: var(--background-modifier-active-hover);
-	color: var(--text-accent);
+
+.ob-reader-shelf-body {
+	padding-top: 4px;
 }
 
 /* With no Shelf books, the body fills the tab under the bar, so the empty Shelf sits in its middle. */
@@ -2802,7 +2832,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	padding-top: 10px;
 }
 
-/* "No books match": under the count line, not in the middle of the tab. */
+/* "No books match": under the count pill, in a soft Bento card. */
 .ob-reader-shelf-no-match {
 	display: flex;
 	flex-direction: column;
@@ -2810,6 +2840,13 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	gap: 10px;
 	padding: 60px 20px;
 	color: var(--text-muted);
+}
+
+.ob-reader-shelf-body .ob-reader-shelf-no-match {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+	padding: 48px 20px;
 }
 
 /* "23 books" */
@@ -2828,6 +2865,8 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 
 .ob-reader-shelf-card {
+	display: flex;
+	flex-direction: column;
 	cursor: pointer;
 	min-width: 0;
 }
@@ -2836,10 +2875,14 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-shelf-cover {
 	position: relative;
 	aspect-ratio: 2 / 3;
-	border-radius: 4px;
+	border-radius: var(--radius-s);
 	overflow: hidden;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 65%, transparent);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 	background: var(--background-secondary);
+	transition:
+		box-shadow 150ms ease,
+		border-color 150ms ease;
 }
 
 .ob-reader-shelf-card:hover .ob-reader-shelf-cover {
@@ -2940,9 +2983,10 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 
 /* The title (2 lines at most) and the Last read day under the cover */
 .ob-reader-shelf-title {
-	margin-top: 6px;
+	margin-top: 7px;
 	font-size: var(--font-ui-small);
-	line-height: 1.3;
+	font-weight: var(--font-medium);
+	line-height: 1.35;
 	overflow: hidden;
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
@@ -2953,6 +2997,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-shelf-day {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
 	margin-top: 2px;
 	white-space: nowrap;
 	overflow: hidden;
@@ -3000,7 +3045,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	grid-template-rows: 1fr 1fr;
 	gap: 5%;
 	padding: 8%;
-	background: var(--background-modifier-hover);
+	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 	box-shadow: none;
 }
@@ -3024,8 +3069,13 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-weight: var(--font-semibold);
 }
 .ob-reader-shelf-group-count {
+	padding: 1px 8px;
+	border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
 	font-size: var(--font-ui-smaller);
-	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
 }
 
 /* The Move to group box's lines: a folder picture, the name, ✓ on the book's own group. */

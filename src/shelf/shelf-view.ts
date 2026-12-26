@@ -344,11 +344,12 @@ export class ShelfView extends ItemView {
 
 	private drawTop(top: HTMLElement): void {
 		this.top = top;
+		top.addClass("ob-reader-page-toolbar");
 
 		// The search box: the books are drawn again as you type.
 		const search = top.createEl("input", {
 			type: "search",
-			cls: "ob-reader-shelf-search",
+			cls: "ob-reader-shelf-search ob-reader-page-search",
 			attr: { placeholder: TEXTS.shelfSearch, spellcheck: "false" },
 		});
 		search.addEventListener("input", () => {
@@ -360,7 +361,7 @@ export class ShelfView extends ItemView {
 
 		// The filters, one drop-down each, all drawn the same way from the list (FILTERS).
 		for (const filter of FILTERS) {
-			const select = top.createEl("select", { cls: "dropdown ob-reader-shelf-filter" });
+			const select = top.createEl("select", { cls: "dropdown ob-reader-shelf-filter ob-reader-page-filter" });
 			this.dropdowns.set(filter.id, select);
 			select.addEventListener("change", () => {
 				this.chosen[filter.id] = select.value;
@@ -373,11 +374,13 @@ export class ShelfView extends ItemView {
 		// Reset (stage 4.6, step 3, the human's wish): every filter back to All, in one click. Stage 4.8
 		// step 6 (the human's change): and the search box emptied. The sort (and a group you opened)
 		// stay. Greyed out while there's nothing to reset.
-		this.resetButton = top.createEl("button", { cls: "ob-reader-shelf-reset", text: TEXTS.resetFilters });
+		this.resetButton = top.createEl("button", { cls: "ob-reader-shelf-reset ob-reader-page-toggle", text: TEXTS.resetFilters });
 		this.resetButton.addEventListener("click", () => this.clearSearchAndFilters());
 
+		const viewGroup = top.createDiv({ cls: "ob-reader-page-row-group ob-reader-page-row-end" });
 		// Sort, and ⇅ beside it.
-		const sortSelect = top.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
+		const sortGroup = viewGroup.createDiv({ cls: "ob-reader-shelf-sort-group" });
+		const sortSelect = sortGroup.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
 		for (const key of SORT_KEYS) sortSelect.createEl("option", { value: key });
 		this.sortSelect = sortSelect;
 		sortSelect.value = this.sort.key;
@@ -388,7 +391,7 @@ export class ShelfView extends ItemView {
 			this.drawDirection();
 			this.draw();
 		});
-		this.directionButton = top.createEl("button", { cls: "clickable-icon ob-reader-shelf-direction" });
+		this.directionButton = sortGroup.createEl("button", { cls: "clickable-icon ob-reader-shelf-direction ob-reader-page-toggle" });
 		this.directionButton.addEventListener("click", () => {
 			this.sort = { ...this.sort, descending: !this.sort.descending };
 			this.remember();
@@ -397,8 +400,10 @@ export class ShelfView extends ItemView {
 		});
 		this.drawDirection();
 
+		viewGroup.createSpan({ cls: "ob-reader-page-row-divider" });
+
 		// "Show LWT progress" (stage 3): looks pressed while on; remembered in data.json.
-		this.lwtButton = top.createEl("button", { cls: "ob-reader-shelf-lwt", text: TEXTS.showLwtProgress });
+		this.lwtButton = viewGroup.createEl("button", { cls: "ob-reader-shelf-lwt ob-reader-page-toggle", text: TEXTS.showLwtProgress });
 		this.lwtButton.addEventListener("click", () => {
 			const shelf = this.plugin.settings.shelf;
 			shelf.showLwtProgress = !shelf.showLwtProgress;
@@ -410,9 +415,9 @@ export class ShelfView extends ItemView {
 
 		// Card size S · M · L (stage 3.5, spec §10): three small buttons in one group, the chosen one
 		// looks pressed. A click changes the size at once (only the CSS: the cards aren't drawn again).
-		const sizes = top.createDiv({ cls: "ob-reader-shelf-sizes" });
+		const sizes = viewGroup.createDiv({ cls: "ob-reader-shelf-sizes ob-reader-page-seg" });
 		for (const size of CARD_SIZES) {
-			const button = sizes.createEl("button", { cls: "ob-reader-shelf-size", text: TEXTS.cardSizes[size] });
+			const button = sizes.createEl("button", { cls: "ob-reader-shelf-size ob-reader-page-seg-btn", text: TEXTS.cardSizes[size] });
 			setTooltip(button, TEXTS.cardSizeHints[size], { delay: TOOLTIP_DELAY_MS });
 			button.addEventListener("click", () => {
 				if (this.plugin.settings.shelf.cardSize === size) return;
@@ -591,7 +596,7 @@ export class ShelfView extends ItemView {
 		const lwt = this.lwtOn();
 		const books = shelfList(all, this.search, this.chosen, this.sort, lwt);
 		const count = isNarrowed(this.search, this.chosen) ? TEXTS.shelfCountOf(books.length, all.length) : TEXTS.shelfCount(all.length);
-		body.createDiv({ cls: "ob-reader-shelf-count", text: count });
+		body.createDiv({ cls: "ob-reader-shelf-count ob-reader-page-count-pill", text: count });
 		if (books.length === 0) {
 			this.drawNoMatch(body);
 			return;
