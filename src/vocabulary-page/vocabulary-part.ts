@@ -223,7 +223,8 @@ export class VocabularyPart {
 				this.pickStatus(rowEl, button.dataset.status);
 				return;
 			}
-			if (target.closest(".ob-reader-vocabulary-row-statuses, .ob-reader-speak") !== null) return;
+			// (The label "New" or "Ignored" has no job: a click there opens the card too.)
+			if (target.closest(".ob-reader-vocabulary-row-statuses:not(.is-only-mark), .ob-reader-speak") !== null) return;
 			const { showMeanings, showArticles } = this.settings;
 			const onMeanings = target.closest(".ob-reader-vocabulary-meanings") !== null;
 			const onArticle = target.closest(".ob-reader-vocabulary-article") !== null;
@@ -591,17 +592,21 @@ export class VocabularyPart {
 		list.drawn[index]?.querySelector(".ob-reader-vocabulary-article")?.setText(article);
 	}
 
-	// The row's Status now: its button lit, "New" or "Ignored" in grey (they have no button here), and the
-	// row pale when it isn't the Status it had when the list was made.
-	// A New Word's buttons don't work: its row is only a picture, and a click would save the Word again
+	// The row's Status now: its button lit, and the row pale when it isn't the Status it had when the list
+	// was made. New and Ignored have no button here: one small label then says only that word (the human's
+	// change after the layout), and you change it on the Word card.
+	// A New Word's buttons are off as well: its row is only a picture, and a click would save the Word again
 	// without its Meanings and Sentences. Undo brings back all of it.
 	private showStatus(list: WordList, index: number): void {
 		const rowEl = list.drawn[index];
 		const status = list.rows[index]?.status;
 		if (rowEl === undefined || status === undefined) return;
 		rowEl.toggleClass("is-changed", status !== list.first[index]);
-		const mark = status === "new" || status === "ignored" ? TEXTS.statusNames[status] : "";
-		rowEl.querySelector(".ob-reader-vocabulary-row-mark")?.setText(mark);
+		const onlyMark = status === "new" || status === "ignored";
+		const statuses = rowEl.querySelector<HTMLElement>(".ob-reader-vocabulary-row-statuses");
+		statuses?.toggleClass("is-only-mark", onlyMark);
+		statuses?.setAttr("data-status", status);
+		rowEl.querySelector(".ob-reader-vocabulary-row-mark")?.setText(onlyMark ? TEXTS.statusNames[status] : "");
 		rowEl.querySelectorAll<HTMLButtonElement>(".ob-reader-vocabulary-row-status").forEach((button) => {
 			const isCurrent = button.dataset.status === status;
 			button.toggleClass("is-current", isCurrent);

@@ -4610,21 +4610,40 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-size: var(--font-ui-small);
 }
 
-/* Step 3: a row's Status switch. The grey "Ignored" or "New" before it always keeps its room, so a row
-   doesn't change its height when it comes or goes. */
+/* Step 3: a row's Status switch. A New or Ignored Word has one small label instead, in its Status colour.
+   Both are in the same place, and the hidden one keeps its room, so a row never changes its height. */
 .ob-reader-vocabulary-row-statuses {
 	flex: none;
-	display: flex;
+	display: grid;
 	align-items: center;
-	gap: 6px;
+	justify-items: end;
 	margin-left: auto;
 	cursor: default;
 }
+.ob-reader-vocabulary-row-statuses.is-only-mark {
+	cursor: pointer;
+}
+.ob-reader-vocabulary-row-statuses > * {
+	grid-area: 1 / 1;
+}
+.ob-reader-vocabulary-row-statuses:not(.is-only-mark) > .ob-reader-vocabulary-row-mark,
+.ob-reader-vocabulary-row-statuses.is-only-mark > .ob-reader-vocabulary-row-seg {
+	visibility: hidden;
+}
 .ob-reader-vocabulary-row-mark {
-	min-width: 4.5em;
-	text-align: right;
+	--ob-reader-row-mark: var(--ob-reader-bar-ignored);
+	padding: 3px 10px;
+	border-radius: var(--radius-s);
+	background-color: color-mix(in srgb, var(--ob-reader-row-mark) 45%, transparent);
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	line-height: 1.35;
+}
+.ob-reader-vocabulary-row-statuses[data-status="new"] > .ob-reader-vocabulary-row-mark {
+	--ob-reader-row-mark: var(--ob-reader-bar-new);
+	background-color: color-mix(in srgb, var(--ob-reader-row-mark) 28%, transparent);
+	color: var(--text-normal);
 }
 .ob-reader-vocabulary-row-seg {
 	display: inline-flex;
