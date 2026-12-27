@@ -95,6 +95,7 @@
    They come from the prototype, like the Word colors. */
 .theme-light .ob-reader-page,
 .theme-light .ob-reader-stats-part,
+.theme-light .ob-reader-vocabulary-top,
 .theme-light .ob-reader-vocabulary-part {
 	--ob-reader-bar-new: #7db7f7;
 	--ob-reader-bar-learning-1: #ffc933;
@@ -105,6 +106,7 @@
 }
 .theme-dark .ob-reader-page,
 .theme-dark .ob-reader-stats-part,
+.theme-dark .ob-reader-vocabulary-top,
 .theme-dark .ob-reader-vocabulary-part {
 	--ob-reader-bar-new: #3f86d6;
 	--ob-reader-bar-learning-1: #d9a400;
@@ -568,7 +570,8 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
    A thin line under them parts them from the labels and meanings. */
 .ob-reader-card-statuses {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	/* Three columns; two in a very narrow sidebar, so "Learning 1" always shows its number. */
+	grid-template-columns: repeat(auto-fit, minmax(max(66px, (100% - 2 * var(--size-4-2)) / 3 - 0.5px), 1fr));
 	gap: var(--size-4-2);
 	padding-bottom: var(--size-4-3);
 	margin-bottom: var(--size-4-3);
@@ -1168,7 +1171,8 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
-	flex: 0 0 auto;
+	flex: 0 1 auto; /* in a tab narrower than the group, its controls wrap */
+	min-width: 0;
 }
 
 .ob-reader-page-row-end {
@@ -1203,10 +1207,10 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 
 .ob-reader-shelf .ob-reader-page-filter.is-chosen,
 .ob-reader-shelf button.ob-reader-page-filter.is-chosen {
-	border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
 	background-color: var(--background-modifier-active-hover);
 	color: var(--text-accent);
-	box-shadow: none;
+	/* Obsidian draws a drop-down's edge with box-shadow; its border is 0 wide. */
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
 }
 
 .ob-reader-shelf select.ob-reader-page-filter option,
@@ -1284,8 +1288,16 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	text-shadow: 0 0 0.3px currentColor;
 }
 
+/* Keyboard focus (Tab): Obsidian's own ring, which the looks above take away. */
+.ob-reader-shelf .ob-reader-page-filter.is-chosen:focus-visible:not(.mouse-focus),
+.ob-reader-shelf button.ob-reader-page-toggle:focus-visible,
+.ob-reader-shelf button.ob-reader-page-seg-btn:focus-visible,
+.ob-reader-shelf button.ob-reader-vocabulary-row-status.ob-reader-status-button:focus-visible {
+	box-shadow: 0 0 0 3px var(--background-modifier-border-focus);
+}
+
 /* Count pill ("108 Words · 1 changed", "23 books"), modeled on Statistics' Today pill. */
-.ob-reader-page-count-pill {
+.ob-reader-shelf .ob-reader-page-count-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -1318,7 +1330,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 
 /* Integrated count header strip at the top of a Bento list card (no extra loose row above the card). */
-.ob-reader-page-card-head {
+.ob-reader-shelf .ob-reader-page-card-head {
 	display: flex;
 	align-items: center;
 	gap: 7px;
@@ -2767,7 +2779,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 /* The group's help text at the top of a card (in Obsidian's list it's under the heading). */
 .ob-reader-settings-card-body .ob-reader-settings-card-help {
 	padding: 8px 0 10px;
-	margin-bottom: 2px;
+	margin-bottom: 10px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	font-size: var(--font-ui-small);
 	line-height: 1.5;
@@ -2804,7 +2816,8 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	border-top: 1px solid var(--background-modifier-border);
 }
 
-.ob-reader-settings-card-body .ob-reader-settings-subheading:first-of-type {
+/* The first one, right at the top of the card (the group has no help text): no line above it. */
+.ob-reader-settings-card-body .ob-reader-settings-card-help:empty + .ob-reader-settings-subheading {
 	margin-top: 2px;
 	border-top: none;
 	padding-top: 6px;
@@ -2814,7 +2827,6 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	font-size: var(--font-ui-small);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
-	color: var(--text-accent);
 	margin-bottom: 2px;
 }
 
