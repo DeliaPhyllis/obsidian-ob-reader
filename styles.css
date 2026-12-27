@@ -3173,17 +3173,148 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	border-radius: var(--radius-s);
 }
 
-/* In the page (stage 11.5): the page scrolls, not the list. */
+/* In the page (stage 11.5 / stage 5 Style 1): scoped strictly to .ob-reader-import-row-top,
+   .ob-reader-import-part, and .ob-reader-import-list.is-page so the "Find the file…" and
+   "Audio…" pop-up boxes stay untouched. */
+.ob-reader-import-part {
+	padding: 4px 0 20px;
+}
+
 .ob-reader-import-row-top .ob-reader-import-search {
-	flex: 1 1 220px;
-	min-width: 160px;
-	max-width: 360px;
+	flex: 0 1 220px;
+	min-width: 150px;
+	max-width: 220px;
+}
+
+.ob-reader-shelf button.ob-reader-import-cta {
+	height: var(--input-height);
+	padding: 0 12px;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+	transition:
+		background-color 150ms ease,
+		opacity 150ms ease;
+}
+
+.ob-reader-shelf button.ob-reader-import-cta:disabled {
+	opacity: 0.45;
+	cursor: default;
 }
 
 .ob-reader-import-list.is-page {
 	height: auto;
-	overflow: visible;
-	margin-top: 4px;
+	overflow: hidden;
+	margin-top: 0;
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row {
+	gap: 10px;
+	padding: 9px 14px;
+	transition: background-color 150ms ease;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row + .ob-reader-import-row {
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row:not(.is-on-shelf):has(input[type="checkbox"]:checked) {
+	background-color: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row input[type="checkbox"] {
+	order: 1;
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+/* Fixed-width type tag right after the tick box (matching Statistics' book tag),
+   so every type tag and every file name start at the exact same horizontal position. */
+.ob-reader-import-list.is-page .ob-reader-import-type {
+	order: 2;
+	flex: 0 0 44px;
+	width: 44px;
+	min-width: 44px;
+	padding: 2px 0;
+	border-radius: 3px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-muted);
+	font-size: 10px;
+	font-weight: var(--font-semibold);
+	letter-spacing: 0.03em;
+	line-height: 1.35;
+	text-align: center;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-names {
+	order: 3;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-name {
+	font-weight: var(--font-medium);
+	color: var(--text-normal);
+	line-height: 1.35;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-folder {
+	margin-top: 1px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+/* Clear soft-green pill for books already on the Shelf; keep it full opacity while the rest
+   of the row stays softly dimmed. */
+.ob-reader-import-list.is-page .ob-reader-import-on-shelf {
+	order: 4;
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 9px;
+	border-radius: var(--radius-s);
+	border: 1px solid color-mix(in srgb, var(--color-green) 45%, var(--background-modifier-border));
+	background-color: color-mix(in srgb, var(--color-green) 15%, var(--background-primary));
+	color: color-mix(in srgb, var(--color-green) 80%, var(--text-normal));
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-medium);
+	white-space: nowrap;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-on-shelf::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background-color: var(--color-green);
+	flex-shrink: 0;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row.is-on-shelf {
+	opacity: 1;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-row.is-on-shelf > :not(.ob-reader-import-on-shelf) {
+	opacity: 0.55;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-size {
+	order: 5;
+	flex: 0 0 64px;
+	min-width: 64px;
+	text-align: right;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.ob-reader-import-list.is-page .ob-reader-import-none {
+	padding: 48px 20px;
 }
 
 /* One row: ☐, the name with its folder under it, "On the Shelf", the type tag, the size. */

@@ -187,15 +187,16 @@ export class ImportPart {
 		body: HTMLElement,
 		private readonly imported: () => void,
 	) {
-		row.addClass("ob-reader-import-row-top");
-		this.list = new ImportList(plugin, body.createDiv({ cls: "is-page" }), null, () => this.drawImportButton());
-		this.list.drawSearch(row);
+		row.addClass("ob-reader-import-row-top", "ob-reader-page-toolbar");
+		this.list = new ImportList(plugin, body.createDiv({ cls: "is-page ob-reader-page-card" }), null, () => this.drawImportButton());
+		const search = this.list.drawSearch(row);
+		search.addClass("ob-reader-page-search");
 
-		const tickAll = row.createEl("button", { text: TEXTS.tickAllShown });
+		const tickAll = row.createEl("button", { cls: "ob-reader-page-toggle", text: TEXTS.tickAllShown });
 		tickAll.addEventListener("click", () => this.list.tickAllShown());
 
-		row.createDiv({ cls: "ob-reader-part-row-space" });
-		const picker = row.createEl("input", {
+		const actions = row.createDiv({ cls: "ob-reader-page-row-group ob-reader-page-row-end" });
+		const picker = actions.createEl("input", {
 			type: "file",
 			attr: { multiple: "", accept: BOOK_FILE_EXTENSIONS.map((ending) => `.${ending}`).join(",") },
 		});
@@ -205,9 +206,9 @@ export class ImportPart {
 			picker.value = ""; // so picking the same file again is noticed again
 			if (files.length > 0) void this.copyIn(files);
 		});
-		this.computerButton = row.createEl("button", { text: TEXTS.fromYourComputer });
+		this.computerButton = actions.createEl("button", { cls: "ob-reader-page-toggle", text: TEXTS.fromYourComputer });
 		this.computerButton.addEventListener("click", () => picker.click());
-		this.importButton = row.createEl("button", { cls: "mod-cta" });
+		this.importButton = actions.createEl("button", { cls: "mod-cta ob-reader-import-cta" });
 		this.importButton.addEventListener("click", () => this.importTicked());
 	}
 
