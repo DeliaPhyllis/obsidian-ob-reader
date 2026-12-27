@@ -195,7 +195,9 @@ export class ShelfView extends ItemView {
 			words: (visit) => this.showWords(visit),
 		});
 		this.settingsPart = new SettingsPart(this.plugin, this.partEls.get("settings") ?? el);
-		this.vocabularyPart = new VocabularyPart(this.plugin, vocabularyRow, this.partEls.get("vocabulary") ?? el, el);
+		this.vocabularyPart = new VocabularyPart(this.plugin, vocabularyRow, this.partEls.get("vocabulary") ?? el, el, () =>
+			this.plugin.pagePartChanged(this.leaf),
+		);
 		// EPUBs' own titles are in the covers list: read it first (it's small), so they're there at once.
 		await this.plugin.covers.load();
 		// Obsidian calls setState right after this, with the part saved in the tab, and that draws

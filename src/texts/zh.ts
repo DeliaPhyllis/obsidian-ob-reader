@@ -640,7 +640,6 @@ export const ZH: Texts = {
 	vocabularyClearSearchAndBook: "清除搜索和书籍",
 	vocabularyAllBooks: "全部书籍",
 	vocabularyAllChapters: "全部章节",
-	vocabularyShelfBooks: "书架",
 	vocabularyOtherTexts: "其他文本",
 	vocabularyPagesRead: (read: number, pages: number | null) => (pages === null ? `已识别 ${read} 页` : `已识别 ${read} / ${pages} 页`),
 	vocabularyOnlySaved: "文件不在仓库中：仅显示从中保存的单词",

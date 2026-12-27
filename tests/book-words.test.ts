@@ -7,9 +7,12 @@ import {
 	type BookMenuFacts,
 	type CardBook,
 	bookMenu,
+	bookMenuLines,
 	chapterLines,
+	chapterMenuLines,
 	entriesIn,
 	hasChapterMenu,
+	linesThatFit,
 	wordsOfTexts,
 	wordsSavedFrom,
 } from "../src/vocabulary-page/book-words.ts";
@@ -161,4 +164,53 @@ test("every saved Word in the text counts, wherever it was saved; All books keep
 test("a book whose file isn't here: the Words with a saved Sentence from it", () => {
 	const entries = [entry("cat", "Other.epub", "Gone.epub"), entry("dog", "Other.epub"), entry("fish")];
 	assert.deepEqual([...wordsSavedFrom(entries, "Gone.epub")], ["cat"]);
+});
+
+// --- The lines in the box (release 1.14.1) ---
+
+const bookLines = bookMenuLines(
+	{
+		shelf: [
+			{ path: "a/emma.epub", title: "Emma" },
+			{ path: "a/pride.epub", title: "Pride and Prejudice" },
+			{ path: "a/cafe.epub", title: "Café in Berlin" },
+		],
+		others: [{ path: "Notes/Pride.md", title: "Pride" }],
+	},
+	"All books",
+	"Other Texts",
+);
+const keys = (lines: { key: string }[]) => lines.map((one) => one.key);
+
+test("the Book box, nothing typed: All books, the Shelf, then the other Texts with their note", () => {
+	assert.deepEqual(
+		linesThatFit(bookLines, "").map(({ name, note }) => [name, note]),
+		[["All books", ""], ["Emma", ""], ["Pride and Prejudice", ""], ["Café in Berlin", ""], ["Pride", "Other Texts"]],
+	);
+	assert.equal(linesThatFit(bookLines, "  ").length, 5);
+});
+
+test("typed: every word, in any order; capitals and accents don't matter; not the path, not All books", () => {
+	assert.deepEqual(keys(linesThatFit(bookLines, "prejudice PRI")), ["a/pride.epub"]);
+	assert.deepEqual(keys(linesThatFit(bookLines, "pride")), ["a/pride.epub", "Notes/Pride.md"]);
+	assert.deepEqual(keys(linesThatFit(bookLines, "cafe")), ["a/cafe.epub"]);
+	assert.deepEqual(keys(linesThatFit(bookLines, "epub")), []);
+	assert.deepEqual(keys(linesThatFit(bookLines, "books")), []);
+	assert.deepEqual(keys(linesThatFit(bookLines, "xyz")), []);
+});
+
+test("the Chapter box: the book's order; a heading with nothing under it can't be picked, and typing leaves it out", () => {
+	const chapters = [
+		{ label: "Part One", depth: 0, texts: [] },
+		{ label: "The Storm", depth: 1, texts: [0] },
+		{ label: "Part Two", depth: 0, texts: [1, 2] },
+		{ label: "The Storm", depth: 1, texts: [2] },
+	];
+	const lines = chapterMenuLines(chapters, "All chapters");
+	assert.deepEqual(
+		linesThatFit(lines, "").map(({ key, depth, isHeading }) => [key, depth, isHeading]),
+		[["", 0, false], ["0", 0, true], ["1", 1, false], ["2", 0, false], ["3", 1, false]],
+	);
+	assert.deepEqual(keys(linesThatFit(lines, "part")), ["2"]);
+	assert.deepEqual(keys(linesThatFit(lines, "storm")), ["1", "3"]); // the same name: two numbers
 });

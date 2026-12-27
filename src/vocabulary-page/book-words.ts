@@ -3,6 +3,8 @@
 // - the Book menu's lines for one language: your Shelf books the Reader can open, then the other Texts
 //   your saved Sentences come from;
 // - the Chapter menu's lines: the Reader's ☰ lines, a Chapter's Parts together;
+// - the lines of both menus as their box shows them, and which of them fit what you typed (release 1.14.1,
+//   menu-box.ts);
 // - which Words a Book or a Chapter gives.
 // The rule (as in LingQ): a choice shows EVERY saved Word that appears in that text, wherever you saved
 // it. Nothing new is recorded: book-words-file.ts reads the book.
@@ -11,7 +13,7 @@
 import { READER_ENDINGS } from "../books/book-types.ts";
 import type { ContentsItem } from "../books/foliate.ts";
 import type { ContentsShape } from "../reader/chapters-done.ts";
-import { type ListBook, compareTitles, fileType } from "../shelf/shelf-list.ts";
+import { type ListBook, compareTitles, fileType, matchesSearch, searchWords } from "../shelf/shelf-list.ts";
 import { textName } from "../words/sentence-list.ts";
 import type { VocabularyEntry } from "../words/vocabulary.ts";
 
@@ -92,6 +94,43 @@ export function chapterLines(shown: ContentsShape): ChapterLine[] {
 // Is there something to choose? Not when every line stands for the whole book (one Chapter, one Part).
 export function hasChapterMenu(lines: readonly ChapterLine[], textCount: number): boolean {
 	return lines.some((line) => line.texts.length > 0 && line.texts.length < textCount);
+}
+
+// --- The lines in the box (release 1.14.1, spec §2) ---
+
+// One line of the Book or the Chapter menu.
+export interface MenuLine {
+	key: string; // a book's path, or a Chapter's number (two Chapters can have the same name); "" = All
+	name: string;
+	depth: number; // how far it's pushed in
+	note: string; // small and grey at its right: "Other Texts"
+	isHeading: boolean; // a heading with nothing under it: grey, and it can't be picked
+}
+
+const line = (key: string, name: string, more: Partial<MenuLine> = {}): MenuLine => ({ key, name, depth: 0, note: "", isHeading: false, ...more });
+
+// "all": the words "All books". "otherTexts": the note of a Text that isn't on the Shelf.
+export function bookMenuLines({ shelf, others }: BookMenu, all: string, otherTexts: string): MenuLine[] {
+	return [
+		line("", all),
+		...shelf.map(({ path, title }) => line(path, title)),
+		...others.map(({ path, title }) => line(path, title, { note: otherTexts })),
+	];
+}
+
+export function chapterMenuLines(chapters: readonly ChapterLine[], all: string): MenuLine[] {
+	return [
+		line("", all),
+		...chapters.map(({ label, depth, texts }, index) => line(String(index), label, { depth, isHeading: texts.length === 0 })),
+	];
+}
+
+// Nothing typed: every line. Else those with every word you typed in their name, in any order (the Shelf's
+// search), without "All books" and the headings.
+export function linesThatFit(lines: readonly MenuLine[], typed: string): MenuLine[] {
+	const words = searchWords(typed);
+	if (words.length === 0) return [...lines];
+	return lines.filter(({ key, name, isHeading }) => key !== "" && !isHeading && matchesSearch(words, [name]));
 }
 
 // --- The Words ---

@@ -28,11 +28,13 @@ export class HeaderPanel {
 	private readonly draw: (panelEl: HTMLElement) => void;
 	private readonly opensAbove: boolean;
 	private panelEl: HTMLElement | null = null;
+	private closingPress: PointerEvent | null = null; // the last click outside that closed it
 	// While the panel is open: our listeners on Obsidian's page, to be removed when it closes.
 	private readonly onPointerDown = (event: PointerEvent) => {
 		const target = event.target as Node | null;
 		// A click on the panel itself or on its icon (the icon closes it by itself) isn't "outside".
 		if (target && (this.panelEl?.contains(target) || this.icon.contains(target))) return;
+		this.closingPress = event;
 		this.close();
 	};
 	private readonly onKeyDown = (event: KeyboardEvent) => {
@@ -55,6 +57,12 @@ export class HeaderPanel {
 
 	get isOpen(): boolean {
 		return this.panelEl !== null;
+	}
+
+	// Release 1.14.1: did this press (按下, the first half of a click) close the panel? The panel closes before
+	// the page hears the press, so the page can't see any more that it was open (vocabulary-part.ts asks this).
+	wasClosedBy(press: PointerEvent): boolean {
+		return this.closingPress === press;
 	}
 
 	// The icon was clicked: open, or close if it's open.

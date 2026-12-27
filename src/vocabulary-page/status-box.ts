@@ -3,7 +3,8 @@
 //
 //   [Status: Learning ▾]
 //   ┌───────────────────────┐
-//   │ [All Learning] [All]  │   two shortcuts: they tick those Statuses, and no others
+//   │ [All Learning] [All]  │   two shortcuts: they tick those Statuses, and no others;
+//   │                       │   a second click unticks them (release 1.14.1)
 //   │ ☑ Learning 1      341 │   each Status with its number of Words in the chosen language
 //   │ ☑ Learning 2        0 │
 //   │ …                     │
@@ -15,7 +16,7 @@
 
 import type { SavedStatus } from "../words/vocabulary";
 import { HeaderPanel } from "../views/plain-panels";
-import { LEARNING_STATUSES, LIST_STATUSES, tickedSummary, withTick } from "./word-list";
+import { LEARNING_STATUSES, LIST_STATUSES, shortcutTicks, tickedSummary, withTick } from "./word-list";
 import { TEXTS } from "../texts";
 
 export interface StatusBoxFacts {
@@ -47,6 +48,11 @@ export class StatusBox {
 		this.panel.close();
 	}
 
+	// Did this press on the page close the open box? (Release 1.14.1: then it doesn't unselect the Word.)
+	wasClosedBy(press: PointerEvent): boolean {
+		return this.panel.wasClosedBy(press);
+	}
+
 	// The closed box's words, and the ticks and numbers if it's open.
 	refresh(): void {
 		const ticked = this.facts.ticked();
@@ -71,7 +77,7 @@ export class StatusBox {
 		panelEl.addClass("ob-reader-vocabulary-status-panel");
 		const shortcuts = panelEl.createDiv({ cls: "ob-reader-vocabulary-status-shortcuts" });
 		const shortcut = (text: string, statuses: readonly SavedStatus[]) =>
-			shortcuts.createEl("button", { text }).addEventListener("click", () => this.facts.choose([...statuses]));
+			shortcuts.createEl("button", { text }).addEventListener("click", () => this.facts.choose(shortcutTicks(this.facts.ticked(), statuses)));
 		shortcut(TEXTS.vocabularyAllLearning, LEARNING_STATUSES);
 		shortcut(TEXTS.vocabularyAll, LIST_STATUSES);
 

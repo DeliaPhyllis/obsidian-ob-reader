@@ -687,8 +687,7 @@ export const EN = {
 	// Step 5 (spec §4.3): the Book and Chapter menus, and the grey line's words about the chosen book.
 	vocabularyAllBooks: "All books",
 	vocabularyAllChapters: "All chapters",
-	vocabularyShelfBooks: "Shelf", // the Book menu's two parts
-	vocabularyOtherTexts: "Other Texts",
+	vocabularyOtherTexts: "Other Texts", // in the Book menu, beside a Text that isn't on the Shelf
 	// A comic: "12 of 68 pages read"; without its file (Not in this vault): "12 pages read".
 	vocabularyPagesRead: (read: number, pages: number | null) =>
 		pages === null ? `${read} ${read === 1 ? "page" : "pages"} read` : `${read} of ${pages} ${pages === 1 ? "page" : "pages"} read`,

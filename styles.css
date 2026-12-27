@@ -4479,7 +4479,7 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 }
 
 /* Step 5: the Book, Chapter and Sort menus. Fixed widths on Book and Chapter keep the bar steady
-   when a book is picked or Chapter appears; the open menu still shows every name whole. */
+   when a book is picked or Chapter appears; the open list still shows every name whole. */
 .ob-reader-vocabulary-book {
 	width: 145px;
 	max-width: 145px;
@@ -4488,6 +4488,43 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-vocabulary-book.ob-reader-vocabulary-chapter {
 	width: 135px;
 	max-width: 135px;
+}
+/* Release 1.14.1: Book and Chapter are boxes you can type in, with the look of a drop-down. While you type:
+   normal text (also when a book is chosen), and the name chosen in grey (the placeholder). */
+.ob-reader-vocabulary-menu {
+	cursor: pointer;
+}
+.ob-reader-shelf .ob-reader-vocabulary-menu.ob-reader-page-filter:focus {
+	color: var(--text-normal);
+	cursor: text;
+}
+.ob-reader-vocabulary-menu::placeholder {
+	color: var(--text-faint);
+}
+/* A line of their list: a sub-chapter is pushed in; "Other Texts" is small and grey at the right. */
+.ob-reader-vocabulary-menu-line {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-4);
+	padding-left: calc(var(--size-4-3) + var(--ob-reader-depth, 0) * var(--size-4-4));
+	font-size: var(--font-ui-small);
+}
+.ob-reader-vocabulary-menu-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ob-reader-vocabulary-menu-note {
+	flex: 0 0 auto;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+/* A heading with nothing under it can't be picked. */
+.ob-reader-vocabulary-menu-line.is-heading,
+.ob-reader-vocabulary-menu-line.is-heading.is-selected {
+	background-color: transparent;
+	color: var(--text-faint);
+	cursor: default;
 }
 .ob-reader-vocabulary-order {
 	max-width: 260px;

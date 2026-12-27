@@ -1,7 +1,7 @@
 // The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 5, spec §3–§7): your saved Words of one
 // language, for going through your Learning Words.
 //
-//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾] [Longest without a Status change ▾]  [👁]
+//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]  [Reset] [Longest without a Status change ▾]  [👁]
 //   108 Words · 1 changed
 //   ──────────────────────────────────────────────────────────────────────
 //   die Welt 🔊   n. world                             [1] [2] [3] [Known]
@@ -13,7 +13,7 @@
 // data.json ("vocabularyPage"); the search, the Book and the Chapter aren't.
 //
 // Book and Chapter (step 5): every saved Word that appears in that text. The rules are in book-words.ts, the
-// reading in book-words-file.ts. A long book takes a moment, so newList() may have to wait for it (openBook):
+// reading in book-words-file.ts, the boxes you type in in menu-box.ts (release 1.14.1). A long book takes a moment, so newList() may have to wait for it (openBook):
 // the old list stays, then "Opening the book…" shows, then the new list comes.
 //
 // A visit (step 5): a click on a number in Statistics opens this part with that language and those
@@ -39,6 +39,8 @@
 // its outlined Word: its row stays marked, and the card shows it again when you come back here
 // (getClickedWord; main.ts frontCard decides when the card is open).
 //
+// A click on an empty place unselects it (release 1.14.1): the row loses its color, and the card closes.
+//
 // The articles (articles.ts) need the Dictionary. Its first reading takes a moment, so the rows show at
 // once and get their articles when it's there.
 
@@ -54,10 +56,12 @@ import { renamedPath } from "../words/sentence-list";
 import { countStatuses } from "../stats/stats-words";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { articleOf, articlesOf, shownWord } from "./articles";
-import { type BookLine, type ChapterLine, bookMenu, entriesIn } from "./book-words";
+import { type ChapterLine, bookMenu, bookMenuLines, chapterMenuLines, entriesIn } from "./book-words";
 import { BookWordsFiles, type TextWords } from "./book-words-file";
+import { MenuBox } from "./menu-box";
 import { StatusBox } from "./status-box";
 import {
+	LEARNING_STATUSES,
 	ROW_STATUSES,
 	type VocabularyPageSettings,
 	WORD_ORDERS,
@@ -65,6 +69,7 @@ import {
 	type WordRow,
 	changedCount,
 	clickedRow,
+	isExactly,
 	rowNow,
 	sameRowText,
 	wordRows,
@@ -77,8 +82,8 @@ const ROWS_AT_A_TIME = 200;
 const NEAR_THE_END_PX = 2000;
 // "Opening the book…" shows only when it takes longer than this, as in the Reader.
 const OPENING_MESSAGE_DELAY = 300;
-// Pushes a sub-line in, in the Chapter menu (a normal space at the start of a menu line isn't shown).
-const PUSHED_IN = "\u2003";
+// The mouse moved more than this between press and click: a drag.
+const DRAG_PX = 5;
 // On a row whose grey bar you clicked, one for each bar.
 const MEANINGS_REVEALED = "is-meanings-revealed";
 const ARTICLE_REVEALED = "is-article-revealed";
@@ -120,9 +125,9 @@ export class VocabularyPart {
 	private readonly searchBox: HTMLInputElement;
 	private readonly languageSelect: HTMLSelectElement;
 	private readonly statusBox: StatusBox;
-	private readonly bookSelect: HTMLSelectElement;
-	private readonly chapterSelect: HTMLSelectElement;
-	private menuDrawn = ""; // what the Book menu shows, so it's filled again only when it changed
+	private readonly bookBox: MenuBox;
+	private readonly chapterBox: MenuBox;
+	private readonly resetButton: HTMLButtonElement;
 	private readonly eyeButton: HTMLElement;
 	private readonly articleButton: HTMLElement;
 
@@ -140,12 +145,19 @@ export class VocabularyPart {
 	private opening: string | null = null;
 	private visit: Partial<VisitChoice> | null = null; // a visit from Statistics
 
-	// "row": the row under the top bar; "body": the list's place; "scroller": the page, which scrolls.
+	// Release 1.14.1: the button went down on an empty place, and that press did nothing else.
+	private emptyPress: PointerEvent | null = null;
+	private selectedAtPress = ""; // the text that was selected then
+	private selectOpened = false; // a normal drop-down (Language, Order) was opened, and may still be open
+
+	// "row": the row under the top bar; "body": the list's place; "scroller": the page, which scrolls;
+	// "unselected": there's no Word for the Word card any more.
 	constructor(
 		private readonly plugin: ObReaderPlugin,
 		private readonly row: HTMLElement,
 		private readonly body: HTMLElement,
 		private readonly scroller: HTMLElement,
+		private readonly unselected: () => void,
 	) {
 		this.speakButtons = new SpeakButtons(plugin);
 		this.bookWords = new BookWordsFiles(plugin);
@@ -169,25 +181,29 @@ export class VocabularyPart {
 			choose: (statuses) => this.choose({ statuses }),
 		});
 
-		this.bookSelect = row.createEl("select", { cls: "dropdown ob-reader-vocabulary-book ob-reader-page-filter" });
-		this.bookSelect.addEventListener("change", () => {
+		this.bookBox = new MenuBox(plugin.app, row, "ob-reader-vocabulary-book", (path) => {
 			const language = this.chosenWords()?.code;
-			const path = this.bookSelect.value;
 			this.book = path === "" || language === undefined ? null : { path, language, chapter: null };
-			this.chapterSelect.hide(); // until the book is read
+			this.chapterBox.toggle(false); // until the book is read
 			this.newList();
 		});
-		this.chapterSelect = row.createEl("select", {
-			cls: "dropdown ob-reader-vocabulary-book ob-reader-vocabulary-chapter ob-reader-page-filter",
-		});
-		this.chapterSelect.hide();
-		this.chapterSelect.addEventListener("change", () => {
+		this.chapterBox = new MenuBox(plugin.app, row, "ob-reader-vocabulary-book ob-reader-vocabulary-chapter", (chapter) => {
 			if (this.book === null) return;
-			this.book.chapter = this.chapterSelect.value === "" ? null : Number(this.chapterSelect.value);
+			this.book.chapter = chapter === "" ? null : Number(chapter);
 			this.newList();
 		});
+		this.chapterBox.toggle(false);
 
 		const viewGroup = row.createDiv({ cls: "ob-reader-page-row-group ob-reader-page-row-end" });
+		// Reset (release 1.14.1, the human's wish), as on the Shelf: the search emptied, All Learning, All books. The
+		// language, the order, 👁 and the articles stay. It stands left of the order (the human's choice), so it
+		// keeps its place when the Chapter box comes and goes.
+		this.resetButton = viewGroup.createEl("button", { cls: "ob-reader-shelf-reset ob-reader-page-toggle", text: TEXTS.resetFilters });
+		this.resetButton.addEventListener("click", () => {
+			this.setSearch("");
+			this.book = null;
+			this.choose({ statuses: [...LEARNING_STATUSES] });
+		});
 		const orderSelect = viewGroup.createEl("select", { cls: "dropdown ob-reader-vocabulary-order" });
 		for (const order of WORD_ORDERS) orderSelect.createEl("option", { value: order, text: TEXTS.vocabularyOrders[order] });
 		orderSelect.value = this.settings.order;
@@ -229,10 +245,35 @@ export class VocabularyPart {
 			const onMeanings = target.closest(".ob-reader-vocabulary-meanings") !== null;
 			const onArticle = target.closest(".ob-reader-vocabulary-article") !== null;
 			// You just selected some of the row's text, to copy it: that isn't a click.
-			if (body.ownerDocument.getSelection()?.isCollapsed === false) return;
+			if (this.selectedText() !== "") return;
 			if (onMeanings && !showMeanings) rowEl.toggleClass(MEANINGS_REVEALED, !rowEl.hasClass(MEANINGS_REVEALED));
 			else if (onArticle && !showArticles) rowEl.toggleClass(ARTICLE_REVEALED, !rowEl.hasClass(ARTICLE_REVEALED));
 			else this.openOnCard(rowEl);
+		});
+		// Release 1.14.1: a click on an empty place unselects the Word. A click is two events: the button goes
+		// down (pointerdown), then the click is done (click). An open menu closes at the first, and a text
+		// selection goes away then too, so what the click is for is noted at pointerdown.
+		scroller.addEventListener("pointerdown", (event) => {
+			this.emptyPress = this.isEmptyPlace(event.target) && !this.closesMenu(event) ? event : null;
+			this.selectedAtPress = this.selectedText();
+			this.selectOpened = isSelect(event.target);
+		});
+		// A normal drop-down's list is drawn by the system. The click that closes it reaches the page too, with
+		// the list closed already. So: it was opened, and the mouse hasn't moved over the page since it closed.
+		scroller.addEventListener("keydown", (event) => {
+			if (isSelect(event.target)) this.selectOpened = true;
+		});
+		scroller.addEventListener("pointermove", () => {
+			if (this.selectOpened && !hasOpenSelect(row)) this.selectOpened = false;
+		}, { passive: true });
+		scroller.addEventListener("click", (event) => {
+			if (this.emptyPress === null || !this.isEmptyPlace(event.target)) return;
+			// You moved the mouse with the button down: not a click.
+			if (Math.hypot(event.x - this.emptyPress.x, event.y - this.emptyPress.y) > DRAG_PX) return;
+			const selected = this.selectedText();
+			if (selected === "") this.unselect();
+			// This click ends the text selection: a click on the page beside the text doesn't do that by itself.
+			else if (selected === this.selectedAtPress) this.body.ownerDocument.getSelection()?.removeAllRanges();
 		});
 		scroller.addEventListener("scroll", () => this.drawMoreIfNear(), { passive: true });
 	}
@@ -252,6 +293,8 @@ export class VocabularyPart {
 	// You left for another part, or the tab closes.
 	leave(): void {
 		this.statusBox.close();
+		this.bookBox.close();
+		this.chapterBox.close();
 		this.speakButtons.clear();
 		this.visit = null;
 		this.opening = null; // a book still being read draws nothing here any more; its Words are kept
@@ -290,6 +333,33 @@ export class VocabularyPart {
 		this.clicked = { row, language: list.language };
 		list.drawn.forEach((_, index) => this.showOnCard(list, index));
 		void this.plugin.showWordCard(clickedRow(row, list.language), true);
+	}
+
+	// --- Unselect (release 1.14.1): no Word is on the Word card any more ---
+
+	// The page beside and below the list, "108 Words", "No Words match". Not the page's head (the top bar, the
+	// search box, the filters), not a row with the gaps in it, not a button. The page's other parts scroll in
+	// the same place: only while this part is shown.
+	private isEmptyPlace(target: EventTarget | null): boolean {
+		if (!this.body.isShown()) return false;
+		return (target as HTMLElement).closest(".ob-reader-page-head, .ob-reader-vocabulary-row, button") === null;
+	}
+
+	// This press only closes an open menu. (The Book and Chapter boxes close just after it: they're still open now.)
+	private closesMenu(press: PointerEvent): boolean {
+		return this.selectOpened || this.bookBox.isOpen || this.chapterBox.isOpen || this.statusBox.wasClosedBy(press);
+	}
+
+	private selectedText(): string {
+		return this.body.ownerDocument.getSelection()?.toString() ?? "";
+	}
+
+	private unselect(): void {
+		if (this.clicked === null) return;
+		this.clicked = null;
+		const list = this.list;
+		list?.drawn.forEach((_, index) => this.showOnCard(list, index));
+		this.unselected();
 	}
 
 	// Only a color, so the row keeps its height.
@@ -345,6 +415,9 @@ export class VocabularyPart {
 		this.articleButton.toggle(articles.length > 0);
 		this.drawBookMenu(chosen);
 		this.statusBox.refresh();
+		// Greyed out while there's nothing to reset.
+		const onlyLearning = isExactly(this.settings.statuses, LEARNING_STATUSES);
+		this.resetButton.disabled = this.search.trim() === "" && onlyLearning && this.book === null;
 	}
 
 	// "All books", your Shelf books of this language, then the other Texts your saved Sentences come from.
@@ -356,45 +429,21 @@ export class VocabularyPart {
 			language: languageRecordFor(fileRecords.languageOf(path))?.code,
 			away,
 		});
-		const { shelf, others } = bookMenu({
+		const menu = bookMenu({
 			language: chosen.code,
 			entries: chosen.entries,
 			cards: [...fileRecords.shelfBooks().map(([path]) => card(path, false)), ...fileRecords.awayBooks().map(([path]) => card(path, true))],
 			comicTexts: comicTexts.books(),
 			chosen: this.book?.path ?? "",
 		});
-		const select = this.bookSelect;
-		const menu = JSON.stringify([shelf, others]);
-		if (menu !== this.menuDrawn) {
-			this.menuDrawn = menu;
-			select.empty();
-			select.createEl("option", { value: "", text: TEXTS.vocabularyAllBooks });
-			const part = (label: string, lines: BookLine[]) => {
-				if (lines.length === 0) return;
-				const group = select.createEl("optgroup", { attr: { label } });
-				for (const { path, title } of lines) group.createEl("option", { value: path, text: title });
-			};
-			part(TEXTS.vocabularyShelfBooks, shelf);
-			part(TEXTS.vocabularyOtherTexts, others);
-		}
-		select.value = this.book?.path ?? "";
-		select.toggleClass("is-chosen", this.book !== null);
+		this.bookBox.show(bookMenuLines(menu, TEXTS.vocabularyAllBooks, TEXTS.vocabularyOtherTexts), this.book?.path ?? "");
 	}
 
 	// The chosen book's Chapters, or nothing. Drawn with each new list.
 	private drawChapterMenu(lines: readonly ChapterLine[]): void {
-		const select = this.chapterSelect;
-		select.toggle(lines.length > 0);
-		select.empty();
+		this.chapterBox.toggle(lines.length > 0);
 		if (lines.length === 0) return;
-		select.createEl("option", { value: "", text: TEXTS.vocabularyAllChapters });
-		lines.forEach(({ label, depth, texts }, index) => {
-			const option = select.createEl("option", { value: String(index), text: PUSHED_IN.repeat(depth) + label });
-			option.disabled = texts.length === 0; // a heading with nothing under it
-		});
-		const chapter = this.book?.chapter ?? null;
-		select.value = chapter === null ? "" : String(chapter);
-		select.toggleClass("is-chosen", chapter !== null);
+		this.chapterBox.show(chapterMenuLines(lines, TEXTS.vocabularyAllChapters), String(this.book?.chapter ?? ""));
 	}
 
 	// The chosen book must be read before its list can be made. Then the list is made, unless you chose
@@ -636,4 +685,14 @@ export class VocabularyPart {
 		this.search = search;
 		this.searchBox.value = search;
 	}
+}
+
+function isSelect(target: EventTarget | null): boolean {
+	return (target as HTMLElement).tagName === "SELECT";
+}
+
+// (An older Obsidian installer doesn't know ":open". Then a drop-down counts as open until the next press:
+// one more click may be needed to unselect.)
+function hasOpenSelect(parent: HTMLElement): boolean {
+	return !CSS.supports("selector(:open)") || parent.querySelector("select:open") !== null;
 }

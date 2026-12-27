@@ -11,6 +11,7 @@ import {
 	clickedRow,
 	rowNow,
 	sameRowText,
+	shortcutTicks,
 	tickedSummary,
 	vocabularyPageFrom,
 	withTick,
@@ -238,4 +239,16 @@ test("the page's choices: what you chose comes back, also with nothing ticked", 
 	assert.deepEqual(vocabularyPageFrom(JSON.parse(JSON.stringify(chosen))), chosen);
 	assert.deepEqual(vocabularyPageFrom({ statuses: [] }).statuses, []);
 	assert.deepEqual(vocabularyPageFrom({ statuses: ["known", "new", "learning-1"] }).statuses, ["learning-1", "known"]);
+});
+
+test("All and All Learning (release 1.14.1): exactly that group; a second click, nothing", () => {
+	assert.deepEqual(shortcutTicks(["known"], LIST_STATUSES), LIST_STATUSES);
+	assert.deepEqual(shortcutTicks([], LEARNING_STATUSES), LEARNING_STATUSES);
+	assert.deepEqual(shortcutTicks(LIST_STATUSES, LIST_STATUSES), []);
+	assert.deepEqual(shortcutTicks(LEARNING_STATUSES, LEARNING_STATUSES), []);
+	// Not exactly that group: it's ticked first, and the others are unticked.
+	assert.deepEqual(shortcutTicks(["learning-3", "known"], LEARNING_STATUSES), LEARNING_STATUSES);
+	assert.deepEqual(shortcutTicks(LIST_STATUSES, LEARNING_STATUSES), LEARNING_STATUSES);
+	assert.deepEqual(shortcutTicks(["learning-1", "learning-2", "known"], LEARNING_STATUSES), LEARNING_STATUSES);
+	assert.deepEqual(shortcutTicks(LEARNING_STATUSES, LIST_STATUSES), LIST_STATUSES);
 });

@@ -6,7 +6,8 @@
 // - which Words are in the list: the ticked Statuses, and the search in Words and Meanings;
 // - which saved Sentence it shows: the chosen book's, if it has one (step 5, spec §4.3);
 // - in which order: Longest without a Status change, Newest added, A–Z;
-// - the Status box: "All Learning" and "All", and what the closed box says;
+// - the Status box: "All Learning" and "All" (a second click unticks, release 1.14.1), and what the closed
+//   box says;
 // - the page's choices read back from data.json ("vocabularyPage").
 // vocabulary-part.ts draws the page, status-box.ts the Status box.
 
@@ -32,6 +33,16 @@ export function withTick(ticked: readonly SavedStatus[], status: SavedStatus, on
 	return LIST_STATUSES.filter((one) => (one === status ? on : ticked.includes(one)));
 }
 
+// A click on the shortcut "All" or "All Learning" (release 1.14.1): exactly that group is ticked, or, when it
+// is already, nothing.
+export function shortcutTicks(ticked: readonly SavedStatus[], group: readonly SavedStatus[]): SavedStatus[] {
+	return isExactly(ticked, group) ? [] : [...group];
+}
+
+export function isExactly(ticked: readonly SavedStatus[], group: readonly SavedStatus[]): boolean {
+	return ticked.length === group.length && ticked.every((status) => group.includes(status));
+}
+
 // What the closed box says: "Learning", "All", "Known", "2 Statuses", or that nothing is ticked.
 export type TickedSummary = { kind: "none" | "learning" | "all" } | { kind: "one"; status: SavedStatus } | { kind: "some"; count: number };
 
@@ -40,8 +51,7 @@ export function tickedSummary(ticked: readonly SavedStatus[]): TickedSummary {
 	if (first === undefined) return { kind: "none" };
 	if (ticked.length === LIST_STATUSES.length) return { kind: "all" };
 	if (ticked.length === 1) return { kind: "one", status: first };
-	const onlyLearning = ticked.length === LEARNING_STATUSES.length && ticked.every((status) => LEARNING_STATUSES.includes(status));
-	return onlyLearning ? { kind: "learning" } : { kind: "some", count: ticked.length };
+	return isExactly(ticked, LEARNING_STATUSES) ? { kind: "learning" } : { kind: "some", count: ticked.length };
 }
 
 // --- The order ---
