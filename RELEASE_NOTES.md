@@ -6,6 +6,26 @@
 
 What changed in each version, newest first. If a version needs something from you when you update, the README's [Installation](README.md#installation) part says so.
 
+## 1.15.0
+
+*28 December 2026 · The quick review*
+
+**[A quick review](README.md#quick-review)** asks you about 10 of your Learning Words, in about 20 short questions. It's for testing yourself on the Words you saved while reading. Before, the Vocabulary page was only a list to read.
+
+- **Start review** is a new button on the Vocabulary page. The 10 Words come from the list you see, so you can review one book or one chapter. Words you've never reviewed come first, then the ones you reviewed longest ago.
+- **Seven kinds of question:** cards (remember the answer, then say how it went) and choices (pick 1 of 4), with the Word, its Meaning, a Sentence with a gap, or its sound. A mistake adds one more question for that Word.
+- **The end page** shows each Word's marks and your score. Tick the Words you know better now, and **Move up** gives each its next Status. No Status changes by itself, and one **Undo** takes them all back.
+- **Keys:** 1 2 3 4, Space or Enter, and R to hear the Word again.
+- **To choose the kinds of question:** Settings → Ob Reader → Vocabulary → **Quick review: kinds of question**. The two Sound kinds need a voice on your computer (see [Adding a voice in Windows](README.md#adding-a-voice-in-windows)).
+
+**Also new:**
+
+- **[Settings](README.md#settings)** are shorter. Click **Prompts** (✨ Ask AI) or **Voices** (Read aloud) to open them: they are folded now. In Plain view, the settings for Books and for Comics are indented under their names.
+- **A calmer look:** Statistics, Vocabulary, Import, Settings, ☰ and the Player bar have no grey backgrounds any more, and some greens are quieter.
+- **[Statistics](README.md#statistics):** Active days, Best day, Peak hours and Sessions stand in one line, each at a fixed place, and the period buttons don't move any more.
+
+**Your files:** with your first review in a language, its Vocabulary file gets one new column, **Last reviewed**: the day you last reviewed each Word. Nothing else about a review is saved. Until then, the file stays as it is. `data.json` gets one value: the kinds of question you unticked (`quickReview`).
+
 ## 1.14.1
 
 *28 December 2026 · Seven small fixes*

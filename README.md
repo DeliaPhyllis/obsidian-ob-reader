@@ -12,7 +12,7 @@ Ob Reader works the way LingQ and LWT (Learning With Texts) do, two well-known r
 
 Ob Reader also opens **books**: EPUB books, comics (`.cbz` files) and `.txt` files open in **Plain view**, a calm page just for reading, in any language (see [Reading books in Plain view](#reading-books-in-plain-view)). From an English, German or Danish EPUB or `.txt` book, **🎓** opens it in the Reader, **one Chapter at a time**, with colors and the Word card (see [Books in the Reader](#books-in-the-reader)). From an English, German or Danish comic, **🎓** opens it in the Reader **one page at a time**: the page picture on one side, its speech bubbles as colored Words on the other, read for you by an AI model (see [Comics in the Reader](#comics-in-the-reader)).
 
-The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). It's one part of the **Ob Reader page**, beside **Statistics** (📊: your reading time day by day, your books, your languages and how your Words grow), the **[Vocabulary page](#the-vocabulary-page)** (📓: your saved Words, for going through the ones you're learning), **Import** (⬇) and **Settings** (⚙) (see [The Ob Reader page](#the-ob-reader-page-shelf-statistics-vocabulary-import-settings)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
+The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, each with how far you are, how long you've read it and when you last read it (see [The Shelf](#the-shelf)). It's one part of the **Ob Reader page**, beside **Statistics** (📊: your reading time day by day, your books, your languages and how your Words grow), the **[Vocabulary page](#the-vocabulary-page)** (📓: your saved Words, for going through the ones you're learning, with a [quick review](#quick-review) of 10 Words), **Import** (⬇) and **Settings** (⚙) (see [The Ob Reader page](#the-ob-reader-page-shelf-statistics-vocabulary-import-settings)). A Shelf book can also have **Audio**: its audiobook, played while you read it (see [Audiobooks](#audiobooks)). **PDF books** can be on the Shelf too: they open in Obsidian's own PDF view, with their Reading time and your page kept, and the text of a scanned page can be read for you by an AI model (see [PDFs on the Shelf](#pdfs-on-the-shelf)).
 
 **🔊** reads a Word or a saved Sentence aloud, with the voices of your own computer (see [Read aloud](#read-aloud)).
 
@@ -79,6 +79,8 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its [release notes](RELEASE_NOTES.md) will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
 
+> **Updating to 1.15.0:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.0](RELEASE_NOTES.md#1150).
+
 > **Updating to 1.14.1:** nothing to do; your files and the Dictionaries don't change. See [Release notes for 1.14.1](RELEASE_NOTES.md#1141).
 
 > **Updating to 1.14.0:** nothing to do; your files and the Dictionaries don't change. Click **📓** on the Ob Reader page to see your Words (see [The Vocabulary page](#the-vocabulary-page)). If a 🔊 is grey, add a voice in Windows (see [Adding a voice in Windows](#adding-a-voice-in-windows)). See [Release notes for 1.14.0](RELEASE_NOTES.md#1140).
@@ -129,7 +131,7 @@ Your words are saved by themselves; there's no Save button.
 
 **To keep track of your books:** click **📚** on the left edge to open the Shelf, then **⬇** (Import) at its top right to put books on it (PDFs too). Reading time is recorded only for books on the Shelf. **📊** beside 📚 at the top left shows your [Statistics](#statistics).
 
-**To go through the Words you're learning:** click **📓** beside 📊 (see [The Vocabulary page](#the-vocabulary-page)). **To hear a Word:** click **🔊** beside it (see [Read aloud](#read-aloud)).
+**To go through the Words you're learning:** click **📓** beside 📊 (see [The Vocabulary page](#the-vocabulary-page)). **To test yourself on 10 of them:** click **Start review** there (see [Quick review](#quick-review)). **To hear a Word:** click **🔊** beside it (see [Read aloud](#read-aloud)).
 
 **To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
 
@@ -144,17 +146,19 @@ Ob Reader's settings are in **two places**, drawn by the same code, so a change 
 - **Obsidian's Settings → Ob Reader:** a plain list, one heading per group.
 - **⚙ at the top right of the [Ob Reader page](#the-ob-reader-page-shelf-statistics-vocabulary-import-settings)** (since 1.12.0): the same groups as **folded cards**. Each card shows its icon, its name and **a grey one-line summary** of its main settings, such as "Short pages · Exam labels on". Click a card to open or fold it; several can be open. A summary changes as soon as you change a setting in its card.
 
+**A line with ▾ at its right end holds more settings** (since 1.15.0): **Prompts** under ✨ Ask AI, **Quick review: kinds of question** under Vocabulary, and **Voices** under Read aloud. Click the line to open or fold it.
+
 There are **eight groups**, the settings of each view together:
 
 | Group | What's in it |
 |---|---|
 | **General** | **Interface language · 界面语言**: the language of Ob Reader's buttons, menus and messages (see [Interface language](#interface-language)). **Message time**: how long Ob Reader's messages stay (5 seconds by default); messages with **Undo** can be undone for this long. |
 | **Reader** | **Page size**: Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). **Exam labels**: grey labels such as CET4 or IELTS on the Word card (English Words only). |
-| **✨ Ask AI** | Optional: see below. Also the **Meaning language**, the language ✨ and 🌐 answer in (see [The Meaning language](#the-meaning-language)). |
+| **✨ Ask AI** | Optional: see below. Also the **Meaning language**, the language ✨ and 🌐 answer in (see [The Meaning language](#the-meaning-language)), and the [two prompts](#the-two-prompts). |
 | **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Also used for [Page text in scanned PDFs](#page-text-for-scanned-pdfs). |
 | **Plain view** | Two parts. **Books:** how every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages; the same as a book's [Aa panel](#the-aa-panel-how-books-look). **Comics:** how every comic shows in Plain view: Pages, Fit; the same as a comic's [Aa panel](#comics). |
-| **Vocabulary** | **Export for Anki**: writes the Learning Words of the language you pick into a file for Anki (see [Using Export for Anki](#using-export-for-anki)). |
-| **Read aloud** | Since 1.14.0: the **Voice** for each language, the **Speed**, and **Read a Word aloud when you click it** (see [Read aloud](#read-aloud)). |
+| **Vocabulary** | **Export for Anki**: writes the Learning Words of the language you pick into a file for Anki (see [Using Export for Anki](#using-export-for-anki)). **Quick review: kinds of question**: what a [quick review](#quick-review) asks. |
+| **Read aloud** | Since 1.14.0: the **Voices**, one for each language, the **Speed**, and **Read a Word aloud when you click it** (see [Read aloud](#read-aloud)). |
 | **Dictionary** | At the end: the Dictionaries you have (English → Chinese, German → English, Danish → English), each with its size and ⟳, and **Download a Dictionary** for the others (see [The Dictionary](#the-dictionary)). |
 
 (Before 1.12.0 the headings were General, Reading, Books, Comics, ✨ Ask AI, Comics in the Reader, Vocabulary and Dictionary. Nothing in your settings changed: only where each one is shown.)
@@ -175,7 +179,7 @@ What **never** changes with it:
 
 - **Your files:** their names (`English Vocabulary.csv`, `Files.json`…) and what's inside them (the column names, "Reader" / "Plain view" in the Reading log). So Excel formulas and Anki keep working.
 - **Your Meanings and the Dictionaries:** English Words get Chinese meanings, German and Danish Words English meanings, whatever the interface language.
-- **What ✨ Ask AI and 🌐 Translate ask, and the language they answer in:** the two prompts in Settings → ✨ Ask AI (in English) and the [Meaning language](#the-meaning-language) (中文 at first), whatever the interface language.
+- **What ✨ Ask AI and 🌐 Translate ask, and the language they answer in:** the two prompts in Settings → ✨ Ask AI → **Prompts** (in English) and the [Meaning language](#the-meaning-language) (中文 at first), whatever the interface language.
 - **The books themselves**, their Contents and Chapter names, and Obsidian's own menus and buttons (they follow Obsidian).
 
 ### The Dictionary
@@ -246,7 +250,7 @@ Two more settings under ✨ Ask AI:
 
 #### The two prompts
 
-A **prompt** (提示词) is the text sent to the AI. Two boxes at the end of Settings → ✨ Ask AI show them, and you can change both:
+A **prompt** (提示词) is the text sent to the AI. Ob Reader has two, and you can change both. **To see them,** click the line **Prompts** at the end of Settings → ✨ Ask AI to open it:
 
 - **Word meaning prompt:** what ✨ Ask AI asks.
 - **Sentence translation prompt:** what 🌐 Translate asks.
@@ -1182,12 +1186,12 @@ A Shelf book's file you delete turns its card grey. Put it back from the trash a
 
 ## The Vocabulary page
 
-**📓 Vocabulary** (since 1.14.0), the third tab of the [Ob Reader page](#the-ob-reader-page-shelf-statistics-vocabulary-import-settings), lists the Words you saved, one language at a time. It's made for **going through your Learning Words**, so it opens on Learning 1, 2 and 3. It isn't flashcards: you read down the list, and move a Word up when you know it better.
+**📓 Vocabulary** (since 1.14.0), the third tab of the [Ob Reader page](#the-ob-reader-page-shelf-statistics-vocabulary-import-settings), lists the Words you saved, one language at a time. It's made for **going through your Learning Words**, so it opens on Learning 1, 2 and 3. You read down the list, and move a Word up when you know it better. To test yourself, start a [quick review](#quick-review) of 10 Words.
 
 **To open it:** click 📓 at the top left of the Ob Reader page, press Ctrl+P and run **"Open the Vocabulary page"**, or [click a number in Statistics](#from-statistics-to-the-words).
 
 ```
- [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]    [Reset] [Sort: Status changed ▾] [⇅] [👁] [der/die/das]
+ [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]    [Reset] [Sort: Status changed ▾] [⇅] [👁] [der/die/das] [Start review]
  108 Words · 1 changed
  ─────────────────────────────────────────────────────────────────────
  der Monat 🔊   n. month                            [1 | 2 | 3 | Known]
@@ -1245,13 +1249,76 @@ The language, the Statuses, the sort with its direction, and the two buttons bel
 
 In the [Statistics](#statistics) page's **Vocabulary & Words** card, click **Known**, **Learning** or a piece of the bar: the Vocabulary page opens with exactly those Words. This is for one visit only: next time, your own choice of Statuses and language is back. (If you tick something yourself during the visit, that is remembered.)
 
+### Quick review
+
+**A quick review** (since 1.15.0) asks you about **10 of your Learning Words**, about 20 short questions in all. At the end, you choose which Words move up to their next Status.
+
+**To start:** choose the Words you want with the filters (a language, a book, a chapter…), then click **Start review** at the right end of the row. The questions take the list's place.
+
+- **Which Words come:** only Learning 1, 2 and 3 from the list you see. Words you've never reviewed come first, then the ones you reviewed longest ago. With fewer than 10, the review takes the ones there are.
+- **Start review is grey** when the list has no Learning Word, or when no kind of question is ticked. Point at it to see which.
+
+**The kinds of question.** On a **card**, you try to remember the answer, click **Show answer**, and say how it went. In a **choice**, you pick 1 of 4 answers.
+
+| Kind | You see or hear | You remember or choose |
+|---|---|---|
+| **Card: Word → Meaning** | the Word | its Meanings |
+| **Card: Meaning → Word** | its Meanings | the Word |
+| **Choice: Sentence with a gap** | a saved Sentence with ____ in the Word's place | the Word. **👁** shows the Meaning as a hint |
+| **Choice: Word → Meaning** | the Word | its Meanings |
+| **Choice: Meaning → Word** | its Meanings | the Word |
+| **Choice: Sound → Word** | the Word read aloud | the Word |
+| **Choice: Sound → Meaning** | the Word read aloud | its Meanings |
+
+- **To choose the kinds:** Settings → Ob Reader → **Vocabulary** → click the line **Quick review: kinds of question** to open it. All are ticked at first.
+- **Each Word gets 2 questions** of different kinds, the second one after every Word had its first. **A mistake adds one more** at the end, up to 4 for one Word, so "7 / 20" at the top can become "7 / 21". (With only one kind ticked, each Word gets 1 question, and 2 at most.)
+- **A Word that can't have a kind** gets another one: a Word without a saved Sentence can't have a gap, for example. A choice needs at least 4 Learning Words in that language, with different Meanings. A Word nothing can be asked about is passed over.
+- **The two Sound kinds** use the same voices as [Read aloud](#read-aloud). When a language has no voice, they are left out for it, and a message says so. When none of your languages has one, they are grey in Settings.
+
+**The marks:**
+
+| Mark | Points | On a card | In a choice |
+|---|---|---|---|
+| **✓** | 1 | Knew | right |
+| **⍻** | 0.5 | Not sure | right, but you opened 👁 first |
+| **×** | 0 | Didn't know | wrong |
+
+⍻ and × both count as a mistake: the Word gets one more question.
+
+**The keys:**
+
+| Key | What it does |
+|---|---|
+| **1 2 3 4** | Choose an answer |
+| **Space** or **Enter** | Show answer (a card), or go on (after a choice) |
+| **1 2 3** | After a card's answer: Didn't know, Not sure, Knew |
+| **R** | Read the Word aloud |
+
+**The end page** lists each Word with its marks, and your score.
+
+```
+ Review finished                                              Score 20.5 / 23
+ ────────────────────────────────────────────────────────────────────────────
+ ☐ tired     ✓ ✓      adj. 疲倦的                  Learning 1 → Learning 2
+ ☑ stiff     × ✓ ✓    adj. 坚硬的                  Learning 2 → Learning 3
+ …
+ [Tick all]                            [Back to the list] [Move up 1 Word]
+```
+
+- **No Status changes by itself.** Tick the Words you know better now (or **Tick all**), then click **Move up**. A Learning 3 Word becomes Known. One **Undo** in the message takes them all back.
+- **Back to the list** changes no Status.
+
+**Stopping early:** **✕** (End review) at the top left opens the end page with the Words you've answered so far. You can also look at another tab or another part of the page: the review waits for you. (Only a click on a number of Words in Statistics ends it, because that opens a new list.) If you close the Ob Reader page, the review ends without an end page.
+
+**Only the day is saved.** Your Vocabulary file gets one new column, **Last reviewed**, with the day you last reviewed each Word. The questions, the marks, the score and how often you reviewed a Word are never saved. A review isn't counted as reading or learning time, and nothing is sent to the internet.
+
 ---
 
 ## Read aloud
 
 **🔊** (since 1.14.0) reads a Word or a Sentence aloud, **with the voices installed in Windows. Nothing is sent to the internet**, and it costs nothing.
 
-**Where 🔊 is:** on the [Word card](#the-word-card), beside the Word and beside each saved Sentence, and in each row of the [Vocabulary page](#the-vocabulary-page). Click it again to stop.
+**Where 🔊 is:** on the [Word card](#the-word-card), beside the Word and beside each saved Sentence, in each row of the [Vocabulary page](#the-vocabulary-page), and in a [quick review](#quick-review). Click it again to stop.
 
 - **With an audiobook playing,** the book pauses while 🔊 speaks, then goes on. 🔊 isn't Listening time.
 - **A Sentence written all in capitals,** as in many comics, is read as normal words, not letter by letter.
@@ -1260,7 +1327,7 @@ In the [Statistics](#statistics) page's **Vocabulary & Words** card, click **Kno
 
 | Setting | What it does |
 |---|---|
-| **Voice: English / Deutsch / Dansk** | The voice for each language, from the ones on your computer. **🔊 Try** reads a short sentence with it. |
+| **Voices** | Click this line to open it. It has one voice for each language (English, Deutsch, Dansk), from the ones on your computer. **🔊 Try** reads a short sentence with it. |
 | **Speed** | 0.5× to 1.5×, for every language. |
 | **Read a Word aloud when you click it** | Off at first. On: a click on a Word in the Reader, or on a row of the Vocabulary page, reads the Word too. |
 
@@ -1269,7 +1336,7 @@ In the [Statistics](#statistics) page's **Vocabulary & Words** card, click **Kno
 **A grey 🔊 means this computer has no voice for that language.** To add one (German, for example):
 
 1. In Windows, open **Settings → Time & language → Speech**. Under **Manage voices**, click **Add voices**, pick **German (Germany)** and click **Add**.
-2. **Restart Obsidian.** 🔊 isn't grey any more, and the voice is in Settings → Ob Reader → Read aloud.
+2. **Restart Obsidian.** 🔊 isn't grey any more, and the voice is in Settings → Ob Reader → Read aloud → **Voices**.
 
 **Still grey?** Sometimes Windows doesn't finish adding it. Then try the other way: **Settings → Time & language → Language & region**, add **German (Germany)** if it isn't there, click its **⋯ → Language options**, and under **Text-to-speech** click **Download**. Restart Obsidian again.
 
@@ -1491,7 +1558,7 @@ Changes are saved at once; the Shelf shows them by itself.
 
 | File | What's in it |
 |---|---|
-| `_Ob Reader/Vocabularies/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings. **One file per language:** `German Vocabulary.csv` and `Danish Vocabulary.csv` beside it, each made at your first save in that language. (Before 1.10.0 the file was in `_Ob Reader/` itself: see [Release notes for 1.10.0](RELEASE_NOTES.md#1100).) |
+| `_Ob Reader/Vocabularies/English Vocabulary.csv` | Your **Vocabulary**: one row per saved Word, with its Status, dates, Sentences and Meanings, and, after your first [quick review](#quick-review), the day in **Last reviewed**. **One file per language:** `German Vocabulary.csv` and `Danish Vocabulary.csv` beside it, each made at your first save in that language. (Before 1.10.0 the file was in `_Ob Reader/` itself: see [Release notes for 1.10.0](RELEASE_NOTES.md#1100).) |
 | `_Ob Reader/Reading log.csv` | The **Reading log**: one row per reading or listening session (see below). |
 | `_Ob Reader/Word changes.csv` | **[Word changes](#word-changes)** (since 1.12.0): how many Words changed Status each day, per language and from → to pair. Made at your first Status change. |
 | `_Ob Reader/Files.json` | The **File records**: for each Text and book you opened, its **Bookmarks** (where you were, in the Reader and in Plain view), its language, the view you used last (for books), a comic's direction if you chose one, for a Shelf book its `shelf` group (Date added, Finished or Abandoned, the file's size in bytes `size`, for a grey card its Where-is-it note `away`, and its Shown name `shownName`, tags `tags` and Group `group` if you gave them), for a Shelf PDF your page (`plainView`: `page`, `pages`, `fraction`), for a book with Audio its `audio` group (its sound files, the Audio place, the files' lengths), and its [page bookmarks](#page-bookmarks) (`pageBookmarks`). |
@@ -1504,7 +1571,7 @@ Changes are saved at once; the Shelf shows them by itself.
 | Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). |
 | `Anki export English.csv`, `Anki export German.csv`, `Anki export Danish.csv` in your **Downloads** folder | Written **only when you click Export for Anki**, one file for the language you picked. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. (Before 1.10.0, English's was `Anki export.csv`.) |
 
-Ob Reader writes nothing else among your notes, and changes a note only when you click ↻ in [Book details](#the-book-details-window). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`, the Meaning language `askAi.meaningLanguage`, the Anki export's language `ankiExportLanguage`, your choices on the Vocabulary page `vocabularyPage` and for Read aloud `readAloud`, whether ☰ is open and how wide `contentsOpen` and `contentsWidth`, and for the safety stop each Vocabulary's last Word count `vocabularyWords`), and the Dictionaries in `dictionaries/` (only when you click Download).
+Ob Reader writes nothing else among your notes, and changes a note only when you click ↻ in [Book details](#the-book-details-window). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`, the Meaning language `askAi.meaningLanguage`, the Anki export's language `ankiExportLanguage`, your choices on the Vocabulary page `vocabularyPage` and for Read aloud `readAloud`, the kinds of question you unticked `quickReview`, whether ☰ is open and how wide `contentsOpen` and `contentsWidth`, and for the safety stop each Vocabulary's last Word count `vocabularyWords`), and the Dictionaries in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese, German and Danish letters (ä ö ü ß, æ ø å) show correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -1617,7 +1684,7 @@ Date,Language,Language code,From,To,Count
 
 - **One row per day, language and from → to pair.** A new change adds 1 to that row's **Count**; Finish page with 312 New Words adds 312 to one row.
 - **From and To** are the Vocabulary's own Status words: New, Learning 1, Learning 2, Learning 3, Known, Ignored. Like the Reading log's View words, they never change with the interface language. **Language** and **Language code** are the same as in the Reading log.
-- **What counts:** a Status you pick on the Word card, a Meaning saved on a New Word (New → Learning 1), Finish page (New → Known, one per Word), a Word set back to New (for example Known → New).
+- **What counts:** a Status you pick on the Word card, a Meaning saved on a New Word (New → Learning 1), Finish page (New → Known, one per Word), **Move up** after a quick review, a Word set back to New (for example Known → New).
 - **Undo** right after takes back exactly what that click added: the row goes down (a row at 0 is removed).
 - **What doesn't count:** a Status you change in the Vocabulary file in Excel (Ob Reader didn't see a click).
 - The file is made at your first Status change. It follows the Reading log's rules for Excel (see [Editing the Vocabulary in Excel](#editing-the-vocabulary-in-excel)): while Excel holds it, your changes wait and are saved when Excel closes. **Every Count must be a whole number**; if a hand edit breaks the file, Ob Reader says which line, doesn't touch the file, and the counts wait until it's fixed. A row you delete stays deleted.
@@ -1639,8 +1706,10 @@ You can open `English Vocabulary.csv` (or `German Vocabulary.csv`, `Danish Vocab
 
 - **Save with Ctrl+S, and keep the file type "CSV UTF-8 (Comma delimited)".** Plain "CSV" loses the Chinese (and German and Danish letters such as ä ö ü ß æ ø å), and Ob Reader then stops saving until the file is fixed.
 - **Close Excel to let Ob Reader save.** While Excel has the file open, your clicks in Obsidian still work; Ob Reader shows "Close English Vocabulary.csv in Excel …" and saves them as soon as Excel closes. Nothing is lost.
+- **Excel can spoil a Sentence that starts with `--`.** It takes the Sentence for a formula, and saves `#NAME?` in its place, so the Sentence is lost. If you only want to look, close Excel **without saving**.
 - If you change the same Word in Excel and in Obsidian, **your Excel change wins**.
 - Excel may change the dates into your computer's date style. Ob Reader writes them back as 2026-11-25.
+- **Last reviewed** (since 1.15.0) is the day of the Word's last [quick review](#quick-review). An empty cell means never. The column appears with your first review in that language.
 - You can add your own columns. Ob Reader keeps them.
 - Deleting a row makes that Word New (blue) again.
 
