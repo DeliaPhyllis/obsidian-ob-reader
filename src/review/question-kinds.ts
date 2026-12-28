@@ -39,3 +39,43 @@ export function needsVoice(kind: QuestionKind): boolean {
 export function needsSentence(kind: QuestionKind): boolean {
 	return kind.shows === "sentence";
 }
+
+// --- Settings → Vocabulary → "Quick review: kinds of question" (step 3, spec §10) ---
+
+// data.json keeps the UNTICKED kinds, so a kind added in a later version starts ticked.
+export interface QuickReviewSettings {
+	untickedKinds: string[];
+}
+
+export function quickReviewFrom(saved: unknown): QuickReviewSettings {
+	const { untickedKinds } = (saved ?? {}) as Partial<Record<keyof QuickReviewSettings, unknown>>;
+	const ids = Array.isArray(untickedKinds) ? untickedKinds.filter((id): id is string => typeof id === "string") : [];
+	return { untickedKinds: [...new Set(ids)] };
+}
+
+// The languages you learn, and whether this computer has a voice for them.
+export interface ReviewVoices {
+	none: boolean; // no language has one: the sound kinds are locked (grey, they can't be ticked)
+	missing: string[]; // the languages without one: "Dansk"
+}
+
+export function reviewVoices(languages: readonly { name: string; hasVoice: boolean }[]): ReviewVoices {
+	const missing = languages.filter(({ hasVoice }) => !hasVoice).map(({ name }) => name);
+	return { none: missing.length === languages.length, missing };
+}
+
+export function isLocked(kind: QuestionKind, voices: ReviewVoices): boolean {
+	return voices.none && needsVoice(kind);
+}
+
+// The kinds a review uses now: ticked, and not locked.
+export function chosenKinds(settings: QuickReviewSettings, voices: ReviewVoices): QuestionKind[] {
+	return QUESTION_KINDS.filter((kind) => !settings.untickedKinds.includes(kind.id) && !isLocked(kind, voices));
+}
+
+// The unticked kinds after a click. "ticks": the ids ticked now. A locked kind keeps your earlier choice
+// (it comes back with a voice), and so does an id this version doesn't know.
+export function untickedAfter(settings: QuickReviewSettings, ticks: ReadonlySet<string>, voices: ReviewVoices): string[] {
+	const open = QUESTION_KINDS.filter((kind) => !isLocked(kind, voices)).map((kind) => kind.id);
+	return [...settings.untickedKinds.filter((id) => !open.includes(id)), ...open.filter((id) => !ticks.has(id))];
+}

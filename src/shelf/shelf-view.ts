@@ -318,6 +318,7 @@ export class ShelfView extends ItemView {
 	// Stage 11.5 step 6: a setting changed (main.ts settingsChanged): the ⚙ part follows.
 	settingsChanged(from: SettingsDrawer): void {
 		this.settingsPart?.changed(from, this.partShown && this.part === "settings");
+		this.vocabularyPart?.settingsChanged(); // release 1.15.0: Start review needs a kind of question
 	}
 
 	async onClose(): Promise<void> {

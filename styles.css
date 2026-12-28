@@ -2978,13 +2978,6 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	padding-top: 6px;
 }
 
-.ob-reader-settings-card-body .ob-reader-settings-subheading-name {
-	font-size: var(--font-ui-small);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	margin-bottom: 2px;
-}
-
 /* The Shelf's row (step 4, spec §3): Find & filters on the left; Sort + ⇅ | Show Reader progress +
    S M L on the right. Uses the shared .ob-reader-page-toolbar, .ob-reader-page-filter and .ob-reader-page-seg. */
 .ob-reader-shelf-top {
@@ -5283,16 +5276,200 @@ button.ob-reader-tick-all:disabled {
 	box-shadow: 0 0 0 3px var(--background-modifier-border-focus);
 }
 
+/* The end page (step 3): lines only, no box. Each part of a line has its own column, so all marks and all
+   Statuses stand under each other. */
 .ob-reader-review-end {
-	padding: max(40px, calc((var(--ob-reader-review-space) - 130px) * 0.4)) 20px 40px;
-	text-align: center;
+	container-type: inline-size;
+	max-width: 780px;
+	margin: 0 auto;
+	padding: 28px 0 24px;
+}
+.ob-reader-review-end-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 8px 12px;
 }
 .ob-reader-review-end-title {
-	font-size: 22px;
+	font-size: 20px;
 	font-weight: var(--font-semibold);
 }
 .ob-reader-review-score {
-	margin: 6px 0 22px;
 	color: var(--text-muted);
 	font-variant-numeric: tabular-nums;
+}
+.ob-reader-review-line {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 9em) 84px minmax(0, 1fr) 176px;
+	grid-template-areas: "tick word marks meanings status";
+	align-items: center;
+	column-gap: 14px;
+	min-height: 42px;
+	padding: 6px 8px;
+	border-top: 1px solid var(--background-modifier-border);
+	transition: background-color 150ms ease;
+}
+.ob-reader-review-line:last-child {
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+label.ob-reader-review-line {
+	cursor: pointer;
+}
+label.ob-reader-review-line:hover {
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-review-line:has(input:checked) {
+	background-color: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
+}
+.ob-reader-review-line > input[type="checkbox"] {
+	grid-area: tick;
+	margin: 0;
+}
+.ob-reader-review-line-word {
+	grid-area: word;
+	font-weight: var(--font-semibold);
+	overflow-wrap: anywhere;
+}
+.ob-reader-review-line-word > .ob-reader-review-article {
+	font-size: inherit;
+	font-weight: var(--font-normal);
+	margin-right: 5px;
+}
+.ob-reader-review-line-marks {
+	--icon-size: 16px;
+	grid-area: marks;
+	display: flex;
+	gap: 4px;
+	color: var(--text-muted);
+}
+.ob-reader-review-line-marks > span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	font-size: 18px;
+	line-height: 18px;
+}
+.ob-reader-review-line-marks > .is-right {
+	color: var(--ob-reader-right);
+}
+.ob-reader-review-line-marks > .is-wrong {
+	color: var(--ob-reader-wrong);
+}
+/* Long Meanings: two lines, then "…"; the hover shows them all. */
+.ob-reader-review-line-meanings {
+	grid-area: meanings;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: 18px;
+}
+.ob-reader-review-line-status {
+	grid-area: status;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	white-space: nowrap;
+}
+.ob-reader-review-line:has(input:checked) > .ob-reader-review-line-status {
+	color: var(--text-normal);
+}
+.ob-reader-review-end-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 16px 8px 0;
+}
+/* As wide with 10 Words as with 1. */
+.ob-reader-review-move-up {
+	min-width: 142px;
+	font-variant-numeric: tabular-nums;
+}
+@container (max-width: 640px) {
+	.ob-reader-review-line {
+		grid-template-columns: 16px minmax(0, 1fr) auto;
+		grid-template-areas:
+			"tick word marks"
+			". meanings meanings"
+			". status status";
+		row-gap: 3px;
+		padding: 8px;
+	}
+}
+
+/* ---------- Release 1.15.0: two levels in Settings, and foldable lines (可折叠) ----------
+   In both places (the Settings part and Obsidian's Settings window): what belongs to a heading or a foldable
+   line stands 24px further in, its lines too. */
+.ob-reader-settings-sub {
+	padding-left: 24px;
+}
+.ob-reader-settings-fold:not(.is-open) > .ob-reader-settings-sub {
+	display: none;
+}
+.ob-reader-settings-fold-head {
+	cursor: var(--cursor);
+}
+.ob-reader-settings-fold-head:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+/* ▾ always at the right end; the buttons of the line show only while it's open, and keep their room. */
+.ob-reader-settings-fold-arrow {
+	display: flex;
+	order: 1;
+	color: var(--text-muted);
+	transition:
+		transform 150ms ease,
+		color 150ms ease;
+}
+.ob-reader-settings-fold.is-open > .setting-item .ob-reader-settings-fold-arrow {
+	transform: rotate(180deg);
+	color: var(--text-accent);
+}
+.ob-reader-settings-fold:not(.is-open) > .setting-item button {
+	visibility: hidden;
+}
+/* Thin lines on the first level of a card too, where a fold stands between two settings. */
+.ob-reader-settings-card-body > .setting-item + .ob-reader-settings-fold,
+.ob-reader-settings-card-body > .ob-reader-settings-fold + .ob-reader-settings-fold,
+.ob-reader-settings-card-body > .ob-reader-settings-fold + .setting-item {
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ob-reader-review-kind {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 5px 0 5px 12px;
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+.ob-reader-review-kind > input[type="checkbox"] {
+	margin: 0;
+}
+.ob-reader-review-kind.is-locked {
+	color: var(--text-faint);
+	cursor: default;
+}
+.ob-reader-review-kind-note {
+	padding: 0 0 4px 38px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+/* (The 12px are for Obsidian's window, where the names above stand inside a grey box.) */
+.ob-reader-settings-card-body .ob-reader-review-kind {
+	padding-left: 0;
+}
+.ob-reader-settings-card-body .ob-reader-review-kind-note {
+	padding-left: 26px;
+}
+
+/* Start review: while it's grey, the mouse reaches the element around it, which says why. */
+.ob-reader-vocabulary-review-hold {
+	display: inline-flex;
+}
+.ob-reader-vocabulary-review:disabled {
+	pointer-events: none;
 }

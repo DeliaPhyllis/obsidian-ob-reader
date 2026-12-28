@@ -7,7 +7,8 @@ import type { ReaderExtraKey, ReaderKey } from "./reader/reader-moving";
 import { BOOK_FILE_EXTENSIONS, PLAIN_VIEW_EXTENSIONS, PlainView, VIEW_TYPE_PLAIN } from "./views/plain-view";
 import { VIEW_TYPE_WORD_CARD, WordCardView } from "./views/word-card-view";
 import { ObReaderSettings, ObReaderSettingTab, type SettingsDrawer, settingsFrom } from "./settings";
-import type { Status } from "./words/statuses";
+import { type ReviewVoices, reviewVoices } from "./review/question-kinds";
+import { type Status, nextStatus } from "./words/statuses";
 import { VocabularyFile } from "./words/vocabulary-file";
 import type { BeforePicture, SavedSentence, VocabularyEntry } from "./words/vocabulary";
 import { UndoList } from "./words/undo";
@@ -688,6 +689,16 @@ export default class ObReaderPlugin extends Plugin {
 		});
 	}
 
+	// The voices for a quick review's sound kinds (release 1.15.0, spec §10): of the languages you have Words
+	// in, or, before your first Word, of every language the Reader reads.
+	reviewVoices(): ReviewVoices {
+		const all = this.savedVocabularies();
+		const used = all.filter(({ entries }) => entries.length > 0);
+		return reviewVoices(
+			(used.length > 0 ? used : all).map(({ code, name }) => ({ name, hasVoice: this.readAloud.voiceOf(code) !== null })),
+		);
+	}
+
 	// Stage 11.5 step 11 (spec §9.4): every Word changes row (disk + waiting counts in data.json).
 	wordChangeRows(): WordChange[] {
 		return this.wordChanges.rows();
@@ -1157,12 +1168,27 @@ export default class ObReaderPlugin extends Plugin {
 	// "page" is where you were, so Undo can bring you back to it. "language": the Reader's Text's.
 	// (The Reader turns the Page itself, after this.)
 	finishPage(words: string[], page: FinishedPage, language: LanguageRecord): void {
-		if (words.length === 0) return;
+		this.setStatuses(words.map((word) => [word, "known"]), language, TEXTS.finishedMessage(words.length), page);
+	}
+
+	// "Move up" on a quick review's end page (release 1.15.0, spec §8): each Word gets its next Status.
+	moveWordsUp(words: readonly string[], language: LanguageRecord): void {
+		const changes = words.flatMap((word): [string, Status][] => {
+			const next = nextStatus(this.statusOf(word, language));
+			return next === null ? [] : [[word, next]];
+		});
+		this.setStatuses(changes, language, TEXTS.reviewMovedUp(changes.length), null);
+	}
+
+	// Several Words get a new Status in ONE action: one before picture, one message, one Undo. Each change is
+	// counted in Word changes. (Finish page, and a quick review's Move up.)
+	private setStatuses(changes: [string, Status][], language: LanguageRecord, message: string, page: FinishedPage | null): void {
+		if (changes.length === 0) return;
 		const vocabulary = this.vocabularyOf(language);
-		const picture = vocabulary.takePicture(words);
-		for (const word of words) vocabulary.setStatus(word, "known");
+		const picture = vocabulary.takePicture(changes.map(([word]) => word));
+		for (const [word, status] of changes) vocabulary.setStatus(word, status);
 		this.statusesChanged();
-		this.offerUndo(TEXTS.finishedMessage(words.length), { language, picture, page });
+		this.offerUndo(message, { language, picture, page });
 	}
 
 	// Statuses changed: repaint every open Reader (Words, Count bar, Finish button), the card, and

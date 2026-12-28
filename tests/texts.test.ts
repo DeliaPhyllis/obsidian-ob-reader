@@ -2,6 +2,7 @@
 // Follow Obsidian rule, the switch, the samples, and the load-order guard (no file reads a text
 // when it's first loaded, before onload chooses the set).
 
+import { QUESTION_KINDS } from "../src/review/question-kinds.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -183,4 +184,11 @@ function sourceFiles(folder: string): string[] {
 test("no file reads a text when it's first loaded (load order)", () => {
 	const found = sourceFiles("src").flatMap((file) => earlyReads(file).map((line) => `${file}:${line}`));
 	assert.deepEqual(found, []);
+});
+
+// Release 1.15.0: the kinds of question are named by their ids.
+test("every kind of question in a quick review has a name in both languages", () => {
+	const ids = QUESTION_KINDS.map((kind) => kind.id);
+	assert.deepEqual(Object.keys(EN.reviewKindNames), ids);
+	assert.deepEqual(Object.keys(ZH.reviewKindNames), ids);
 });

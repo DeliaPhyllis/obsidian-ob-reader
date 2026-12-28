@@ -1,6 +1,6 @@
 // The quick review on the screen (快速复习, release 1.15.0 step 2, spec §3–§7): it draws the question of a
 // ReviewSession and hears your clicks and keys. The rules (which question, the marks) are in
-// review-session.ts; this file only shows them.
+// review-session.ts; this file only shows them. After the last question: the end page, review-end.ts.
 //
 //   ✕ ━━━━━━━━──────────────────── 7 / 20
 //                 stiff 🔊                      the question: always starts at the same top edge
@@ -27,6 +27,7 @@ import { TEXTS } from "../texts";
 import { articleOf } from "../vocabulary-page/articles";
 import { clickedRow } from "../vocabulary-page/word-list";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
+import { ReviewEnd, drawMark } from "./review-end";
 import { type Mark, type Question, type ReviewSession, markOfChoice } from "./review-session";
 import { meaningsText } from "./review-words";
 
@@ -46,6 +47,8 @@ export const REVIEW_KEYS: readonly (readonly [string, ReviewKey])[] = [
 
 // A card's three buttons, in the keys' order (1, 2, 3).
 const CARD_MARKS: readonly Mark[] = ["wrong", "half", "right"];
+// A click this soon after the end page came still belongs to the last question.
+const DOUBLE_CLICK_MS = 500;
 const NOT_YET = "is-not-yet"; // it's there and keeps its room, but you don't see it
 
 export class ReviewScreen {
@@ -53,6 +56,7 @@ export class ReviewScreen {
 	private readonly speakButtons: SpeakButtons;
 	private answered = false;
 	private speech: Speech | null = null; // the question's Word, for R
+	private end: { page: ReviewEnd; since: number } | null = null; // the end page is on the screen
 
 	// What the keys do now, set while a question is drawn. "go" and "choose" look at "answered" themselves.
 	private go: () => void = () => undefined;
@@ -73,7 +77,9 @@ export class ReviewScreen {
 			(event) => {
 				// The second click of a double click does nothing: the first one has put another button there. (Also
 				// the double click on Start review, where a choice may stand now.)
-				if (event.detail > 1) {
+				// On the end page fast clicks are fine (tick, untick), once the last question's double click is over.
+				const ticking = this.end !== null && event.timeStamp - this.end.since > DOUBLE_CLICK_MS;
+				if (event.detail > 1 && !ticking) {
 					event.stopPropagation();
 					event.preventDefault();
 				}
@@ -90,6 +96,11 @@ export class ReviewScreen {
 	close(): void {
 		this.clear();
 		this.el.remove();
+	}
+
+	// Something changed in Ob Reader. A question stays as it was; the end page shows each Word's Status now.
+	bringUpToDate(): void {
+		this.end?.page.bringUpToDate();
 	}
 
 	// You look at another part of the page: the question waits.
@@ -297,15 +308,12 @@ export class ReviewScreen {
 		return () => gaps.forEach(([el, text]) => el.setText(text));
 	}
 
-	// The end (step 3 makes the real end page): the score, and back to the list.
+	// The end page. The review's keys do nothing any more.
 	private drawEnd(): void {
 		this.go = this.choose = () => undefined;
 		this.speech = null;
-		const { points, questions } = this.session.score();
-		const el = this.el.createDiv({ cls: "ob-reader-review-end" });
-		el.createDiv({ cls: "ob-reader-review-end-title", text: TEXTS.reviewFinished });
-		el.createDiv({ cls: "ob-reader-review-score", text: TEXTS.reviewScore(points, questions) });
-		el.createEl("button", { cls: "mod-cta", text: TEXTS.reviewBack }).addEventListener("click", () => this.closed());
+		const page = new ReviewEnd(this.plugin, this.el, this.language, this.session, this.closed);
+		this.end = { page, since: performance.now() };
 	}
 
 	// --- Answers ---
@@ -318,11 +326,6 @@ export class ReviewScreen {
 	private next(): void {
 		if (this.session.next()) this.draw();
 	}
-}
-
-function drawMark(el: HTMLElement, mark: Mark): void {
-	if (mark === "half") el.setText("⍻");
-	else setIcon(el, mark === "right" ? ICONS.reviewRight : ICONS.reviewWrong);
 }
 
 // A text too long for its area (its min-height in styles.css): smaller letters, in two steps.

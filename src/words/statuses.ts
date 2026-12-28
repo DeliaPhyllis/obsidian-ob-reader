@@ -15,3 +15,18 @@ export function statusClass(status: Status): string {
 
 // All six classes, so a Word box can drop its old color before it gets the new one.
 export const STATUS_CLASSES = STATUSES.map(statusClass);
+
+// The next Status (release 1.15.0, a quick review's "Move up"): Learning 1 → 2 → 3 → Known.
+// null: New, Known and Ignored have none.
+export function nextStatus(status: Status): Status | null {
+	switch (status) {
+		case "learning-1":
+			return "learning-2";
+		case "learning-2":
+			return "learning-3";
+		case "learning-3":
+			return "known";
+		default:
+			return null;
+	}
+}

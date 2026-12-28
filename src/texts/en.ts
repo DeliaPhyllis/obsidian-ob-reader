@@ -242,7 +242,8 @@ export const EN = {
 	readAloudFailed: "The voice couldn't read this aloud. Try another voice in Settings → Ob Reader → Read aloud.",
 	settingsReadAloud: "Read aloud",
 	settingsReadAloudHelp: "🔊 uses the voices installed in Windows. Nothing is sent to the internet.",
-	settingsVoice: (language: string) => `Voice: ${language}`, // "Voice: Deutsch (German)"
+	settingsVoices: "Voices",
+	settingsVoicesHelp: "One for each language.",
 	settingsNoVoice: "No voice",
 	settingsTryVoice: "🔊 Try",
 	settingsReadAloudSpeed: "Speed",
@@ -329,6 +330,8 @@ export const EN = {
 	settingsMeaningLanguageHelp:
 		"The language ✨ Ask AI and 🌐 Translate answer in, for every book. The local Dictionaries don't change: English → Chinese, German → English, Danish → English.",
 	// Stage 7 (spec §5, §7): the two editable prompts
+	settingsPrompts: "Prompts",
+	settingsPromptsHelp: "What ✨ and 🌐 ask the AI. You rarely need to change them.",
 	settingsWordPrompt: "Word meaning prompt",
 	settingsWordPromptHelp:
 		"What ✨ Ask AI asks. You can use {word} {sentence} {context} {book} {language} {text language} {text language tips} {name kinds}. {language} is the Meaning language above, {text language} the book's language, {text language tips} the book language's extra lines (German and Danish: verbs in two parts, compound words, articles), and {name kinds} how to name a name's kind in the Meaning language. A line with {book} is left out when the book name isn't sent; a line with {text language tips} is left out when the language has none (English).",
@@ -706,6 +709,24 @@ export const EN = {
 	reviewFinished: "Review finished",
 	reviewScore: (points: number, questions: number) => `Score ${points} / ${questions}`, // "Score 18.5 / 23"
 	reviewBack: "Back to the list",
+	// Step 3 (spec §8, §10): the end page, why Start review is grey, and the kinds of question.
+	reviewMoveUp: (count: number) => (count === 1 ? "Move up 1 Word" : `Move up ${count} Words`),
+	reviewMovedUp: (count: number) => (count === 1 ? "1 Word moved up a level." : `${count} Words moved up a level.`),
+	reviewNoLearning: "No Learning Words in this list",
+	reviewNoKind: "Choose at least one kind of question in Settings → Vocabulary",
+	reviewKinds: "Quick review: kinds of question",
+	reviewKindsHelp: (chosen: number, all: number) => `${chosen} of ${all} chosen. A review mixes them.`,
+	reviewKindNames: {
+		"card-word-meaning": "Card: Word → Meaning",
+		"card-meaning-word": "Card: Meaning → Word",
+		"choice-gap-word": "Choice: Sentence with a gap",
+		"choice-word-meaning": "Choice: Word → Meaning",
+		"choice-meaning-word": "Choice: Meaning → Word",
+		"choice-sound-word": "Choice: Sound → Word",
+		"choice-sound-meaning": "Choice: Sound → Meaning",
+	} as Record<string, string>, // by their ids (question-kinds.ts); a test checks that each kind has a name
+	reviewNoVoiceFor: (languages: string[]) => `No voice for ${languages.join(", ")}: left out there.`,
+	reviewNoVoiceAtAll: "This computer has no voice for your languages. The Read aloud settings say how to add one.",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time. Each number's label,
 	// its hover text, and how its value is written.
 	statsLabels: {
@@ -980,6 +1001,8 @@ export const EN = {
 	importNoFiles: (types: readonly string[]) => `There are no ${inWords(types, "or")} files in this vault yet.`,
 	importNoMatch: "No book files match",
 	onTheShelf: "On the Shelf",
+	tickAll: "Tick all", // release 1.15.0: where nothing is ever filtered out
+	untickAll: "Untick all",
 	tickAllShown: "Tick all shown",
 	untickAllShown: "Untick all shown", // release 1.14.1: when all shown are ticked
 	fromYourComputer: "From your computer…",

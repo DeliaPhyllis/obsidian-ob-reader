@@ -52,7 +52,7 @@
 import { Notice, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { type LanguageRecord, languageRecordFor } from "../language-records";
-import { QUESTION_KINDS } from "../review/question-kinds";
+import { chosenKinds, needsVoice, QUESTION_KINDS } from "../review/question-kinds";
 import { type ReviewKey, ReviewScreen } from "../review/review-screen";
 import { ReviewSession } from "../review/review-session";
 import { pickWords, reviewWord } from "../review/review-words";
@@ -99,6 +99,8 @@ const MEANINGS_REVEALED = "is-meanings-revealed";
 const ARTICLE_REVEALED = "is-article-revealed";
 // On the part and its row of controls while a quick review runs.
 const REVIEWING = "is-reviewing";
+// The languages whose missing voice a review has told you about (once each, until Obsidian closes).
+const toldNoVoice = new Set<string>();
 // The row whose Word you clicked last (step 4).
 const ON_CARD = "is-on-card";
 
@@ -143,6 +145,8 @@ export class VocabularyPart {
 	private readonly eyeButton: HTMLElement;
 	private readonly articleButton: HTMLElement;
 	private readonly reviewButton: HTMLButtonElement;
+	private readonly reviewHold: HTMLElement; // around it: says why it's grey
+	private readonly stopVoices: () => void;
 
 	private readonly speakButtons: SpeakButtons; // the rows' 🔊s
 
@@ -258,8 +262,10 @@ export class VocabularyPart {
 			this.drawHiding();
 		});
 		this.drawHiding();
-		this.reviewButton = viewGroup.createEl("button", { cls: "mod-cta ob-reader-vocabulary-review", text: TEXTS.reviewStart });
+		this.reviewHold = viewGroup.createSpan({ cls: "ob-reader-vocabulary-review-hold" });
+		this.reviewButton = this.reviewHold.createEl("button", { cls: "mod-cta ob-reader-vocabulary-review", text: TEXTS.reviewStart });
 		this.reviewButton.addEventListener("click", () => this.startReview());
+		this.stopVoices = plugin.readAloud.listenToVoices(() => this.settingsChanged());
 
 		body.addEventListener("click", (event) => {
 			const target = event.target as HTMLElement;
@@ -334,11 +340,16 @@ export class VocabularyPart {
 	// You left for another part. A review stays as it is, with the list behind it; only its sound stops.
 	leave(): void {
 		if (this.review !== null) this.review.screen.stopSound();
-		else this.close();
+		else this.stop();
 	}
 
-	// The tab closes (or you left, with no review going on).
+	// The tab closes.
 	close(): void {
+		this.stop();
+		this.stopVoices();
+	}
+
+	private stop(): void {
 		this.stopReview();
 		this.statusBox.close();
 		this.bookBox.close();
@@ -359,7 +370,10 @@ export class VocabularyPart {
 
 	// The page draws its part again (often: see the top of this file).
 	draw(): void {
-		if (this.review !== null) return; // the list is brought up to date when it comes back
+		if (this.review !== null) {
+			this.review.screen.bringUpToDate(); // the list follows when it comes back
+			return;
+		}
 		if (this.list === null) this.newList();
 		else this.bringUpToDate(this.list);
 	}
@@ -374,11 +388,19 @@ export class VocabularyPart {
 		const { code, nounsHaveCapital } = list.language;
 		const pool = entries.map((entry) => reviewWord(entry, nounsHaveCapital, this.book?.path));
 		const shown = new Set(list.rows.map((row) => row.word));
-		const source = { kinds: QUESTION_KINDS, pool, hasVoice: this.plugin.readAloud.voiceOf(code) !== null };
+		const { quickReview, undoSeconds } = this.plugin.settings;
+		const hasVoice = this.plugin.readAloud.voiceOf(code) !== null;
+		const source = { kinds: chosenKinds(quickReview, this.plugin.reviewVoices()), pool, hasVoice };
 		const words = pickWords(pool.filter(({ word }) => shown.has(word)), source, Math.random);
 		if (words.length === 0) {
-			new Notice(TEXTS.reviewNoWords, this.plugin.settings.undoSeconds * 1000);
+			new Notice(TEXTS.reviewNoWords, undoSeconds * 1000);
 			return;
+		}
+		// You ticked a sound kind, and this language has no voice: other kinds take its place.
+		const wantsSound = QUESTION_KINDS.some((kind) => needsVoice(kind) && !quickReview.untickedKinds.includes(kind.id));
+		if (wantsSound && !hasVoice && !toldNoVoice.has(code)) {
+			toldNoVoice.add(code);
+			new Notice(this.plugin.noVoiceHelp(code), undoSeconds * 1000);
 		}
 		this.unselect();
 		this.opening = null; // a book still being read: its list isn't wanted now
@@ -412,9 +434,19 @@ export class VocabularyPart {
 		return this.body.isShown() && (this.review?.screen.pressKey(key, repeated) ?? false);
 	}
 
-	// Grey when no Word of the list is a Learning one.
+	// Grey when no Word of the list is a Learning one, or no kind of question is ticked; the mouse over it
+	// says why.
 	private showReviewButton(list: WordList): void {
-		this.reviewButton.disabled = !list.rows.some((row) => LEARNING_STATUSES.some((status) => status === row.status));
+		const hasWord = list.rows.some((row) => LEARNING_STATUSES.some((status) => status === row.status));
+		const hasKind = chosenKinds(this.plugin.settings.quickReview, this.plugin.reviewVoices()).length > 0;
+		this.reviewButton.disabled = !hasWord || !hasKind;
+		if (hasWord && hasKind) this.reviewHold.removeAttribute("aria-label");
+		else setTooltip(this.reviewHold, hasWord ? TEXTS.reviewNoKind : TEXTS.reviewNoLearning, { delay: TOOLTIP_DELAY_MS });
+	}
+
+	// The kinds of question, or the voices, may be others now.
+	settingsChanged(): void {
+		if (this.list !== null) this.showReviewButton(this.list);
 	}
 
 	// --- The Word card (step 4, spec §6) ---

@@ -146,5 +146,6 @@ export function shownSettingsKey(settings: ObReaderSettings): string {
 		settings.books,
 		{ pages, fit, reader },
 		settings.readAloud,
+		settings.quickReview,
 	]);
 }

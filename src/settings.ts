@@ -13,6 +13,7 @@ import {
 	TextAreaComponent,
 	type TextComponent,
 	getLanguage,
+	setIcon,
 } from "obsidian";
 import type ObReaderPlugin from "./main";
 import { INTERFACE_LANGUAGE_NAMES, type InterfaceSetting, TEXTS, interfaceLanguageOf, interfaceSettingFrom } from "./texts";
@@ -36,6 +37,16 @@ import {
 	voiceMenuName,
 	voiceShortName,
 } from "./speech/speech-rules";
+import {
+	QUESTION_KINDS,
+	type QuickReviewSettings,
+	chosenKinds,
+	isLocked,
+	quickReviewFrom,
+	untickedAfter,
+} from "./review/question-kinds";
+import { tickAll } from "./shelf/tick-all";
+import { TickAllButton } from "./shelf/tick-all-button";
 import { type VocabularyPageSettings, vocabularyPageFrom } from "./vocabulary-page/word-list";
 import { type CardSize, type FilterChoices, type Sort, cardSizeFrom, filtersFrom, sortFrom } from "./shelf/shelf-list";
 import { dictionaryPlaces, lineWithSize, stateLine } from "./words/dictionary-download";
@@ -202,6 +213,8 @@ export interface ObReaderSettings {
 	readAloud: ReadAloudSettings;
 	// Stage 5 step 2 (spec §9): what you chose last on the Vocabulary page: language, Statuses, order, 👁.
 	vocabularyPage: VocabularyPageSettings;
+	// Release 1.15.0: Settings → Vocabulary → the kinds of question in a quick review.
+	quickReview: QuickReviewSettings;
 	// Stage 5 step 5a: ☰ is open on the left in books (one choice for Plain view and the Reader).
 	contentsOpen: boolean;
 	contentsWidth: number | null; // how wide you dragged it, in pixels (null: never)
@@ -247,6 +260,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		audio: audioSettingsFrom(data.audio),
 		readAloud: readAloudSettingsFrom(data.readAloud),
 		vocabularyPage: vocabularyPageFrom(data.vocabularyPage),
+		quickReview: quickReviewFrom(data.quickReview),
 		contentsOpen: data.contentsOpen === true,
 		contentsWidth: contentsWidthFrom(data.contentsWidth),
 		stats: statsSettingsFrom(data.stats),
@@ -277,6 +291,7 @@ export class ObReaderSettingTab extends PluginSettingTab {
 	// Closing Settings: the Word card redraws, so its ✨ button shows whether Ask AI is set up now.
 	hide(): void {
 		this.drawer.clear();
+		this.drawer.foldAll();
 		this.drawer.plugin.refreshWordCards();
 	}
 }
@@ -295,6 +310,7 @@ export type SettingsPlace = "list" | "card";
 
 export class SettingsDrawer {
 	private stops: (() => void)[] = [];
+	private readonly openFolds = new Set<string>(); // kept while the place is drawn again
 
 	constructor(readonly plugin: ObReaderPlugin) {}
 
@@ -354,7 +370,45 @@ export class SettingsDrawer {
 		await this.plugin.saveSettings();
 	}
 
-	// Stage 11.5 step 6: a part inside a group (Plain view's Books and Comics): its name, small, and
+	// Every foldable line is folded again (Obsidian's Settings window closed).
+	foldAll(): void {
+		this.openFolds.clear();
+	}
+
+	// Release 1.15.0 (the human's rule): a long part you rarely change is one line with a ▾, folded at first.
+	// A click on the line (or Enter / Space) opens it. What it holds goes into "inside", one level further in.
+	private fold(containerEl: HTMLElement, id: string, name: string, help: string): { line: Setting; inside: HTMLElement } {
+		const el = containerEl.createDiv({ cls: "ob-reader-settings-fold" });
+		const line = new Setting(el).setName(name).setDesc(help);
+		setIcon(line.controlEl.createSpan({ cls: "ob-reader-settings-fold-arrow" }), ICONS.settingsFold);
+		const inside = this.sublevel(el);
+		const head = line.settingEl;
+		head.addClass("ob-reader-settings-fold-head");
+		head.setAttrs({ role: "button", tabindex: "0" });
+		const show = (open: boolean) => {
+			el.toggleClass("is-open", open);
+			head.setAttr("aria-expanded", String(open));
+			if (open) this.openFolds.add(id);
+			else this.openFolds.delete(id);
+		};
+		show(this.openFolds.has(id));
+		head.addEventListener("click", (event) => {
+			if ((event.target as HTMLElement).closest("button") === null) show(!el.hasClass("is-open"));
+		});
+		head.addEventListener("keydown", (event) => {
+			if (event.target !== head || (event.key !== "Enter" && event.key !== " ")) return;
+			event.preventDefault();
+			show(!el.hasClass("is-open"));
+		});
+		return { line, inside };
+	}
+
+	// What belongs to a heading stands further in (release 1.15.0, the human's rule).
+	private sublevel(containerEl: HTMLElement): HTMLElement {
+		return containerEl.createDiv({ cls: "ob-reader-settings-sub" });
+	}
+
+	// Stage 11.5 step 6: a part inside a group (Plain view's Books and Comics): its name, and
 	// its help text in grey under it. The same in both places.
 	private subheading(containerEl: HTMLElement, name: string, help: string): void {
 		const el = containerEl.createDiv({ cls: "ob-reader-settings-subheading" });
@@ -479,23 +533,84 @@ export class SettingsDrawer {
 					button.setDisabled(false);
 				}),
 			);
+		this.displayQuestionKinds(containerEl);
+	}
+
+	// Release 1.15.0 (spec §10): which kinds of question a quick review asks, from the list in
+	// question-kinds.ts, so a new kind shows up by itself. Without any voice the sound kinds are grey and
+	// empty; your saved choice stays, and comes back with a voice (also while Settings is open).
+	private displayQuestionKinds(containerEl: HTMLElement): void {
+		const { plugin } = this;
+		const { quickReview } = plugin.settings;
+		const { line, inside } = this.fold(containerEl, "question-kinds", TEXTS.reviewKinds, "");
+		let ticked = new Set<string>();
+		const ticksNow = () => {
+			const voices = plugin.reviewVoices();
+			const open = QUESTION_KINDS.filter((kind) => !isLocked(kind, voices)).map((kind) => kind.id);
+			return tickAll(open, ticked);
+		};
+		const showCount = () => {
+			line.setDesc(TEXTS.reviewKindsHelp(ticked.size, QUESTION_KINDS.length));
+			tickAllButton.show(ticksNow().kind);
+		};
+		const changed = async () => {
+			quickReview.untickedKinds = untickedAfter(quickReview, ticked, plugin.reviewVoices());
+			showCount();
+			await this.save();
+		};
+		const tickAllButton = new TickAllButton(
+			line.controlEl,
+			"ob-reader-page-toggle",
+			() => {
+				ticked = ticksNow().ticks;
+				void changed().then(draw);
+			},
+			{ tick: TEXTS.tickAll, untick: TEXTS.untickAll },
+		);
+		const draw = () => {
+			const voices = plugin.reviewVoices();
+			ticked = new Set(chosenKinds(quickReview, voices).map((kind) => kind.id));
+			inside.empty();
+			for (const kind of QUESTION_KINDS) {
+				const locked = isLocked(kind, voices);
+				const label = inside.createEl("label", { cls: "ob-reader-review-kind" });
+				label.toggleClass("is-locked", locked);
+				const tick = label.createEl("input", { type: "checkbox" });
+				tick.checked = ticked.has(kind.id);
+				tick.disabled = locked;
+				label.appendText(TEXTS.reviewKindNames[kind.id] ?? kind.id);
+				tick.addEventListener("change", () => {
+					if (tick.checked) ticked.add(kind.id);
+					else ticked.delete(kind.id);
+					void changed();
+				});
+			}
+			// Under the last two, the sound kinds.
+			if (voices.missing.length > 0) {
+				const text = voices.none ? TEXTS.reviewNoVoiceAtAll : TEXTS.reviewNoVoiceFor(voices.missing);
+				inside.createDiv({ cls: "ob-reader-review-kind-note", text });
+			}
+			showCount();
+		};
+		this.stops.push(plugin.readAloud.listenToVoices(draw));
+		draw();
 	}
 
 	// Stage 5 step 1 (spec §2.5): Read aloud: a voice for each language the Reader reads, with 🔊 Try;
 	// one speed; "Read a Word aloud when you click it". The voice lines are drawn again when Windows'
-	// voices arrive (a moment after Obsidian's start).
+	// voices arrive (a moment after Obsidian's start). Release 1.15.0: they are behind one foldable line.
 	private displayReadAloud(containerEl: HTMLElement, place: SettingsPlace): void {
 		this.heading(containerEl, place, "readAloud", TEXTS.settingsReadAloudHelp);
 		const { readAloud: speaker, languages } = this.plugin;
 		const readAloud = this.plugin.settings.readAloud;
 
-		const box = containerEl.createDiv();
+		const box = this.fold(containerEl, "voices", TEXTS.settingsVoices, TEXTS.settingsVoicesHelp).inside;
 		const drawVoices = () => {
 			box.empty();
 			for (const language of READER_LANGUAGES) {
 				const { code } = language;
 				const voices = speaker.voicesOf(code);
-				const line = new Setting(box).setName(TEXTS.settingsVoice(languages.labelOf(code)));
+				const line = new Setting(box).setName(languages.labelOf(code));
 				if (voices.length === 0) line.setDesc(this.plugin.noVoiceHelp(code));
 				line.addDropdown((dropdown) => {
 					if (voices.length === 0) dropdown.addOption("", TEXTS.settingsNoVoice).setDisabled(true);
@@ -618,8 +733,9 @@ export class SettingsDrawer {
 			this.plugin.applyBookSettings();
 		};
 		this.subheading(containerEl, TEXTS.settingsBooks, TEXTS.settingsBooksHelp);
+		const inside = this.sublevel(containerEl);
 
-		new Setting(containerEl)
+		new Setting(inside)
 			.setName(TEXTS.settingsMove)
 			.setDesc(TEXTS.settingsMoveHelp)
 			.addDropdown((dropdown) =>
@@ -634,7 +750,7 @@ export class SettingsDrawer {
 					}),
 			);
 
-		new Setting(containerEl)
+		new Setting(inside)
 			.setName(TEXTS.settingsFontSize)
 			.setDesc(TEXTS.settingsFontSizeHelp)
 			.addDropdown((dropdown) => {
@@ -645,7 +761,7 @@ export class SettingsDrawer {
 				});
 			});
 
-		new Setting(containerEl)
+		new Setting(inside)
 			.setName(TEXTS.settingsLineSpacing)
 			.setDesc(TEXTS.settingsLineSpacingHelp)
 			.addDropdown((dropdown) => {
@@ -657,7 +773,7 @@ export class SettingsDrawer {
 			});
 
 		// Pages: grey while Move is on Scroll, like in the Aa panel (spec §6).
-		const pages = new Setting(containerEl)
+		const pages = new Setting(inside)
 			.setName(TEXTS.settingsPages)
 			.setDesc(TEXTS.settingsPagesHelp)
 			.addDropdown((dropdown) =>
@@ -682,8 +798,9 @@ export class SettingsDrawer {
 			this.plugin.applyComicSettings();
 		};
 		this.subheading(containerEl, TEXTS.settingsComics, TEXTS.settingsComicsHelp);
+		const inside = this.sublevel(containerEl);
 
-		new Setting(containerEl)
+		new Setting(inside)
 			.setName(TEXTS.settingsPages)
 			.setDesc(TEXTS.settingsComicPagesHelp)
 			.addDropdown((dropdown) =>
@@ -697,7 +814,7 @@ export class SettingsDrawer {
 					}),
 			);
 
-		new Setting(containerEl)
+		new Setting(inside)
 			.setName(TEXTS.settingsFit)
 			.setDesc(TEXTS.settingsFitHelp)
 			.addDropdown((dropdown) =>
@@ -978,8 +1095,9 @@ export class SettingsDrawer {
 			});
 
 		// Stage 7 (spec §5): the two editable prompts, after "Send the book name". The JSON line isn't
-		// in the Word-meaning box: Ob Reader adds it at the end by itself.
-		this.addPromptSetting(containerEl, {
+		// in the Word-meaning box: Ob Reader adds it at the end by itself. Release 1.15.0: behind one foldable line.
+		const prompts = this.fold(containerEl, "prompts", TEXTS.settingsPrompts, TEXTS.settingsPromptsHelp).inside;
+		this.addPromptSetting(prompts, {
 			name: TEXTS.settingsWordPrompt,
 			help: [TEXTS.settingsWordPromptHelp, TEXTS.settingsPromptJsonNote],
 			// Stage 11 step 6: the default has only placeholders, so it serves every book and Meaning language.
@@ -987,7 +1105,7 @@ export class SettingsDrawer {
 			saved: () => askAi.wordPrompt,
 			save: (text) => (askAi.wordPrompt = text),
 		});
-		this.addPromptSetting(containerEl, {
+		this.addPromptSetting(prompts, {
 			name: TEXTS.settingsSentencePrompt,
 			help: [TEXTS.settingsSentencePromptHelp],
 			defaultText: DEFAULT_SENTENCE_PROMPT,
