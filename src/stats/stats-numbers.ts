@@ -9,6 +9,8 @@
 //   30 seconds. Ob Reader never writes a row with nothing in it.)
 // - Streak (连续天数): days in a row with a row, up to today; if there's none today yet, up to
 //   yesterday (so the streak doesn't drop to 0 in the morning).
+// - The longest streak (release 1.14.1, spec §5): the same rule over every row, with its first and
+//   last day. It stands in the Streak pill and doesn't follow the period either.
 // - Sessions · avg: how many rows, and their average Seconds.
 // - Read / on Shelf: Shelf books with at least one Reading log row / all Shelf books. The caller
 //   gives every book the Shelf shows a card for, grey cards (books Not in this vault) too: the
@@ -27,11 +29,18 @@ import { type DayRange, dayBefore, inRange, isDay } from "./stats-periods.ts";
 export const STATS_TILES = ["total", "today", "activeDays", "streak", "sessions", "read"] as const;
 export type StatsTile = (typeof STATS_TILES)[number];
 
+export interface LongestStreak {
+	days: number;
+	from: string; // its first day, "2026-12-03"
+	to: string; // its last day
+}
+
 export interface StatsNumbers {
 	totalSeconds: number;
 	todaySeconds: number;
 	activeDays: number;
 	streak: number; // days
+	longest: LongestStreak | null; // null: no day at all
 	sessions: number; // rows
 	averageSeconds: number; // whole seconds; 0 with no rows
 	readBooks: number;
@@ -68,6 +77,7 @@ export function statsNumbers(
 		todaySeconds,
 		activeDays: days.size,
 		streak: streakOf(allDays, today),
+		longest: longestStreak(allDays),
 		sessions,
 		averageSeconds: sessions === 0 ? 0 : Math.round(totalSeconds / sessions),
 		readBooks: shelfPaths.filter((path) => files.has(path)).length,
@@ -86,6 +96,17 @@ export function streakOf(days: ReadonlySet<string>, today: string): number {
 		day = dayBefore(day);
 	}
 	return streak;
+}
+
+// The most days in a row with reading, ever. Two of the same length: the later one.
+export function longestStreak(days: ReadonlySet<string>): LongestStreak | null {
+	let longest: LongestStreak | null = null;
+	let going: LongestStreak | null = null;
+	for (const day of [...days].filter(isDay).sort()) {
+		going = going !== null && going.to === dayBefore(day) ? { days: going.days + 1, from: going.from, to: day } : { days: 1, from: day, to: day };
+		if (longest === null || going.days >= longest.days) longest = going;
+	}
+	return longest;
 }
 
 // --- Time words (spec §7): "3 h 27 min", "12 min", "45 s" ---

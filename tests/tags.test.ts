@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addTag, allTags, knownSpelling, removeTag, suggestTags, tagFrom, tagsFrom, withBookTags } from "../src/shelf/tags.ts";
+import { addTag, allTags, knownSpelling, removeTag, suggestTags, tagFrom, tagToFront, tagsFrom, withBookTags } from "../src/shelf/tags.ts";
 
 test("a space becomes -, a # at the start is dropped", () => {
 	assert.deepEqual(tagFrom("2026 learning"), { tag: "2026-learning" });
@@ -60,6 +60,17 @@ test("suggestions: the typed letters anywhere, starts first, not the book's own,
 	assert.deepEqual(suggestTags("art hi", known, []), ["Art-history"]);
 	const many = Array.from({ length: 12 }, (_, i) => `t${i}`);
 	assert.equal(suggestTags("t", many, []).length, 8);
+});
+
+test("a click moves a tag to the front; the others keep their order", () => {
+	const tags = ["Fiction", "History", "Classic", "2026-learning"];
+	assert.deepEqual(tagToFront(tags, "2026-learning"), ["2026-learning", "Fiction", "History", "Classic"]);
+	assert.deepEqual(tagToFront(tags, "History"), ["History", "Fiction", "Classic", "2026-learning"]);
+	assert.deepEqual(tagToFront(tags, "Fiction"), tags); // first already
+	assert.deepEqual(tagToFront(tags, "history"), ["History", "Fiction", "Classic", "2026-learning"]); // its own spelling stays
+	assert.deepEqual(tagToFront(tags, "Poetry"), tags); // not the book's
+	assert.deepEqual(tagToFront([], "Fiction"), []);
+	assert.deepEqual(tags, ["Fiction", "History", "Classic", "2026-learning"]); // the list given isn't changed
 });
 
 test("↻: a note's tags with the book's added; nothing taken away; null when it has them all", () => {

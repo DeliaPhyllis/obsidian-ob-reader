@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { statsNumbers, streakOf, timeParts } from "../src/stats/stats-numbers.ts";
+import { longestStreak, statsNumbers, streakOf, timeParts } from "../src/stats/stats-numbers.ts";
 import { dayBefore } from "../src/stats/stats-periods.ts";
 import { withOpenSessions } from "../src/shelf/shelf-numbers.ts";
 import type { ReadRow } from "../src/records/reading-log.ts";
@@ -23,6 +23,7 @@ test("an empty Reading log: every number 0, and marked empty", () => {
 		todaySeconds: 0,
 		activeDays: 0,
 		streak: 0,
+		longest: null,
 		sessions: 0,
 		averageSeconds: 0,
 		readBooks: 0,
@@ -69,6 +70,28 @@ test("Streak: up to today when today has time, else up to yesterday; a gap break
 	assert.equal(streakOf(new Set(), "2026-12-20"), 0);
 	// Across a month and a year.
 	assert.equal(streakOf(new Set(["2025-12-31", "2026-01-01", "2026-01-02"]), "2026-01-02"), 3);
+});
+
+test("the longest streak: its days, first and last day; the later one when two are as long", () => {
+	const days = new Set(["2026-12-19", "2026-12-03", "2026-12-05", "2026-12-04", "2026-12-18", "2026-12-10"]); // any order
+	assert.deepEqual(longestStreak(days), { days: 3, from: "2026-12-03", to: "2026-12-05" });
+	assert.deepEqual(longestStreak(new Set([...days, "2026-12-20"])), { days: 3, from: "2026-12-18", to: "2026-12-20" });
+	// Over New Year.
+	assert.deepEqual(longestStreak(new Set(["2025-12-30", "2025-12-31", "2026-01-01", "2026-01-03"])), {
+		days: 3,
+		from: "2025-12-30",
+		to: "2026-01-01",
+	});
+	assert.deepEqual(longestStreak(new Set(["2026-12-20"])), { days: 1, from: "2026-12-20", to: "2026-12-20" });
+	assert.equal(longestStreak(new Set()), null);
+});
+
+test("the longest streak doesn't follow the period, and isn't shorter than the streak now", () => {
+	const rows = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-12-19", "2026-12-20"].map((day) => row(day, 60));
+	const numbers = statsNumbers(rows, [], TODAY, { from: TODAY, to: TODAY });
+	assert.equal(numbers.streak, 2);
+	assert.deepEqual(numbers.longest, { days: 3, from: "2026-11-01", to: "2026-11-03" });
+	assert.equal(statsNumbers(rows.slice(3), [], TODAY).longest?.days, 2);
 });
 
 test("Streak counts days with any row (an old Minutes 0 row too)", () => {

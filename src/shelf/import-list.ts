@@ -17,7 +17,8 @@
 //   path, A → Z. Books already on the Shelf stay in it, ticked and greyed. Each row shows the file's
 //   size on the right (stage 11.5, import-names.ts fileSize).
 // - Search and ticks (§7.2): the Shelf's search rule (shelf-list.ts) over the whole path; ticks stay
-//   while the search changes; "Tick all shown" ticks every row the search shows now.
+//   while the search changes; "Tick all shown" ticks every row the search shows now,
+//   and unticks them when they all are (release 1.14.1: tick-all.ts).
 // - Import: the ticked books join the Shelf (Date added = now), a Notice counts them, and the page
 //   goes back to the Shelf (stage 11.5: as the box closing did before).
 // - From your computer… (§7.3, §7.4): Windows' own "choose a file" window (a hidden file input, a
@@ -32,6 +33,8 @@ import { BOOK_TYPE_NAMES } from "../books/book-types";
 import { SHELF_BOOKS_FOLDER } from "../records/file-records-file";
 import { BIG_FILE_BYTES, type BooksFolderFile, bookFileName, fileSize, importPlan } from "./import-names";
 import { matchesSearch, searchWords } from "./shelf-list";
+import { type TickAll, tickAll } from "./tick-all";
+import { TickAllButton } from "./tick-all-button";
 import { shelfTime } from "./shelf";
 import { TEXTS } from "../texts";
 
@@ -47,11 +50,11 @@ export interface PickRows {
 }
 
 // The search box and the list of rows. "ticksChanged": called when a tick changes (the Import
-// button's count follows it).
+// button's count and "Tick all shown" follow it).
 export class ImportList {
 	private search = "";
 	// The books you ticked (not yet on the Shelf). Kept while the search changes.
-	readonly ticked = new Set<string>();
+	private ticked = new Set<string>();
 	// The rows the search shows now (for "Tick all shown").
 	private shown: TFile[] = [];
 	private searchEl: HTMLInputElement | null = null;
@@ -116,9 +119,21 @@ export class ImportList {
 		this.ticksChanged();
 	}
 
-	tickAllShown(): void {
-		for (const file of this.shown) if (!this.onShelf(file)) this.ticked.add(file.path);
+	// What "Tick all shown" does now; a book on the Shelf is locked.
+	tickAll(): TickAll {
+		return tickAll(
+			this.shown.filter((file) => !this.onShelf(file)).map((file) => file.path),
+			this.ticked,
+		);
+	}
+
+	tickAllClicked(): void {
+		this.ticked = this.tickAll().ticks;
 		this.draw();
+	}
+
+	clearTicks(): void {
+		this.ticked.clear();
 	}
 
 	// The books ticked that aren't on the Shelf yet (a book copied in meanwhile already is).
@@ -176,6 +191,7 @@ export class ImportList {
 
 export class ImportPart {
 	private list: ImportList;
+	private tickAllButton: TickAllButton;
 	private importButton: HTMLButtonElement;
 	private computerButton: HTMLButtonElement;
 
@@ -188,12 +204,11 @@ export class ImportPart {
 		private readonly imported: () => void,
 	) {
 		row.addClass("ob-reader-import-row-top", "ob-reader-page-toolbar");
-		this.list = new ImportList(plugin, body.createDiv({ cls: "is-page ob-reader-page-card" }), null, () => this.drawImportButton());
+		this.list = new ImportList(plugin, body.createDiv({ cls: "is-page ob-reader-page-card" }), null, () => this.drawButtons());
 		const search = this.list.drawSearch(row);
 		search.addClass("ob-reader-page-search");
 
-		const tickAll = row.createEl("button", { cls: "ob-reader-page-toggle", text: TEXTS.tickAllShown });
-		tickAll.addEventListener("click", () => this.list.tickAllShown());
+		this.tickAllButton = new TickAllButton(row, "ob-reader-page-toggle", () => this.list.tickAllClicked());
 
 		const actions = row.createDiv({ cls: "ob-reader-page-row-group ob-reader-page-row-end" });
 		const picker = actions.createEl("input", {
@@ -221,8 +236,9 @@ export class ImportPart {
 		this.list.focus();
 	}
 
-	// "Import 3 books", grey while nothing new is ticked.
-	private drawImportButton(): void {
+	// "Tick all shown" or "Untick all shown"; "Import 3 books", grey while nothing new is ticked.
+	private drawButtons(): void {
+		this.tickAllButton.show(this.list.tickAll().kind);
 		const count = this.list.newTicks().length;
 		this.importButton.setText(TEXTS.importCount(count));
 		this.importButton.disabled = count === 0;
@@ -232,7 +248,7 @@ export class ImportPart {
 	private importTicked(): void {
 		const added = this.plugin.fileRecords.addToShelf(this.list.newTicks(), shelfTime(new Date()));
 		if (added > 0) new Notice(TEXTS.booksAdded(added));
-		this.list.ticked.clear();
+		this.list.clearTicks();
 		this.imported();
 	}
 

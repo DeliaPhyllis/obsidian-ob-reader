@@ -25,6 +25,8 @@ import type ObReaderPlugin from "../main";
 import { AUDIO_FOLDER } from "../records/file-records-file";
 import { BIG_FILE_BYTES, type BooksFolderFile, fileSize, importPlan } from "../shelf/import-names";
 import { matchesSearch, searchWords } from "../shelf/shelf-list";
+import { type TickAll, tickAll } from "../shelf/tick-all";
+import { TickAllButton } from "../shelf/tick-all-button";
 import { SOUND_ENDINGS, addFiles, fileNameOf, isSoundFile, moveDown, moveUp, removeAt, sortByName, soundFileName } from "./audio-list";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -239,7 +241,8 @@ class AudioModal extends Modal {
 // - ▸/▾ opens and closes a folder; folders start closed. While the search box has text, only folders
 //   with matching files show, already open, with only the matching files in them.
 // - Files already on the list are ticked and greyed. Ticks stay while folders open and close and the
-//   search changes. "Tick all shown" ticks every file the search shows, in open or closed folders.
+//   search changes. "Tick all shown" ticks every file the search shows, in open or closed folders,
+//   and unticks them when they all are (release 1.14.1: shelf/tick-all.ts).
 class VaultSoundsModal extends Modal {
 	private search = "";
 	private ticked = new Set<string>();
@@ -247,6 +250,7 @@ class VaultSoundsModal extends Modal {
 	// The folders you opened with ▸ (when the search box is empty).
 	private opened = new Set<string>();
 	private listEl: HTMLElement | null = null;
+	private tickAllButton: TickAllButton | null = null;
 	private addButton: HTMLButtonElement | null = null;
 
 	constructor(
@@ -274,9 +278,8 @@ class VaultSoundsModal extends Modal {
 
 		this.listEl = contentEl.createDiv({ cls: "ob-reader-import-list" });
 
-		const tickAll = contentEl.createEl("button", { cls: "ob-reader-import-tick-all", text: TEXTS.tickAllShown });
-		tickAll.addEventListener("click", () => {
-			for (const file of this.shown) if (!this.onList.includes(file.path)) this.ticked.add(file.path);
+		this.tickAllButton = new TickAllButton(contentEl, "ob-reader-import-tick-all", () => {
+			this.ticked = this.tickAll().ticks;
 			this.drawList();
 		});
 
@@ -304,6 +307,14 @@ class VaultSoundsModal extends Modal {
 			.sort((a, b) => paths.compare(a.path, b.path));
 	}
 
+	// What "Tick all shown" does now; a file on the list already is locked.
+	private tickAll(): TickAll {
+		return tickAll(
+			this.shown.filter((file) => !this.onList.includes(file.path)).map((file) => file.path),
+			this.ticked,
+		);
+	}
+
 	private drawList(): void {
 		const list = this.listEl;
 		if (list === null) return;
@@ -329,6 +340,7 @@ class VaultSoundsModal extends Modal {
 			if (open) for (const file of files) this.drawRow(list, file);
 		}
 		list.scrollTop = scrollTop;
+		this.tickAllButton?.show(this.tickAll().kind);
 		this.drawAddButton();
 	}
 

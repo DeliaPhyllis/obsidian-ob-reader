@@ -123,7 +123,6 @@ const SAME_IN_BOTH = [
 	"cardSizes.s", // S · M · L on the Shelf (spec §10)
 	"cardSizes.m",
 	"cardSizes.l",
-	"vocabularyOrders.a-z", // stage 5: "A–Z"
 	"vocabularyStatusButtons.learning-1", // "1": only a number (stage 5 step 3)
 	"vocabularyStatusButtons.learning-2",
 	"vocabularyStatusButtons.learning-3",
@@ -133,6 +132,14 @@ test("no 简体中文 text is still the English one, except the allowed list (sp
 	const english = texts(EN);
 	const same = [...texts(ZH)].filter(([name, text]) => english.get(name) === text).map(([name]) => name);
 	assert.deepEqual(same.sort(), SAME_IN_BOTH);
+});
+
+test("⇅'s hint on the Shelf follows Show Reader progress (release 1.14.1)", () => {
+	assert.equal(ZH.sortDirection("progress", true, false), "阅读进度降序");
+	assert.equal(ZH.sortDirection("progress", true, true), "学习进度降序");
+	assert.equal(ZH.sortDirection("progress", false, true), "学习进度升序");
+	assert.equal(EN.sortDirection("progress", true, true), "Most studied first");
+	assert.equal(EN.sortDirection("lastRead", false, true), "Oldest first");
 });
 
 test("a few 简体中文 texts with numbers and names filled in", () => {

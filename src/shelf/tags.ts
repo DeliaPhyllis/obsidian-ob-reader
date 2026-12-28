@@ -73,6 +73,13 @@ export function removeTag(tags: readonly string[], tag: string): string[] {
 	return tags.filter((one) => !sameTag(one, tag));
 }
 
+// A click on a tag in Book details (release 1.14.1): that tag first, the others in their order. The
+// card shows the first ones. A tag the book hasn't: nothing changes.
+export function tagToFront(tags: readonly string[], tag: string): string[] {
+	const clicked = tags.find((one) => sameTag(one, tag));
+	return clicked === undefined ? [...tags] : [clicked, ...removeTag(tags, clicked)];
+}
+
 // Every tag in these lists, each once (the first spelling wins), A–Z. Used for the Shelf's tags
 // and the vault's tags, joined for the suggestions (Shelf first, so its spelling wins).
 export function allTags(lists: Iterable<readonly string[]>): string[] {

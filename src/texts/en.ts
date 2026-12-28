@@ -24,7 +24,7 @@ import type { TagProblem } from "../shelf/tags";
 import type { PagePart } from "../shelf/page-tabs";
 import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
-import type { TimeKind } from "../stats/stats-time";
+import type { IdleSortKey, TimeKind } from "../stats/stats-time";
 import type { BarShow, BarStep } from "../stats/stats-chart";
 import type { RowStatus, WordOrder } from "../vocabulary-page/word-list";
 import type { PageSize } from "../settings";
@@ -666,10 +666,11 @@ export const EN = {
 	vocabularyAllLearning: "All Learning",
 	vocabularyAll: "All",
 	vocabularyNumber: (count: number) => count.toLocaleString("en"),
-	vocabularyOrders: {
-		unchanged: "Longest without a Status change",
-		added: "Newest added",
-		"a-z": "A–Z",
+	// "Sort: Date added", as on the Shelf (sortBy; ⇅'s hint: sortDirection).
+	vocabularySortKeys: {
+		unchanged: "Status changed",
+		added: "Date added",
+		"a-z": "Word",
 	} satisfies Record<WordOrder, string>,
 	showMeanings: "Show Meanings",
 	hideMeanings: "Hide Meanings",
@@ -701,7 +702,7 @@ export const EN = {
 		today: "Today",
 		activeDays: "Active days",
 		streak: "Streak",
-		sessions: "Sessions · avg",
+		sessions: "Sessions",
 		read: "Read / on Shelf",
 	} satisfies Record<StatsTile, string>,
 	statsHints: {
@@ -755,9 +756,17 @@ export const EN = {
 		peakHours: "The hour of the day in which this period's sessions with the most time started",
 		idleBooks: "Books in the Reading state not opened for 14 days or more",
 	},
-	// One idle book in the hover list: "Narnia: 51 days".
-	statsIdleBook: (name: string, days: number | null) =>
-		days === null ? `${name}: no Reading log row` : `${name}: ${days} days`,
+	// Release 1.14.1: the Streak pill's longest streak, and its hover line with the first and last day.
+	statsBestStreak: (days: number) => `· best ${days}`,
+	statsLongestStreak: (days: number, from: string, to: string) =>
+		days === 1 ? `Longest: 1 day, ${from}` : `Longest: ${days} days, ${from} – ${to}`,
+	statsSessionsAverage: (time: string) => `(avg ${time})`, // after the number of sessions
+	// The "11 idle" button and its window: a book's days ("never": no Reading log row).
+	statsIdlePill: (books: number) => `${books} idle`,
+	statsIdleDays: (days: number | null) => (days === null ? "never" : `${days} days`),
+	statsIdleNoRow: "no Reading log row",
+	// Its sort says "Sort: Title" like the Shelf's (sortBy, sortKeys, sortDirection).
+	statsIdleSortKeys: { idle: "Days idle", title: "Title" } satisfies Record<IdleSortKey, string>,
 	statsKinds: { learning: "Learning", reading: "Reading", listening: "Listening", total: "Total" } satisfies Record<
 		TimeKind | "total",
 		string
@@ -799,7 +808,7 @@ export const EN = {
 	statsCompareNames: { week: ["This week", "Last week"], month: ["This month", "Last month"] },
 	statsToSameDay: "To same day",
 	statsVs: (now: string, before: string) => `${now} vs ${before}`,
-	statsShelfPill: (reading: number, finished: number, idle: number) => `${reading} reading · ${finished} finished · ${idle} idle`,
+	statsShelfPill: (reading: number, finished: number) => `${reading} reading · ${finished} finished`,
 	// Stage 11.5 step 9 & step 12: the time bars and the dual heatmaps.
 	// One line of a hover text: "Learning: 30 min".
 	statsTipLine: (label: string, value: string) => `${label}: ${value}`,
@@ -919,9 +928,10 @@ export const EN = {
 	// Stage 3 (spec §11.1): with "Show LWT progress" on, two sorts follow the Reader's numbers.
 	sortKeysLwt: { progress: "Reader progress", lastRead: "Last studied" } as Partial<Record<SortKey, string>>,
 	sortBy: (sortName: string) => `Sort: ${sortName}`,
-	// ⇅'s hint: which way the books go now.
-	sortDirection: (key: SortKey, descending: boolean): string => {
+	// ⇅'s hint: which way the books go now. "lwt": "Show Reader progress" is on (release 1.14.1).
+	sortDirection: (key: SortKey, descending: boolean, lwt: boolean): string => {
 		if (key === "title") return descending ? "Z → A" : "A → Z";
+		if (key === "progress" && lwt) return descending ? "Most studied first" : "Least studied first";
 		if (key === "progress") return descending ? "Most read first" : "Least read first";
 		return descending ? "Newest first" : "Oldest first";
 	},
@@ -960,6 +970,7 @@ export const EN = {
 	importNoMatch: "No book files match",
 	onTheShelf: "On the Shelf",
 	tickAllShown: "Tick all shown",
+	untickAllShown: "Untick all shown", // release 1.14.1: when all shown are ticked
 	fromYourComputer: "From your computer…",
 	importCount: (count: number) => (count === 1 ? "Import 1 book" : `Import ${count} books`),
 	booksAdded: (count: number) => (count === 1 ? "1 book added to the Shelf" : `${count} books added to the Shelf`),
@@ -1274,6 +1285,8 @@ export const EN = {
 	noGroup: "None",
 	tagPlaceholder: "Add a tag…",
 	tagRemove: "Remove this tag",
+	// Release 1.14.1: under the tags, when the card can't show them all.
+	tagsOnCard: (shown: number) => `The first ${shown} show on the card. Click a tag to move it to the front.`,
 	tagProblem: (problem: TagProblem, typed: string): string => {
 		if (problem.kind === "digits") return `“${typed}” isn't a tag: a tag can't be only digits.`;
 		if (problem.kind === "bad") return `A tag can have letters, digits, _, - and / only, not: ${problem.letters}`;

@@ -2,7 +2,7 @@
 // Step 5 (spec §7): the summary numbers. Step 8 (spec §9.1, §9.2): calendar periods, insights,
 // By language and Compared with before. Step 9 (spec §9.2): the histogram and heatmaps.
 // Step 12 (layout-spec.md, agreed 2026-12-23): the fixed Bento layout:
-// - Top sub-bar: live "Right Now" pills (Today, Streak, Shelf states & Idle books) pinned on the
+// - Top sub-bar: live "Right Now" pills (Today, Streak, Shelf states, Idle books) pinned on the
 //   left; WeChat-Read-style period picker (Week | Month | Year | All time | Custom + ‹ range ›) on
 //   the right. Always opens fresh on This week (Monday–Sunday); Day is removed (no 1-bar chart).
 // - Row 1 (8 : 4, fixed height): Period Summary with a Style-2 (Crisp + 1px seam) 3-kind split bar
@@ -29,7 +29,8 @@ import type { SavedStatus } from "../words/vocabulary";
 import { todayString } from "../words/vocabulary";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { TEXTS } from "../texts";
-import { statsNumbers, timeParts } from "./stats-numbers";
+import { IdleModal } from "./idle-modal";
+import { type LongestStreak, statsNumbers, timeParts } from "./stats-numbers";
 import {
 	type DayRange,
 	type PeriodUnit,
@@ -46,6 +47,7 @@ import {
 import {
 	TIME_KINDS,
 	type BookLine,
+	type IdleBook,
 	type LanguageLine,
 	type TimeKind,
 	bestDay,
@@ -273,7 +275,7 @@ export class StatsPart {
 		);
 
 		// Sync top-left "Right Now" pills.
-		this.drawNowPills(rows, today, numbers.todaySeconds, numbers.streak, numbers.readBooks, numbers.shelfBooks, shelfAll);
+		this.drawNowPills(rows, today, numbers.todaySeconds, numbers.streak, numbers.longest, numbers.readBooks, numbers.shelfBooks, shelfAll);
 
 		// Keep the page's scroll position so clicking Show all / ✕ / heatmap days / metric switches never jumps to top.
 		const scroller = this.body.parentElement;
@@ -312,6 +314,7 @@ export class StatsPart {
 		today: string,
 		todaySeconds: number,
 		streak: number,
+		longest: LongestStreak | null,
 		readBooks: number,
 		shelfBooks: number,
 		shelfAll: [string, Readonly<FileRecord>][],
@@ -326,13 +329,18 @@ export class StatsPart {
 		const todaySums = sumTime(rows.filter((row) => row.date === today));
 		setTooltip(todayPill, [TEXTS.statsHints.today, ...kindLines(todaySums)].join("\n"), { delay: TOOLTIP_DELAY_MS });
 
-		// 2. Streak pill
+		// 2. Streak pill, with the longest one ever (release 1.14.1)
 		const streakPill = this.pillsEl.createSpan({ cls: "ob-reader-stats-pill" });
 		streakPill.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.statsLabels.streak });
 		streakPill.createSpan({ cls: "ob-reader-stats-value", text: TEXTS.statsDays(streak) });
-		setTooltip(streakPill, TEXTS.statsHints.streak, { delay: TOOLTIP_DELAY_MS });
+		const streakLines = [TEXTS.statsHints.streak];
+		if (longest !== null) {
+			streakPill.createSpan({ cls: "ob-reader-stats-under", text: TEXTS.statsBestStreak(longest.days) });
+			streakLines.push(TEXTS.statsLongestStreak(longest.days, TEXTS.fullDay(longest.from), TEXTS.fullDay(longest.to)));
+		}
+		setTooltip(streakPill, streakLines.join("\n"), { delay: TOOLTIP_DELAY_MS });
 
-		// 3. Shelf & Idle books pill
+		// 3. Shelf pill
 		let readingCount = 0;
 		let finishedCount = 0;
 		for (const [, record] of shelfAll) {
@@ -340,16 +348,30 @@ export class StatsPart {
 			if (state === "reading") readingCount += 1;
 			else if (state === "finished") finishedCount += 1;
 		}
-		const idle = idleBooks(rows, this.readingBooks(), today);
-		const idleLines = idle.map((book) => TEXTS.statsIdleBook(this.plugin.shownNameOf(book.path), book.days));
 		const shelfPill = this.pillsEl.createSpan({ cls: "ob-reader-stats-pill" });
 		shelfPill.createSpan({ cls: "ob-reader-stats-label", text: TEXTS.pageParts.shelf });
-		shelfPill.createSpan({ cls: "ob-reader-stats-value", text: TEXTS.statsShelfPill(readingCount, finishedCount, idle.length) });
-		setTooltip(
-			shelfPill,
-			[`${TEXTS.statsLabels.read}: ${readBooks} / ${shelfBooks}`, TEXTS.statsInsightHints.idleBooks, ...idleLines].join("\n"),
-			{ delay: TOOLTIP_DELAY_MS },
-		);
+		shelfPill.createSpan({ cls: "ob-reader-stats-value", text: TEXTS.statsShelfPill(readingCount, finishedCount) });
+		setTooltip(shelfPill, `${TEXTS.statsLabels.read}: ${readBooks} / ${shelfBooks}`, { delay: TOOLTIP_DELAY_MS });
+
+		// 4. Idle books: a button that opens their list (release 1.14.1); none, no button.
+		const idle = idleBooks(rows, this.readingBooks(), today);
+		if (idle.length === 0) return;
+		const idleButton = this.pillsEl.createEl("button", { cls: "ob-reader-stats-pill ob-reader-stats-idle", text: TEXTS.statsIdlePill(idle.length) });
+		setTooltip(idleButton, TEXTS.statsInsightHints.idleBooks, { delay: TOOLTIP_DELAY_MS });
+		idleButton.addEventListener("click", () => this.showIdle(idle));
+	}
+
+	private showIdle(idle: readonly IdleBook[]): void {
+		const { app } = this.plugin;
+		new IdleModal(
+			app,
+			idle,
+			(path) => this.plugin.shownNameOf(path),
+			(path, event) => {
+				const file = app.vault.getFileByPath(path);
+				if (file !== null) this.open.book(file, event);
+			},
+		).open();
 	}
 
 	// --- Row 1: Period Summary (8 cols) + Compared with Before (4 cols) ---
@@ -410,7 +432,7 @@ export class StatsPart {
 			}
 		}
 
-		// Bottom metrics row: Active days (with mini fill), Best day, Peak hours · Sessions.
+		// Bottom metrics row: Active days (with mini fill), Best day, Peak hours, Sessions.
 		const foot = card.createDiv({ cls: "ob-reader-stats-overview-foot" });
 
 		const periodDays = range.from === null ? null : daysBetween(range.from, range.to) + 1;
@@ -433,7 +455,7 @@ export class StatsPart {
 			TEXTS.statsInsights.bestDay,
 			best === null ? TEXTS.noNumber : TEXTS.fullDay(best.day),
 			TEXTS.statsInsightHints.bestDay,
-			best === null ? undefined : time(best.seconds),
+			best === null ? undefined : `(${time(best.seconds)})`,
 		);
 
 		const peak = peakHour(periodRows);
@@ -442,8 +464,17 @@ export class StatsPart {
 			peakItem,
 			TEXTS.statsInsights.peakHours,
 			peak === null ? TEXTS.noNumber : `${hour(peak.hour)}–${hour(peak.hour + 1)}`,
-			`${TEXTS.statsInsightHints.peakHours}\n${TEXTS.statsHints.sessions}: ${sessions} · ${time(averageSeconds)}`,
-			sessions === 0 ? undefined : `${sessions} · ${time(averageSeconds)}`,
+			TEXTS.statsInsightHints.peakHours,
+		);
+
+		// Release 1.14.1: an item of its own (it stood in brackets after Peak hours).
+		const sessionsItem = foot.createDiv({ cls: "ob-reader-stats-mini-metric" });
+		this.metricLine(
+			sessionsItem,
+			TEXTS.statsLabels.sessions,
+			count(sessions),
+			TEXTS.statsHints.sessions,
+			sessions === 0 ? undefined : TEXTS.statsSessionsAverage(time(averageSeconds)),
 		);
 	}
 
@@ -1171,7 +1202,7 @@ export class StatsPart {
 		const el = parent.createSpan({ cls: "ob-reader-stats-item" });
 		el.createSpan({ cls: "ob-reader-stats-label", text: label });
 		el.createSpan({ cls: "ob-reader-stats-value", text: value });
-		if (under !== undefined) el.createSpan({ cls: "ob-reader-stats-under", text: `(${under})` });
+		if (under !== undefined) el.createSpan({ cls: "ob-reader-stats-under", text: under });
 		setTooltip(el, hint, { delay: TOOLTIP_DELAY_MS });
 	}
 

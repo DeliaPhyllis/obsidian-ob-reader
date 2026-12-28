@@ -626,7 +626,7 @@ export const ZH: Texts = {
 	vocabularyAllLearning: "全部“学习中”",
 	vocabularyAll: "全部",
 	vocabularyNumber: (count: number) => count.toLocaleString("zh"),
-	vocabularyOrders: { unchanged: "状态最久未变", added: "最近添加", "a-z": "A–Z" },
+	vocabularySortKeys: { unchanged: "状态变化", added: "添加日期", "a-z": "单词" },
 	showMeanings: "显示释义",
 	hideMeanings: "隐藏释义",
 	showArticles: "显示冠词",
@@ -651,7 +651,7 @@ export const ZH: Texts = {
 		today: "今天",
 		activeDays: "活跃天数",
 		streak: "连续天数",
-		sessions: "阅读次数 · 平均时长",
+		sessions: "阅读次数",
 		read: "已读 / 书架",
 	},
 	statsHints: {
@@ -696,7 +696,15 @@ export const ZH: Texts = {
 		peakHours: "该时间段内，开始阅读的时长最多的整点时段",
 		idleBooks: "状态为“在读”、14 天或更久没有打开的书",
 	},
-	statsIdleBook: (name: string, days: number | null) => (days === null ? `${name}：无阅读记录` : `${name}：${days} 天`),
+	// Release 1.14.1.
+	statsBestStreak: (days: number) => `· 最长 ${days} 天`,
+	statsLongestStreak: (days: number, from: string, to: string) =>
+		days === 1 ? `最长：1 天，${from}` : `最长：${days} 天，${from} – ${to}`,
+	statsSessionsAverage: (time: string) => `（平均 ${time}）`,
+	statsIdlePill: (books: number) => `${books} 闲置`,
+	statsIdleDays: (days: number | null) => (days === null ? "从未" : `${days} 天`),
+	statsIdleNoRow: "无阅读记录",
+	statsIdleSortKeys: { idle: "闲置天数", title: "书名" },
 	statsKinds: { learning: "学习时长", reading: "阅读时长", listening: "听力时长", total: "合计" },
 	statsKindHints: {
 		learning: "学习时长：在学习视图中",
@@ -731,7 +739,7 @@ export const ZH: Texts = {
 	statsCompareNames: { week: ["本周", "上周"], month: ["本月", "上月"] },
 	statsToSameDay: "截至同一天",
 	statsVs: (now: string, before: string) => `${now} 对比 ${before}`,
-	statsShelfPill: (reading: number, finished: number, idle: number) => `${reading} 在读 · ${finished} 读完 · ${idle} 闲置`,
+	statsShelfPill: (reading: number, finished: number) => `${reading} 在读 · ${finished} 读完`,
 	statsTipLine: (label: string, value: string) => `${label}：${value}`,
 	statsShortDay: (day: string) => {
 		const [, month, date] = day.split("-").map(Number);
@@ -849,8 +857,9 @@ export const ZH: Texts = {
 	sortKeysLwt: { progress: "学习进度", lastRead: "最近学习" } as Partial<Record<SortKey, string>>,
 	sortBy: (sortName: string) => `排序：${sortName}`,
 	// ⇅'s hint: which way the books go now.
-	sortDirection: (key: SortKey, descending: boolean): string => {
+	sortDirection: (key: SortKey, descending: boolean, lwt: boolean): string => {
 		if (key === "title") return descending ? "Z → A" : "A → Z";
+		if (key === "progress" && lwt) return descending ? "学习进度降序" : "学习进度升序";
 		if (key === "progress") return descending ? "阅读进度降序" : "阅读进度升序";
 		return descending ? "最新的在前" : "最早的在前";
 	},
@@ -889,6 +898,7 @@ export const ZH: Texts = {
 	importNoMatch: "没有符合的书籍文件",
 	onTheShelf: "已在书架上",
 	tickAllShown: "勾选全部",
+	untickAllShown: "取消全选",
 	fromYourComputer: "从电脑导入…",
 	importCount: (count: number) => `导入 ${count} 本书`,
 	booksAdded: (count: number) => `已把 ${count} 本书添加到书架`,
@@ -1193,6 +1203,7 @@ export const ZH: Texts = {
 	noGroup: "无",
 	tagPlaceholder: "添加标签…",
 	tagRemove: "移除此标签",
+	tagsOnCard: (shown: number) => `卡片上显示前 ${shown} 个标签。点击标签可将其移到最前。`,
 	tagProblem: (problem: TagProblem, typed: string): string => {
 		if (problem.kind === "digits") return `“${typed}” 不是有效的标签：标签不能只包含数字。`;
 		if (problem.kind === "bad") return `标签只能包含字母、数字、_、- 和 /，不能包含：${problem.letters}`;

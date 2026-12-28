@@ -9,6 +9,7 @@
 // Reading while listening counts in both (GLOSSARY: Listening time).
 
 import { VIEWS, type ReadRow } from "../records/reading-log.ts";
+import { compareTitles } from "../shelf/shelf-list.ts";
 import {
 	type DayRange,
 	comparisonRanges,
@@ -195,6 +196,33 @@ export function idleBooks(rows: readonly ReadRow[], reading: readonly string[], 
 		if (days === null || days >= IDLE_DAYS) idle.push({ path, lastDay, days });
 	}
 	return idle.sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity) || a.path.localeCompare(b.path));
+}
+
+// The Idle books window's sort (release 1.14.1, spec §4): by days idle or by Title (the Shown name), each
+// both ways, with the Shelf's rules (shelf-list.ts): choosing a sort starts it in its natural
+// direction, and equal days go by Title, A → Z. Days idle go by when you left the book, so the words are the
+// Shelf's "Oldest first" / "Newest first"; "never" (no row) is the oldest.
+export const IDLE_SORT_KEYS = ["idle", "title"] as const;
+export type IdleSortKey = (typeof IDLE_SORT_KEYS)[number];
+
+export interface IdleSort {
+	key: IdleSortKey;
+	descending: boolean; // newest first (the fewest days idle), Z → A
+}
+
+export function naturalIdleSort(key: IdleSortKey): IdleSort {
+	return { key, descending: false }; // the longest idle on top; A → Z
+}
+
+export function sortIdle(books: readonly IdleBook[], sort: IdleSort, nameOf: (path: string) => string): IdleBook[] {
+	const way = sort.descending ? -1 : 1;
+	const byTitle = (a: IdleBook, b: IdleBook) =>
+		compareTitles({ title: nameOf(a.path), path: a.path }, { title: nameOf(b.path), path: b.path });
+	return [...books].sort((a, b) => {
+		if (sort.key === "title") return way * byTitle(a, b);
+		if (a.days === b.days) return byTitle(a, b);
+		return way * ((a.days ?? Infinity) > (b.days ?? Infinity) ? -1 : 1);
+	});
 }
 
 // --- Helpers ---

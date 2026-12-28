@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReadRow } from "../src/records/reading-log.ts";
-import { bestDay, booksInPeriod, byLanguage, comparison, idleBooks, peakHour, sumTime } from "../src/stats/stats-time.ts";
+import { bestDay, booksInPeriod, byLanguage, comparison, idleBooks, naturalIdleSort, peakHour, sortIdle, sumTime } from "../src/stats/stats-time.ts";
 import { statsNumbers } from "../src/stats/stats-numbers.ts";
 import { periodAround } from "../src/stats/stats-periods.ts";
 
@@ -106,6 +106,20 @@ test("Idle books: Reading books with no row for 14 days or more (or none at all)
 			["Books/Old.epub", 14],
 		],
 	);
+});
+
+test("the Idle books window: by days idle or by Title, both ways; equal days by Title", () => {
+	const book = (path: string, days: number | null) => ({ path, lastDay: null, days });
+	const books = [book("a.epub", null), book("b.epub", 51), book("c.epub", 22), book("d.epub", 22)];
+	const names: Record<string, string> = { "a.epub": "Narnia 10", "b.epub": "narnia 2", "c.epub": "Ida", "d.epub": "Emma" };
+	const paths = (key: "idle" | "title", descending: boolean) =>
+		sortIdle(books, { key, descending }, (path) => names[path] ?? path).map((one) => one.path[0]).join("");
+	assert.equal(paths("idle", false), "abdc"); // Oldest first: never, 51, then Emma before Ida
+	assert.equal(paths("idle", true), "dcba"); // Newest first: never last; still Emma before Ida
+	assert.equal(paths("title", false), "dcba"); // Emma, Ida, narnia 2, Narnia 10
+	assert.equal(paths("title", true), "abcd");
+	assert.deepEqual(naturalIdleSort("idle"), { key: "idle", descending: false }); // the longest idle on top
+	assert.deepEqual(naturalIdleSort("title"), { key: "title", descending: false }); // A → Z
 });
 
 test("the number row follows the period; Today and Streak don't", () => {

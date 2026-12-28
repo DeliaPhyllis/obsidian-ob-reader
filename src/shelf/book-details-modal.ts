@@ -9,7 +9,9 @@
 //   │ LANGUAGE   English              [Change…]      │
 //   │ GROUP      Writing              [Change…]      │ ← stage 4.8 step 6: the Move to group box
 //   │ TAGS       (Fiction ✕) (2026-learning ✕)       │
-//   │            [Add a tag…                      ↻] │ ← suggestions under it as you type; ↻: the
+//   │            The first 3 show on the card. …     │ ← only with more than 3; a click on a tag moves
+//   │            [Add a tag…                      ↻] │   it to the front (release 1.14.1)
+//   │                                                │ ← suggestions under it as you type; ↻: the
 //   │                                                │   book's tags into its notes (only on a click)
 //   │ Reading time 3 h 20 min   Reading progress 55% │
 //   │ Learning time 40 min      Reader progress 12%  │ ← "—" when there are none
@@ -27,7 +29,8 @@
 import { type App, Keymap, Modal, Notice, type TFile, getAllTags, getLinkpath, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { cardNumbers } from "./shelf-numbers";
-import { addTag, allTags, removeTag, suggestTags, withBookTags } from "./tags";
+import { addTag, allTags, removeTag, suggestTags, tagToFront, withBookTags } from "./tags";
+import { CHIPS_SHOWN } from "./book-card";
 import { startBookNote } from "../notes/note-file";
 import { openMoveToGroup } from "./group-modal";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
@@ -132,10 +135,13 @@ class BookDetailsModal extends Modal {
 	}
 
 	// 3. Tags (spec §7.2): chips with ✕, and a field that suggests the Shelf's and the vault's tags.
+	// Release 1.14.1: a click on a tag's name moves it to the front, so you choose the 3 on the card.
 	private drawTags(part: HTMLElement): void {
 		const { fileRecords } = this.plugin;
 		part.createDiv({ cls: "ob-reader-details-label", text: TEXTS.tagsLabel });
 		const chips = part.createDiv({ cls: "ob-reader-details-tags" });
+		// Only when the card can't show them all.
+		const onCard = part.createDiv({ cls: "ob-reader-details-tags-hint", text: TEXTS.tagsOnCard(CHIPS_SHOWN) });
 		const field = part.createDiv({ cls: "ob-reader-details-tag-field" });
 		const input = field.createEl("input", {
 			type: "text",
@@ -156,9 +162,17 @@ class BookDetailsModal extends Modal {
 
 		const drawChips = () => {
 			chips.empty();
-			for (const tag of fileRecords.tags(this.path)) {
+			const tags = fileRecords.tags(this.path);
+			onCard.toggleClass("is-hidden", tags.length <= CHIPS_SHOWN);
+			for (const tag of tags) {
 				const chip = chips.createDiv({ cls: "ob-reader-tag-chip" });
-				chip.createSpan({ text: tag });
+				const name = chip.createEl("button", { cls: "ob-reader-tag-chip-name", text: tag });
+				name.addEventListener("click", () => {
+					fileRecords.setTags(this.path, tagToFront(fileRecords.tags(this.path), tag));
+					drawChips();
+					// Drawn again: the keyboard stays on the tag you moved.
+					chips.querySelector<HTMLElement>(".ob-reader-tag-chip-name")?.focus();
+				});
 				const remove = chip.createEl("button", { cls: "clickable-icon ob-reader-tag-chip-remove" });
 				setIcon(remove, ICONS.tagRemove);
 				setTooltip(remove, TEXTS.tagRemove, { delay: TOOLTIP_DELAY_MS });

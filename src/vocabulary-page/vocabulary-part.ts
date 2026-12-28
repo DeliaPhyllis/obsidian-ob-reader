@@ -1,7 +1,7 @@
 // The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 5, spec §3–§7): your saved Words of one
 // language, for going through your Learning Words.
 //
-//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]  [Reset] [Longest without a Status change ▾]  [👁]
+//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]  [Reset] [Sort: Status changed ▾] [⇅]  [👁]
 //   108 Words · 1 changed
 //   ──────────────────────────────────────────────────────────────────────
 //   die Welt 🔊   n. world                             [1] [2] [3] [Known]
@@ -65,6 +65,7 @@ import {
 	ROW_STATUSES,
 	type VocabularyPageSettings,
 	WORD_ORDERS,
+	naturalOrder,
 	type WordOrder,
 	type WordRow,
 	changedCount,
@@ -204,10 +205,26 @@ export class VocabularyPart {
 			this.book = null;
 			this.choose({ statuses: [...LEARNING_STATUSES] });
 		});
-		const orderSelect = viewGroup.createEl("select", { cls: "dropdown ob-reader-vocabulary-order" });
-		for (const order of WORD_ORDERS) orderSelect.createEl("option", { value: order, text: TEXTS.vocabularyOrders[order] });
+		// Sort, and ⇅ beside it: the Shelf's look, words and behaviour (release 1.14.1, layout-spec.md part 11).
+		const sortGroup = viewGroup.createDiv({ cls: "ob-reader-shelf-sort-group" });
+		const orderSelect = sortGroup.createEl("select", { cls: "dropdown ob-reader-shelf-sort" });
+		for (const order of WORD_ORDERS) orderSelect.createEl("option", { value: order, text: TEXTS.sortBy(TEXTS.vocabularySortKeys[order]) });
 		orderSelect.value = this.settings.order;
-		orderSelect.addEventListener("change", () => this.choose({ order: orderSelect.value as WordOrder }));
+		const direction = sortGroup.createEl("button", { cls: "clickable-icon ob-reader-shelf-direction ob-reader-page-toggle" });
+		const drawDirection = () => {
+			const { order, descending } = this.settings;
+			setIcon(direction, descending ? ICONS.sortDescending : ICONS.sortAscending);
+			setTooltip(direction, TEXTS.sortDirection(order === "a-z" ? "title" : "added", descending, false), { delay: TOOLTIP_DELAY_MS });
+		};
+		orderSelect.addEventListener("change", () => {
+			this.choose(naturalOrder(orderSelect.value as WordOrder));
+			drawDirection();
+		});
+		direction.addEventListener("click", () => {
+			this.choose({ descending: !this.settings.descending });
+			drawDirection();
+		});
+		drawDirection();
 
 		this.eyeButton = viewGroup.createEl("button", { cls: "clickable-icon ob-reader-page-toggle ob-reader-vocabulary-eye-button" });
 		this.eyeButton.addEventListener("click", () => {
@@ -506,8 +523,8 @@ export class VocabularyPart {
 		if (book !== null && chapter === null) book.chapter = null;
 		const words = text?.words(chapter) ?? null;
 
-		const { statuses, order } = this.settings;
-		const choice = { language: chosen.code, statuses, order, search: this.search, book: book?.path };
+		const { statuses, order, descending } = this.settings;
+		const choice = { language: chosen.code, statuses, order, descending, search: this.search, book: book?.path };
 		const rows = wordRows(entriesIn(chosen.entries, words), choice);
 		const card = this.body.createDiv({ cls: "ob-reader-vocabulary-card ob-reader-page-card" });
 		const count = card.createDiv({ cls: "ob-reader-shelf-count ob-reader-page-card-head" });

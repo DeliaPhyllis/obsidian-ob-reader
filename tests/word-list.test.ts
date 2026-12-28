@@ -12,6 +12,7 @@ import {
 	rowNow,
 	sameRowText,
 	shortcutTicks,
+	naturalOrder,
 	tickedSummary,
 	vocabularyPageFrom,
 	withTick,
@@ -25,10 +26,10 @@ function entry(word: string, status: SavedStatus, facts: Partial<VocabularyEntry
 	return { word, status, added: "2026-12-01", statusChanged: "2026-12-01", sentences: [], meanings: [], ownCells: [], ...facts };
 }
 
-const ALL: ListChoice = { language: "en", statuses: LIST_STATUSES, order: "unchanged", search: "" };
+const ALL: ListChoice = { language: "en", statuses: LIST_STATUSES, ...naturalOrder("unchanged"), search: "" };
 
 const words = (entries: VocabularyEntry[], choice: Partial<ListChoice> = {}) =>
-	wordRows(entries, { ...ALL, ...choice }).map((row) => row.word);
+	wordRows(entries, { ...ALL, ...(choice.order ? naturalOrder(choice.order) : {}), ...choice }).map((row) => row.word);
 
 // --- Rows ---
 
@@ -192,6 +193,20 @@ test("A–Z follows the language's alphabet", () => {
 	assert.deepEqual(words(danish, { order: "a-z", language: "da" }), ["arm", "zoo", "øl", "år"]);
 });
 
+test("⇅ (release 1.14.1) turns each order round; the same day keeps the file's order, no date stays last", () => {
+	const all = [
+		entry("mid", "known", { added: "2026-12-05", statusChanged: "2026-12-02" }),
+		entry("new", "known", { added: "2026-12-09", statusChanged: "2026-12-08" }),
+		entry("odd", "known", { added: "", statusChanged: "" }),
+		entry("mid2", "known", { added: "2026-12-05", statusChanged: "2026-12-02" }),
+	];
+	assert.deepEqual(words(all, { order: "unchanged" }), ["mid", "mid2", "new", "odd"]);
+	assert.deepEqual(words(all, { order: "unchanged", descending: true }), ["new", "mid", "mid2", "odd"]);
+	assert.deepEqual(words(all, { order: "added" }), ["new", "mid", "mid2", "odd"]);
+	assert.deepEqual(words(all, { order: "added", descending: false }), ["mid", "mid2", "new", "odd"]);
+	assert.deepEqual(words(all, { order: "a-z", descending: true }), ["odd", "new", "mid2", "mid"]);
+});
+
 test("the Vocabulary's own entries aren't reordered", () => {
 	const all = [entry("b", "known"), entry("a", "known")];
 	words(all, { order: "a-z" });
@@ -227,7 +242,7 @@ test("the search stays inside the ticked Statuses", () => {
 // --- data.json ---
 
 test("the page's choices: missing or wrong → the first ones", () => {
-	const first = { language: "", statuses: ["learning-1", "learning-2", "learning-3"], order: "unchanged", showMeanings: true, showArticles: true };
+	const first = { language: "", statuses: ["learning-1", "learning-2", "learning-3"], order: "unchanged", descending: false, showMeanings: true, showArticles: true };
 	assert.deepEqual(vocabularyPageFrom(undefined), first);
 	assert.deepEqual(vocabularyPageFrom(null), first);
 	assert.deepEqual(vocabularyPageFrom({ language: 3, statuses: "known", order: "best", showMeanings: "no", showArticles: 0 }), first);
@@ -235,8 +250,11 @@ test("the page's choices: missing or wrong → the first ones", () => {
 });
 
 test("the page's choices: what you chose comes back, also with nothing ticked", () => {
-	const chosen = { language: "de", statuses: ["learning-2", "known"], order: "a-z", showMeanings: true, showArticles: false };
+	const chosen = { language: "de", statuses: ["learning-2", "known"], order: "a-z", descending: true, showMeanings: true, showArticles: false };
 	assert.deepEqual(vocabularyPageFrom(JSON.parse(JSON.stringify(chosen))), chosen);
+	// Saved before ⇅ (release 1.14.1), or wrong: the order's natural direction.
+	assert.equal(vocabularyPageFrom({ order: "added" }).descending, true);
+	assert.equal(vocabularyPageFrom({ order: "a-z", descending: "yes" }).descending, false);
 	assert.deepEqual(vocabularyPageFrom({ statuses: [] }).statuses, []);
 	assert.deepEqual(vocabularyPageFrom({ statuses: ["known", "new", "learning-1"] }).statuses, ["learning-1", "known"]);
 });

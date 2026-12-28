@@ -5,7 +5,7 @@
 // - how many rows changed their Status since the list was made (step 3, spec §5);
 // - which Words are in the list: the ticked Statuses, and the search in Words and Meanings;
 // - which saved Sentence it shows: the chosen book's, if it has one (step 5, spec §4.3);
-// - in which order: Longest without a Status change, Newest added, A–Z;
+// - in which order: Status changed, Date added or Word, each both ways (⇅, release 1.14.1), as on the Shelf;
 // - the Status box: "All Learning" and "All" (a second click unticks, release 1.14.1), and what the closed
 //   box says;
 // - the page's choices read back from data.json ("vocabularyPage").
@@ -59,6 +59,12 @@ export function tickedSummary(ticked: readonly SavedStatus[]): TickedSummary {
 export const WORD_ORDERS = ["unchanged", "added", "a-z"] as const;
 export type WordOrder = (typeof WORD_ORDERS)[number];
 
+// Choosing a sort starts it in its natural direction (as the Shelf's naturalSort): Status changed the oldest
+// first (the Words that have waited longest), Date added the newest first, Word A → Z.
+export function naturalOrder(order: WordOrder): { order: WordOrder; descending: boolean } {
+	return { order, descending: order === "added" };
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // Two days, the earlier one first (or the later one, with "newest"). A date that can't be read
@@ -74,13 +80,14 @@ function compareDays(a: string, b: string, newest: boolean): number {
 // The same day → the Vocabulary file's order, the order you met the Words in (spec §3.5): sort()
 // keeps equal ones in place, and "entries" comes in the file's order.
 // A–Z follows the language's own alphabet: "ø" after "z" in Danish, "ä" beside "a" in German.
-function inOrder(entries: VocabularyEntry[], order: WordOrder, language: string): VocabularyEntry[] {
+function inOrder(entries: VocabularyEntry[], order: WordOrder, descending: boolean, language: string): VocabularyEntry[] {
 	if (order === "a-z") {
 		const letters = new Intl.Collator(language);
-		return entries.sort((a, b) => letters.compare(a.word, b.word));
+		const way = descending ? -1 : 1;
+		return entries.sort((a, b) => way * letters.compare(a.word, b.word));
 	}
-	if (order === "added") return entries.sort((a, b) => compareDays(a.added, b.added, true));
-	return entries.sort((a, b) => compareDays(a.statusChanged, b.statusChanged, false));
+	if (order === "added") return entries.sort((a, b) => compareDays(a.added, b.added, descending));
+	return entries.sort((a, b) => compareDays(a.statusChanged, b.statusChanged, descending));
 }
 
 // --- The rows ---
@@ -135,6 +142,7 @@ export interface ListChoice {
 	language: string; // whose Vocabulary: "en"
 	statuses: readonly SavedStatus[];
 	order: WordOrder;
+	descending: boolean; // newest first, Z → A
 	search: string;
 	book?: string; // the chosen book's path, for the rows' Sentences; none: All books
 }
@@ -147,7 +155,7 @@ export function wordRows(entries: readonly VocabularyEntry[], choice: ListChoice
 		(entry) =>
 			choice.statuses.includes(entry.status) && matchesSearch(typed, [entry.word, ...entry.meanings].map(plainApostrophes)),
 	);
-	return inOrder(shown, choice.order, choice.language).map((entry) => wordRow(entry, choice.book));
+	return inOrder(shown, choice.order, choice.descending, choice.language).map((entry) => wordRow(entry, choice.book));
 }
 
 // "don’t" finds "don't": the Vocabulary keeps Words with a straight '.
@@ -162,19 +170,22 @@ export interface VocabularyPageSettings {
 	language: string; // "" = never chosen: the first language with Words
 	statuses: SavedStatus[]; // Learning 1–3 at first; [] = you unticked them all
 	order: WordOrder;
+	descending: boolean; // ⇅ (release 1.14.1); not saved yet: the order's natural direction
 	showMeanings: boolean; // 👁
 	showArticles: boolean; // the article button, apart from 👁 (step 3); one choice for every language with articles
 }
 
-// Missing or wrong values → Learning 1–3, Longest without a Status change, Meanings shown.
+// Missing or wrong values → Learning 1–3, Status changed (the oldest first), Meanings shown.
 export function vocabularyPageFrom(saved: unknown): VocabularyPageSettings {
 	const data = (saved ?? {}) as Partial<Record<keyof VocabularyPageSettings, unknown>>;
 	const statuses: unknown[] | null = Array.isArray(data.statuses) ? data.statuses : null;
 	const known = LIST_STATUSES.filter((status) => statuses?.includes(status));
+	const order = WORD_ORDERS.find((one) => one === data.order) ?? "unchanged";
 	return {
 		language: typeof data.language === "string" ? data.language : "",
 		statuses: known.length > 0 || statuses?.length === 0 ? known : [...LEARNING_STATUSES],
-		order: WORD_ORDERS.find((order) => order === data.order) ?? "unchanged",
+		order,
+		descending: typeof data.descending === "boolean" ? data.descending : naturalOrder(order).descending,
 		showMeanings: data.showMeanings !== false,
 		showArticles: data.showArticles !== false,
 	};

@@ -411,6 +411,7 @@ export class ShelfView extends ItemView {
 			shelf.showLwtProgress = !shelf.showLwtProgress;
 			void this.plugin.saveSettings();
 			this.drawLwt();
+			this.drawDirection(); // ⇅'s hint too
 			this.draw();
 		});
 		this.drawLwt();
@@ -484,7 +485,7 @@ export class ShelfView extends ItemView {
 		if (button === null) return;
 		button.empty();
 		setIcon(button, this.sort.descending ? ICONS.sortDescending : ICONS.sortAscending);
-		setTooltip(button, TEXTS.sortDirection(this.sort.key, this.sort.descending), { delay: TOOLTIP_DELAY_MS });
+		setTooltip(button, TEXTS.sortDirection(this.sort.key, this.sort.descending, this.lwtOn()), { delay: TOOLTIP_DELAY_MS });
 	}
 
 	// The button's look and hint, and the Sort list's words, follow "Show LWT progress".
