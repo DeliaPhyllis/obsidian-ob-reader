@@ -19,6 +19,10 @@ export const ICONS = {
 	vocabulary: "notebook-text", // the Ob Reader page's Vocabulary tab (生词本, stage 5 step 2)
 	meaningsShown: "eye", // 👁 on the Vocabulary page: the Meanings show; a click hides them
 	meaningsHidden: "eye-off", // the Meanings are hidden; a click shows them
+	reviewEnd: "x", // ✕ in a quick review (release 1.15.0): End review
+	reviewNext: "arrow-right", // → in a quick review: the next question
+	reviewRight: "check", // ✓ on a quick review's right answer, and the card button "Knew"
+	reviewWrong: "x", // × on a quick review's wrong answer, and the card button "Didn't know"
 	importBooks: "download", // ⬇ the Ob Reader page's Import icon (stage 11.5 step 4)
 	settings: "settings", // ⚙ the Ob Reader page's Settings icon (stage 11.5 step 4)
 	// Stage 11.5 step 6: the folded cards in the page's Settings part (the other groups use icons

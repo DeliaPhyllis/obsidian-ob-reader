@@ -1,7 +1,7 @@
 // The Vocabulary part of the Ob Reader page (生词本, stage 5 steps 2 to 5, spec §3–§7): your saved Words of one
 // language, for going through your Learning Words.
 //
-//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]  [Reset] [Sort: Status changed ▾] [⇅]  [👁]
+//   [Search…] [Deutsch ▾] [Status: Learning ▾] [All books ▾] [All chapters ▾]  [Reset] [Sort: Status changed ▾] [⇅]  [👁] [Start review]
 //   108 Words · 1 changed
 //   ──────────────────────────────────────────────────────────────────────
 //   die Welt 🔊   n. world                             [1] [2] [3] [Known]
@@ -41,12 +41,21 @@
 //
 // A click on an empty place unselects it (release 1.14.1): the row loses its color, and the card closes.
 //
+// Start review (release 1.15.0) puts a quick review (review/review-screen.ts) in the list's place. The list
+// and the row of controls are only hidden (.is-reviewing), so they come back as they were, at the same place.
+// While a review runs, draw() leaves everything alone. It waits while you look at another part of the page
+// (the human's change); only a number clicked in Statistics ends it, because that asks for a list.
+//
 // The articles (articles.ts) need the Dictionary. Its first reading takes a moment, so the rows show at
 // once and get their articles when it's there.
 
-import { setIcon, setTooltip } from "obsidian";
+import { Notice, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { type LanguageRecord, languageRecordFor } from "../language-records";
+import { QUESTION_KINDS } from "../review/question-kinds";
+import { type ReviewKey, ReviewScreen } from "../review/review-screen";
+import { ReviewSession } from "../review/review-session";
+import { pickWords, reviewWord } from "../review/review-words";
 import { SpeakButtons } from "../speech/speak-buttons";
 import { wordSpeech } from "../speech/speech-rules";
 import type { ClickedWord } from "../words/sentences";
@@ -88,6 +97,8 @@ const DRAG_PX = 5;
 // On a row whose grey bar you clicked, one for each bar.
 const MEANINGS_REVEALED = "is-meanings-revealed";
 const ARTICLE_REVEALED = "is-article-revealed";
+// On the part and its row of controls while a quick review runs.
+const REVIEWING = "is-reviewing";
 // The row whose Word you clicked last (step 4).
 const ON_CARD = "is-on-card";
 
@@ -131,6 +142,7 @@ export class VocabularyPart {
 	private readonly resetButton: HTMLButtonElement;
 	private readonly eyeButton: HTMLElement;
 	private readonly articleButton: HTMLElement;
+	private readonly reviewButton: HTMLButtonElement;
 
 	private readonly speakButtons: SpeakButtons; // the rows' 🔊s
 
@@ -139,6 +151,9 @@ export class VocabularyPart {
 
 	// Step 4: the Word you clicked last, with its row as it was then. null: none yet.
 	private clicked: { row: WordRow; language: LanguageRecord } | null = null;
+
+	// Release 1.15.0: the quick review going on, and where the list was scrolled to before it.
+	private review: { screen: ReviewScreen; scrollTop: number } | null = null;
 
 	// Step 5: the book chosen (null: All books), the Texts read so far, and the one being read now.
 	private book: ChosenBook | null = null;
@@ -243,6 +258,8 @@ export class VocabularyPart {
 			this.drawHiding();
 		});
 		this.drawHiding();
+		this.reviewButton = viewGroup.createEl("button", { cls: "mod-cta ob-reader-vocabulary-review", text: TEXTS.reviewStart });
+		this.reviewButton.addEventListener("click", () => this.startReview());
 
 		body.addEventListener("click", (event) => {
 			const target = event.target as HTMLElement;
@@ -299,6 +316,13 @@ export class VocabularyPart {
 	// a number in Statistics (step 5, spec §7): its language and Statuses count for this visit. All books and
 	// no search then, so the list has as many Words as the number you clicked.
 	startVisit(visit: VisitChoice | null = null): void {
+		if (this.review !== null && visit === null) {
+			// Back to the review. The button in the top bar you came with doesn't keep the keyboard, so Space means
+			// Show answer or → again.
+			(this.body.ownerDocument.activeElement as HTMLElement | null)?.blur();
+			return;
+		}
+		this.stopReview();
 		this.list = null;
 		this.visit = visit === null ? null : { ...visit };
 		if (visit !== null) {
@@ -307,8 +331,15 @@ export class VocabularyPart {
 		}
 	}
 
-	// You left for another part, or the tab closes.
+	// You left for another part. A review stays as it is, with the list behind it; only its sound stops.
 	leave(): void {
+		if (this.review !== null) this.review.screen.stopSound();
+		else this.close();
+	}
+
+	// The tab closes (or you left, with no review going on).
+	close(): void {
+		this.stopReview();
 		this.statusBox.close();
 		this.bookBox.close();
 		this.chapterBox.close();
@@ -328,8 +359,62 @@ export class VocabularyPart {
 
 	// The page draws its part again (often: see the top of this file).
 	draw(): void {
+		if (this.review !== null) return; // the list is brought up to date when it comes back
 		if (this.list === null) this.newList();
 		else this.bringUpToDate(this.list);
+	}
+
+	// --- The quick review (release 1.15.0) ---
+
+	// Up to 10 Learning Words of the list you see. The Word card closes: it would show an answer.
+	private startReview(): void {
+		const list = this.list;
+		const entries = this.chosenWords()?.entries;
+		if (list === null || entries === undefined) return;
+		const { code, nounsHaveCapital } = list.language;
+		const pool = entries.map((entry) => reviewWord(entry, nounsHaveCapital, this.book?.path));
+		const shown = new Set(list.rows.map((row) => row.word));
+		const source = { kinds: QUESTION_KINDS, pool, hasVoice: this.plugin.readAloud.voiceOf(code) !== null };
+		const words = pickWords(pool.filter(({ word }) => shown.has(word)), source, Math.random);
+		if (words.length === 0) {
+			new Notice(TEXTS.reviewNoWords, this.plugin.settings.undoSeconds * 1000);
+			return;
+		}
+		this.unselect();
+		this.opening = null; // a book still being read: its list isn't wanted now
+		const scrollTop = this.scroller.scrollTop;
+		this.row.addClass(REVIEWING);
+		this.body.addClass(REVIEWING);
+		this.scroller.scrollTop = 0;
+		const session = new ReviewSession(words, source, Math.random);
+		const screen = new ReviewScreen(this.plugin, this.body, list.language, session, () => this.backToList());
+		this.review = { screen, scrollTop };
+	}
+
+	// The review goes away; the list and its controls show again.
+	private stopReview(): void {
+		this.review?.screen.close();
+		this.review = null;
+		this.row.removeClass(REVIEWING);
+		this.body.removeClass(REVIEWING);
+	}
+
+	// The same list, at the place where it was, with what changed meanwhile.
+	private backToList(): void {
+		const scrollTop = this.review?.scrollTop ?? 0;
+		this.stopReview();
+		this.draw();
+		this.scroller.scrollTop = scrollTop;
+	}
+
+	// A key pressed in this tab (shelf-view.ts). false: no review, or the key isn't for it.
+	pressReviewKey(key: ReviewKey, repeated: boolean): boolean {
+		return this.body.isShown() && (this.review?.screen.pressKey(key, repeated) ?? false);
+	}
+
+	// Grey when no Word of the list is a Learning one.
+	private showReviewButton(list: WordList): void {
+		this.reviewButton.disabled = !list.rows.some((row) => LEARNING_STATUSES.some((status) => status === row.status));
 	}
 
 	// --- The Word card (step 4, spec §6) ---
@@ -555,6 +640,7 @@ export class VocabularyPart {
 	}
 
 	private showCount(list: WordList): void {
+		this.showReviewButton(list);
 		const count = TEXTS.vocabularyCount(list.rows.length, changedCount(list.rows, list.first));
 		list.count.setText(list.note === "" ? count : `${count} · ${list.note}`);
 	}
@@ -605,7 +691,7 @@ export class VocabularyPart {
 
 	private drawMoreIfNear(): void {
 		// The other parts of the page scroll in the same place.
-		if (this.list === null || this.list.drawn.length === this.list.rows.length || !this.body.isShown()) return;
+		if (this.review !== null || this.list === null || this.list.drawn.length === this.list.rows.length || !this.body.isShown()) return;
 		const { scrollTop, clientHeight, scrollHeight } = this.scroller;
 		if (scrollHeight - scrollTop - clientHeight < NEAR_THE_END_PX) this.drawMore();
 	}

@@ -1027,6 +1027,11 @@ export default class ObReaderPlugin extends Plugin {
 		return this.vocabularyOf(language).statusOf(word);
 	}
 
+	// A Word was asked in a quick review (release 1.15.0): today is its "Last reviewed" day.
+	markReviewed(word: string, language: LanguageRecord): void {
+		this.vocabularyOf(language).markReviewed(word);
+	}
+
 	// The Word card says "this Word now has this Status". Save it (the file follows a moment
 	// later), then repaint the Word and the Count bar in every open Reader, and redraw the card.
 	// Picking New on a saved Word removes it at once, and shows the Undo message (step 8).

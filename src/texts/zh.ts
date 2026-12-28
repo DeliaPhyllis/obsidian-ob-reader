@@ -645,6 +645,15 @@ export const ZH: Texts = {
 	vocabularyOnlySaved: "文件不在仓库中：仅显示从中保存的单词",
 	vocabularyEmpty: "生词本中还没有单词",
 	vocabularyEmptyTip: "在学习视图中保存的单词会显示在这里。",
+	reviewStart: "开始复习",
+	reviewNoWords: "列表中“学习中”的词汇还没有释义。请先在词卡上添加释义，再开始复习。",
+	reviewEnd: "结束复习",
+	reviewShowAnswer: "显示答案",
+	reviewNext: "下一题",
+	reviewCardMarks: { wrong: "不认识", half: "模糊", right: "认识" },
+	reviewFinished: "复习完成",
+	reviewScore: (points: number, questions: number) => `得分 ${points} / ${questions}`,
+	reviewBack: "返回列表",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time.
 	statsLabels: {
 		total: "总时长",

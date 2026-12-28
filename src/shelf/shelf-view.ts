@@ -58,7 +58,7 @@
 // Nothing here touches their file: a click (Ctrl+click, a middle click) opens their box
 // (away-modal.ts), their covers are read from .covers/ only, and the cover tidy keeps them.
 
-import { ItemView, Keymap, Menu, Notice, TFile, type ViewStateResult, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
+import { ItemView, Keymap, Menu, Notice, Scope, TFile, type ViewStateResult, WorkspaceLeaf, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { BOOK_FILE_EXTENSIONS } from "../views/plain-view";
 import { BOOK_TYPE_NAMES } from "../books/book-types";
@@ -90,6 +90,7 @@ import { ImportPart } from "./import-list";
 import { StatsPart } from "../stats/stats-view";
 import { SettingsPart } from "./settings-part";
 import { type VisitChoice, VocabularyPart } from "../vocabulary-page/vocabulary-part";
+import { REVIEW_KEYS } from "../review/review-screen";
 import type { ClickedWord } from "../words/sentences";
 import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
@@ -154,6 +155,12 @@ export class ShelfView extends ItemView {
 		this.sort = { ...plugin.settings.shelf.sort };
 		// The Shelf takes part in the tab's history, so Obsidian's ← comes back here from a book.
 		this.navigation = true;
+		// Release 1.15.0: the keys of a quick review (spec §6), while this tab is in front. Without a review
+		// they go on to Obsidian, as before (true).
+		this.scope = new Scope(this.app.scope);
+		for (const [key, reviewKey] of REVIEW_KEYS) {
+			this.scope.register([], key, (event) => !(this.vocabularyPart?.pressReviewKey(reviewKey, event.repeat) ?? false));
+		}
 	}
 
 	getViewType(): string {
@@ -262,6 +269,7 @@ export class ShelfView extends ItemView {
 		(this as unknown as { titleEl?: HTMLElement }).titleEl?.setText(partTitle(part));
 		if (part === "stats" && before !== "stats") this.statsPart?.resetToCurrent();
 		// Stage 5 (spec §5): coming to the Vocabulary part from another part makes a new list, from the top.
+		// (Release 1.15.0: a review going on is still there instead.)
 		if (before === "vocabulary" && part !== "vocabulary") this.vocabularyPart?.leave();
 		if (part === "vocabulary" && before !== "vocabulary") {
 			this.vocabularyPart?.startVisit(this.nextVisit);
@@ -316,7 +324,7 @@ export class ShelfView extends ItemView {
 		this.stopTimer();
 		closeNoteBox(this.containerEl); // stage 4.8: a Book note's box over the Shelf
 		this.settingsPart?.close(); // stage 11.5 step 6: stop following Dictionary downloads
-		this.vocabularyPart?.leave(); // stage 5: its Status box may be open
+		this.vocabularyPart?.close(); // stage 5: its Status box may be open
 
 		// Stop making covers, and free the pictures kept in memory.
 		this.plugin.covers.forget();

@@ -448,12 +448,14 @@ export class StatsPart {
 		}
 		setTooltip(activeItem, TEXTS.statsHints.activeDays, { delay: TOOLTIP_DELAY_MS });
 
+		// Up to a year, the period's name above has the year already: "12 Dec". That keeps the four in one line.
 		const best = bestDay(periodRows);
+		const nameDay = periodDays === null || periodDays > 366 ? TEXTS.fullDay : TEXTS.statsShortDay;
 		const bestItem = foot.createDiv({ cls: "ob-reader-stats-mini-metric" });
 		this.metricLine(
 			bestItem,
 			TEXTS.statsInsights.bestDay,
-			best === null ? TEXTS.noNumber : TEXTS.fullDay(best.day),
+			best === null ? TEXTS.noNumber : nameDay(best.day),
 			TEXTS.statsInsightHints.bestDay,
 			best === null ? undefined : `(${time(best.seconds)})`,
 		);
@@ -1203,7 +1205,8 @@ export class StatsPart {
 		el.createSpan({ cls: "ob-reader-stats-label", text: label });
 		el.createSpan({ cls: "ob-reader-stats-value", text: value });
 		if (under !== undefined) el.createSpan({ cls: "ob-reader-stats-under", text: under });
-		setTooltip(el, hint, { delay: TOOLTIP_DELAY_MS });
+		// The whole line in the hover too: in a narrow card the part in brackets may not fit.
+		setTooltip(el, under === undefined ? hint : `${label} ${value} ${under}\n${hint}`, { delay: TOOLTIP_DELAY_MS });
 	}
 
 	private card(parent: HTMLElement, heading: string, hint?: string): HTMLElement {

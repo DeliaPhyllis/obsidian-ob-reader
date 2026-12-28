@@ -26,6 +26,7 @@ import type { StatsTile, TimeParts } from "../stats/stats-numbers";
 import type { PeriodUnit } from "../stats/stats-periods";
 import type { IdleSortKey, TimeKind } from "../stats/stats-time";
 import type { BarShow, BarStep } from "../stats/stats-chart";
+import type { Mark } from "../review/review-session";
 import type { RowStatus, WordOrder } from "../vocabulary-page/word-list";
 import type { PageSize } from "../settings";
 
@@ -695,6 +696,16 @@ export const EN = {
 	vocabularyOnlySaved: "the file isn't in this vault: only Words you saved from it",
 	vocabularyEmpty: "No saved Words yet",
 	vocabularyEmptyTip: "Words you save in the Reader show here.",
+	// Release 1.15.0 step 2 (spec §10): the quick review on the Vocabulary page.
+	reviewStart: "Start review",
+	reviewNoWords: "The Learning Words in this list have no Meaning yet. Add one on the Word card, then review them.",
+	reviewEnd: "End review",
+	reviewShowAnswer: "Show answer",
+	reviewNext: "Next",
+	reviewCardMarks: { wrong: "Didn't know", half: "Not sure", right: "Knew" } satisfies Record<Mark, string>,
+	reviewFinished: "Review finished",
+	reviewScore: (points: number, questions: number) => `Score ${points} / ${questions}`, // "Score 18.5 / 23"
+	reviewBack: "Back to the list",
 	// Stage 11.5 step 5 (spec §7): the Statistics part's number row, all time. Each number's label,
 	// its hover text, and how its value is written.
 	statsLabels: {
