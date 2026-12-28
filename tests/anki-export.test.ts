@@ -21,6 +21,7 @@ function entry(word: string, status: VocabularyEntry["status"], more: Partial<Vo
 		status,
 		added: "2026-11-25",
 		statusChanged: "2026-11-28",
+		lastReviewed: "",
 		sentences: [],
 		meanings: [],
 		ownCells: [],

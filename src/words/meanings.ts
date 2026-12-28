@@ -134,6 +134,15 @@ export function meaningText(label: string, piece: string): string {
 	return label === "" ? piece : `${label} ${piece}`;
 }
 
+// A saved Meaning, taken apart again (release 1.15.0, for the quick review's wrong answers):
+//   "vt. 经营"           → label "vt.", pieces ["经营"]
+//   "n. house, building" → label "n.",  pieces ["house", "building"]
+//   "先生"               → label "",    pieces ["先生"]
+export function meaningParts(saved: string): { label: string; pieces: string[] } {
+	const { label, rest } = readLabel(saved.trim());
+	return { label, pieces: splitPieces(rest) };
+}
+
 // Every Meaning the Dictionary offers for this Word, as saved texts ("n. 跑", "vt. 经营" …).
 // The card uses it to tell your typed Meanings (not in this list) from picked buttons.
 export function dictionaryMeaningTexts(meanings: CardMeanings): Set<string> {

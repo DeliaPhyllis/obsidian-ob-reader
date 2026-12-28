@@ -9,6 +9,7 @@ import {
 	cardMeanings,
 	dictionaryMeaningTexts,
 	foldLine,
+	meaningParts,
 	meaningText,
 	switchState,
 } from "../src/words/meanings.ts";
@@ -231,4 +232,12 @@ test("English's lines are cut exactly as before, with or without its shape given
 	assert.deepEqual(cardMeanings(RUN, ECDICT_EN_ZH.meaningShape), cardMeanings(RUN));
 	// An ECDICT line is never cut at " | " and never gets an article.
 	assert.deepEqual(cardMeanings(["n. 猫 | 狗"]).lines, [{ label: "n.", pieces: ["猫 | 狗"] }]);
+});
+
+test("meaningParts: a saved Meaning taken apart again (release 1.15.0)", () => {
+	assert.deepEqual(meaningParts("vt. 经营"), { label: "vt.", pieces: ["经营"] });
+	assert.deepEqual(meaningParts("n. house, building"), { label: "n.", pieces: ["house", "building"] });
+	assert.deepEqual(meaningParts("v. to eat; to dine"), { label: "v.", pieces: ["to eat", "to dine"] });
+	assert.deepEqual(meaningParts("a. & n. 红"), { label: "adj. & n.", pieces: ["红"] });
+	assert.deepEqual(meaningParts("先生"), { label: "", pieces: ["先生"] });
 });

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sentenceAround, writtenIn } from "../src/words/sentences.ts";
+import { placesOf, sentenceAround, writtenIn } from "../src/words/sentences.ts";
 import { type HasWord, tokenize } from "../src/words/tokenizer.ts";
 import { DANISH, GERMAN } from "../src/language-records.ts";
 
@@ -120,4 +120,11 @@ test("writtenIn: a whole word only, else null", () => {
 	assert.equal(writtenIn("Er fällt hin.", "f"), null);
 	assert.equal(writtenIn("Monatlich? Nein, ein Monat.", "monat"), "Monat");
 	assert.equal(writtenIn("", "monat"), null);
+});
+
+test("placesOf: every place where the Word stands alone (release 1.15.0)", () => {
+	assert.deepEqual(placesOf("Tired? She was so tired.", "tired"), [0, 18]);
+	assert.deepEqual(placesOf("The untired are not tired.", "tired"), [20]);
+	assert.deepEqual(placesOf("Nothing here.", "tired"), []);
+	assert.deepEqual(placesOf("", "tired"), []);
 });

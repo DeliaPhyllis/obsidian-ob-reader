@@ -23,7 +23,7 @@ import type { VocabularyEntry } from "../src/words/vocabulary.ts";
 
 function entry(word: string, ...texts: string[]): VocabularyEntry {
 	const sentences = texts.map((text) => ({ sentence: `A sentence with ${word}.`, text }));
-	return { word, status: "learning-1", added: "2026-12-01", statusChanged: "2026-12-01", sentences, meanings: [], ownCells: [] };
+	return { word, status: "learning-1", added: "2026-12-01", statusChanged: "2026-12-01", lastReviewed: "", sentences, meanings: [], ownCells: [] };
 }
 
 // --- The Book menu ---

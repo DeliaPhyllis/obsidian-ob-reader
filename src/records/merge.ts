@@ -18,7 +18,7 @@
 //
 // This file knows nothing about Obsidian, so the tests can check it (tests/merge.test.ts).
 
-import { Vocabulary, type WordRow } from "../words/vocabulary.ts";
+import { type Vocabulary, type WordRow, isLastReviewedColumn } from "../words/vocabulary.ts";
 
 // One Word's unsaved change: its row before your clicks, and after. null = no row (New).
 export interface Change {
@@ -62,14 +62,35 @@ export function applyChanges(disk: Vocabulary, changes: Change[]): { vocabulary:
 // Anything that doesn't look right is left out.
 export function changesFrom(saved: unknown): Change[] {
 	if (!Array.isArray(saved)) return [];
-	return saved.filter(
-		(change: unknown): change is Change =>
-			typeof change === "object" &&
-			change !== null &&
-			typeof (change as Change).word === "string" &&
-			isRowOrNull((change as Change).before) &&
-			isRowOrNull((change as Change).after),
-	);
+	return saved
+		.filter(
+			(change: unknown): change is Change =>
+				typeof change === "object" &&
+				change !== null &&
+				typeof (change as Change).word === "string" &&
+				isRowOrNull((change as Change).before) &&
+				isRowOrNull((change as Change).after),
+		)
+		.map((change) => ({ ...change, before: withReviewDay(change.before), after: withReviewDay(change.after) }));
+}
+
+// Rows kept by 1.14.1 or older don't know "lastReviewed" (release 1.15.0, spec §9). Compared as they
+// are, they'd look different from the file, and your waiting clicks would be dropped. So: no field =
+// never reviewed. Only if you went back from 1.15.0 to 1.14.1 for a while, the day is among your own
+// columns: it moves to its place. (The fields' order is rowOf's: sameRow compares the written text.)
+function withReviewDay(row: WordRow | null): WordRow | null {
+	if (row === null || row.lastReviewed !== undefined) return row;
+	const { status, added, statusChanged, sentences, meanings, own } = row;
+	const lastReviewed = own.find(([column]) => isLastReviewedColumn(column))?.[1].trim() ?? "";
+	return {
+		status,
+		added,
+		statusChanged,
+		lastReviewed,
+		sentences,
+		meanings,
+		own: own.filter(([column]) => !isLastReviewedColumn(column)),
+	};
 }
 
 const SAVED_STATUSES: string[] = ["learning-1", "learning-2", "learning-3", "known", "ignored"];
@@ -82,6 +103,7 @@ function isRowOrNull(row: unknown): boolean {
 		SAVED_STATUSES.includes(r.status) &&
 		typeof r.added === "string" &&
 		typeof r.statusChanged === "string" &&
+		(r.lastReviewed === undefined || typeof r.lastReviewed === "string") &&
 		Array.isArray(r.sentences) &&
 		Array.isArray(r.meanings) &&
 		Array.isArray(r.own)

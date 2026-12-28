@@ -8,7 +8,7 @@
 import type { Status } from "./statuses";
 // The ".ts" at the end lets the tests (run by Node, not by the build) find these files.
 import { formatCsv, readCsv } from "../csv.ts";
-import { type DateOrder, dateOrderOf, readDate } from "../dates.ts";
+import { type DateOrder, dateOrderOf, laterDay, readDate } from "../dates.ts";
 import { normalize } from "./tokenizer.ts";
 import { type SavedSentence, withRenamedText, withSentence, withoutSentence } from "./sentence-list.ts";
 
@@ -33,6 +33,8 @@ const WORD = "Word";
 const STATUS = "Status";
 const ADDED = "Added";
 const STATUS_CHANGED = "Status changed";
+// Release 1.15.0 (spec §9): only in the file once a Word has a day in it.
+const LAST_REVIEWED = "Last reviewed";
 
 // The "replacement character" � (U+FFFD): what a letter turns into when a file isn't read in its own encoding.
 const NOT_A_LETTER = String.fromCharCode(0xfffd);
@@ -43,6 +45,7 @@ export interface VocabularyEntry {
 	status: SavedStatus;
 	added: string; // the day it was first saved: "2026-11-26"
 	statusChanged: string; // the day its Status last changed
+	lastReviewed: string; // the day of its last quick review (release 1.15.0); "" = never
 	sentences: SavedSentence[]; // up to 5, oldest first (step 12)
 	meanings: string[]; // in the order you picked them (step 10)
 	ownCells: string[]; // the cells of your own columns, in the same order as ownColumns
@@ -56,6 +59,7 @@ export interface WordRow {
 	status: SavedStatus;
 	added: string;
 	statusChanged: string;
+	lastReviewed: string; // "" = never
 	sentences: SavedSentence[];
 	meanings: string[];
 	own: [column: string, cell: string][];
@@ -122,6 +126,7 @@ export class Vocabulary {
 				status,
 				added: today,
 				statusChanged: today,
+				lastReviewed: "",
 				sentences: [],
 				meanings: [],
 				ownCells: this.ownColumns.map(() => ""),
@@ -131,6 +136,15 @@ export class Vocabulary {
 		if (entry.status === status) return false;
 		entry.status = status;
 		entry.statusChanged = today;
+		return true;
+	}
+
+	// A Word was asked in a quick review (release 1.15.0, spec §9): only the day is kept.
+	// Returns false (nothing changed) when the Word isn't saved, or has this day already.
+	markReviewed(word: string, today: string): boolean {
+		const entry = this.entries.get(normalize(word));
+		if (!entry || entry.lastReviewed === today) return false;
+		entry.lastReviewed = today;
 		return true;
 	}
 
@@ -220,6 +234,7 @@ export class Vocabulary {
 			status: entry.status,
 			added: entry.added,
 			statusChanged: entry.statusChanged,
+			lastReviewed: entry.lastReviewed,
 			sentences: entry.sentences.map((saved) => ({ ...saved })),
 			meanings: [...entry.meanings],
 			own,
@@ -246,6 +261,7 @@ export class Vocabulary {
 			status: row.status,
 			added: row.added,
 			statusChanged: row.statusChanged,
+			lastReviewed: row.lastReviewed,
 			sentences: row.sentences.map((saved) => ({ ...saved })),
 			meanings: [...row.meanings],
 			ownCells: [...ownCells],
@@ -282,6 +298,8 @@ export class Vocabulary {
 	// Undo: put the Words in the picture back as they were. A Word that was New loses its row
 	// again; a Word that had a row gets it back (dates, Meanings, Sentences, your own cells),
 	// at its old place. Words that aren't in the picture aren't touched.
+	// One thing isn't undone: a review day that came after the picture (release 1.15.0, spec §9).
+	// You did review the Word that day, so the later day stays.
 	putBack(picture: BeforePicture): void {
 		const pictured = new Set(picture.rows.map((row) => row.word));
 		// Every row now, without the Words in the picture…
@@ -292,7 +310,10 @@ export class Vocabulary {
 			.filter((row) => row.entry !== null)
 			.sort((a, b) => a.place - b.place);
 		for (const row of comingBack) {
-			if (row.entry) rows.splice(Math.min(row.place, rows.length), 0, copyEntry(row.entry));
+			if (!row.entry) continue;
+			const entry = copyEntry(row.entry);
+			entry.lastReviewed = laterDay(entry.lastReviewed, this.entries.get(row.word)?.lastReviewed ?? "");
+			rows.splice(Math.min(row.place, rows.length), 0, entry);
 		}
 		this.entries = new Map(rows.map((entry) => [entry.word, entry]));
 	}
@@ -360,6 +381,7 @@ export class Vocabulary {
 				// Dates as written here; turned into 2026-11-25 just below.
 				added: cell(columns.added),
 				statusChanged: cell(columns.statusChanged),
+				lastReviewed: cell(columns.lastReviewed),
 				sentences,
 				meanings,
 				// Your own cells are kept exactly, spaces too.
@@ -372,18 +394,21 @@ export class Vocabulary {
 		// A date that can't be read is kept exactly as written.
 		const entries = [...vocabulary.entries.values()];
 		const order = dateOrderOf(
-			entries.flatMap((entry) => [entry.added, entry.statusChanged]),
+			entries.flatMap((entry) => [entry.added, entry.statusChanged, entry.lastReviewed]),
 			dateOrder,
 		);
 		for (const entry of entries) {
 			entry.added = readDate(entry.added, order) ?? entry.added;
 			entry.statusChanged = readDate(entry.statusChanged, order) ?? entry.statusChanged;
+			entry.lastReviewed = readDate(entry.lastReviewed, order) ?? entry.lastReviewed;
 		}
 		return { vocabulary, problems };
 	}
 
 	// Write the Vocabulary as CSV text (without the BOM; vocabulary-file.ts adds it).
 	// Columns, in order (spec §9.2): Word, Status, Added, Status changed,
+	// then Last reviewed, only when at least one Word has a day (release 1.15.0: a file from before
+	// your first review stays letter for letter the same),
 	// then Sentence 1, Text 1 … (as many as the Word with the most Sentences),
 	// then Meaning 1, Meaning 2 … (as many as the Word with the most Meanings),
 	// then your own columns.
@@ -392,13 +417,17 @@ export class Vocabulary {
 		const sentenceCount = Math.max(0, ...entries.map((entry) => entry.sentences.length));
 		const meaningCount = Math.max(0, ...entries.map((entry) => entry.meanings.length));
 
+		const withReviews = entries.some((entry) => entry.lastReviewed !== "");
+
 		const header = [WORD, STATUS, ADDED, STATUS_CHANGED];
+		if (withReviews) header.push(LAST_REVIEWED);
 		for (let i = 1; i <= sentenceCount; i++) header.push(`Sentence ${i}`, `Text ${i}`);
 		for (let i = 1; i <= meaningCount; i++) header.push(`Meaning ${i}`);
 		header.push(...this.ownColumns);
 
 		const rows = entries.map((entry) => {
 			const row = [entry.word, STATUS_IN_FILE[entry.status], entry.added, entry.statusChanged];
+			if (withReviews) row.push(entry.lastReviewed);
 			for (let i = 0; i < sentenceCount; i++) {
 				const saved = entry.sentences[i];
 				row.push(saved?.sentence ?? "", saved?.text ?? "");
@@ -436,24 +465,45 @@ interface Columns {
 	status: number;
 	added: number;
 	statusChanged: number;
+	lastReviewed: number;
 	sentences: { sentence: number; text: number }[]; // Sentence 1 + Text 1, Sentence 2 + Text 2 …
 	meanings: number[]; // Meaning 1, Meaning 2 …
 	own: number[]; // every other column
 }
 
+// A column's name, ready to compare: capitals and spaces around it don't matter.
+function columnName(written: string): string {
+	return written.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+// Is this the "Last reviewed" column? (merge.ts asks too: 1.14.1 takes it for a column of your own.)
+export function isLastReviewedColumn(written: string): boolean {
+	return columnName(written) === LAST_REVIEWED.toLowerCase();
+}
+
 function readHeader(header: string[]): Columns {
-	const columns: Columns = { word: -1, status: -1, added: -1, statusChanged: -1, sentences: [], meanings: [], own: [] };
+	const columns: Columns = {
+		word: -1,
+		status: -1,
+		added: -1,
+		statusChanged: -1,
+		lastReviewed: -1,
+		sentences: [],
+		meanings: [],
+		own: [],
+	};
 	const sentenceAt = new Map<number, number>(); // Sentence number → column
 	const textAt = new Map<number, number>(); // Text number → column
 	const meaningAt = new Map<number, number>(); // Meaning number → column
 
 	header.forEach((rawName, index) => {
-		const name = rawName.trim().toLowerCase().replace(/\s+/g, " ");
+		const name = columnName(rawName);
 		const numbered = /^(sentence|text|meaning) (\d+)$/.exec(name);
 		if (name === WORD.toLowerCase() && columns.word < 0) columns.word = index;
 		else if (name === STATUS.toLowerCase() && columns.status < 0) columns.status = index;
 		else if (name === ADDED.toLowerCase() && columns.added < 0) columns.added = index;
 		else if (name === STATUS_CHANGED.toLowerCase() && columns.statusChanged < 0) columns.statusChanged = index;
+		else if (isLastReviewedColumn(rawName) && columns.lastReviewed < 0) columns.lastReviewed = index;
 		else if (numbered && numbered[1] && numbered[2]) {
 			const number = Number(numbered[2]);
 			const at = numbered[1] === "sentence" ? sentenceAt : numbered[1] === "text" ? textAt : meaningAt;

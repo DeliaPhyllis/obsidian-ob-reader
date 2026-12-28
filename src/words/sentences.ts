@@ -39,13 +39,24 @@ export interface ClickedWord {
 // Only the capitals and the apostrophe style may differ; the first place it's found counts.
 // null: it isn't there as a word of its own (the Sentence has "teacher's", or none was saved).
 export function writtenIn(sentence: string, word: string): string | null {
+	const [start] = placesOf(sentence, word);
+	return start === undefined ? null : sentence.slice(start, start + word.length);
+}
+
+// Every place where the Word starts in the sentence, by the same rule ([] = nowhere). Release 1.15.0:
+// the quick review leaves a gap at each of them.
+export function placesOf(sentence: string, word: string): number[] {
 	const small = normalize(sentence);
-	if (word === "" || small.length !== sentence.length) return null; // (a rare capital, "İ", becomes two pieces)
-	for (let start = small.indexOf(word); start !== -1; start = small.indexOf(word, start + 1)) {
+	if (word === "" || small.length !== sentence.length) return []; // (a rare capital, "İ", becomes two pieces)
+	const places: number[] = [];
+	let start = small.indexOf(word);
+	while (start !== -1) {
 		const end = start + word.length;
-		if (!LETTER_OR_DIGIT.test(small.charAt(start - 1)) && !LETTER_OR_DIGIT.test(small.charAt(end))) return sentence.slice(start, end);
+		const alone = !LETTER_OR_DIGIT.test(small.charAt(start - 1)) && !LETTER_OR_DIGIT.test(small.charAt(end));
+		if (alone) places.push(start);
+		start = small.indexOf(word, alone ? end : start + 1);
 	}
-	return null;
+	return places;
 }
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 

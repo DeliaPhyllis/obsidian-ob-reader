@@ -228,6 +228,12 @@ export class VocabularyFile {
 		return changed;
 	}
 
+	// A Word was asked in a quick review (release 1.15.0, spec §9): keep today as its day, and save it
+	// like a click (it waits while Excel holds the file, also over a restart). False: it had today already.
+	markReviewed(word: string): boolean {
+		return this.saveIf(this.vocabulary.markReviewed(word, todayString()));
+	}
+
 	// Meanings and Sentences (step 10): change them in memory now, save a moment later.
 	// Each returns true if anything changed.
 	addMeaning(word: string, meaning: string): boolean {

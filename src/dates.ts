@@ -43,6 +43,18 @@ export function dateOrderOf(cells: string[], fallback: DateOrder): DateOrder {
 	return fallback;
 }
 
+// Is this a day as Ob Reader writes it, "2026-12-28"?
+export function isDay(written: string): boolean {
+	return /^\d{4}-\d{2}-\d{2}$/.test(written);
+}
+
+// The later of two days (release 1.15.0). One that isn't a day ("" or something typed by hand) loses
+// to one that is; when neither is, the first stays.
+export function laterDay(a: string, b: string): string {
+	if (!isDay(b)) return a;
+	return isDay(a) && a > b ? a : b;
+}
+
 // --- Helpers ---
 
 type DateParts =

@@ -19,7 +19,7 @@ import type { WordRow } from "../src/words/vocabulary.ts";
 
 // A Word's row as data.json keeps it (the same shape merge.ts checks).
 function row(status: WordRow["status"]): WordRow {
-	return { status, added: "2026-12-16", statusChanged: "2026-12-17", sentences: [], meanings: [], own: [] };
+	return { status, added: "2026-12-16", statusChanged: "2026-12-17", lastReviewed: "", sentences: [], meanings: [], own: [] };
 }
 
 // An old waiting click (data.json before 1.10.0): no language.

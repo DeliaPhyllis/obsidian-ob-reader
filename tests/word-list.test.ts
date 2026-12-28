@@ -23,7 +23,7 @@ import type { SavedStatus, VocabularyEntry } from "../src/words/vocabulary.ts";
 import { ENGLISH, GERMAN } from "../src/language-records.ts";
 
 function entry(word: string, status: SavedStatus, facts: Partial<VocabularyEntry> = {}): VocabularyEntry {
-	return { word, status, added: "2026-12-01", statusChanged: "2026-12-01", sentences: [], meanings: [], ownCells: [], ...facts };
+	return { word, status, added: "2026-12-01", statusChanged: "2026-12-01", lastReviewed: "", sentences: [], meanings: [], ownCells: [], ...facts };
 }
 
 const ALL: ListChoice = { language: "en", statuses: LIST_STATUSES, ...naturalOrder("unchanged"), search: "" };
