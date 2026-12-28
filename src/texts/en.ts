@@ -1173,7 +1173,7 @@ export const EN = {
 		`Ob Reader couldn't read _Ob Reader/Comic text/${name}. It was renamed “${aside}”, and a new file was started: pages are read again.`,
 	// Stage 4, step 6: fixing a Bubble (spec §10).
 	comicEditHelp: "Fix this Bubble",
-	comicEditPlaceholder: "Enter saves, Esc cancels. Empty deletes the Bubble.",
+	comicEditPlaceholder: "Enter or a click outside saves, Esc cancels. Empty deletes the Bubble.",
 	comicMoveUp: "Move up (Shift: to the top)",
 	comicMoveDown: "Move down (Shift: to the bottom)",
 	comicAddAbove: "Add a Bubble above",

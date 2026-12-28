@@ -513,6 +513,7 @@ export class ReaderView extends FileView {
 	private closeComic(): void {
 		const comic = this.comic;
 		if (!comic) return;
+		this.keepBubbleEdit(comic); // an open box is saved first
 		this.comic = null;
 		comic.side.close();
 		comic.cbz.close();
@@ -540,8 +541,8 @@ export class ReaderView extends FileView {
 	private async openComicPage(index: number): Promise<void> {
 		const comic = this.comic;
 		if (!comic) return;
+		this.keepBubbleEdit(comic); // an open box is saved first, on its own page
 		this.textIndex = index;
-		this.stopBubbleEdit(comic); // a fix not saved with Enter is dropped, as with Esc
 		this.plugin.fileRecords.setReaderBookmark(comic.file.path, makeComicBookmark(comic.cbz.pages, index));
 		// Release 1.8.1 (spec §6): once the picture shows, the next page's picture is made ready.
 		const pages = comic.cbz.pages.length;
@@ -1043,6 +1044,10 @@ export class ReaderView extends FileView {
 		const last = typeof which === "number" ? count - 1 : count; // a new box can also sit after the last
 		comic.editor = drawBubbleEditor(page, typeof which === "number" ? (comic.bubbles[which]?.text ?? "") : which.draft, {
 			save: (text) => this.saveBubbleEdit(comic, text),
+			// The click may have done more already: another ✎, a page turn. Then this box is saved by that.
+			clickOutside: (text) => {
+				if (this.comic === comic && comic.editing === which) this.saveBubbleEdit(comic, text);
+			},
 			cancel: () => this.cancelBubbleEdit(comic),
 			move: (text, step, toEnd) =>
 				typeof which === "number" ? this.moveBubble(comic, which, text, step, toEnd) : this.moveNewBubble(comic, text, step, toEnd),
@@ -1090,13 +1095,31 @@ export class ReaderView extends FileView {
 		this.redrawComicPage();
 	}
 
-	// Enter: the Bubble's new text (empty deletes it), or the new Bubble. Saved in the file at once.
+	// Enter, or a click outside the box: the Bubble's new text (empty deletes it), or the new Bubble.
+	// Saved in the file at once.
 	private saveBubbleEdit(comic: OpenComic, text: string): void {
 		const which = comic.editing;
 		if (which === null) return;
+		// The Word you clicked keeps its outline: the click outside may have been on it.
+		const { block, token } = this.selectedWordEl?.dataset ?? {};
+		const before = comic.bubbles.length;
 		this.changeComicPage(comic, this.editChange(which, text));
 		this.stopBubbleEdit(comic);
 		this.redrawComicPage();
+		if (block === undefined || token === undefined) return;
+		const place = placeOf(placeAfterChange(Number(block), placeOf(which), comic.bubbles.length - before));
+		const wordEl = comic.side.textPane.querySelector<HTMLElement>(`.ob-reader-word[data-block="${place}"][data-token="${token}"]`);
+		wordEl?.addClass("ob-reader-selected");
+		this.selectedWordEl = wordEl;
+	}
+
+	// The page turns or the comic closes while a box is open: save it, so what you typed isn't lost.
+	// (The caller draws what comes next.)
+	private keepBubbleEdit(comic: OpenComic): void {
+		if (comic.editing !== null && comic.editor) {
+			this.changeComicPage(comic, this.editChange(comic.editing, comic.editor.text()));
+		}
+		this.stopBubbleEdit(comic);
 	}
 
 	private editChange(which: BubbleEdit, text: string): (page: SavedPage) => SavedPage {
@@ -1109,7 +1132,7 @@ export class ReaderView extends FileView {
 		this.redrawComicPage();
 	}
 
-	// The box closes (Enter, Esc, another box, a page turn, Read this page again): if the page differs
+	// The box closes (Enter, a click outside, Esc, another box, a page turn, Read this page again): if the page differs
 	// from when the box opened (a fix, a delete, a new Bubble, ↑ ↓ moves), "Bubble saved · Undo".
 	private stopBubbleEdit(comic: OpenComic): void {
 		comic.editing = null;
@@ -1244,6 +1267,7 @@ export class ReaderView extends FileView {
 	private async readComicPageAgain(comic: OpenComic): Promise<void> {
 		const index = this.textIndex;
 		if (comic.rereading !== null || comic.reading.has(index)) return;
+		if (comic.editor) this.saveBubbleEdit(comic, comic.editor.text()); // an open box counts as a fix too
 		const saved = this.savedComicPage(comic, index);
 		const fixed = saved ? fixedBubbleCount(saved) : 0;
 		if (fixed > 0 && !(await askReadAgain(this.app, fixed))) return;

@@ -6,6 +6,15 @@
 
 What changed in each version, newest first. If a version needs something from you when you update, the README's [Installation](README.md#installation) part says so.
 
+## 1.15.2
+
+*28 December 2026 · Fixing a Bubble is easier*
+
+- **[Fixing a Bubble](README.md#fixing-a-bubble):** **a click outside the text box now saves it**, as Enter does. Before, only Enter saved. Esc still cancels, and Undo works as before.
+- **What you typed isn't lost any more** when you turn the page or close the comic while the box is open: it's saved first.
+
+Your files don't change.
+
 ## 1.15.1
 
 *28 December 2026 · A tidier card in Statistics*

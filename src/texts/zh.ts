@@ -1095,7 +1095,7 @@ export const ZH: Texts = {
 		`Ob Reader 无法读取 _Ob Reader/Comic text/${name}。已把它改名为“${aside}”，并新建了一个文件：页面会重新识别。`,
 	// Stage 4, step 6: fixing a Bubble (spec §10).
 	comicEditHelp: "修改这个气泡",
-	comicEditPlaceholder: "Enter 保存，Esc 取消。清空即删除这个气泡。",
+	comicEditPlaceholder: "按 Enter 或点击输入框外保存，Esc 取消。清空即删除这个气泡。",
 	comicMoveUp: "上移（Shift：移到最前）",
 	comicMoveDown: "下移（Shift：移到最后）",
 	comicAddAbove: "在上方添加气泡",

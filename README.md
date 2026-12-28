@@ -79,7 +79,7 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its [release notes](RELEASE_NOTES.md) will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
 
-> **Updating to 1.15.1:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.1](RELEASE_NOTES.md#1151).
+> **Updating to 1.15.2:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.2](RELEASE_NOTES.md#1152).
 
 > **Updating to 1.14.1:** nothing to do; your files and the Dictionaries don't change. See [Release notes for 1.14.1](RELEASE_NOTES.md#1141).
 
@@ -805,14 +805,15 @@ The comic first needs **Comics in the Reader set up** in Settings (see [Setting 
 The AI sometimes misreads a word, or keeps a sound effect. For learning, the text should be right, so you can fix it:
 
 - **With the mouse on a Bubble, ✎** (Fix this Bubble) shows next to it. Click it: the Bubble becomes a text box.
-  - **Enter** saves, **Esc** cancels. (Shift+Enter starts a new line.)
-  - **Empty the box and press Enter** to delete the Bubble.
+  - **Enter or a click outside the box** saves, **Esc** cancels. (Shift+Enter starts a new line.) Your click still does its own work: a click on a Word saves the Bubble and opens the Word card. Scrolling and dragging the picture keep the box open.
+  - **Turning the page or closing the comic** saves too.
+  - **Empty the box, then press Enter or click outside,** to delete the Bubble.
   - **↑ ↓** (Move up, Move down) next to the box move the Bubble before or after the one next to it, when the order is wrong. **Shift + click** ↑ moves it to the top, Shift + click ↓ to the bottom. ↑ is grey on the first Bubble, ↓ on the last.
-- **A missed Bubble:** with the mouse on a Bubble, **+↑** and **+↓** show next to ✎. **+↑** opens an empty box **above** that Bubble, **+↓** one **below** it. Type the text and press **Enter**: the new Bubble is saved there. Esc, or Enter in an empty box, adds nothing. A new Bubble has no outline.
+- **A missed Bubble:** with the mouse on a Bubble, **+↑** and **+↓** show next to ✎. **+↑** opens an empty box **above** that Bubble, **+↓** one **below** it. Type the text, then press **Enter** or click outside: the new Bubble is saved there. Esc, or an empty box, adds nothing. A new Bubble has no outline.
 - **"+ Add a Bubble"** under the Bubbles opens an empty box at the end.
-- **A new Bubble's box has ↑ ↓ too:** they move the box among the Bubbles before you press Enter (Shift + click: to the top or the bottom). Nothing is saved until Enter.
+- **A new Bubble's box has ↑ ↓ too:** they move the box among the Bubbles before you save it (Shift + click: to the top or the bottom). Moving it saves nothing yet.
 - The colors and the Count bar change at once, and the fix is saved in the comic's Comic text file.
-- **Undo:** after each change, a message says **"Bubble saved"** with **Undo**. Undo puts the page's Bubbles back as they were before that change, in the Comic text file too, also after you turned the page. One change = everything you did in one box, from ✎ (or +↑, +↓, + Add a Bubble) to Enter: five ↑ clicks and a fixed word give one message. **Only the last change** can be undone, while its message shows (Settings → General → **Message time**). If the page was read again since, Undo says "This page changed since; nothing to undo."
+- **Undo:** after each change, a message says **"Bubble saved"** with **Undo**. Undo puts the page's Bubbles back as they were before that change, in the Comic text file too, also after you turned the page. One change = everything you did in one box, from ✎ (or +↑, +↓, + Add a Bubble) until the box closes: five ↑ clicks and a fixed word give one message. **Only the last change** can be undone, while its message shows (Settings → General → **Message time**). If the page was read again since, Undo says "This page changed since; nothing to undo."
 - **"Read this page again"** under the Bubbles reads the page once more (one more request with Gemini). If you've fixed Bubbles on this page, a box warns first: "Your 2 fixed Bubbles on this page will be replaced." **Read again** or **Cancel**. If reading fails, the old text stays.
 - A Word you saved before fixing its Bubble keeps its Sentence as it was.
 
