@@ -1760,17 +1760,16 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	height: 100%;
 }
 
-/* Four facts in one line (release 1.15.0, the human's wish). Each has a fixed place: the columns come from the
-   card's width only, never from the texts, so nothing moves when you change the period or have no data yet.
-   The last column is just as wide as its text needs, so no blank is left on the right. In a card under
-   700 px: smaller letters; under 640 px: two and two; under 380 px: one under the other. */
+/* Four facts in one line (the human's wish): four equal columns, the small bar beside the number of Active days.
+   Each has a fixed place: the columns come from the card's width only, never from the texts, so nothing moves
+   when you change the period or have no data yet. In a card under 800 px: smaller letters; under 700 px: two
+   and two; under 380 px: one under the other. */
 .ob-reader-stats-overview-foot {
-	--ob-reader-last-fact: calc(var(--font-ui-small) * 15);
 	display: grid;
-	grid-template-columns: minmax(0, 15fr) minmax(0, 20fr) minmax(0, 17fr) var(--ob-reader-last-fact);
-	align-items: baseline;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	align-items: center;
 	gap: 8px 14px;
-	padding-top: 8px;
+	padding-top: 10px;
 	border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -1779,31 +1778,32 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .ob-reader-stats-overview-foot .ob-reader-stats-item {
 	flex-wrap: wrap;
 	align-content: flex-start;
-	gap: 0 6px;
+	gap: 12px 6px;
 	height: calc(var(--font-ui-medium) * 1.5);
+	line-height: calc(var(--font-ui-medium) * 1.5);
 	overflow: hidden;
 }
-/* Room for the small bar under Active days, also when there is none (All time). */
+/* Active days: the number, then its bar (none for All time). */
 .ob-reader-stats-overview-foot > :first-child {
-	min-height: calc(var(--font-ui-medium) * 1.5 + 8px);
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}
+.ob-reader-stats-overview-foot .ob-reader-stats-mini-track {
+	flex: 0 0 36px;
 }
 
-@container ob-reader-overview (max-width: 700px) {
+@container ob-reader-overview (max-width: 800px) {
 	.ob-reader-stats-overview-foot {
-		--ob-reader-last-fact: calc(var(--font-ui-smaller) * 14.2);
-		column-gap: 8px;
+		column-gap: 10px;
 	}
 	.ob-reader-stats-overview-foot .ob-reader-stats-item > * {
 		font-size: var(--font-ui-smaller);
 	}
-	.ob-reader-stats-overview-foot .ob-reader-stats-item {
-		column-gap: 5px;
-	}
 }
-@container ob-reader-overview (max-width: 640px) {
+@container ob-reader-overview (max-width: 700px) {
 	.ob-reader-stats-overview-foot {
-		--ob-reader-last-fact: calc(var(--font-ui-smaller) * 17);
-		grid-template-columns: minmax(0, 1fr) var(--ob-reader-last-fact);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 @container ob-reader-overview (max-width: 380px) {
@@ -1822,7 +1822,6 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 
 .ob-reader-stats-mini-track {
 	height: 4px;
-	max-width: 120px;
 	border-radius: 2px;
 	overflow: hidden;
 	background-color: var(--ob-reader-stats-empty);

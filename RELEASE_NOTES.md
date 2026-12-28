@@ -6,6 +6,14 @@
 
 What changed in each version, newest first. If a version needs something from you when you update, the README's [Installation](README.md#installation) part says so.
 
+## 1.15.1
+
+*28 December 2026 · A tidier card in Statistics*
+
+- **[Statistics](README.md#statistics):** Active days, Best day, Peak hours and Sessions now stand evenly on one line, with no blank below them. The small bar of Active days is beside its number, no longer under it. In a narrow tab, the four stand two and two.
+
+Your files don't change.
+
 ## 1.15.0
 
 *28 December 2026 · The quick review*

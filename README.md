@@ -79,7 +79,7 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its [release notes](RELEASE_NOTES.md) will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
 
-> **Updating to 1.15.0:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.0](RELEASE_NOTES.md#1150).
+> **Updating to 1.15.1:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.1](RELEASE_NOTES.md#1151).
 
 > **Updating to 1.14.1:** nothing to do; your files and the Dictionaries don't change. See [Release notes for 1.14.1](RELEASE_NOTES.md#1141).
 
