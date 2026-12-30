@@ -21,11 +21,13 @@
 // Stage 4.8 step 4: 🔖 page bookmarks (spec §6.1): 🔖 in the top bar, filled when the page on screen
 // has one; ☰ with two tabs, Contents | Bookmarks (a comic gets ☰ back, with Bookmarks only; since
 // stage 5 step 5a with its pages too, as in the Reader).
+// Stage 4.9 step 1: the words of your Excerpt notes are painted (EPUB, .txt), and follow the notes.
 
 import { FileView, Notice, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
 import {
 	type BookContents,
+	type BookHighlight,
 	type BookOptions,
 	type BookPages,
 	type BookPlace,
@@ -78,9 +80,14 @@ import { type BookExactPlace, bookPlaceSubpath, readBookPlaceSubpath, wordsCheck
 import { SelectButton } from "../notes/select-button";
 import { closeNoteBox } from "../notes/note-box";
 import { startExcerptNote } from "../notes/note-file";
+import { bookHighlights } from "../notes/book-notes";
+import { colorValue } from "../notes/highlight-colors";
 
 // How far ↑ or ↓ scrolls the page (pixels): the browser's own step.
 const ARROW_SCROLL_PX = 40;
+
+// Stage 4.9 (spec §3): after a note changed, this long until the book is painted again.
+const HIGHLIGHT_WAIT_MS = 300;
 
 // Stage 11.5 step 3: a comic's Comic text file is read again after this long (comicWords).
 const COMIC_TEXT_FRESH_MS = 60_000;
@@ -158,6 +165,7 @@ export class PlainView extends FileView {
 	// (it changes with every letter while you drag: 📝 shows when you stop).
 	private readonly selectButton = new SelectButton();
 	private selectionTimer: number | null = null;
+	private highlightTimer: number | null = null; // stage 4.9: a note changed, painting soon
 	// Stage 4.8 step 4 (spec §6.1): 🔖 in the tab header, ☰'s tab shown (Contents or Bookmarks), and
 	// the Bookmarks rows ☰ shows now (drawn again only when they change, so a name being typed stays).
 	private bookmarkIcon: HTMLElement | null = null;
@@ -265,6 +273,15 @@ export class PlainView extends FileView {
 				if (changed === this.file) this.txtChanged();
 			}),
 		);
+		// Stage 4.9 (spec §3): a note may have changed: the book's Painted highlights follow. Obsidian
+		// says "changed" and "deleted" for a note, "resolved" when it knows where all links lead (also
+		// after it starts), and only "rename" for a new name.
+		const { metadataCache, vault } = this.app;
+		const soon = () => this.highlightsSoon();
+		this.registerEvent(metadataCache.on("changed", soon));
+		this.registerEvent(metadataCache.on("deleted", soon));
+		this.registerEvent(metadataCache.on("resolved", soon));
+		this.registerEvent(vault.on("rename", soon));
 		// The tab header's icons (spec §3): addAction puts each new icon to the LEFT of the ones
 		// before it, so 🎓 comes first, then Aa, then ☰, to read "☰ Aa 🎓".
 		// Step 8 (spec §10): 🎓 opens the Reader. Shown on a .txt, an EPUB and a comic (onLoadFile).
@@ -310,6 +327,8 @@ export class PlainView extends FileView {
 		this.closePanels();
 		this.contentsPanel?.close();
 		this.hideSelectButton();
+		if (this.highlightTimer !== null) window.clearTimeout(this.highlightTimer);
+		this.highlightTimer = null;
 		closeNoteBox(this.containerEl);
 		super.onunload();
 	}
@@ -425,6 +444,7 @@ export class PlainView extends FileView {
 				scrolled: this.plugin.settings.books.move === "scroll",
 				pages: this.pages(),
 				startAt: [], // filled in below
+				highlights: this.highlights(),
 				onPlace: (place: BookPlace) => {
 					// 📝 (spec §3.1): a real move (a turn, a jump) takes it away at once. foliate also says
 					// where it is without moving (the page took the focus, a new layout, ~0.7 s after you
@@ -632,6 +652,24 @@ export class PlainView extends FileView {
 			place: selected.chapter ?? "",
 			subpath: bookPlaceSubpath({ cfi: selected.cfi, at: selected.fraction, words: wordsCheck(selected.text) }),
 		});
+	}
+
+	// --- Stage 4.9: Painted highlights (spec §2, §3) ---
+
+	// What to paint in this book: the words of its Excerpt notes, asked from Obsidian's list.
+	private highlights(): BookHighlight[] {
+		if (!this.file || this.isComicFile()) return [];
+		return bookHighlights(this.app, this.file.path).map(({ note, cfi, words, color }) => ({ key: note, cfi, words, color: colorValue(color) }));
+	}
+
+	// A note changed somewhere: look once, a moment later. (Obsidian sends several messages for one
+	// change, and one for every pause while you type.) Nothing is painted again if nothing differs.
+	private highlightsSoon(): void {
+		if (!this.book || this.isComicFile() || this.highlightTimer !== null) return;
+		this.highlightTimer = window.setTimeout(() => {
+			this.highlightTimer = null;
+			this.book?.setHighlights(this.highlights());
+		}, HIGHLIGHT_WAIT_MS);
 	}
 
 	// The selection in the book changed: 📝 is placed again (or goes) when you stop changing it.

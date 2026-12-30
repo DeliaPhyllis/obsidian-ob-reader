@@ -667,6 +667,14 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 	position: relative;
 	overflow: hidden;
 }
+/* Stage 4.9: how a Painted highlight's color mixes with the page under it, so the letters stay clean:
+   dark letters on a light page, light letters on a dark one (books/highlight-paint.ts reads it). */
+.ob-reader-plain-book {
+	--ob-reader-highlight-blend: multiply;
+}
+.theme-dark .ob-reader-plain-book {
+	--ob-reader-highlight-blend: screen;
+}
 /* Release 1.8.1 (spec §7): the see-through cover over a zoomed comic page: drag it to move the page. */
 .ob-reader-comic-zoom-cover {
 	position: absolute;

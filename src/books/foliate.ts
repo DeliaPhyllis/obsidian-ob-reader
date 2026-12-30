@@ -33,6 +33,8 @@ import {
 	pagesToUnload,
 	shownPages,
 } from "./comic-pages";
+import { drawHighlight, pieceRects, textPieces, wordsAsShown } from "./highlight-paint";
+import { wordsCheck } from "../notes/exact-place";
 import { type ComicZoom, type Rect, FIT, keepInside, moveZoom, wheelZoomFactor, zoomAround } from "./comic-zoom";
 
 // If opening a book (or a jump) takes longer than this, something is stuck (research 05 §8:
@@ -128,6 +130,14 @@ export interface BookPageOnScreen {
 	fraction: number; // how far into the whole book (0–1)
 }
 
+// Stage 4.9 (spec §5): one note's words, to paint in the book.
+export interface BookHighlight {
+	key: string; // which note it is (its path); two notes on the same words are two highlights
+	cfi: string; // the exact place of the words
+	words: string | null; // their fingerprint (notes/exact-place.ts); null: the place is trusted
+	color: string; // "#ffd000"
+}
+
 export interface ScreenRect {
 	left: number;
 	top: number;
@@ -159,6 +169,7 @@ export interface BookOptions {
 	pages: BookPages; // Pages: One page or Two pages
 	// The Bookmark's places, tried in order; when none works, the very first page (spec §11.3).
 	startAt: StartPlace[];
+	highlights: BookHighlight[]; // stage 4.9: painted from the first page on (setHighlights)
 	onPlace(place: BookPlace): void; // after every move
 	onMoveFailed(error: unknown): void; // a link that couldn't be followed (the time limit)
 	// What happens inside a page of the book. Each page is its own document, in an iframe,
@@ -428,6 +439,10 @@ export class OpenBook {
 	private placesShown = 0;
 	// Stage 4.8 step 2: the text on screen, as foliate said with its last "relocate".
 	private textOnScreen: Range | null = null;
+	// Stage 4.9: what to paint, in the order it's painted (the last one lies on top), and what is
+	// painted now: the text pieces of each highlight in the section on screen, by its key.
+	private highlights: BookHighlight[];
+	private painted = new Map<string, Range[]>();
 	// The book's contents list (☰), made once. "contentsOf" finds our entry for foliate's own entry
 	// (foliate says which of its entries you're in: view.lastLocation.tocItem).
 	private contentsItems: ContentsItem[] = [];
@@ -444,6 +459,7 @@ export class OpenBook {
 	constructor(parent: HTMLElement, options: BookOptions, comic: OpenComic | null = null) {
 		this.options = options;
 		this.comic = comic;
+		this.highlights = options.highlights;
 		// A "custom element" (自定义元素): an HTML tag that foliate-js made itself, in
 		// Obsidian's main window (that's where view.js taught the browser the tag).
 		this.view = document.createElement("foliate-view") as FoliateView;
@@ -451,6 +467,9 @@ export class OpenBook {
 		this.view.addEventListener("load", (event) =>
 			this.listenToPage((event as CustomEvent<FoliatePageDetail>).detail.doc),
 		);
+		// Stage 4.9: foliate made the layer over a new section's page. It puts it in place right after
+		// this message, so Ob Reader paints a moment later (still before the page is drawn).
+		this.view.addEventListener("create-overlay", () => queueMicrotask(() => this.paintHighlights(true)));
 		// A link to another place in the book: our own jump, with the time limit (spec §4.4, §17).
 		this.view.addEventListener("link", (event) => {
 			event.preventDefault();
@@ -718,6 +737,65 @@ export class OpenBook {
 			console.warn("Ob Reader couldn't read the selection in the book", error);
 		}
 		return null;
+	}
+
+	// --- Stage 4.9: Painted highlights (spec §4, §5) ---
+
+	// Paint these, and nothing else. Nothing happens when they are the same as before.
+	setHighlights(highlights: BookHighlight[]): void {
+		if (JSON.stringify(highlights) === JSON.stringify(this.highlights)) return;
+		this.highlights = highlights;
+		this.paintHighlights(false);
+	}
+
+	// Paint the highlights of the section on screen into foliate's layer over it. foliate draws them
+	// again by itself after a new layout. "newPage": the layer is new, so nothing is in it yet.
+	private paintHighlights(newPage: boolean): void {
+		if (this.comic || this.closed) return;
+		const page = this.view.renderer?.getContents?.()[0];
+		const overlayer = page?.overlayer;
+		if (!page || !overlayer) return;
+		// The layer must move with the page when it turns or scrolls, so the page's own element has to be
+		// its reference (position: relative, foliate's). Ob Reader's edit 4 in paginator.js takes that away
+		// from the first section shown. Put back here, not there: after an update of Ob Reader the old
+		// foliate code stays in use until Obsidian restarts (FOLIATE-CHANGES.md, edit 2).
+		overlayer.element.parentElement?.setCssStyles({ position: "relative" });
+		if (!newPage) for (const key of this.painted.keys()) overlayer.remove(key);
+		this.painted.clear();
+		for (const { key, cfi, words, color } of this.highlights) {
+			const pieces = this.highlightPieces(page.doc, page.index, cfi, words);
+			if (pieces.length === 0) continue;
+			this.painted.set(key, pieces);
+			overlayer.add(key, { getClientRects: () => pieceRects(pieces) }, (rects) =>
+				drawHighlight(overlayer.element.ownerDocument, rects, color),
+			);
+		}
+	}
+
+	// The words of a highlight in this section, as text pieces. None: it's in another section, the
+	// place can't be found, or other words are there now (better no color than a wrong one).
+	private highlightPieces(doc: Document, section: number, cfi: string, words: string | null): Range[] {
+		try {
+			const place = this.view.resolveNavigation(cfi);
+			if (place?.index !== section) return [];
+			const range = place.anchor?.(doc) as Range | null | undefined;
+			if (!range) return [];
+			const pieces = textPieces(range);
+			const same = words === null || wordsCheck(wordsAsShown(pieces)) === words || wordsCheck(range.toString()) === words;
+			return same ? pieces : [];
+		} catch {
+			return []; // a place from an older version of the book
+		}
+	}
+
+	// The keys of the highlights under a click in the book's page, the one on top first (for step 3's
+	// small box).
+	highlightsAt(event: MouseEvent): string[] {
+		const { clientX: x, clientY: y } = event;
+		const keys = Array.from(this.painted.entries())
+			.filter(([, pieces]) => pieceRects(pieces).some((rect) => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom))
+			.map(([key]) => key);
+		return keys.reverse();
 	}
 
 	// Stage 4.8 step 4 (spec §6.1): the page on screen, for page bookmarks: where its text starts and

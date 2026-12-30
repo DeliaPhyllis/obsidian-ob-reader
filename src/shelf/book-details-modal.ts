@@ -26,12 +26,13 @@
 // press Enter (and when the window closes), a tag at once. The Shelf is drawn again by itself
 // (shelfChanged). More parts can come in later stages (the human's word).
 
-import { type App, Keymap, Modal, Notice, type TFile, getAllTags, getLinkpath, setIcon, setTooltip } from "obsidian";
+import { type App, Keymap, Modal, Notice, type TFile, getAllTags, setIcon, setTooltip } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { cardNumbers } from "./shelf-numbers";
 import { addTag, allTags, removeTag, suggestTags, tagToFront, withBookTags } from "./tags";
 import { CHIPS_SHOWN } from "./book-card";
 import { startBookNote } from "../notes/note-file";
+import { notesLinkingTo, ownNotes } from "../notes/book-notes";
 import { openMoveToGroup } from "./group-modal";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
@@ -302,17 +303,6 @@ class BookDetailsModal extends Modal {
 	}
 }
 
-// Every note (a file other than the book) with a link to "path", newest first.
-function notesLinkingTo(app: App, path: string): TFile[] {
-	const notes: TFile[] = [];
-	for (const [source, targets] of Object.entries(app.metadataCache.resolvedLinks)) {
-		if (source === path || targets[path] === undefined) continue;
-		const note = app.vault.getFileByPath(source);
-		if (note !== null) notes.push(note);
-	}
-	return notes.sort((a, b) => b.stat.ctime - a.stat.ctime || a.path.localeCompare(b.path));
-}
-
 // The vault's Obsidian tags, from every note's record (getAllTags, official), without their "#".
 function vaultTags(app: App): string[] {
 	return allTags(
@@ -321,20 +311,6 @@ function vaultTags(app: App): string[] {
 			return cache === null ? [] : (getAllTags(cache) ?? []).map((tag) => tag.replace(/^#/, ""));
 		}),
 	);
-}
-
-// Ob Reader's own notes for this book (Excerpt notes and Book notes): their ResourceLink property
-// leads to it (Obsidian's own link records, official). Notes you linked by hand aren't changed.
-function ownNotes(app: App, path: string): TFile[] {
-	const notes: TFile[] = [];
-	for (const note of notesLinkingTo(app, path)) {
-		const links = app.metadataCache.getFileCache(note)?.frontmatterLinks ?? [];
-		const ours = links.some(
-			(link) => link.key === "ResourceLink" && app.metadataCache.getFirstLinkpathDest(getLinkpath(link.link), note.path)?.path === path,
-		);
-		if (ours) notes.push(note);
-	}
-	return notes;
 }
 
 // ↻ (stage 4.8 step 5, the human's addition): add the book's tags to each of its own notes' "tags"

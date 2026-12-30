@@ -3,6 +3,8 @@
 // Ob Reader uses look like. Only src/books/foliate.ts (the facade) imports view.js.
 // TypeScript reads this file instead of view.js; esbuild still builds view.js itself.
 
+import type { Overlayer } from "./overlayer.js";
+
 // What a "load" or "data" message from a book's loader carries (epub.js, class Loader).
 // Ob Reader uses these two to block book scripts (spec §14.3).
 export interface FoliateLoadDetail {
@@ -79,7 +81,8 @@ export interface FoliateRenderer extends HTMLElement {
 	// Books, turning pages: one header per page (book) side by side (1 or 2). null while scrolling.
 	readonly heads?: unknown[] | null;
 	// Stage 4.8: the sections loaded now, each its own document (paginator.js: one).
-	getContents?(): { doc: Document; index: number }[];
+	// Stage 4.9: and the layer over its page (overlayer.js); none in a comic.
+	getContents?(): { doc: Document; index: number; overlayer?: Overlayer }[];
 }
 
 // The renderer's "relocate": why the place changed. "page" (next/prev, turning pages),
@@ -127,7 +130,8 @@ export interface FoliateView extends HTMLElement {
 	goTo(target: unknown): Promise<unknown>;
 	// A place (a CFI, a section number, { fraction }, a link) → its section's number. Returns
 	// nothing (and writes the error in the console) when the place can't be found.
-	resolveNavigation(target: unknown): { index?: number } | null | undefined;
+	// Stage 4.9: for a CFI also "anchor", which finds the place in that section's page.
+	resolveNavigation(target: unknown): { index?: number; anchor?: (doc: Document) => unknown } | null | undefined;
 	goToFraction(fraction: number): Promise<void>;
 	// Stage 4.8 (the exact place): the CFI of a range in a section; the contents list entry a range
 	// is in; going to a place and selecting it there (errors are caught and written in the console);
