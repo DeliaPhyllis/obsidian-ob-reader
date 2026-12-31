@@ -33,7 +33,7 @@ import {
 	pagesToUnload,
 	shownPages,
 } from "./comic-pages";
-import { drawHighlight, pieceRects, textPieces, wordsAsShown } from "./highlight-paint";
+import { drawHighlight, pieceRects, textPieces, wordsAsShown, wordsOnly } from "./highlight-paint";
 import { wordsCheck } from "../notes/exact-place";
 import { type ComicZoom, type Rect, FIT, keepInside, moveZoom, wheelZoomFactor, zoomAround } from "./comic-zoom";
 
@@ -726,7 +726,7 @@ export class OpenBook {
 				const fraction = this.view.lastLocation?.fraction;
 				return {
 					text,
-					cfi: this.view.getCFI(index, range),
+					cfi: this.view.getCFI(index, wordsOnly(range)),
 					chapter: chapterName(tocItem?.label),
 					fraction: typeof fraction === "number" ? fraction : 0,
 					rect: rectOnScreen(doc, range),

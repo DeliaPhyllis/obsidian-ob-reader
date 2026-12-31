@@ -27,6 +27,20 @@ export function textPieces(range: Range): Range[] {
 	return pieces;
 }
 
+// The same words, from the first letter to the last, for the link in a note. A triple-click (三击) can
+// end a selection between two elements instead of in the text; in a paragraph with a forced line
+// break (<br>) foliate's CFI then loses the end of the words.
+export function wordsOnly(range: Range): Range {
+	const pieces = textPieces(range);
+	const first = pieces[0];
+	const last = pieces[pieces.length - 1];
+	if (!first || !last) return range;
+	const words = range.cloneRange();
+	words.setStart(first.startContainer, first.startOffset);
+	words.setEnd(last.endContainer, last.endOffset);
+	return words;
+}
+
 // Where the pieces are now, line by line, in the page's own pixels.
 export function pieceRects(pieces: readonly Range[]): DOMRect[] {
 	return pieces.flatMap((piece) => Array.from(piece.getClientRects())).filter((rect) => rect.width > 0 && rect.height > 0);
