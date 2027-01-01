@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type NoteFacts, HIGHLIGHT_COLORS, colorValue, highlightOf, readHighlightColor } from "../src/notes/highlight-colors.ts";
+import { type NoteFacts, HIGHLIGHT_COLORS, colorValue, highlightOf, readHighlightColor, showHighlightsFrom } from "../src/notes/highlight-colors.ts";
 
 const PLACE = "#obr=epubcfi(/6/14!/4/2/10,/1:0,/3:57)&at=0.3412&w=0a1b2c3d";
 const note = (changes: Partial<NoteFacts> = {}): NoteFacts => ({
@@ -25,6 +25,11 @@ test("capitals and spaces around a color don't matter", () => {
 
 test("no color, or one Ob Reader doesn't know, is yellow", () => {
 	for (const value of [undefined, null, "", "green", "#ff0000", 3, true, ["red"], {}]) assert.equal(readHighlightColor(value), "yellow");
+});
+
+test("data.json: highlights are shown unless they were turned off", () => {
+	assert.equal(showHighlightsFrom(false), false);
+	for (const value of [undefined, null, true, "no", 0]) assert.equal(showHighlightsFrom(value), true);
 });
 
 test("an Excerpt note is painted, an old one in yellow", () => {

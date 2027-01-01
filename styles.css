@@ -4292,17 +4292,19 @@ button.ob-reader-tick-all:disabled {
 	gap: var(--size-4-1);
 }
 
-/* The quote (or a Book note's Shown name): greyed, at most 3 lines. */
+/* The quote (or a Book note's Shown name): greyed, one line: its beginning, "…", its last words. */
 .ob-reader-note-box-quote {
 	flex: 1;
 	min-width: 0;
+	display: flex;
+	align-self: center;
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
-	white-space: pre-line;
+	white-space: pre;
+}
+.ob-reader-note-box-quote-start {
 	overflow: hidden;
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
+	text-overflow: ellipsis;
 }
 
 .ob-reader-note-box-input {
@@ -4311,17 +4313,61 @@ button.ob-reader-tick-all:disabled {
 	resize: vertical;
 }
 
+/* The dots (or "Discard your note?" in their place) at the left, ✈ at the right. As high as its
+   buttons, so nothing moves when the question comes. */
 .ob-reader-note-box-foot {
 	display: flex;
-	justify-content: flex-end;
 	align-items: center;
 	gap: var(--size-4-2);
+	min-height: var(--input-height);
+}
+.ob-reader-note-box-send {
+	margin-left: auto;
 }
 
 .ob-reader-note-box-ask {
 	display: flex;
 	align-items: center;
-	gap: var(--size-4-2);
+	gap: 6px;
+	font-size: var(--font-ui-small);
+	line-height: 1.1; /* two lines in a narrow tab are still no higher than the buttons */
+}
+.ob-reader-note-box-ask button {
+	flex: none;
+	padding: 0 var(--size-4-2);
+}
+
+/* Stage 4.9: the four color dots (notes/color-dots.ts). 70% of the color, the human's choice: full
+   color is too bright, and below 60% the dots fade on a dark page. */
+.ob-reader-color-dots {
+	display: flex;
+	gap: 2px;
+	margin-left: -5px; /* the first dot, not its button, stands at the edge */
+}
+.ob-reader-color-dots button.ob-reader-color-dot {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: 50%;
+	background-color: transparent;
+	box-shadow: none;
+}
+.ob-reader-color-dot::before {
+	content: "";
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background-color: color-mix(in srgb, var(--ob-reader-dot-color) 70%, transparent);
+	transition: box-shadow 150ms ease;
+}
+.ob-reader-color-dot:hover::before {
+	box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px var(--background-modifier-border-hover);
+}
+.ob-reader-color-dot.is-chosen::before {
+	box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3.5px var(--text-normal);
+}
+.ob-reader-color-dots button.ob-reader-color-dot:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
 /* "Excerpt note made: …": click it to open the note. */

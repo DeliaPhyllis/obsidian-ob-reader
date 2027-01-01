@@ -40,7 +40,9 @@ export function startExcerptNote(plugin: ObReaderPlugin, host: HTMLElement, book
 		key: `excerpt:${book.path}:${excerpt.subpath}`,
 		topLine: quote,
 		needsText: false,
-		make: async (thought, open) => {
+		color: plugin.settings.highlightColor, // the last note's color (stage 4.9 spec §7)
+		make: async (thought, open, chosen) => {
+			const color = chosen ?? plugin.settings.highlightColor;
 			const shownName = shownNameOf(plugin, book);
 			const date = shelfTime(new Date());
 			const made = await makeNote(plugin, book, noteName(shownName, date, TEXTS.noteNameNoBook), (notePath) =>
@@ -54,10 +56,16 @@ export function startExcerptNote(plugin: ObReaderPlugin, host: HTMLElement, book
 						quote,
 						place: excerpt.place,
 						placeLink: plugin.app.fileManager.generateMarkdownLink(book, notePath, excerpt.subpath, linkAlias(shownName, excerpt.place)),
+						color,
 					},
 				}),
 			);
 			if (!made) return false;
+			// The next box starts on this color (remembered only now: the note is made).
+			if (color !== plugin.settings.highlightColor) {
+				plugin.settings.highlightColor = color;
+				await plugin.saveSettings();
+			}
 			if (cut) new Notice(TEXTS.noteQuoteCut);
 			await afterMade(plugin, made, open, TEXTS.excerptNoteMade(made.basename));
 			return true;
@@ -72,6 +80,7 @@ export function startBookNote(plugin: ObReaderPlugin, host: HTMLElement, book: T
 		key: `book:${book.path}`,
 		topLine: shownNameOf(plugin, book),
 		needsText: true,
+		color: null,
 		make: async (thought, open) => {
 			const shownName = shownNameOf(plugin, book);
 			const date = shelfTime(new Date());

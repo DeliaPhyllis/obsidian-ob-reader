@@ -4,7 +4,7 @@
 
 import { readBookPlaceSubpath } from "./exact-place.ts";
 
-// The one list of colors, in the order of the dots (step 2). "name" is the word in the note's
+// The one list of colors, in the order of the dots (color-dots.ts). "name" is the word in the note's
 // HighlightColor. The values are Ob Reader's own copy of PDF++'s.
 export const HIGHLIGHT_COLORS = [
 	{ name: "yellow", color: "#ffd000" },
@@ -20,6 +20,11 @@ export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]["name"];
 export function readHighlightColor(value: unknown): HighlightColor {
 	const word = typeof value === "string" ? value.trim().toLowerCase() : "";
 	return HIGHLIGHT_COLORS.find(({ name }) => name === word)?.name ?? "yellow";
+}
+
+// data.json's "Show highlights" (spec §10): on, unless it was turned off.
+export function showHighlightsFrom(value: unknown): boolean {
+	return value !== false;
 }
 
 // The color's value for drawing ("#ffd000").

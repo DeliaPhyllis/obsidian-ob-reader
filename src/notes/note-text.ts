@@ -7,6 +7,7 @@
 //   ResourceName: Alice's Adventures in Wonderland
 //   ResourceLink: "[[Alice.epub]]"
 //   ResourcePlace: "Chapter III. A Caucus-Race and a Long Tale"   ← not in a Book note
+//   HighlightColor: purple                                          ← not in a Book note (stage 4.9)
 //   tags:                                                           ← the book's tags, copied when it's made
 //   DateCreated: 2026-12-14T20:14
 //   ---
@@ -15,6 +16,8 @@
 //   > [[Alice.epub#obr=…|Alice's Adventures in Wonderland, Chapter III…]]
 //
 //   Your thought, as you typed it.            ← the note's last line (⤢: the cursor goes at its end)
+
+import type { HighlightColor } from "./highlight-colors.ts";
 
 // The longest quote a note keeps (spec §3.1); a longer selection is cut, with a Notice.
 export const QUOTE_MAX = 2000;
@@ -30,8 +33,8 @@ export interface NoteParts {
 	date: string; // "2026-12-14T20:14" (shelf.ts shelfTime)
 	tags: readonly string[];
 	thought: string; // what you typed (may be empty in an Excerpt note)
-	// An Excerpt note's quote; null: a Book note (no ResourcePlace, no quote part).
-	excerpt: { quote: string; place: string; placeLink: string } | null;
+	// An Excerpt note's quote and color; null: a Book note (no ResourcePlace, no HighlightColor, no quote part).
+	excerpt: { quote: string; place: string; placeLink: string; color: HighlightColor } | null;
 }
 
 // The whole note, as it's written in the .md file.
@@ -41,7 +44,7 @@ export function noteText(parts: NoteParts): string {
 		`ResourceName: ${yamlText(parts.shownName)}`,
 		`ResourceLink: ${JSON.stringify(parts.bookLink)}`,
 	];
-	if (parts.excerpt) lines.push(`ResourcePlace: ${JSON.stringify(parts.excerpt.place)}`);
+	if (parts.excerpt) lines.push(`ResourcePlace: ${JSON.stringify(parts.excerpt.place)}`, `HighlightColor: ${parts.excerpt.color}`);
 	lines.push("tags:", ...parts.tags.map((tag) => `  - ${yamlText(tag)}`));
 	lines.push(`DateCreated: ${parts.date}`, "---");
 	if (parts.excerpt) {
@@ -67,6 +70,23 @@ export function cutQuote(text: string): { quote: string; cut: boolean } {
 	const letters = Array.from(quote);
 	if (letters.length <= QUOTE_MAX) return { quote, cut: false };
 	return { quote: letters.slice(0, QUOTE_MAX).join("").trimEnd() + "…", cut: true };
+}
+
+// The quote for the floating box's one line (stage 4.9 step 2, the human's change: the words are marked
+// in the book already): its last words apart, so the box can cut the line before them with "…" and
+// show the beginning and the end. end "": a short quote, shown as it is.
+const QUOTE_LINE_SHORT = 40; // letters
+const QUOTE_END_WORDS = 3;
+const QUOTE_END_MAX = 24; // letters; longer last words, or a language without spaces: see below
+const QUOTE_END_LETTERS = 8;
+export function quoteEnds(quote: string): { start: string; end: string } {
+	const line = quote.replace(/\s+/g, " ").trim();
+	const letters = Array.from(line);
+	if (letters.length <= QUOTE_LINE_SHORT) return { start: line, end: "" };
+	const words = line.split(" ").slice(-QUOTE_END_WORDS).join(" ");
+	const length = Array.from(words).length;
+	const cut = letters.length - (length <= QUOTE_END_MAX ? length : QUOTE_END_LETTERS);
+	return { start: letters.slice(0, cut).join(""), end: letters.slice(cut).join("") };
 }
 
 // The note's file name without ".md": "<Shown name> – <date and time>", "Alice – 2026-12-14 23.09"

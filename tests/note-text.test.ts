@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { QUOTE_MAX, cutQuote, freeName, linkAlias, noteName, noteText } from "../src/notes/note-text.ts";
+import { QUOTE_MAX, cutQuote, freeName, linkAlias, noteName, noteText, quoteEnds } from "../src/notes/note-text.ts";
 
 const ALICE = "Alice's Adventures in Wonderland";
 
@@ -18,6 +18,7 @@ test("golden: an Excerpt note from an EPUB, with line breaks in the quote", () =
 			quote: '"What IS a Caucus-race?" said Alice;\nbut the Dodo had paused\n\nas if',
 			place: "Chapter III. A Caucus-Race and a Long Tale",
 			placeLink: "[[Alice.epub#obr=epubcfi(/6/14!/4/2/10,/1:0,/3:57)&at=0.2&w=0a1b2c3d|Alice's Adventures in Wonderland, Chapter III]]",
+			color: "yellow",
 		},
 	});
 	assert.equal(
@@ -27,6 +28,7 @@ test("golden: an Excerpt note from an EPUB, with line breaks in the quote", () =
 			"ResourceName: Alice's Adventures in Wonderland",
 			'ResourceLink: "[[Alice.epub]]"',
 			'ResourcePlace: "Chapter III. A Caucus-Race and a Long Tale"',
+			"HighlightColor: yellow",
 			"tags:",
 			"DateCreated: 2026-12-14T20:14",
 			"---",
@@ -51,7 +53,7 @@ test("golden: an Excerpt note with no thought, tags and an empty place", () => {
 		date: "2026-12-14T08:05",
 		tags: ["Fiction", "2026-learning"],
 		thought: "   ",
-		excerpt: { quote: "One line.", place: "", placeLink: "[[Notes.txt#obr=x|Notes a book]]" },
+		excerpt: { quote: "One line.", place: "", placeLink: "[[Notes.txt#obr=x|Notes a book]]", color: "purple" },
 	});
 	assert.equal(
 		text,
@@ -60,6 +62,7 @@ test("golden: an Excerpt note with no thought, tags and an empty place", () => {
 			'ResourceName: "Notes: a book"',
 			'ResourceLink: "[[Notes.txt]]"',
 			'ResourcePlace: ""',
+			"HighlightColor: purple",
 			"tags:",
 			"  - Fiction",
 			"  - 2026-learning",
@@ -140,4 +143,19 @@ test("a long quote is cut to 2,000 characters", () => {
 test("a link's alias has no characters that break a [[link|alias]]", () => {
 	assert.equal(linkAlias("A [b] | c", "Chapter\n3"), "A b c, Chapter 3");
 	assert.equal(linkAlias(ALICE, ""), ALICE);
+});
+
+test("the box's one line: the quote's last words apart, a short quote as it is", () => {
+	assert.deepEqual(quoteEnds("  a short\nquote "), { start: "a short quote", end: "" });
+	assert.deepEqual(quoteEnds("the birds with draggled feathers,\nthe animals with their fur clinging close to them"), {
+		start: "the birds with draggled feathers, the animals with their fur clinging ",
+		end: "close to them",
+	});
+});
+
+test("the box's one line: no spaces, or very long last words: the last 8 letters", () => {
+	const chinese = "中世纪的城市".repeat(10);
+	assert.deepEqual(quoteEnds(chinese), { start: chinese.slice(0, -8), end: chinese.slice(-8) });
+	const long = "x ".repeat(30) + "Donaudampfschifffahrtsgesellschaft";
+	assert.equal(quoteEnds(long).end, "llschaft");
 });

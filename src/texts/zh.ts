@@ -506,7 +506,7 @@ export const ZH: Texts = {
 
 	// Stage 2a, step 5: the ☰ and Aa panels (spec §5, §6, §13). The icons' tooltips first.
 	contentsPanel: "目录",
-	lookPanel: "字号、行距和页面布局",
+	lookPanel: "字号、行距、页面布局和高亮",
 	noContents: "这本书没有目录。",
 	// Stage 5 step 5a: the arrows on ☰'s lines, and the button above them.
 	contentsFold: "折叠",
@@ -537,6 +537,12 @@ export const ZH: Texts = {
 	settingsLineSpacingHelp: "行与行之间的距离：1.0 间隔最紧密，2.4 间隔最宽松。",
 	settingsPages: "页面布局",
 	settingsPagesHelp: "标签页宽大于高时，两页并排显示。该选项只在翻页时有效。",
+	// Stage 4.9 (spec §10, §11): the switch "Show highlights", in the Aa panel and in Settings.
+	lookHighlights: "显示高亮：",
+	choiceOn: "开启",
+	choiceOff: "关闭",
+	settingsHighlights: "显示高亮",
+	settingsHighlightsHelp: "在书中为摘录笔记对应的文字标上颜色。",
 
 	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
 	txtNotUtf8: "该文件不是以 UTF-8 格式保存的。请使用记事本打开 → 另存为 → 编码：UTF-8。",
@@ -820,6 +826,7 @@ export const ZH: Texts = {
 	summaryMessageTime: (seconds: number) => `消息 ${seconds} 秒`,
 	summaryExamLabels: (on: boolean) => (on ? "显示考试标签" : "隐藏考试标签"),
 	summaryPlainView: (books: string, comics: string) => `书籍：${books}；漫画：${comics}`,
+	summaryHighlightsOff: "高亮已关闭",
 	summaryNotSetUp: "未设置",
 	summaryAnkiExport: (language: string) => `Anki 导出：${language}`,
 	summaryVoice: (language: string, voice: string | null) => `${language}：${voice ?? "无语音"}`,
@@ -1201,6 +1208,8 @@ export const ZH: Texts = {
 	noteBoxSend: "创建笔记（Ctrl+Enter）",
 	noteBoxOpenFull: "创建笔记并在右侧分屏中打开",
 	noteBoxClose: "关闭（Esc）",
+	// Stage 4.9 (spec §7): the hovers of the four color dots.
+	highlightColorNames: { yellow: "黄色", red: "红色", blue: "蓝色", purple: "紫色" },
 	noteDiscardQuestion: "放弃这条笔记？",
 	noteDiscard: "放弃",
 	noteKeepWriting: "继续编辑",

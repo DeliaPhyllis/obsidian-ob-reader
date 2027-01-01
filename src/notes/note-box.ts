@@ -3,11 +3,11 @@
 // book: you can still turn pages behind it.
 //
 //   ┌──────────────────────────────────────── ⤢ ✕ ┐
-//   │ "the quote, its first lines, greyed…"        │   ← a Book note: the book's Shown name
+//   │ "the quote's beginning … its end", greyed    │   ← a Book note: the book's Shown name
 //   │ ┌──────────────────────────────────────────┐ │
 //   │ │ your thought…                            │ │
 //   │ └──────────────────────────────────────────┘ │
-//   │                                        [ ✈ ] │
+//   │ ◉ ● ● ●                                [ ✈ ] │   ← the highlight's color (stage 4.9); not in a Book note
 //   └──────────────────────────────────────────────┘
 //
 // One box at a time in a tab ("host"): opening another asks "Discard your note?" first if you typed.
@@ -16,6 +16,9 @@
 import { type App, Scope, setIcon } from "obsidian";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
+import { ColorDots } from "./color-dots";
+import type { HighlightColor } from "./highlight-colors";
+import { quoteEnds } from "./note-text";
 
 export interface NoteBoxOptions {
 	app: App;
@@ -26,9 +29,12 @@ export interface NoteBoxOptions {
 	topLine: string;
 	// A Book note needs some text for ✈ (spec §4.2); an Excerpt note may have none.
 	needsText: boolean;
-	// ✈ / Ctrl+Enter ("open": false) or ⤢ ("open": true): make the note with what's typed. Gives back
+	// The color the dots start on (an Excerpt note); null: no dots (a Book note).
+	color: HighlightColor | null;
+	// ✈ / Ctrl+Enter ("open": false) or ⤢ ("open": true): make the note with what's typed and the
+	// chosen color (null: no dots). Gives back
 	// true when it was made (the box closes), false when it couldn't be (the box stays, your text too).
-	make(thought: string, open: boolean): Promise<boolean>;
+	make(thought: string, open: boolean, color: HighlightColor | null): Promise<boolean>;
 }
 
 // The box open in each tab (its "host", the tab's content).
@@ -60,6 +66,7 @@ class NoteBox {
 	private readonly input: HTMLTextAreaElement;
 	private readonly sendButton: HTMLButtonElement;
 	private readonly askEl: HTMLElement;
+	private readonly dots: ColorDots | null;
 	private making = false;
 	private closed = false;
 	// The answer the "Discard your note?" line is waiting for.
@@ -78,7 +85,10 @@ class NoteBox {
 		this.boxEl = box;
 
 		const head = box.createDiv({ cls: "ob-reader-note-box-head" });
-		head.createDiv({ cls: "ob-reader-note-box-quote", text: options.topLine });
+		const quoteEl = head.createDiv({ cls: "ob-reader-note-box-quote" });
+		const { start, end } = quoteEnds(options.topLine);
+		quoteEl.createSpan({ cls: "ob-reader-note-box-quote-start", text: start });
+		quoteEl.createSpan({ text: end });
 		const openFull = head.createEl("button", { cls: "clickable-icon ob-reader-note-box-icon", attr: { "aria-label": TEXTS.noteBoxOpenFull } });
 		setIcon(openFull, ICONS.noteOpenFull);
 		openFull.addEventListener("click", () => void this.make(true));
@@ -94,7 +104,10 @@ class NoteBox {
 		this.input.addEventListener("keydown", (event) => this.onKey(event));
 
 		const foot = box.createDiv({ cls: "ob-reader-note-box-foot" });
-		// "Discard your note?" [Discard] [Keep writing], in the box itself (hidden until asked).
+		// The four dots, at the left. After a click the cursor goes back into your thought.
+		this.dots = options.color === null ? null : new ColorDots(foot, options.color, () => this.input.focus());
+		this.dots?.el.addEventListener("keydown", (event) => this.onKey(event)); // Esc on a dot, as in your thought
+		// "Discard your note?" [Discard] [Keep writing], in the dots' place (hidden until asked).
 		this.askEl = foot.createDiv({ cls: "ob-reader-note-box-ask" });
 		this.askEl.createSpan({ text: TEXTS.noteDiscardQuestion });
 		const discard = this.askEl.createEl("button", { cls: "mod-warning", text: TEXTS.noteDiscard });
@@ -158,6 +171,7 @@ class NoteBox {
 		const discard = await new Promise<boolean>((resolve) => {
 			this.answer?.(false);
 			this.answer = resolve;
+			this.dots?.el.hide();
 			this.askEl.show();
 			this.sendButton.hide();
 			this.askEl.querySelector<HTMLButtonElement>("button")?.focus();
@@ -180,6 +194,7 @@ class NoteBox {
 		const answer = this.answer;
 		this.answer = null;
 		this.askEl.hide();
+		this.dots?.el.show();
 		this.sendButton.show();
 		answer?.(discard);
 		if (!discard) this.input.focus();
@@ -207,7 +222,7 @@ class NoteBox {
 		this.making = true;
 		this.updateSend();
 		try {
-			if (await this.options.make(this.input.value, open)) this.close();
+			if (await this.options.make(this.input.value, open, this.dots?.chosen ?? null)) this.close();
 		} finally {
 			this.making = false;
 			if (!this.closed) this.updateSend();

@@ -58,6 +58,7 @@ import { type ComicReaderSettings, ENGINE_IDS, comicReaderFrom, withEngine } fro
 import { READ_WHEN_CHOICES, readWhenFrom } from "./comics/read-when";
 import { pictureShareFrom } from "./comics/comic-layout";
 import { type AudioSettings, audioSettingsFrom, speedText } from "./audio/audio-moving";
+import { type HighlightColor, readHighlightColor, showHighlightsFrom } from "./notes/highlight-colors";
 import { SETTINGS_GROUPS, type SettingsGroup, type SummaryFacts, groupName, groupSummary } from "./settings-summary";
 
 // The three Page sizes (spec §3.1, §12), and about how many Words each one holds.
@@ -84,6 +85,7 @@ export interface BookSettings {
 	fontSize: number; // 60–200 (%), 10 a click; 100 = the book's own size
 	lineSpacing: number; // 1.0–2.4, 0.1 a click
 	pages: BookPagesSetting;
+	showHighlights: boolean; // stage 4.9 (spec §10): paint the words of your Excerpt notes; on at first
 }
 
 function bookSettingsFrom(saved: unknown): BookSettings {
@@ -92,7 +94,7 @@ function bookSettingsFrom(saved: unknown): BookSettings {
 	const fontSize = withinLimits(data.fontSize, FONT_SIZE);
 	const lineSpacing = withinLimits(data.lineSpacing, LINE_SPACING);
 	const pages: BookPagesSetting = data.pages === "one" ? "one" : "two";
-	return { move, fontSize, lineSpacing, pages };
+	return { move, fontSize, lineSpacing, pages, showHighlights: showHighlightsFrom(data.showHighlights) };
 }
 
 // Stage 2a, step 10 (spec §8.3, §13): how every comic shows in Plain view. One setting for all
@@ -200,6 +202,8 @@ export interface ObReaderSettings {
 	askAi: AskAiSettings;
 	// Stage 2a: Settings → Books (Plain view).
 	books: BookSettings;
+	// Stage 4.9 (spec §7): the color of the last Excerpt note you made; the next box starts on it.
+	highlightColor: HighlightColor;
 	// Stage 2a, step 10: Settings → Comics (Plain view).
 	comics: ComicSettings;
 	// Stage 3: the Shelf page's "Show LWT progress" (off at first).
@@ -255,6 +259,7 @@ export function settingsFrom(saved: unknown): ObReaderSettings {
 		wordChanges,
 		askAi,
 		books,
+		highlightColor: readHighlightColor(data.highlightColor),
 		comics,
 		shelf,
 		audio: audioSettingsFrom(data.audio),
@@ -724,7 +729,7 @@ export class SettingsDrawer {
 		draw();
 	}
 
-	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). The same four as the Aa
+	// Stage 2a: Books, how every book looks in Plain view (spec §6, §13). The same five as the Aa
 	// panel; open books change at once.
 	private displayBooks(containerEl: HTMLElement): void {
 		const books = this.plugin.settings.books;
@@ -787,6 +792,17 @@ export class SettingsDrawer {
 					}),
 			);
 		pages.setDisabled(books.move === "scroll");
+
+		// Stage 4.9 (spec §10): the colors on the words of your Excerpt notes, on or off.
+		new Setting(inside)
+			.setName(TEXTS.settingsHighlights)
+			.setDesc(TEXTS.settingsHighlightsHelp)
+			.addToggle((toggle) =>
+				toggle.setValue(books.showHighlights).onChange(async (value) => {
+					books.showHighlights = value;
+					await changed();
+				}),
+			);
 	}
 
 	// Stage 2a, step 10: Comics, how every comic shows in Plain view (spec §8.3, §13). The same two

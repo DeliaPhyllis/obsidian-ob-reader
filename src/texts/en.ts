@@ -28,6 +28,7 @@ import type { IdleSortKey, TimeKind } from "../stats/stats-time";
 import type { BarShow, BarStep } from "../stats/stats-chart";
 import type { Mark } from "../review/review-session";
 import type { RowStatus, WordOrder } from "../vocabulary-page/word-list";
+import type { HighlightColor } from "../notes/highlight-colors";
 import type { PageSize } from "../settings";
 
 // Short month names, for the Shelf's days ("4 Dec"). Each text set has its own (spec §2.2).
@@ -542,7 +543,7 @@ export const EN = {
 
 	// Stage 2a, step 5: the ☰ and Aa panels (spec §5, §6, §13). The icons' tooltips first.
 	contentsPanel: "Contents",
-	lookPanel: "Font size, line spacing and pages",
+	lookPanel: "Font size, line spacing, pages and highlights",
 	noContents: "This book has no contents list.",
 	// Stage 5 step 5a: the arrows on ☰'s lines, and the button above them.
 	contentsFold: "Fold",
@@ -573,6 +574,12 @@ export const EN = {
 	settingsLineSpacingHelp: "The room between lines: 1.0 is tight, 2.4 is very open.",
 	settingsPages: "Pages",
 	settingsPagesHelp: "Two pages side by side when the tab is wider than tall. Only when turning pages.",
+	// Stage 4.9 (spec §10, §11): the switch "Show highlights", in the Aa panel and in Settings.
+	lookHighlights: "Show highlights:",
+	choiceOn: "On",
+	choiceOff: "Off",
+	settingsHighlights: "Show highlights",
+	settingsHighlightsHelp: "Paint the words of your Excerpt notes in the book.",
 
 	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
 	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",
@@ -902,6 +909,7 @@ export const EN = {
 	summaryMessageTime: (seconds: number) => `Messages ${seconds} s`,
 	summaryExamLabels: (on: boolean): string => (on ? "Exam labels on" : "Exam labels off"),
 	summaryPlainView: (books: string, comics: string) => `Books: ${books}; Comics: ${comics}`,
+	summaryHighlightsOff: "Highlights off",
 	summaryNotSetUp: "Not set up",
 	summaryAnkiExport: (language: string) => `Anki export: ${language}`,
 	summaryVoice: (language: string, voice: string | null) => `${language}: ${voice ?? "no voice"}`,
@@ -1284,6 +1292,8 @@ export const EN = {
 	noteBoxSend: "Make the note (Ctrl+Enter)",
 	noteBoxOpenFull: "Make the note and open it in the right split",
 	noteBoxClose: "Close (Esc)",
+	// Stage 4.9 (spec §7): the hovers of the four color dots.
+	highlightColorNames: { yellow: "Yellow", red: "Red", blue: "Blue", purple: "Purple" } satisfies Record<HighlightColor, string>,
 	noteDiscardQuestion: "Discard your note?",
 	noteDiscard: "Discard",
 	noteKeepWriting: "Keep writing",

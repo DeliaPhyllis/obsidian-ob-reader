@@ -656,9 +656,10 @@ export class PlainView extends FileView {
 
 	// --- Stage 4.9: Painted highlights (spec §2, §3) ---
 
-	// What to paint in this book: the words of its Excerpt notes, asked from Obsidian's list.
+	// What to paint in this book: the words of its Excerpt notes, asked from Obsidian's list. Nothing
+	// while "Show highlights" is off (spec §10).
 	private highlights(): BookHighlight[] {
-		if (!this.file || this.isComicFile()) return [];
+		if (!this.file || this.isComicFile() || !this.plugin.settings.books.showHighlights) return [];
 		return bookHighlights(this.app, this.file.path).map(({ note, cfi, words, color }) => ({ key: note, cfi, words, color: colorValue(color) }));
 	}
 
@@ -776,6 +777,7 @@ export class PlainView extends FileView {
 		this.book?.setScrolled(this.plugin.settings.books.move === "scroll");
 		this.book?.setPages(this.pages());
 		this.book?.setStyles(this.css());
+		this.book?.setHighlights(this.highlights()); // "Show highlights" (stage 4.9)
 		this.lookPanel?.redraw();
 	}
 

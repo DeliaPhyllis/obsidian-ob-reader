@@ -38,7 +38,7 @@ function settings(): ObReaderSettings {
 			sentencePrompt: "",
 			meaningLanguage: "zh",
 		},
-		books: { move: "turn", fontSize: 100, lineSpacing: 1.7, pages: "two" },
+		books: { move: "turn", fontSize: 100, lineSpacing: 1.7, pages: "two", showHighlights: true },
 		comics: {
 			pages: "two",
 			fit: "page",
@@ -115,6 +115,13 @@ test("the same in 简体中文", () => {
 		"English：Zira · Deutsch：无语音 · Dansk：Helle",
 		"已下载 2/3",
 	]);
+});
+
+test("Plain view says it only when highlights are off", () => {
+	const off = settings();
+	off.books.showHighlights = false;
+	assert.equal(groupSummary("plainView", off, FACTS, EN), "Books: Turn pages · 100% · 1.7 · Two pages · Highlights off; Comics: Two pages · Whole page");
+	assert.equal(groupSummary("plainView", off, FACTS, ZH), "书籍：翻页 · 100% · 1.7 · 双页 · 高亮已关闭；漫画：双页 · 整页");
 });
 
 test("summaries follow the settings", () => {

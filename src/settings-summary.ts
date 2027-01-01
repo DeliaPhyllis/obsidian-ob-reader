@@ -10,7 +10,7 @@
 //   Ask AI       deepseek-chat · 中文 (Chinese)            (Not set up · …, until it is)
 //   Comics in the Reader   Gemini (Google) · Only when I click
 //   Plain view   Books: Turn pages · 100% · 1.7 · Two pages; Comics: Two pages · Whole page
-//                (Scroll: the books' Pages isn't said)
+//                (Scroll: the books' Pages isn't said; "Highlights off" only when they're off)
 //   Vocabulary   Anki export: English
 //   Read aloud   English: Zira · Deutsch: no voice · Dansk: Helle
 //   Dictionary   2 of 3 downloaded                         (Downloading…, while one downloads)
@@ -95,6 +95,7 @@ export function groupSummary(group: SettingsGroup, settings: ObReaderSettings, f
 			];
 			// Pages counts only when turning pages (it's grey under Scroll).
 			if (books.move === "turn") bookParts.push(books.pages === "one" ? texts.pagesOne : texts.pagesTwo);
+			if (!books.showHighlights) bookParts.push(texts.summaryHighlightsOff);
 			const comicParts = [
 				settings.comics.pages === "one" ? texts.pagesOne : texts.pagesTwo,
 				settings.comics.fit === "width" ? texts.fitWidth : texts.fitPage,

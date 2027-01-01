@@ -1,6 +1,6 @@
 // The two small panels (面板) under Plain view's header icons (spec §5, §6):
 // ☰ the contents panel: the book's chapters, a click jumps there;
-// Aa the look panel: Move, Font size, Line spacing and Pages, for every book;
+// Aa the look panel: Move, Font size, Line spacing, Pages and Show highlights, for every book;
 //    on a comic: Pages and Fit for every comic, and this comic's Direction (step 10, spec §8.3).
 // One panel piece (HeaderPanel) is used for both: it opens under its icon, and closes on a click
 // outside, on Esc, or on its icon again. What's inside comes from drawContents or drawLook.
@@ -340,6 +340,7 @@ function renameInPlace(rowEl: HTMLElement, labelEl: HTMLElement, row: BookmarkRo
 //   Font size:    [A−]  100%  [A+]
 //   Line spacing: [−]   1.4   [+]
 //   Pages:        [One page] [Two pages]
+//   Show highlights: [On] [Off]             (stage 4.9 spec §10)
 // "change" saves the new settings and sends them to every open book (main.ts); then the panel is
 // drawn again.
 export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (changed: Partial<BookSettings>) => void): void {
@@ -389,6 +390,11 @@ export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (cha
 		pages.controlsEl.addClass("is-disabled");
 	}
 	choices(pages.controlsEl, [["one", TEXTS.pagesOne], ["two", TEXTS.pagesTwo]], books.pages, (value) => change({ pages: value }), scrolling);
+
+	const highlights = row(TEXTS.lookHighlights);
+	choices(highlights.controlsEl, [["on", TEXTS.choiceOn], ["off", TEXTS.choiceOff]], books.showHighlights ? "on" : "off", (value) =>
+		change({ showHighlights: value === "on" }),
+	);
 }
 
 // --- Aa on a comic (spec §8.3, step 10) ---
