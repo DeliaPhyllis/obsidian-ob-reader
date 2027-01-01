@@ -96,6 +96,7 @@ import type { SettingsDrawer } from "../settings";
 import { PAGE_PARTS, type PagePart, PageTabs, partInState, partTitle } from "./page-tabs";
 import { openAwayModal } from "./away-modal";
 import { shelfOpenState } from "../pdf/pdf-open";
+import { tabOfBook } from "../views/book-tabs";
 import { closeNoteBox } from "../notes/note-box";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -746,12 +747,20 @@ export class ShelfView extends ItemView {
 		return books;
 	}
 
-	// A click opens the book in this tab; Ctrl+click (or a middle click) in a new one. Stage 3 (spec
+	// A click opens the book in a new tab beside this one, so the Shelf stays open (the human's rule,
+	// 2027-01-01; before: in this tab). Is the book open already: its tab comes to the front. Ctrl+click,
+	// as everywhere in Obsidian, and a middle click always open another tab. Stage 3 (spec
 	// §11.2): in the view used last (the patch in last-view-patch.ts chooses it, as for every way of opening).
 	// Stage 4.7 (spec §4): a PDF opens in Obsidian's own PDF view at your page (its Bookmark).
 	private async openBook(file: TFile, event: MouseEvent, newTab = false): Promise<void> {
+		const { workspace } = this.app;
 		const where = newTab ? "tab" : Keymap.isModEvent(event);
-		const leaf = where === false ? this.leaf : this.app.workspace.getLeaf(where);
-		await leaf.openFile(file, shelfOpenState(this.plugin, file));
+		const open = where === false ? tabOfBook(this.app, file.path) : null;
+		if (open) {
+			await workspace.revealLeaf(open);
+			workspace.setActiveLeaf(open, { focus: true });
+			return;
+		}
+		await workspace.getLeaf(where === false ? "tab" : where).openFile(file, shelfOpenState(this.plugin, file));
 	}
 }
