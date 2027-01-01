@@ -32,7 +32,7 @@
 // The READING STATE lines show the ✓ on the current state; choosing one saves it (spec §10.2), and
 // the Shelf is drawn again at once ("redraw"), so the card shows its flag or pale cover.
 
-import { type App, Menu, Notice, TFile } from "obsidian";
+import { Menu, Notice, TFile } from "obsidian";
 import type ObReaderPlugin from "../main";
 import type { ShelfBook } from "./book-card";
 import { readingState, shelfTime, stateFromBookmarks } from "./shelf";
@@ -47,6 +47,7 @@ import { openBookDetails } from "./book-details-modal";
 import { openMoveToGroup } from "./group-modal";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
+import { moveToTrash } from "../trash";
 
 // "shelfEl": the Shelf tab, where a Book note's box floats (stage 4.8 spec §4.4).
 export function showCardMenu(plugin: ObReaderPlugin, book: ShelfBook, event: MouseEvent, shelfEl: HTMLElement, redraw: () => void): void {
@@ -206,16 +207,6 @@ async function removeBook(plugin: ObReaderPlugin, book: ShelfBook): Promise<void
 	if (answer === null) return;
 	plugin.fileRecords.removeFromShelf(book.path);
 	new Notice(TEXTS.removed(book.title));
+	// The original outside the vault is never touched: this is only the copy in _Ob Reader/Books/.
 	if (answer.trash && file !== null) await moveToTrash(app, file);
-}
-
-// Your trash setting in Obsidian decides where it goes (the computer's trash or the vault's .trash).
-// The original outside the vault is never touched: this is only the copy in _Ob Reader/Books/.
-async function moveToTrash(app: App, file: TFile): Promise<void> {
-	try {
-		await app.fileManager.trashFile(file);
-	} catch (error) {
-		new Notice(TEXTS.couldntTrash(file.name, error instanceof Error ? error.message : String(error)));
-		console.error(error);
-	}
 }

@@ -1210,6 +1210,14 @@ export const ZH: Texts = {
 	noteBoxClose: "关闭（Esc）",
 	// Stage 4.9 (spec §7): the hovers of the four color dots.
 	highlightColorNames: { yellow: "黄色", red: "红色", blue: "蓝色", purple: "紫色" },
+	// Stage 4.9 (spec §8): the small box of a Painted highlight.
+	highlightNoThought: "尚未填写想法。",
+	highlightOpenNote: "打开笔记",
+	highlightDeleteNote: "删除笔记",
+	highlightDeleteQuestion: "删除这条笔记？",
+	highlightDelete: "删除",
+	highlightCancel: "取消",
+	highlightColorFailed: (note: string, problem: string) => `Ob Reader 无法更改“${note}”的颜色：${problem}`,
 	noteDiscardQuestion: "放弃这条笔记？",
 	noteDiscard: "放弃",
 	noteKeepWriting: "继续编辑",

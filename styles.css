@@ -4370,6 +4370,105 @@ button.ob-reader-tick-all:disabled {
 	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
+/* Stage 4.9: the small box of a Painted highlight (notes/highlight-box.ts), placed by the code beside the
+   line you clicked. Quiet: plain background, thin lines between notes. */
+.ob-reader-highlight-box {
+	position: absolute;
+	z-index: var(--layer-popover);
+	width: 360px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 var(--size-4-3);
+	background-color: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-l);
+}
+.ob-reader-highlight-note {
+	padding: 10px 0 var(--size-4-2);
+}
+.ob-reader-highlight-note + .ob-reader-highlight-note,
+.ob-reader-highlight-note + .ob-reader-highlight-line,
+.ob-reader-highlight-line + .ob-reader-highlight-line {
+	border-top: 1px solid var(--background-modifier-border);
+}
+/* About 9 lines, then it scrolls; 5 when the box has more notes. */
+.ob-reader-highlight-thought {
+	max-height: calc(9 * 1.5em);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	font-size: var(--font-ui-medium);
+	line-height: 1.5;
+	user-select: text;
+}
+.ob-reader-highlight-box.has-more .ob-reader-highlight-thought {
+	max-height: calc(5 * 1.5em);
+}
+.ob-reader-highlight-thought.is-empty {
+	color: var(--text-faint);
+}
+.ob-reader-highlight-date {
+	margin: 4px 0 2px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+/* The dots, ⤢ and 🗑, or the question in their place: always as high. */
+.ob-reader-highlight-foot {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: var(--input-height);
+}
+.ob-reader-highlight-open {
+	margin-left: auto;
+}
+/* Three notes or more: one line each, its color first. */
+.ob-reader-highlight-line {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin: 0 calc(-1 * var(--size-4-3));
+	padding: var(--size-4-2) var(--size-4-3);
+	font-size: var(--font-ui-medium);
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+.ob-reader-highlight-line:hover {
+	background-color: var(--background-modifier-hover);
+}
+.ob-reader-highlight-line:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: -2px;
+}
+.ob-reader-highlight-line::before {
+	content: "";
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background-color: color-mix(in srgb, var(--ob-reader-dot-color) 70%, transparent);
+}
+.ob-reader-highlight-line-text {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ob-reader-highlight-line .ob-reader-highlight-date {
+	margin: 0;
+}
+.ob-reader-highlight-line-arrow {
+	display: flex;
+	color: var(--text-muted);
+}
+.ob-reader-highlight-line.is-open + .ob-reader-highlight-note {
+	padding-top: 0;
+}
+
 /* "Excerpt note made: …": click it to open the note. */
 .ob-reader-note-notice {
 	cursor: pointer;

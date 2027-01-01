@@ -1294,6 +1294,14 @@ export const EN = {
 	noteBoxClose: "Close (Esc)",
 	// Stage 4.9 (spec §7): the hovers of the four color dots.
 	highlightColorNames: { yellow: "Yellow", red: "Red", blue: "Blue", purple: "Purple" } satisfies Record<HighlightColor, string>,
+	// Stage 4.9 (spec §8): the small box of a Painted highlight.
+	highlightNoThought: "No thought yet.",
+	highlightOpenNote: "Open note",
+	highlightDeleteNote: "Delete note",
+	highlightDeleteQuestion: "Delete this note?",
+	highlightDelete: "Delete",
+	highlightCancel: "Cancel",
+	highlightColorFailed: (note: string, problem: string) => `Ob Reader couldn't change the color of “${note}”: ${problem}`,
 	noteDiscardQuestion: "Discard your note?",
 	noteDiscard: "Discard",
 	noteKeepWriting: "Keep writing",

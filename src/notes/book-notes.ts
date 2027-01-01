@@ -3,7 +3,7 @@
 // Plain view for the Painted highlights.
 
 import { type App, type TFile, getLinkpath, parseLinktext } from "obsidian";
-import { type Highlight, highlightOf } from "./highlight-colors";
+import { type Highlight, type HighlightColor, highlightOf, readHighlightColor } from "./highlight-colors";
 
 // Every note (a file other than the book) with a link to "path", newest first.
 export function notesLinkingTo(app: App, path: string): TFile[] {
@@ -38,9 +38,26 @@ export function bookHighlights(app: App, path: string): Highlight[] {
 			isOfBook: true,
 			subpaths: links.map((link) => parseLinktext(link.link).subpath),
 		});
-		if (highlight) highlights.push(highlight);
+		if (highlight) highlights.push({ ...highlight, color: colorOfNote(app, note) });
 	}
 	return highlights.reverse();
+}
+
+// Colors picked in the small box that Obsidian's list doesn't know yet, by the note's path: every open
+// book shows them already (spec §9: paint first, then write).
+const comingColors = new Map<string, { color: HighlightColor }>();
+
+// This note's color is being written. Gives back what to call when that's over: Obsidian's list counts
+// again. (That gives false when a newer color is on its way for the note: then nothing changes.)
+export function colorOnItsWay(path: string, color: HighlightColor): () => boolean {
+	const coming = { color };
+	comingColors.set(path, coming);
+	return () => comingColors.get(path) === coming && comingColors.delete(path);
+}
+
+// The note's color now: the one just picked, else its HighlightColor.
+export function colorOfNote(app: App, note: TFile): HighlightColor {
+	return comingColors.get(note.path)?.color ?? readHighlightColor(app.metadataCache.getFileCache(note)?.frontmatter?.HighlightColor);
 }
 
 // Does this link, written in "note", lead to the file "path"?

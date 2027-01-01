@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type NoteFacts, HIGHLIGHT_COLORS, colorValue, highlightOf, readHighlightColor, showHighlightsFrom } from "../src/notes/highlight-colors.ts";
+import { type NoteFacts, HIGHLIGHT_COLORS, colorValue, firstLine, highlightOf, readHighlightColor, showHighlightsFrom, thoughtOf } from "../src/notes/highlight-colors.ts";
 
 const PLACE = "#obr=epubcfi(/6/14!/4/2/10,/1:0,/3:57)&at=0.3412&w=0a1b2c3d";
 const note = (changes: Partial<NoteFacts> = {}): NoteFacts => ({
@@ -56,4 +56,27 @@ test("the first exact place counts; other links are passed over", () => {
 
 test("a link without the words' fingerprint: the place is trusted", () => {
 	assert.equal(highlightOf(note({ subpaths: ["#obr=epubcfi(/6/2!/4/2)&at=0.1"] }))?.words, null);
+});
+
+// --- The small box (step 3, spec §8.1) ---
+
+const PROPERTIES = "---\nResourceName: Alice\ntags:\n  - a\n---\n";
+const QUOTE = "> the quote\n> its second line\n>\n> [[Alice.epub#obr=epubcfi(/6/14!/4/2,/1:0,/1:9)&w=41e0bf84|Alice]]\n";
+
+test("a thought is the note without its properties and its quote", () => {
+	assert.equal(thoughtOf(`${PROPERTIES}${QUOTE}\nFirst.\n\n**Second.**`), "First.\n\n**Second.**");
+	assert.equal(thoughtOf(`${PROPERTIES}${QUOTE}\n`), "");
+	assert.equal(thoughtOf(`${PROPERTIES}${QUOTE}\nFirst.`.replace(/\n/g, "\r\n")), "First.");
+	assert.equal(thoughtOf(`${PROPERTIES}> x\n>\n> [[a.pdf#page=2&selection=1,2,3,4|a]]\n\nMine`), "Mine");
+});
+
+test("quotes and lines you wrote yourself stay", () => {
+	assert.equal(thoughtOf(`${PROPERTIES}${QUOTE}\n> my own quote\n\n---\nafter`), "> my own quote\n\n---\nafter");
+	assert.equal(thoughtOf(`${PROPERTIES}Before.\n\n> mine\n\n${QUOTE}After.`), "Before.\n\n> mine\n\nAfter.");
+	assert.equal(thoughtOf("No properties"), "No properties");
+});
+
+test("the first line of a thought", () => {
+	assert.equal(firstLine("\n  \n  One. \nTwo."), "One.");
+	assert.equal(firstLine(""), "");
 });

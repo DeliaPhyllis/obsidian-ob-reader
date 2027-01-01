@@ -41,6 +41,9 @@ import { type ComicZoom, type Rect, FIT, keepInside, moveZoom, wheelZoomFactor, 
 // foliate waits forever for a page that never loads), and Plain view says so.
 const TIME_LIMIT_SECONDS = 10;
 
+// The mouse moved farther than this between press and release: a drag, not a click (pixels).
+const DRAG_PX = 4;
+
 // Why a book couldn't be opened. texts.ts turns it into words.
 export type BookProblem =
 	| { kind: "empty" } // the file has nothing in it
@@ -177,6 +180,9 @@ export interface BookOptions {
 	onPageKey(event: KeyboardEvent): void;
 	onPageWheel(event: WheelEvent): void;
 	onPagePointerDown(event: PointerEvent): void;
+	// Stage 4.9: a plain click (left button, no key held): not on a link, not the end of a drag, and only
+	// the first click of a double-click.
+	onPageClick(event: MouseEvent): void;
 	// Stage 4.8 (spec §3.1): the words selected in a page changed (for 📝).
 	onPageSelectionChange(): void;
 }
@@ -788,14 +794,26 @@ export class OpenBook {
 		}
 	}
 
-	// The keys of the highlights under a click in the book's page, the one on top first (for step 3's
-	// small box).
-	highlightsAt(event: MouseEvent): string[] {
+	// The highlights under a click in the book's page, for the small box: their keys, the one on top
+	// first; the line of text you clicked and the mouse, in the Obsidian window's numbers. null: none.
+	highlightsAt(event: MouseEvent): { keys: string[]; line: ScreenRect; x: number } | null {
 		const { clientX: x, clientY: y } = event;
-		const keys = Array.from(this.painted.entries())
-			.filter(([, pieces]) => pieceRects(pieces).some((rect) => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom))
-			.map(([key]) => key);
-		return keys.reverse();
+		const frame = (event.target as Node | null)?.ownerDocument?.defaultView?.frameElement?.getBoundingClientRect();
+		if (!frame) return null;
+		const keys: string[] = [];
+		let line: DOMRect | null = null;
+		for (const [key, pieces] of this.painted) {
+			const hit = pieceRects(pieces).find((rect) => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom);
+			if (!hit) continue;
+			keys.unshift(key);
+			line = hit;
+		}
+		if (!line) return null;
+		return {
+			keys,
+			line: { left: frame.left + line.left, top: frame.top + line.top, right: frame.left + line.right, bottom: frame.top + line.bottom },
+			x: frame.left + x,
+		};
 	}
 
 	// Stage 4.8 step 4 (spec §6.1): the page on screen, for page bookmarks: where its text starts and
@@ -1064,7 +1082,21 @@ export class OpenBook {
 		add("keydown", (event) => this.options.onPageKey(event as KeyboardEvent));
 		// "passive: false": the wheel listener may stop the browser's own scrolling.
 		add("wheel", (event) => this.options.onPageWheel(event as WheelEvent), { passive: false });
-		add("pointerdown", (event) => this.options.onPagePointerDown(event as PointerEvent));
+		// A drag is told from a click by how far the mouse moved (the selection isn't a sign: the first
+		// click after a drag still finds the old one). In the screen's numbers: the page may move meanwhile.
+		let press: PointerEvent | null = null;
+		add("pointerdown", (event) => {
+			press = event as PointerEvent;
+			this.options.onPagePointerDown(press);
+		});
+		add("click", (event) => {
+			const click = event as MouseEvent;
+			const moved = press ? Math.hypot(click.screenX - press.screenX, click.screenY - press.screenY) : 0;
+			const keys = click.ctrlKey || click.altKey || click.metaKey || click.shiftKey;
+			if (click.button !== 0 || click.detail > 1 || keys || moved > DRAG_PX) return;
+			if ((click.target as Element | null)?.closest?.("a[href]")) return; // foliate follows the link
+			this.options.onPageClick(click);
+		});
 		add("selectionchange", () => this.options.onPageSelectionChange());
 	}
 

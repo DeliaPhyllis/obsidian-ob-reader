@@ -81,7 +81,9 @@ import { SelectButton } from "../notes/select-button";
 import { closeNoteBox } from "../notes/note-box";
 import { startExcerptNote } from "../notes/note-file";
 import { bookHighlights } from "../notes/book-notes";
-import { colorValue } from "../notes/highlight-colors";
+import { type Highlight, colorValue } from "../notes/highlight-colors";
+import type { HighlightBox } from "../notes/highlight-box";
+import { openHighlightBox } from "../notes/highlight-notes";
 
 // How far ↑ or ↓ scrolls the page (pixels): the browser's own step.
 const ARROW_SCROLL_PX = 40;
@@ -166,6 +168,12 @@ export class PlainView extends FileView {
 	private readonly selectButton = new SelectButton();
 	private selectionTimer: number | null = null;
 	private highlightTimer: number | null = null; // stage 4.9: a note changed, painting soon
+	// Stage 4.9 step 3 (spec §8): the small box of the painted words you clicked. "boxOpening" counts:
+	// anything that closes the box also stops one that's still being made. "press": what the last press
+	// in the book's page closed (that click then does nothing more).
+	private highlightBox: HighlightBox | null = null;
+	private boxOpening = 0;
+	private press = { closedPanel: false, boxOf: "" };
 	// Stage 4.8 step 4 (spec §6.1): 🔖 in the tab header, ☰'s tab shown (Contents or Bookmarks), and
 	// the Bookmarks rows ☰ shows now (drawn again only when they change, so a name being typed stays).
 	private bookmarkIcon: HTMLElement | null = null;
@@ -201,7 +209,8 @@ export class PlainView extends FileView {
 			});
 		}
 		// Release 1.8.1 (spec §7): Esc takes a zoomed comic back to the fit; otherwise it goes on.
-		this.scope.register([], "Escape", () => !this.resetComicZoom());
+		// Stage 4.9: an open small box takes it first.
+		this.scope.register([], "Escape", () => !(this.escapeHighlightBox() || this.resetComicZoom()));
 		// ↑ ↓ scroll the page where scrolling means something (a comic with Page width or zoomed, a
 		// book with Move: Scroll), wherever the keyboard is in this tab. Before, they were only the
 		// browser's own keys inside the book's page: after a click on the → button they did nothing
@@ -230,6 +239,7 @@ export class PlainView extends FileView {
 		}
 		if (!book.scrolled) return false;
 		this.noteActivity();
+		this.closeHighlightBox();
 		book.scrollPageBy(pixels);
 		return true;
 	}
@@ -327,6 +337,7 @@ export class PlainView extends FileView {
 		this.closePanels();
 		this.contentsPanel?.close();
 		this.hideSelectButton();
+		this.closeHighlightBox();
 		if (this.highlightTimer !== null) window.clearTimeout(this.highlightTimer);
 		this.highlightTimer = null;
 		closeNoteBox(this.containerEl);
@@ -451,6 +462,7 @@ export class PlainView extends FileView {
 					// select): then 📝 is only placed again by the words (it went away just as you clicked).
 					// Release 1.8.1 (spec §7): a page turn (or jump) shows the new page at the fit.
 					if (place.move !== null) this.resetComicZoom();
+					if (place.move !== null) this.closeHighlightBox(); // stage 4.9 (spec §8.3)
 					if (place.move !== null) this.selectButton.hide();
 					else if (this.selectButton.isShown()) this.selectionChangedSoon();
 					this.countReading(place);
@@ -468,9 +480,12 @@ export class PlainView extends FileView {
 				// click outside the panels (the page is its own document, so they don't see it).
 				onPagePointerDown: () => {
 					this.noteActivity();
+					this.press = { closedPanel: this.hasPanelOver(), boxOf: this.highlightBox?.paths.join("\n") ?? "" };
 					this.closePanels();
+					this.closeHighlightBox();
 					this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
 				},
+				onPageClick: (event) => this.clickOnPage(event),
 				onPageSelectionChange: () => this.selectionChangedSoon(),
 			};
 			// Obsidian hands a plugin the whole file, so the whole book is in memory while it's open.
@@ -647,6 +662,7 @@ export class PlainView extends FileView {
 	// link goes to the exact place: the CFI, how far into the book, the words' fingerprint.
 	private excerptFrom(file: TFile, selected: BookSelection): void {
 		this.hideSelectButton();
+		this.closeHighlightBox();
 		void startExcerptNote(this.plugin, this.containerEl, file, {
 			text: selected.text,
 			place: selected.chapter ?? "",
@@ -659,8 +675,47 @@ export class PlainView extends FileView {
 	// What to paint in this book: the words of its Excerpt notes, asked from Obsidian's list. Nothing
 	// while "Show highlights" is off (spec §10).
 	private highlights(): BookHighlight[] {
+		return this.highlightNotes().map(({ note, cfi, words, color }) => ({ key: note, cfi, words, color: colorValue(color) }));
+	}
+
+	private highlightNotes(): Highlight[] {
 		if (!this.file || this.isComicFile() || !this.plugin.settings.books.showHighlights) return [];
-		return bookHighlights(this.app, this.file.path).map(({ note, cfi, words, color }) => ({ key: note, cfi, words, color: colorValue(color) }));
+		return bookHighlights(this.app, this.file.path);
+	}
+
+	// The book and the small box show the highlights as the notes are now.
+	private showHighlights(): void {
+		this.book?.setHighlights(this.highlights());
+		this.highlightBox?.update(new Map(this.highlightNotes().map(({ note, color }) => [note, color])));
+	}
+
+	// A plain click on the book's page (spec §8.4). On painted words: their small box. Not when the press
+	// only closed a panel, or the box of these same words.
+	private clickOnPage(event: MouseEvent): void {
+		const found = this.book?.highlightsAt(event);
+		if (!found || this.press.closedPanel || this.press.boxOf === found.keys.join("\n")) return;
+		const opening = ++this.boxOpening;
+		const tab = { host: this.containerEl, areaEl: this.contentEl, leaf: this.leaf };
+		void openHighlightBox(this.app, tab, found, found.keys, {
+			repaint: () => this.showHighlights(),
+			closed: () => (this.highlightBox = null),
+			wanted: () => opening === this.boxOpening,
+		}).then((box) => {
+			if (box) this.highlightBox = box;
+		});
+	}
+
+	// What closes the small box: spec §8.3.
+	private closeHighlightBox(): void {
+		this.boxOpening++;
+		this.highlightBox?.close();
+	}
+
+	// Esc. true: the box used it (the question went, or the box).
+	private escapeHighlightBox(): boolean {
+		if (!this.highlightBox) return false;
+		this.highlightBox.escape();
+		return true;
 	}
 
 	// A note changed somewhere: look once, a moment later. (Obsidian sends several messages for one
@@ -669,13 +724,14 @@ export class PlainView extends FileView {
 		if (!this.book || this.isComicFile() || this.highlightTimer !== null) return;
 		this.highlightTimer = window.setTimeout(() => {
 			this.highlightTimer = null;
-			this.book?.setHighlights(this.highlights());
+			this.showHighlights();
 		}, HIGHLIGHT_WAIT_MS);
 	}
 
 	// The selection in the book changed: 📝 is placed again (or goes) when you stop changing it.
 	private selectionChangedSoon(): void {
 		if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
+		if (this.highlightBox && this.bookSelection()) this.closeHighlightBox();
 		this.selectionTimer = window.setTimeout(() => {
 			this.selectionTimer = null;
 			this.showSelectButton();
@@ -774,6 +830,7 @@ export class PlainView extends FileView {
 	// Settings → Books changed, here in the Aa panel or in Settings (main.ts): the book changes at
 	// once, at the same place (foliate keeps it), and an open Aa panel shows the new values.
 	applyBookSettings(): void {
+		this.closeHighlightBox();
 		this.book?.setScrolled(this.plugin.settings.books.move === "scroll");
 		this.book?.setPages(this.pages());
 		this.book?.setStyles(this.css());
@@ -1016,6 +1073,11 @@ export class PlainView extends FileView {
 	}
 
 	// The panels over the page (☰ on the left stays).
+	private hasPanelOver(): boolean {
+		const contents = this.contentsPanel;
+		return this.lookPanel?.isOpen === true || (contents?.isOpen === true && !contents.isOnSide);
+	}
+
 	private closePanels(): void {
 		this.contentsPanel?.closeSmall();
 		this.lookPanel?.close();
@@ -1027,6 +1089,7 @@ export class PlainView extends FileView {
 	}
 
 	private closeBook(): void {
+		this.closeHighlightBox();
 		this.contentsPanel?.closeSmall(); // its chapters were this book's
 		this.opening++; // an opening still going on isn't wanted any more
 		// A language box still waiting for this tab isn't wanted any more either.
@@ -1054,6 +1117,7 @@ export class PlainView extends FileView {
 		// you drag a selection past the page edge, and an #obr= jump, don't come here: they keep it.
 		book.deselect();
 		this.selectButton.hide();
+		this.closeHighlightBox();
 		const rightToLeft = book.rightToLeft;
 		const direction =
 			keyMove === "left" ? (rightToLeft ? "next" : "prev") : keyMove === "right" ? (rightToLeft ? "prev" : "next") : keyMove;
@@ -1070,6 +1134,7 @@ export class PlainView extends FileView {
 	}
 
 	private pageResized(): void {
+		this.closeHighlightBox();
 		this.resetComicZoom(); // the fit has a new size
 		this.book?.showPlaceAgain();
 	}
@@ -1096,7 +1161,7 @@ export class PlainView extends FileView {
 		this.noteActivity();
 		if (isTypingIn(event.target)) return;
 		const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey;
-		if (plain && event.key === "Escape" && this.resetComicZoom()) {
+		if (plain && event.key === "Escape" && (this.escapeHighlightBox() || this.resetComicZoom())) {
 			event.preventDefault();
 			return;
 		}
@@ -1133,6 +1198,7 @@ export class PlainView extends FileView {
 	// it alike).
 	private onWheel(event: WheelEvent): void {
 		this.noteActivity();
+		this.closeHighlightBox();
 		if (this.bookSelection()) this.selectionChangedSoon(); // scrolled: 📝 follows the words
 		const book = this.book;
 		// Release 1.8.1 (spec §7): Ctrl + wheel on a comic zooms the comic, not Obsidian; while it's

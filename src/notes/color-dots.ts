@@ -1,6 +1,6 @@
 // The four color dots (圆点, stage 4.9 spec §7): a row of dots, one for each highlight color; the chosen
-// one has a ring. Used by the floating box (note-box.ts), and in step 3 by the small box of a
-// Painted highlight. The colors come from the one list in highlight-colors.ts.
+// one has a ring. Used by the floating box (note-box.ts) and by the small box of a
+// Painted highlight (highlight-box.ts). The colors come from the one list in highlight-colors.ts.
 
 import { TEXTS } from "../texts";
 import { HIGHLIGHT_COLORS, type HighlightColor } from "./highlight-colors";

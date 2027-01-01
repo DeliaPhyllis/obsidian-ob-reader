@@ -32,6 +32,30 @@ export function colorValue(name: HighlightColor): string {
 	return HIGHLIGHT_COLORS.find((entry) => entry.name === name)?.color ?? HIGHLIGHT_COLORS[0].color;
 }
 
+// Your thought in an Excerpt note (spec §8.1): the note without its properties and without the quote with
+// its link (the first block of ">" lines that holds a link to an exact place). Plain text, as typed.
+export function thoughtOf(note: string): string {
+	const text = note.replace(/\r\n/g, "\n").replace(/^\uFEFF?---[ \t]*\n(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/, "");
+	const lines = text.split("\n");
+	for (let start = 0; start < lines.length; start++) {
+		if (!lines[start]?.startsWith(">")) continue;
+		let end = start;
+		while (lines[end]?.startsWith(">")) end++;
+		if (/#(obr|page)=/.test(lines.slice(start, end).join("\n"))) {
+			lines.splice(start, end - start);
+			break;
+		}
+		start = end;
+	}
+	// Empty lines at both ends go; spaces before the first words stay (a list may start with them).
+	return lines.join("\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
+}
+
+// A thought's first line with words in it, for a list of notes.
+export function firstLine(thought: string): string {
+	return thought.split("\n").find((line) => line.trim() !== "")?.trim() ?? "";
+}
+
 // One note's highlight in a book.
 export interface Highlight {
 	note: string; // the note's path: which note this is
