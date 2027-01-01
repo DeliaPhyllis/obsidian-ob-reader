@@ -7,12 +7,13 @@
 // - The links: fileManager.generateMarkdownLink (official), the shortest form Obsidian would write
 //   from the note's own place.
 // - ✈: a Notice "Excerpt note made: …" (click it to open the note); you stay in the book.
-//   ⤢: the note opens in the right split, with the cursor at the end.
+//   ⤢: the same, with the cursor at the end. Both open it in a new split (open-note.ts).
 
 import { MarkdownView, Notice, type TFile, normalizePath } from "obsidian";
 import type ObReaderPlugin from "../main";
 import { shelfTime } from "../shelf/shelf";
 import { openNoteBox } from "./note-box";
+import { openNote } from "./open-note";
 import { cutQuote, freeName, linkAlias, noteName, noteText } from "./note-text";
 import { TEXTS } from "../texts";
 
@@ -120,15 +121,13 @@ async function makeNote(plugin: ObReaderPlugin, book: TFile, name: string, text:
 
 // ✈: a Notice you can click to open the note. ⤢: the note opens in the right split, cursor at the end.
 async function afterMade(plugin: ObReaderPlugin, note: TFile, open: boolean, message: string): Promise<void> {
-	const { workspace } = plugin.app;
 	if (!open) {
 		const notice = new Notice(message, NOTICE_MS);
 		notice.messageEl.addClass("ob-reader-note-notice");
-		notice.messageEl.addEventListener("click", () => void workspace.getLeaf("tab").openFile(note));
+		notice.messageEl.addEventListener("click", () => void openNote(plugin.app, note));
 		return;
 	}
-	const leaf = workspace.getLeaf("split", "vertical");
-	await leaf.openFile(note, { active: true, state: { mode: "source" } });
+	const leaf = await openNote(plugin.app, note, undefined, { state: { mode: "source" } });
 	const view = leaf.view;
 	if (view instanceof MarkdownView) {
 		const editor = view.editor;

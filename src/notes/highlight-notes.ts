@@ -3,13 +3,14 @@
 // Book details), and only on your click: a dot writes the one line HighlightColor; 🗑 moves the note to
 // the trash after a question.
 
-import { type App, MarkdownView, Notice, type TFile, type WorkspaceLeaf } from "obsidian";
+import { type App, Notice, type TFile, type WorkspaceLeaf } from "obsidian";
 import { shelfTime } from "../shelf/shelf";
 import { TEXTS } from "../texts";
 import { moveToTrash } from "../trash";
 import { colorOnItsWay, colorOfNote } from "./book-notes";
 import { type BoxNote, type BoxSpot, HighlightBox } from "./highlight-box";
 import { type HighlightColor, thoughtOf } from "./highlight-colors";
+import { openNote } from "./open-note";
 
 // The box for these notes, over a tab ("host", "areaEl": see highlight-box.ts). "leaf": the book's tab,
 // ⤢ opens the note on its right. "repaint": the book shows its highlights again, now (a color changed).
@@ -34,7 +35,7 @@ export async function openHighlightBox(
 	};
 	return new HighlightBox(tab.host, tab.areaEl, spot, notes, {
 		pickColor: (note, color) => withFile(note, (file) => saveColor(app, file, color, () => on.repaint())),
-		open: (note) => withFile(note, (file) => openBeside(app, file, tab.leaf)),
+		open: (note) => withFile(note, (file) => openNote(app, file, tab.leaf)),
 		// The color goes, and the note leaves the box, when Obsidian says the note is deleted.
 		remove: (note) => withFile(note, (file) => moveToTrash(app, file)),
 		closed: () => on.closed(),
@@ -70,26 +71,4 @@ async function saveColor(app: App, note: TFile, color: HighlightColor, repaint: 
 		new Notice(TEXTS.highlightColorFailed(note.basename, error instanceof Error ? error.message : String(error)));
 		if (arrived()) repaint();
 	}
-}
-
-// The split ⤢ opened last: the next note opens there again.
-let noteLeaf: WorkspaceLeaf | null = null;
-
-// ⤢: the note on the right of the book. It's open already: its tab comes to the front.
-async function openBeside(app: App, note: TFile, bookLeaf: WorkspaceLeaf): Promise<void> {
-	const { workspace } = app;
-	const open = workspace.getLeavesOfType("markdown").find((leaf) => leaf.getViewState().state?.file === note.path);
-	if (open) {
-		await workspace.revealLeaf(open);
-		workspace.setActiveLeaf(open, { focus: true });
-		return;
-	}
-	// The last split, when it's still there, in the same window, and shows a note (not a book you put there).
-	let again: WorkspaceLeaf | null = null;
-	workspace.iterateAllLeaves((leaf) => {
-		if (leaf !== noteLeaf || leaf === bookLeaf || leaf.getContainer() !== bookLeaf.getContainer()) return;
-		if (leaf.view instanceof MarkdownView && !leaf.getViewState().pinned) again = leaf;
-	});
-	noteLeaf = again ?? workspace.createLeafBySplit(bookLeaf, "vertical");
-	await noteLeaf.openFile(note, { active: true });
 }

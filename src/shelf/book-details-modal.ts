@@ -33,6 +33,7 @@ import { addTag, allTags, removeTag, suggestTags, tagToFront, withBookTags } fro
 import { CHIPS_SHOWN } from "./book-card";
 import { startBookNote } from "../notes/note-file";
 import { notesLinkingTo, ownNotes } from "../notes/book-notes";
+import { openNote } from "../notes/open-note";
 import { openMoveToGroup } from "./group-modal";
 import { TOOLTIP_DELAY_MS } from "../views/tooltips";
 import { ICONS } from "../icons";
@@ -297,7 +298,10 @@ class BookDetailsModal extends Modal {
 			setTooltip(row, note.path, { delay: TOOLTIP_DELAY_MS });
 			row.addEventListener("click", (event) => {
 				this.close();
-				void this.app.workspace.getLeaf(Keymap.isModEvent(event)).openFile(note);
+				// In a new split (open-note.ts); with Ctrl, as everywhere in Obsidian (a new tab …).
+				const where = Keymap.isModEvent(event);
+				if (where) void this.app.workspace.getLeaf(where).openFile(note);
+				else void openNote(this.app, note);
 			});
 		}
 	}
