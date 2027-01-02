@@ -71,13 +71,18 @@ test("the words check: 8 letters, the same without spaces and line breaks, diffe
 
 test("the PDF form is Obsidian's own", () => {
 	assert.equal(pdfPlaceSubpath(12, { start: 4, startLetter: 0, end: 5, endLetter: 20 }), "#page=12&selection=4,0,5,20");
+	assert.equal(pdfPlaceSubpath(12, { start: 4, startLetter: 0, end: 5, endLetter: 20 }, "0a1b2c3d"), "#page=12&selection=4,0,5,20&w=0a1b2c3d");
+	assert.equal(pdfPlaceSubpath(40, null, "0a1b2c3d"), "#page=40");
 	assert.equal(pdfPlaceSubpath(40, null), "#page=40");
+	assert.equal(readPdfPlaceSubpath("#page=12&selection=4,0,5,20&w=0a1b2c3d")?.words, "0a1b2c3d");
+	assert.equal(readPdfPlaceSubpath("#page=12&selection=4,0,5,20&w=zz")?.words, null);
 	assert.deepEqual(readPdfPlaceSubpath("#page=12&selection=4,0,5,20"), {
 		page: 12,
 		selection: { start: 4, startLetter: 0, end: 5, endLetter: 20 },
+		words: null,
 	});
-	assert.deepEqual(readPdfPlaceSubpath("#page=40"), { page: 40, selection: null });
-	assert.deepEqual(readPdfPlaceSubpath("#page=40&selection=1,2,3"), { page: 40, selection: null });
+	assert.deepEqual(readPdfPlaceSubpath("#page=40"), { page: 40, selection: null, words: null });
+	assert.deepEqual(readPdfPlaceSubpath("#page=40&selection=1,2,3"), { page: 40, selection: null, words: null });
 	assert.equal(readPdfPlaceSubpath("#page=0"), null);
 	assert.equal(readPdfPlaceSubpath(`#obr=${ALICE}`), null);
 });

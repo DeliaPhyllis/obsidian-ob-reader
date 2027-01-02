@@ -81,7 +81,7 @@ import { SelectButton } from "../notes/select-button";
 import { closeNoteBox } from "../notes/note-box";
 import { startExcerptNote } from "../notes/note-file";
 import { bookHighlights } from "../notes/book-notes";
-import { type Highlight, colorValue } from "../notes/highlight-colors";
+import { type Highlight, bookWordsIn, colorValue } from "../notes/highlight-colors";
 import type { HighlightBox } from "../notes/highlight-box";
 import { openHighlightBox } from "../notes/highlight-notes";
 
@@ -680,7 +680,7 @@ export class PlainView extends FileView {
 
 	private highlightNotes(): Highlight[] {
 		if (!this.file || this.isComicFile() || !this.plugin.settings.books.showHighlights) return [];
-		return bookHighlights(this.app, this.file.path);
+		return bookHighlights(this.app, this.file.path, bookWordsIn);
 	}
 
 	// The book and the small box show the highlights as the notes are now.

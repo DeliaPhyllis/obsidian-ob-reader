@@ -1,6 +1,7 @@
 // Page bookmarks in Shelf PDFs (stage 4.8 step 4, spec §6.2): 🔖 and ☰ in the PDF tab's top bar, next
-// to the Page text button, only on a Shelf PDF (as stage 4.7's button): "🔖 ☰ [Page text] ⋮".
+// to the Page text button, only on a Shelf PDF (as stage 4.7's button): "🔖 ☰ Aa [Page text] ⋮".
 //
+// - Aa (stage 4.9 step 5) has the one switch "Show highlights", as in a book's Aa panel.
 // - 🔖 is filled when the page on screen has a page bookmark. A click adds one ("Page 40"), or
 //   removes the page's own. Also the command "Add or remove a page bookmark" (main.ts).
 // - ☰ opens a small panel under it with the PDF's page bookmarks, the same rows as Plain view's ☰
@@ -16,9 +17,10 @@
 
 import { ItemView, Notice, type TFile, type View, type WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
+import type { BookSettings } from "../settings";
 import { compareCfi } from "../books/foliate";
 import { type PageBookmark, bookmarkKey, bookmarksOnPage, removePageBookmark, renamePageBookmark, togglePageBookmark } from "../records/page-bookmarks";
-import { type BookmarkRow, HeaderPanel, drawBookmarkRows } from "../views/plain-panels";
+import { type BookmarkRow, HeaderPanel, drawBookmarkRows, drawPdfLook } from "../views/plain-panels";
 import { shelfTime } from "../shelf/shelf";
 import { ICONS } from "../icons";
 import { TEXTS } from "../texts";
@@ -26,11 +28,13 @@ import { PDF_VIEW_TYPE, onPdfPageChange, pdfViewIn, readPdfPage, whenPdfPageKnow
 import { isShelfPdf } from "./pdf-open";
 import { pdfPageSubpath, pdfPlace } from "./pdf-progress";
 
-// A PDF tab's own 🔖, ☰ and ☰'s panel (made once per view; shown only while it shows a Shelf PDF).
+// A PDF tab's own 🔖, ☰ and Aa, and their panels (made once per view; shown only while it shows a Shelf PDF).
 interface TabParts {
 	bookmarkIcon: HTMLElement;
 	listIcon: HTMLElement;
-	panel: HeaderPanel;
+	panel: HeaderPanel; // ☰'s
+	lookIcon: HTMLElement;
+	lookPanel: HeaderPanel;
 }
 
 export class PdfBookmarks {
@@ -43,12 +47,14 @@ export class PdfBookmarks {
 		workspace.onLayoutReady(() => this.look());
 		plugin.registerEvent(workspace.on("file-open", () => this.look()));
 		plugin.registerEvent(workspace.on("layout-change", () => this.look()));
-		// Ob Reader stops (Hot-Reload): 🔖 and ☰ leave Obsidian's PDF tabs, and the listeners go.
+		// Ob Reader stops (Hot-Reload): 🔖, ☰ and Aa leave Obsidian's PDF tabs, and the listeners go.
 		plugin.register(() => {
 			this.parts.forEach((parts) => {
 				parts.panel.close();
 				parts.bookmarkIcon.remove();
 				parts.listIcon.remove();
+				parts.lookPanel.close();
+				parts.lookIcon.remove();
 			});
 			this.parts.clear();
 			this.tabs.forEach((tab) => tab.stop());
@@ -56,7 +62,7 @@ export class PdfBookmarks {
 		});
 	}
 
-	// Every PDF tab gets 🔖 and ☰ once, shown only on a Shelf PDF; Shelf PDF tabs are followed (also
+	// Every PDF tab gets 🔖, ☰ and Aa once, shown only on a Shelf PDF; Shelf PDF tabs are followed (also
 	// called when the Shelf or a book's page bookmarks change: then 🔖 and the panel are drawn again).
 	look(): void {
 		this.parts.forEach((parts, view) => {
@@ -71,8 +77,10 @@ export class PdfBookmarks {
 			const shelf = file !== null && isShelfPdf(this.plugin, file);
 			parts.bookmarkIcon.toggle(shelf);
 			parts.listIcon.toggle(shelf);
+			parts.lookIcon.toggle(shelf);
 			if (!file || !shelf) {
 				parts.panel.close();
+				parts.lookPanel.close();
 				continue;
 			}
 			seen.add(leaf);
@@ -91,17 +99,32 @@ export class PdfBookmarks {
 		});
 	}
 
-	// addAction puts each new icon to the LEFT of the ones before it: ☰ first, then 🔖, to read "🔖 ☰".
+	// addAction puts each new icon to the LEFT of the ones before it: Aa first, then ☰, then 🔖.
 	private partsOf(view: ItemView): TabParts {
 		const made = this.parts.get(view);
 		if (made) return made;
+		const lookIcon = view.addAction(ICONS.look, TEXTS.settingsHighlights, () => parts.lookPanel.toggle());
 		const listIcon = view.addAction(ICONS.contents, TEXTS.bookmarksPanel, () => parts.panel.toggle());
 		const bookmarkIcon = view.addAction(ICONS.pageBookmark, TEXTS.pageBookmarkAdd, () => this.tabs.get(view.leaf)?.toggle());
 		bookmarkIcon.addClass("ob-reader-bookmark-icon");
 		const panel = new HeaderPanel(view.containerEl, listIcon, (panelEl) => this.tabs.get(view.leaf)?.drawPanel(panelEl));
-		const parts: TabParts = { bookmarkIcon, listIcon, panel };
+		const { settings } = this.plugin;
+		const lookPanel = new HeaderPanel(view.containerEl, lookIcon, (panelEl) => drawPdfLook(panelEl, settings.books, (changed) => void this.changeLook(changed)));
+		const parts: TabParts = { bookmarkIcon, listIcon, panel, lookIcon, lookPanel };
 		this.parts.set(view, parts);
 		return parts;
+	}
+
+	// Aa: as in Plain view (every open book and PDF follows at once).
+	private async changeLook(changed: Partial<BookSettings>): Promise<void> {
+		Object.assign(this.plugin.settings.books, changed);
+		await this.plugin.saveSettings();
+		this.plugin.applyBookSettings();
+	}
+
+	// The switch was clicked somewhere: an open Aa panel shows it.
+	applySettings(): void {
+		this.parts.forEach((parts) => parts.lookPanel.redraw());
 	}
 
 	// The commands: does this tab (the one used last) show a Shelf PDF?

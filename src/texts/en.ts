@@ -579,7 +579,7 @@ export const EN = {
 	choiceOn: "On",
 	choiceOff: "Off",
 	settingsHighlights: "Show highlights",
-	settingsHighlightsHelp: "Paint the words of your Excerpt notes in the book.",
+	settingsHighlightsHelp: "Paint the words of your Excerpt notes in books and in PDFs on the Shelf.",
 
 	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
 	txtNotUtf8: "This file isn't saved as UTF-8. Open it in Notepad → Save as → Encoding: UTF-8.",

@@ -2,7 +2,20 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type NoteFacts, HIGHLIGHT_COLORS, colorValue, firstLine, highlightOf, readHighlightColor, showHighlightsFrom, thoughtOf } from "../src/notes/highlight-colors.ts";
+import {
+	type NoteFacts,
+	HIGHLIGHT_COLORS,
+	bookWordsIn,
+	colorValue,
+	firstLine,
+	highlightOf as highlightIn,
+	pdfWordsIn,
+	readHighlightColor,
+	showHighlightsFrom,
+	thoughtOf,
+} from "../src/notes/highlight-colors.ts";
+
+const highlightOf = (facts: NoteFacts) => highlightIn(facts, bookWordsIn);
 
 const PLACE = "#obr=epubcfi(/6/14!/4/2/10,/1:0,/3:57)&at=0.3412&w=0a1b2c3d";
 const note = (changes: Partial<NoteFacts> = {}): NoteFacts => ({
@@ -56,6 +69,17 @@ test("the first exact place counts; other links are passed over", () => {
 
 test("a link without the words' fingerprint: the place is trusted", () => {
 	assert.equal(highlightOf(note({ subpaths: ["#obr=epubcfi(/6/2!/4/2)&at=0.1"] }))?.words, null);
+});
+
+test("a PDF's note: the page, the numbers and the fingerprint", () => {
+	const pdf = (...subpaths: string[]) => highlightIn(note({ subpaths }), pdfWordsIn);
+	const selection = { start: 4, startLetter: 0, end: 5, endLetter: 20 };
+	assert.deepEqual(pdf("", "#page=12&selection=4,0,5,20&w=0a1b2c3d"), { page: 12, selection, words: "0a1b2c3d", note: "Note/A.md", color: "yellow" });
+	assert.equal(pdf("#page=12&selection=4,0,5,20")?.words, null); // a note made before 1.16.0
+	assert.equal(pdf("#page=12"), null); // the Page text tab
+	assert.equal(pdf("#page=12", "#page=3&selection=1,2,3,4"), null); // and a link of your own after it
+	assert.equal(pdf(PLACE), null);
+	assert.equal(highlightOf(note({ subpaths: ["#page=12&selection=4,0,5,20"] })), null);
 });
 
 // --- The small box (step 3, spec §8.1) ---

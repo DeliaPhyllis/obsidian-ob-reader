@@ -11,13 +11,16 @@
 // The PDF is drawn in normal page parts (no iframe), so clicks, wheel and keys in the tab are
 // normal browser events, heard on the tab's own containerEl.
 //
-// Stage 4.8 step 1: also the words selected in a PDF tab (readPdfSelection, at the end of this file).
+// Stage 4.8 step 1: also the words selected in a PDF tab (readPdfSelection).
+// Stage 4.9 step 5: "this page was drawn", the words at a place, and a layer over a page (at the end).
 //
 // THIS is the only file that touches those internals. Every hidden read is in a try and gives
 // null when it isn't there, so a later Obsidian that changes them breaks only this file: the rest
 // of Ob Reader then gets null and does without (minutes still count; spec §6.2).
 
 import type { View, WorkspaceLeaf } from "obsidian";
+import type { Turned } from "../books/highlight-paint";
+import type { PdfSelectionNumbers } from "../notes/exact-place";
 
 // Obsidian's name for its PDF view (getViewType()).
 export const PDF_VIEW_TYPE = "pdf";
@@ -182,7 +185,10 @@ export interface PdfTabSelection {
 	text: string; // the words, as the browser gives them
 	page: number; // the page the selection begins on
 	// Obsidian's selection numbers. null: they couldn't be worked out (then the link is #page=N).
-	numbers: { start: number; startLetter: number; end: number; endLetter: number } | null;
+	numbers: PdfSelectionNumbers | null;
+	// The words at those numbers, as the page's text pieces have them (for the link's fingerprint): a
+	// selection that goes on to the next page has only its first page's words here. null: no numbers.
+	words: string | null;
 	// Where the words are on screen (for step 2's 📝). null: unknown.
 	rect: { left: number; top: number; right: number; bottom: number } | null;
 }
@@ -204,7 +210,8 @@ export function readPdfSelection(view: View): PdfTabSelection | null {
 		if (!pageEl || !Number.isInteger(page) || page < 1) return null;
 		const box = range.getBoundingClientRect();
 		const rect = box.width === 0 && box.height === 0 ? null : { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
-		return { text, page, numbers: selectionNumbers(pageEl, range), rect };
+		const numbers = selectionNumbers(pageEl, range);
+		return { text, page, numbers, words: numbers && wordsIn(pageEl, numbers).text, rect };
 	} catch {
 		return null;
 	}
@@ -257,4 +264,127 @@ function letterIn(piece: HTMLElement, node: Node, offset: number): number | null
 // The node itself if it's an element, else the element it's in (a text node's parent).
 function elementOf(node: Node): Element | null {
 	return node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+}
+
+// --- Stage 4.9 step 5 (spec §17): what the Painted highlights need ---
+//
+// ⚠️ Also hidden, checked in Obsidian 1.16.2 (2027-01-02):
+//   "pagerendered", "textlayerrendered"   pdf.js's events for one page (pageNumber): it was drawn, its
+//                                         text is there. pdf.js draws a page again after a zoom or a
+//                                         turn, and takes far pages away; each time our layer goes too.
+//   .textLayer, data-main-rotation        the page's text, and how far the page is turned
+//   .pdf-content-container                the pages, without Obsidian's own bar above them
+
+// Calls `listener` with a page's number each time the page or its text was drawn. Gives back a function
+// that stops listening, or null when it can't be heard.
+export function onPdfPageDrawn(view: View, listener: (page: number) => void): (() => void) | null {
+	try {
+		const bus = eventBus(view);
+		if (typeof bus?.on !== "function" || typeof bus.off !== "function") return null;
+		const handler = (event: unknown) => {
+			const page = (event as { pageNumber?: unknown } | null)?.pageNumber;
+			if (typeof page === "number") listener(page);
+		};
+		const names = ["pagerendered", "textlayerrendered"];
+		names.forEach((name) => bus.on?.(name, handler));
+		return () => {
+			try {
+				names.forEach((name) => bus.off?.(name, handler));
+			} catch {
+				// The viewer is already gone: nothing to stop.
+			}
+		};
+	} catch {
+		return null;
+	}
+}
+
+// The part of the tab with the pages.
+export function pdfPagesArea(view: View): HTMLElement {
+	return view.containerEl.querySelector<HTMLElement>(".pdf-content-container") ?? view.containerEl;
+}
+
+// One page with its text, as it stands on the screen now.
+export interface PdfPageOnScreen {
+	page: number;
+	pageEl: HTMLElement;
+	left: number; // the page's own corner on the screen (inside its border), and its size
+	top: number;
+	width: number;
+	height: number;
+}
+
+// The pages that are drawn now with their text. None in a hidden tab: nothing has a size there.
+export function drawnPdfPages(view: View): PdfPageOnScreen[] {
+	const pages: PdfPageOnScreen[] = [];
+	view.containerEl.querySelectorAll<HTMLElement>(".page[data-page-number]").forEach((pageEl) => {
+		const page = Number.parseInt(pageEl.dataset.pageNumber ?? "", 10);
+		const { clientWidth: width, clientHeight: height } = pageEl;
+		if (!Number.isInteger(page) || width === 0 || height === 0 || !pageEl.querySelector(".textLayer")) return;
+		const box = pageEl.getBoundingClientRect();
+		pages.push({ page, pageEl, left: box.left + pageEl.clientLeft, top: box.top + pageEl.clientTop, width, height });
+	});
+	return pages;
+}
+
+// The words at Obsidian's selection numbers on a page: how they read, where they are on the screen,
+// piece by piece, and how far they're turned. No rects: there is no such place.
+export function wordsOnPdfPage(pageEl: HTMLElement, numbers: PdfSelectionNumbers): { text: string; rects: DOMRect[]; turned: Turned } {
+	const { text, pieces } = wordsIn(pageEl, numbers);
+	const rects = pieces.flatMap((piece) => Array.from(piece.getClientRects())).filter((rect) => rect.width > 0 && rect.height > 0);
+	return { text, rects, turned: turnedBy(pieces[0]) };
+}
+
+// The page's own layer of Ob Reader, under its text, so selecting and links work as before.
+// null: the old one goes, and no new one comes.
+export function putPdfLayer(pageEl: HTMLElement, layer: SVGElement | null): void {
+	pageEl.querySelectorAll(`:scope > .${PDF_LAYER}`).forEach((old) => old.remove());
+	if (layer) pageEl.querySelector(":scope > .textLayer")?.before(layer);
+}
+export const PDF_LAYER = "ob-reader-pdf-highlights";
+
+// The page under a click on its words or beside them; null: a link or a mark of the PDF itself (they lie
+// over the text), or something that isn't a page.
+export function pdfPageUnder(event: MouseEvent): HTMLElement | null {
+	const target = event.target as Element | null;
+	return target?.closest?.(".textLayer")?.closest<HTMLElement>(".page[data-page-number]") ?? null;
+}
+
+// The numbers' words on this page: one range for each text part, without parts that are only spaces.
+function wordsIn(pageEl: HTMLElement, { start, startLetter, end, endLetter }: PdfSelectionNumbers): { text: string; pieces: Range[] } {
+	const pieces: Range[] = [];
+	let text = "";
+	pageEl.querySelectorAll<HTMLElement>(".textLayerNode").forEach((pieceEl) => {
+		const number = pieceNumber(pieceEl);
+		if (number === null || number < start || number > end) return;
+		const from = number === start ? startLetter : 0;
+		const to = number === end ? endLetter : Infinity;
+		const walker = pieceEl.ownerDocument.createNodeIterator(pieceEl, NodeFilter.SHOW_TEXT);
+		let before = 0; // the letters of this piece's earlier text parts
+		let part: Node | null;
+		while ((part = walker.nextNode())) {
+			const length = (part as Text).data.length;
+			const first = Math.max(0, from - before);
+			const last = Math.min(length, to - before);
+			before += length;
+			if (last <= first) continue;
+			const range = pieceEl.ownerDocument.createRange();
+			range.setStart(part, first);
+			range.setEnd(part, last);
+			if (range.toString().trim() === "") continue;
+			text += range.toString();
+			pieces.push(range);
+		}
+	});
+	return { text, pieces };
+}
+
+// How far these words are turned on the screen: the page's turn and the piece's own, together.
+function turnedBy(piece: Range | undefined): Turned {
+	const pieceEl = piece && elementOf(piece.startContainer)?.closest<HTMLElement>(".textLayerNode");
+	if (!pieceEl) return 0;
+	const page = Number(pieceEl.closest<HTMLElement>(".textLayer")?.dataset.mainRotation ?? 0) || 0;
+	const [, a, b] = /^matrix\(([^,]+),([^,]+)/.exec(getComputedStyle(pieceEl).transform) ?? [];
+	const own = a === undefined || b === undefined ? 0 : (Math.atan2(Number(b), Number(a)) * 180) / Math.PI;
+	return ((((Math.round((page + own) / 90) * 90) % 360) + 360) % 360) as Turned;
 }

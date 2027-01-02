@@ -675,6 +675,20 @@ button.clickable-icon.ob-reader-speak.has-no-voice {
 .theme-dark .ob-reader-plain-book {
 	--ob-reader-highlight-blend: screen;
 }
+/* The same over a PDF's page (pdf/pdf-highlights.ts). The page stays light in a dark theme, unless
+   Obsidian's "Adapt to theme" is on (mod-themed). */
+.ob-reader-pdf-highlights {
+	--ob-reader-highlight-blend: multiply;
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	mix-blend-mode: var(--ob-reader-highlight-blend);
+}
+.theme-dark .pdf-container.mod-themed .ob-reader-pdf-highlights {
+	--ob-reader-highlight-blend: screen;
+}
 /* Release 1.8.1 (spec §7): the see-through cover over a zoomed comic page: drag it to move the page. */
 .ob-reader-comic-zoom-cover {
 	position: absolute;

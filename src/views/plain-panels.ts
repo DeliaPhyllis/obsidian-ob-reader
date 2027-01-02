@@ -391,8 +391,16 @@ export function drawLook(panelEl: HTMLElement, books: BookSettings, change: (cha
 	}
 	choices(pages.controlsEl, [["one", TEXTS.pagesOne], ["two", TEXTS.pagesTwo]], books.pages, (value) => change({ pages: value }), scrolling);
 
-	const highlights = row(TEXTS.lookHighlights);
-	choices(highlights.controlsEl, [["on", TEXTS.choiceOn], ["off", TEXTS.choiceOff]], books.showHighlights ? "on" : "off", (value) =>
+	highlightsRow(row(TEXTS.lookHighlights).controlsEl, books, change);
+}
+
+// Aa on a PDF (stage 4.9 step 5): Obsidian's own bar has the rest (zoom, two pages).
+export function drawPdfLook(panelEl: HTMLElement, books: BookSettings, change: (changed: Partial<BookSettings>) => void): void {
+	highlightsRow(lookGrid(panelEl).row(TEXTS.lookHighlights).controlsEl, books, change);
+}
+
+function highlightsRow(controlsEl: HTMLElement, books: BookSettings, change: (changed: Partial<BookSettings>) => void): void {
+	choices(controlsEl, [["on", TEXTS.choiceOn], ["off", TEXTS.choiceOff]], books.showHighlights ? "on" : "off", (value) =>
 		change({ showHighlights: value === "on" }),
 	);
 }

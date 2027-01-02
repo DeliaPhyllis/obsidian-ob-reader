@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineBottoms, transformed } from "../src/books/highlight-paint.ts";
+import { joinGaps, lineBottoms, transformed, turnedLine } from "../src/books/highlight-paint.ts";
 
 test("capitals made by the book's CSS, as the browser gives them", () => {
 	assert.equal(transformed("Chapter one, the straße", "uppercase"), "CHAPTER ONE, THE STRASSE");
@@ -38,4 +38,19 @@ test("a big first letter doesn't pull the line of the words down", () => {
 
 test("nothing painted: no lines", () => {
 	assert.deepEqual(lineBottoms([]), []);
+});
+
+test("a PDF's line of text in pieces: the color goes on over a space, not into the next column", () => {
+	const word = { left: 0, top: 0, width: 50, height: 20 };
+	const next = { left: 58, top: 1, width: 40, height: 20 };
+	const column = { left: 130, top: 0, width: 40, height: 20 };
+	const below = { left: 175, top: 25, width: 40, height: 20 };
+	assert.deepEqual(joinGaps([word, next, column, below]).map(({ width }) => width), [58, 40, 40, 40]);
+});
+
+test("the thin line of turned words is under their letters", () => {
+	const box = { left: 10, top: 20, width: 16, height: 100 };
+	assert.deepEqual(turnedLine(box, 90), { left: 10, top: 20, width: 1.5, height: 100 });
+	assert.deepEqual(turnedLine(box, 270), { left: 24.5, top: 20, width: 1.5, height: 100 });
+	assert.deepEqual(turnedLine(box, 180), { left: 10, top: 20, width: 16, height: 1.5 });
 });

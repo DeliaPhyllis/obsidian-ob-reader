@@ -2,7 +2,7 @@
 // about its highlight. No Obsidian here, so it can be tested (tests/highlight-colors.test.ts).
 // book-notes.ts finds the notes; books/highlight-paint.ts draws the colors on the page.
 
-import { readBookPlaceSubpath } from "./exact-place.ts";
+import { type PdfSelectionNumbers, readBookPlaceSubpath, readPdfPlaceSubpath } from "./exact-place.ts";
 
 // The one list of colors, in the order of the dots (color-dots.ts). "name" is the word in the note's
 // HighlightColor. The values are Ob Reader's own copy of PDF++'s.
@@ -56,13 +56,22 @@ export function firstLine(thought: string): string {
 	return thought.split("\n").find((line) => line.trim() !== "")?.trim() ?? "";
 }
 
-// One note's highlight in a book.
-export interface Highlight {
-	note: string; // the note's path: which note this is
-	cfi: string; // the exact place of its words
-	words: string | null; // the words' fingerprint (exact-place.ts); null: the place is trusted
-	color: HighlightColor;
+// Where a highlight's words are. "words": their fingerprint (exact-place.ts); null: the place is trusted.
+export interface BookWords {
+	cfi: string; // EPUB and .txt
+	words: string | null;
 }
+export interface PdfWords {
+	page: number;
+	selection: PdfSelectionNumbers;
+	words: string | null;
+}
+
+// One note's highlight in a book or a PDF.
+export type Highlight<Place = BookWords> = Place & {
+	note: string; // the note's path: which note this is
+	color: HighlightColor;
+};
 
 // What Obsidian knows about a note, for one book.
 export interface NoteFacts {
@@ -74,14 +83,28 @@ export interface NoteFacts {
 
 // Is this note painted, and where (spec §2)? All three: its ResourceLink leads to the book, it has
 // the property ResourcePlace (maybe empty; a Book note has none), and a link to an exact place in
-// the book, the first one. null: not painted.
-export function highlightOf(note: NoteFacts): Highlight | null {
+// the book, the first one ("placeIn": bookWordsIn or pdfWordsIn). null: not painted.
+export function highlightOf<Place>(note: NoteFacts, placeIn: (subpaths: readonly string[]) => Place | null): Highlight<Place> | null {
 	if (!note.isOfBook || !note.properties || !("ResourcePlace" in note.properties)) return null;
-	for (const subpath of note.subpaths) {
+	const place = placeIn(note.subpaths);
+	return place && { ...place, note: note.path, color: readHighlightColor(note.properties.HighlightColor) };
+}
+
+// The first exact place in an EPUB or a .txt among a note's links.
+export function bookWordsIn(subpaths: readonly string[]): BookWords | null {
+	for (const subpath of subpaths) {
 		const place = readBookPlaceSubpath(subpath);
-		if (place) {
-			return { note: note.path, cfi: place.cfi, words: place.words, color: readHighlightColor(note.properties.HighlightColor) };
-		}
+		if (place) return { cfi: place.cfi, words: place.words };
+	}
+	return null;
+}
+
+// The same for a PDF. The first link with a page is the note's place: when that has no words (a note
+// from the Page text tab), a later link you wrote yourself isn't painted in its stead.
+export function pdfWordsIn(subpaths: readonly string[]): PdfWords | null {
+	for (const subpath of subpaths) {
+		const place = readPdfPlaceSubpath(subpath);
+		if (place) return place.selection && { page: place.page, selection: place.selection, words: place.words };
 	}
 	return null;
 }

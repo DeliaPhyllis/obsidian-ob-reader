@@ -1,7 +1,8 @@
 // Painted highlights on a book's page (stage 4.9 spec §4, §5): the words of a place cut into text
 // pieces, how those words read, and the drawing: a full color and a thin, brighter line under each
 // line of text (the human's choice from the mock-up). foliate.ts puts the drawing into foliate's
-// own layer over the page (overlayer.js); the page itself isn't touched.
+// own layer over the page (overlayer.js); the page itself isn't touched. A PDF's page (step 5) gets the
+// same drawing in a layer of Ob Reader's own (pdf/pdf-highlights.ts).
 
 const FILL_STRENGTH = "0.2";
 const LINE_STRENGTH = "0.75";
@@ -93,10 +94,34 @@ export function lineBottoms(boxes: readonly Box[]): number[] {
 	});
 }
 
+// How far a line of text is turned on the screen, clockwise. A PDF's page can be turned.
+export type Turned = 0 | 90 | 180 | 270;
+
+// Where the thin line of a turned piece goes: under the letters, so at the left, top or right of its box.
+export function turnedLine(box: Box, turned: Turned): Box {
+	const { left, top, width, height } = box;
+	if (turned === 90) return { left, top, width: LINE_HEIGHT, height };
+	if (turned === 270) return { left: left + width - LINE_HEIGHT, top, width: LINE_HEIGHT, height };
+	return { left, top: turned === 180 ? top : top + height - LINE_HEIGHT, width, height: LINE_HEIGHT };
+}
+
+// A PDF cuts one line of text into pieces, often without the space between them. The color goes on over
+// a gap as wide as a space; a wider one (another column) stays open.
+export function joinGaps(boxes: readonly Box[]): Box[] {
+	return boxes.map((box, index) => {
+		const next = boxes[index + 1];
+		if (!next) return box;
+		const gap = next.left - (box.left + box.width);
+		const shared = Math.min(box.top + box.height, next.top + next.height) - Math.max(box.top, next.top);
+		const isOneLine = shared > Math.min(box.height, next.height) / 2;
+		return isOneLine && gap > 0 && gap < Math.max(box.height, next.height) * 0.7 ? { ...box, width: box.width + gap } : box;
+	});
+}
+
 // Draw one highlight: foliate's layer calls it, again after every new layout. The blend mode
 // (混合模式) keeps the letters clean although the color lies on top of them; it's in styles.css,
 // because light and dark need different ones.
-export function drawHighlight(doc: Document, boxes: readonly Box[], color: string): SVGElement {
+export function drawHighlight(doc: Document, boxes: readonly Box[], color: string, turned: Turned = 0): SVGElement {
 	const group = (strength: string) => {
 		const el = doc.createElementNS("http://www.w3.org/2000/svg", "g");
 		el.setAttribute("opacity", strength); // of the whole group: pieces that overlap don't get darker
@@ -112,7 +137,8 @@ export function drawHighlight(doc: Document, boxes: readonly Box[], color: strin
 	const bottoms = lineBottoms(boxes);
 	boxes.forEach((box, index) => {
 		fill.append(rect(box.left, box.top, box.width, box.height));
-		line.append(rect(box.left, (bottoms[index] ?? box.top + box.height) - LINE_HEIGHT, box.width, LINE_HEIGHT));
+		const under = turned === 0 ? { ...box, top: (bottoms[index] ?? box.top + box.height) - LINE_HEIGHT, height: LINE_HEIGHT } : turnedLine(box, turned);
+		line.append(rect(under.left, under.top, under.width, under.height));
 	});
 	const whole = group("1");
 	whole.setAttribute("fill", color);

@@ -6,7 +6,8 @@
 // - In a PDF tab: the words and their place come from pdf-tab.ts (the only file that reads
 //   Obsidian's PDF internals). The place is "Page N", the link `#page=N&selection=…` (Obsidian's own
 //   form: it opens the PDF at those words, marked), or `#page=N` when the numbers can't be worked
-//   out. The quote's line ends are joined (pdf-quote.ts).
+//   out. The quote's line ends are joined (pdf-quote.ts). Since stage 4.9 the words' fingerprint is
+//   in the link too, and the tab's Painted highlights are here (pdf-highlights.ts).
 // - In the Page text tab: the words are the Page text (AI-read, not in the PDF itself), so the link
 //   is `#page=N` and the quote keeps its paragraphs.
 // - A PDF that isn't on the Shelf gets nothing (as in stage 4.7).
@@ -16,7 +17,7 @@
 
 import { type FileView, ItemView, Notice, type TFile, type View, type WorkspaceLeaf } from "obsidian";
 import type ObReaderPlugin from "../main";
-import { pdfPlaceSubpath } from "../notes/exact-place";
+import { pdfPlaceSubpath, wordsCheck } from "../notes/exact-place";
 import { closeNoteBox } from "../notes/note-box";
 import { startExcerptNote } from "../notes/note-file";
 import { SelectButton } from "../notes/select-button";
@@ -24,6 +25,7 @@ import { TEXTS } from "../texts";
 import { PDF_VIEW_TYPE, type PdfTabSelection, pdfViewIn, readPdfSelection } from "./pdf-tab";
 import { isShelfPdf } from "./pdf-open";
 import { joinPdfLines } from "./pdf-quote";
+import { PdfTabHighlights } from "./pdf-highlights";
 
 // How long the selection must stay the same before 📝 shows (as in Plain view).
 const SETTLE_MS = 250;
@@ -39,6 +41,13 @@ export class PdfNotes {
 		workspace.onLayoutReady(() => this.look());
 		plugin.registerEvent(workspace.on("file-open", () => this.look()));
 		plugin.registerEvent(workspace.on("layout-change", () => this.look()));
+		// Stage 4.9 (spec §3): a note may have changed: the Painted highlights follow (as in Plain view).
+		const { metadataCache, vault } = plugin.app;
+		const soon = () => this.tabs.forEach((tab) => tab.highlights.soon());
+		plugin.registerEvent(metadataCache.on("changed", soon));
+		plugin.registerEvent(metadataCache.on("deleted", soon));
+		plugin.registerEvent(metadataCache.on("resolved", soon));
+		plugin.registerEvent(vault.on("rename", soon));
 		// Ob Reader stops (Hot-Reload): 📝, the boxes and the listeners go.
 		plugin.register(() => {
 			this.tabs.forEach((tab) => tab.stop());
@@ -58,13 +67,18 @@ export class PdfNotes {
 			const tab = this.tabs.get(leaf);
 			if (tab && tab.view === view && tab.file === file && tab.doc === view.containerEl.ownerDocument) continue;
 			tab?.stop();
-			this.tabs.set(leaf, new PdfTabNotes(this.plugin, view, file));
+			this.tabs.set(leaf, new PdfTabNotes(this.plugin, leaf, view, file));
 		}
 		this.tabs.forEach((tab, leaf) => {
 			if (seen.has(leaf)) return;
 			tab.stop();
 			this.tabs.delete(leaf);
 		});
+	}
+
+	// "Show highlights" was turned on or off (stage 4.9, spec §10).
+	applySettings(): void {
+		this.tabs.forEach((tab) => tab.highlights.show());
 	}
 
 	// The command: does this tab (the one used last) show a Shelf PDF?
@@ -78,15 +92,17 @@ export class PdfNotes {
 	}
 }
 
-// One PDF tab showing a Shelf PDF: its 📝.
+// One PDF tab showing a Shelf PDF: its 📝 and its Painted highlights.
 class PdfTabNotes {
 	readonly doc: Document;
+	readonly highlights: PdfTabHighlights;
 	private readonly button = new SelectButton();
 	private timer: number | null = null;
 	private readonly stops: (() => void)[] = [];
 
 	constructor(
 		private readonly plugin: ObReaderPlugin,
+		leaf: WorkspaceLeaf,
 		readonly view: View,
 		readonly file: TFile,
 	) {
@@ -103,6 +119,7 @@ class PdfTabNotes {
 		const element = view.containerEl;
 		element.addEventListener("scroll", scrolled, { capture: true, passive: true });
 		this.stops.push(() => element.removeEventListener("scroll", scrolled, true));
+		this.highlights = new PdfTabHighlights(plugin, leaf, view, file);
 	}
 
 	// The tab closes, shows another file, or Ob Reader stops: 📝 and the box go (spec §4.2: closing
@@ -111,6 +128,7 @@ class PdfTabNotes {
 		this.stops.forEach((stop) => stop());
 		this.stops.length = 0;
 		this.hideButton();
+		this.highlights.stop();
 		closeNoteBox(this.view.containerEl);
 	}
 
@@ -149,10 +167,11 @@ class PdfTabNotes {
 
 	private excerpt(selected: PdfTabSelection): void {
 		this.hideButton();
+		this.highlights.closeBox();
 		void startExcerptNote(this.plugin, this.view.containerEl, this.file, {
 			text: joinPdfLines(selected.text),
 			place: TEXTS.pageTextPageName(selected.page),
-			subpath: pdfPlaceSubpath(selected.page, selected.numbers),
+			subpath: pdfPlaceSubpath(selected.page, selected.numbers, selected.words === null ? null : wordsCheck(selected.words)),
 		});
 	}
 }

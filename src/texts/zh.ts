@@ -542,7 +542,7 @@ export const ZH: Texts = {
 	choiceOn: "开启",
 	choiceOff: "关闭",
 	settingsHighlights: "显示高亮",
-	settingsHighlightsHelp: "在书中为摘录笔记对应的文字标上颜色。",
+	settingsHighlightsHelp: "在书籍和书架上的 PDF 中，为摘录笔记对应的文字标上颜色。",
 
 	// Stage 2a, step 6: a .txt in Plain view (spec §5, §7.1). Also in the Reader for a .txt.
 	txtNotUtf8: "该文件不是以 UTF-8 格式保存的。请使用记事本打开 → 另存为 → 编码：UTF-8。",

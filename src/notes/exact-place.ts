@@ -11,7 +11,8 @@
 //     somewhere after a .txt changed, but at other words; the fingerprint shows that it's not the
 //     same words, and then "at" is used. (Build step 1's own detail.)
 // - PDF (Obsidian's own form, spec §2.1): `#page=12&selection=4,0,5,20`, the same as Obsidian's
-//   "Copy link to selection". Obsidian opens it itself.
+//   "Copy link to selection". Obsidian opens it itself. Since stage 4.9 step 5 also `&w=`, the words'
+//   fingerprint, for the Painted highlights. Obsidian (and PDF++) read over it.
 //
 // Without Ob Reader, Obsidian opens the book file and ignores the `#obr=` part.
 
@@ -67,11 +68,10 @@ export function readBookPlaceSubpath(subpath: string): BookExactPlace | null {
 	if (!/^epubcfi\(.+\)$/.test(cfi)) return null;
 	const atText = parts.get("at");
 	const at = atText === undefined || atText.trim() === "" ? NaN : Number(atText);
-	const words = parts.get("w");
 	return {
 		cfi,
 		at: Number.isFinite(at) && at >= 0 && at <= 1 ? at : null,
-		words: words !== undefined && /^[0-9a-f]{8}$/.test(words) ? words : null,
+		words: fingerprint(parts.get("w")),
 	};
 }
 
@@ -81,14 +81,22 @@ export function isBookPlaceSubpath(subpath: unknown): boolean {
 }
 
 // The `#page=N&selection=…` part for a PDF; `#page=N` alone when the numbers aren't known.
-export function pdfPlaceSubpath(page: number, selection: PdfSelectionNumbers | null): string {
+// "words": the fingerprint of the words there; null: not known.
+export function pdfPlaceSubpath(page: number, selection: PdfSelectionNumbers | null, words: string | null = null): string {
 	if (!selection) return `#page=${page}`;
 	const { start, startLetter, end, endLetter } = selection;
-	return `#page=${page}&selection=${start},${startLetter},${end},${endLetter}`;
+	return `#page=${page}&selection=${start},${startLetter},${end},${endLetter}` + (words === null ? "" : `&w=${words}`);
 }
 
-// The page and the selection numbers in a PDF's `#page=…` part, or null when it has no page.
-export function readPdfPlaceSubpath(subpath: string): { page: number; selection: PdfSelectionNumbers | null } | null {
+// A place in a PDF.
+export interface PdfExactPlace {
+	page: number;
+	selection: PdfSelectionNumbers | null; // null: only the page is known
+	words: string | null; // the fingerprint; null: not in the link (then the place is trusted)
+}
+
+// The place in a PDF's `#page=…` part, or null when it has no page.
+export function readPdfPlaceSubpath(subpath: string): PdfExactPlace | null {
 	const parts = linkParts(subpath);
 	const page = wholeNumber(parts.get("page"));
 	if (page === null || page < 1) return null;
@@ -98,7 +106,7 @@ export function readPdfPlaceSubpath(subpath: string): { page: number; selection:
 		numbers.length === 4 && start != null && startLetter != null && end != null && endLetter != null
 			? { start, startLetter, end, endLetter }
 			: null;
-	return { page, selection };
+	return { page, selection, words: fingerprint(parts.get("w")) };
 }
 
 // The fingerprint of some words: 8 letters (0–9, a–f) that change when the words change. Spaces and
@@ -123,6 +131,10 @@ function linkParts(subpath: string): Map<string, string> {
 		if (equals > 0 && !parts.has(part.slice(0, equals))) parts.set(part.slice(0, equals), part.slice(equals + 1));
 	}
 	return parts;
+}
+
+function fingerprint(text: string | undefined): string | null {
+	return text !== undefined && /^[0-9a-f]{8}$/.test(text) ? text : null;
 }
 
 function wholeNumber(text: string | undefined): number | null {

@@ -1394,6 +1394,8 @@ export default class ObReaderPlugin extends Plugin {
 		this.app.workspace.getLeavesOfType(VIEW_TYPE_PLAIN).forEach((leaf) => {
 			if (leaf.view instanceof PlainView) leaf.view.applyBookSettings();
 		});
+		this.pdfNotes?.applySettings(); // stage 4.9: "Show highlights" counts for PDFs too
+		this.pdfBookmarks?.applySettings();
 	}
 
 	// Stage 2a, step 10: every open comic in Plain view takes the Comics settings again (after a change).
