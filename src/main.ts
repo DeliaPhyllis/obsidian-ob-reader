@@ -56,6 +56,7 @@ import {
 	meaningLanguageOf,
 } from "./language-records";
 import { patchOpening } from "./views/last-view-patch";
+import { patchBookLinks } from "./views/book-links";
 import { askSync } from "./reader/sync-modal";
 import { progressPercent } from "./books/plain-moving";
 import { txtRule } from "./books/txt-book";
@@ -208,6 +209,9 @@ export default class ObReaderPlugin extends Plugin {
 		this.register(
 			patchOpening({ reader: VIEW_TYPE_READER, plain: VIEW_TYPE_PLAIN }, (path) => this.fileRecords.viewToOpen(path)),
 		);
+		//    Stage 4.9 step 4: a click on a book's link in a note goes to the book's tab, or opens it
+		//    beside the note.
+		this.register(patchBookLinks(this));
 		await this.fileRecords.moveReadingPlaces();
 		this.app.workspace.onLayoutReady(() => this.fileRecords.watch());
 		//    Read the Vocabulary (step 6), so Readers are colored from their first drawing.

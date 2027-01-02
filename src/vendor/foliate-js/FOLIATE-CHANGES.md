@@ -72,3 +72,8 @@ make these edits again.
    scroll bar to get back. Now both branches give the overlayer `100%` on the other side, and
    `render()` puts the scroll across the book's way of moving back to 0 (sideways while
    scrolling, down while turning pages).
+6. **`paginator.js`, `render()`** (found in stage 4.9 step 4; the bug was there from the start):
+   hiding a book's tab makes its size 0, and foliate laid the whole book out again for a page with no
+   height. Coming back to the tab then froze the window: 5 to 9 seconds for Alice (the whole book is
+   one section). Now `render()` does nothing while the size is 0. When the tab is shown, foliate's own
+   ResizeObserver calls `render()` with the real size, and the book is at its place again.

@@ -785,6 +785,11 @@ export class Paginator extends HTMLElement {
     }
     render() {
         if (!this.#view) return
+        // OB READER EDIT 6: not while the tab is hidden (its size is 0). The book was laid out for a
+        // page with no height, and showing the tab again could freeze the window for seconds. The
+        // ResizeObserver calls render() when the tab comes back.
+        const { width, height } = this.#container.getBoundingClientRect()
+        if (width === 0 || height === 0) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
