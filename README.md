@@ -16,7 +16,7 @@ The **Shelf** (📚, 书架) shows the books you read as a gallery of covers, ea
 
 **🔊** reads a Word or a saved Sentence aloud, with the voices of your own computer (see [Read aloud](#read-aloud)).
 
-While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place; mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
+While you read, select words and click **📝** to keep them in an **Excerpt note** with your thought and a link back to the exact place. From then on those words are **highlighted** in the book, in one of four colors, and a click on them shows your thought. Mark a page with **🔖**; give your books **tags** and put them in **Groups** on the Shelf (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
 
 > **The Reader (🎓, LWT mode) supports English, German and Danish for now (German since version 1.10.0, Danish since 1.11.0, see [Reading German and Danish](#reading-german-and-danish)). Every language can be read in Plain view.**
 
@@ -32,7 +32,7 @@ While you read, select words and click **📝** to keep them in an **Excerpt not
 <td width="50%"><img src="docs/images/shelf-en.png" alt="The Ob Reader page on the Shelf: Group cards with covers, and the top bar"></td>
 </tr>
 <tr>
-<td><b>Plain view:</b> a calm page for any book, in any language. Select words → 📝 → an Excerpt note with your thought. Top right: 🔖 page bookmark, 🎧 Audio, ☰ contents, Aa how the book looks, 🎓 open it in the Reader.</td>
+<td><b>Plain view:</b> a calm page for any book, in any language. Select words → 📝 → an Excerpt note with your thought. Top right: 🔖 page bookmark, 🎧 Audio, ☰ contents, Aa how the book looks, 🎓 open it in the Reader. <i>The picture is from before 1.16.0: no highlights and no color dots yet.</i></td>
 <td><b>The Shelf:</b> your books as covers (here in Groups), with how far you are, how long you've read and when you last read. 📚 on the left edge (red box) opens it. Its top bar: 📚 Shelf, 📊 Statistics and 📓 Vocabulary on the left, ⬇ Import and ⚙ Settings on the right. <i>The picture is from version 1.12.0, before 📓 and the new look.</i></td>
 </tr>
 <tr>
@@ -49,7 +49,7 @@ Ob Reader is a personal project. It isn't connected to LingQ or LWT, and it uses
 
 - **Desktop only.** It works in Obsidian on Windows, Mac and Linux, not on phones or tablets.
 - **It needs Obsidian 1.14.4 or newer.**
-- **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).) **It makes a note only when you ask**, and never changes a note afterwards, except when you click ↻ to add a book's tags (see [Notes, bookmarks and tags](#notes-bookmarks-and-tags)).
+- **It never changes your Texts or books.** The colors are only painted on the screen. (It copies a book into your vault only when you ask, see [From your computer…](#from-your-computer).) **It makes a note only when you ask**, and changes or deletes one only on your click (see [When Ob Reader changes a note](#when-ob-reader-changes-a-note)).
 - **Its buttons, menus and messages are in English or 简体中文** (Simplified Chinese), as you choose (see [Interface language](#interface-language)).
 - **It works offline**, except the optional ✨ Ask AI and 🌐 Translate buttons, the optional Comics in the Reader and Page text for scanned PDFs (with Gemini or another online service; with Ollama it stays on your computer) and the Dictionary's Download button (see [Network use](#network-use)).
 
@@ -78,6 +78,8 @@ Ob Reader isn't in Obsidian's list of community plugins. You can install it with
 3. **Once: download the Dictionary.** BRAT downloads only three files (`main.js`, `manifest.json`, `styles.css`), so the Dictionary isn't there yet, and Ob Reader says "Ob Reader couldn't read its Dictionary…". Go to **Settings → Ob Reader → Dictionary**: under **Download a Dictionary**, pick **English → Chinese (ECDICT)** in the drop-down and click **Download**. After a few seconds its line says "✓ Ready" with the number of words (about 400,000), and Words show their Chinese meanings at once, without a restart. **To read German or Danish too**, pick **German → English (Wiktionary)** or **Danish → English (Wiktionary)** in the same drop-down and click **Download** again (see [The Dictionary](#the-dictionary)). (If a download fails, you can install it by hand from the GitHub release: see [The Dictionary by hand](#the-dictionary-by-hand).)
 
 **Updates:** BRAT updates Ob Reader for you (Settings → BRAT → **Auto-update plugins at startup**). An update changes only the three files, so your Dictionaries stay where they are. If a new version ever needs a new Dictionary, its [release notes](RELEASE_NOTES.md) will say so; then click **⟳** (Download again) on its line in Settings → Ob Reader → Dictionary.
+
+> **Updating to 1.16.0:** nothing to do; the Dictionaries don't change. The words of your Excerpt notes are now [highlighted](#highlights) in your books and Shelf PDFs; older notes are shown in yellow, and nothing in them is changed. A click on a Book card now opens the book in a new tab. See [Release notes for 1.16.0](RELEASE_NOTES.md#1160).
 
 > **Updating to 1.15.2:** nothing to do; the Dictionaries don't change. With your first [quick review](#quick-review), your Vocabulary file gets one new column, **Last reviewed**; what's in it stays. See [Release notes for 1.15.2](RELEASE_NOTES.md#1152).
 
@@ -135,7 +137,7 @@ Your words are saved by themselves; there's no Save button.
 
 **To listen while you read:** right-click a book's card → **Audio…**, add its sound files, and press ▶ on the Player bar at the bottom of its tab (see [Audiobooks](#audiobooks)).
 
-**To keep a thought:** in Plain view or a Shelf PDF, select some words → **📝** → type your thought → **✈** (see [Excerpt notes](#excerpt-notes)).
+**To keep a thought:** in Plain view or a Shelf PDF, select some words → **📝** → pick a color and type your thought → **✈** (see [Excerpt notes](#excerpt-notes)). The words are highlighted from then on; click them to see your thought (see [Highlights](#highlights)).
 
 ---
 
@@ -156,7 +158,7 @@ There are **eight groups**, the settings of each view together:
 | **Reader** | **Page size**: Short (about 180 words, the default), Long (about 320 words) or No pages (one long scroll). **Exam labels**: grey labels such as CET4 or IELTS on the Word card (English Words only). |
 | **✨ Ask AI** | Optional: see below. Also the **Meaning language**, the language ✨ and 🌐 answer in (see [The Meaning language](#the-meaning-language)), and the [two prompts](#the-two-prompts). |
 | **Comics in the Reader** | Optional: who reads a comic page's text for the Reader, Gemini, Ollama or another OpenAI-style service (see [Setting up Comics in the Reader](#setting-up-comics-in-the-reader-optional)). Also used for [Page text in scanned PDFs](#page-text-for-scanned-pdfs). |
-| **Plain view** | Two parts. **Books:** how every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages; the same as a book's [Aa panel](#the-aa-panel-how-books-look). **Comics:** how every comic shows in Plain view: Pages, Fit; the same as a comic's [Aa panel](#comics). |
+| **Plain view** | Two parts. **Books:** how every book (EPUB, `.txt`) looks in Plain view: Move, Font size, Line spacing, Pages, and **Show highlights** (for Shelf PDFs too); the same as a book's [Aa panel](#the-aa-panel-how-books-look). **Comics:** how every comic shows in Plain view: Pages, Fit; the same as a comic's [Aa panel](#comics). |
 | **Vocabulary** | **Export for Anki**: writes the Learning Words of the language you pick into a file for Anki (see [Using Export for Anki](#using-export-for-anki)). **Quick review: kinds of question**: what a [quick review](#quick-review) asks. |
 | **Read aloud** | Since 1.14.0: the **Voices**, one for each language, the **Speed**, and **Read a Word aloud when you click it** (see [Read aloud](#read-aloud)). |
 | **Dictionary** | At the end: the Dictionaries you have (English → Chinese, German → English, Danish → English), each with its size and ⟳, and **Download a Dictionary** for the others (see [The Dictionary](#the-dictionary)). |
@@ -543,7 +545,7 @@ A German or Danish comic opens in the Reader like an English one, and the engine
 
 ## Reading books in Plain view
 
-**Plain view** is for reading, not for learning words: no colors, no Word card, just the book in Obsidian's light or dark colors. It works for every language.
+**Plain view** is for reading, not for learning words: no colored Words, no Word card, just the book in Obsidian's light or dark colors. The only color on the text is your own [highlights](#highlights). It works for every language.
 
 | File | How it opens in Plain view |
 |---|---|
@@ -597,8 +599,9 @@ Click **Aa** at the top right of a book's tab. A change shows at once, in every 
 | **Font size** | 60% … 200% of the book's own size (100% by default) |
 | **Line spacing** | 1.0 (tight) … 2.4 (very open), 1.4 by default |
 | **Pages** | One page, or Two pages side by side (the default). Two pages only show when you turn pages and the tab is wider than tall. |
+| **Show highlights** | On (the default) or Off: the colors on the words of your Excerpt notes (see [Highlights](#highlights)). Since 1.16.0; also for the PDFs on the Shelf. |
 
-The same four settings are in **Settings → Ob Reader → Plain view → Books**.
+The same five settings are in **Settings → Ob Reader → Plain view → Books**.
 
 ### Comics
 
@@ -975,7 +978,7 @@ Switching parts isn't a step in Obsidian's ← → history: ← doesn't go from 
 | **Shelf** | How many books are Reading and Finished. Point at it for **Read / on Shelf** |
 | **Idle** (a button) | How many books are in the Reading state, but not opened for 14 days or more. **Click it for the list** (see below). With no idle book, there is no button |
 
-**The Idle books window** has one line per book: its title, and the days since you last opened it ("never" = it has no row in the Reading log). The book you left longest ago comes first; **Sort: Days idle** or **Title**, and **⇅** turns the order round, as on the Shelf. **Click a line to open the book** (Ctrl+click: in a new tab).
+**The Idle books window** has one line per book: its title, and the days since you last opened it ("never" = it has no row in the Reading log). The book you left longest ago comes first; **Sort: Days idle** or **Title**, and **⇅** turns the order round, as on the Shelf. **Click a line to open the book** in a new tab (or to go to its tab, if it's open).
 
 **The top row, right: the period** (时间段). Choose **Week, Month, Year, All time** or **Custom**.
 
@@ -1035,7 +1038,7 @@ Pride and Prejudice   ← the title (its Shown name)
 - **Finished:** a green flag with ✓ at the top. **Abandoned:** a pale cover with an "Abandoned" tag.
 - **Not in this vault:** a paler card with "Not in this vault" in the dark strip: its file isn't in your vault now (see [Books not in this vault](#books-not-in-this-vault)).
 - **Hover** over a card to see its file name, the day you added it and its Reading state.
-- **Click** a card to open the book in this tab, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (a PDF: in Obsidian's PDF view, at your page; Obsidian's **←** brings you back to the Shelf). **Ctrl+click** opens it in a new tab. **Right-click** opens [the card's menu](#the-cards-menu).
+- **Click** a card to open the book **in a new tab**, in [the view you used last](#a-book-reopens-in-the-view-you-used-last) (a PDF: in Obsidian's PDF view, at your page). The Shelf stays open in its own tab. If the book is open already, its tab comes to the front. (Before 1.16.0, the book opened in the Shelf's tab.) **Ctrl+click** always opens one more tab. **Right-click** opens [the card's menu](#the-cards-menu).
 
 The page stays up to date while it's open: a new Reading time, a renamed book, a book you added, all show by themselves.
 
@@ -1361,8 +1364,10 @@ On Mac and Linux, 🔊 uses the voices that system gives Obsidian. This hasn't b
 
 ### Opening a PDF, and its language
 
-- **Click its card:** the PDF opens in Obsidian's PDF view **at your page**. Ctrl+click opens it in a new tab, also at your page.
-- **From Obsidian's file list or a link,** a PDF opens as Obsidian always opens it. Ob Reader doesn't move the page then: only the Shelf takes you back to your page, and a link such as `[[Book.pdf#page=12]]` still goes to page 12.
+- **Click its card:** the PDF opens in a new tab, in Obsidian's PDF view, **at your page**. If it's open already, its tab comes to the front.
+- **From a link in a note:** a link to the whole PDF opens it at your page too, and a link such as `[[Book.pdf#page=12]]` goes to page 12. The PDF opens beside the note, or its open tab comes to the front (see [Where a book's link opens](#where-a-books-link-opens)).
+- **From Obsidian's file list,** a PDF opens as Obsidian always opens it: Ob Reader doesn't move the page.
+- **Its top bar** gets four buttons of Ob Reader: **🔖** and **☰** ([page bookmarks](#page-bookmarks)), **Aa** (since 1.16.0: the switch [Show highlights](#show-highlights-on-or-off)) and **Page text**.
 - **The first time a Shelf PDF opens, Ob Reader asks its language**, with the same language box as other books (see [The first time: the book's language](#the-first-time-the-books-language)). Obsidian shows the PDF at once, so the box opens **over** it. The box is filled in from the PDF's own language label, when it has one (many PDFs don't).
 - **Closed without an answer:** the language stays "Not set", and the box comes again the next time the PDF opens. Its Reading log rows have an empty Language cell until then.
 - **Right-click → Change language…** works on a Shelf PDF, on its card and in the file list.
@@ -1423,18 +1428,19 @@ A **scanned PDF** is only pictures of pages, so you can't select or copy its tex
 Ob Reader can keep what you think while you read, and help you sort your books:
 
 - **Excerpt notes** (摘录笔记): select words → **📝** → your thought → a new note with the quote and a link back to the exact place.
+- **Highlights** (高亮): the words of your Excerpt notes have a color in the book; click them to see your thought.
 - **Book notes** (读书笔记): a note about the whole book, with no quote.
 - **Page bookmarks** (页面书签): **🔖** marks the page you're on, and a list takes you back.
 - **Tags** (标签) describe a book; **Groups** (分组) tidy the Shelf, like folders.
 - **The Book details window** (书籍详情) holds a book's own settings and lists its notes.
 
-**Not in the Reader.** The Reader (🎓) stays a page for learning words, so it has no 📝 and no 🔖. Use them in Plain view or in a Shelf PDF.
+**Not in the Reader.** The Reader (🎓) stays a page for learning words, so it has no 📝, no highlights and no 🔖. Use them in Plain view or in a Shelf PDF.
 
-| | 📝 Excerpt note | 🔖 Page bookmark | Book note, tags, Group, Book details |
+| | 📝 Excerpt note, highlight | 🔖 Page bookmark | Book note, tags, Group, Book details |
 |---|---|---|---|
 | EPUB, `.txt` (Plain view) | yes | yes | Shelf books |
 | CBZ comic (Plain view) | no (a picture has no text to select) | yes | Shelf books |
-| PDF (Obsidian's PDF view) | Shelf PDFs; a scanned PDF from its [Page text tab](#page-text-for-scanned-pdfs) | Shelf PDFs | Shelf books |
+| PDF (Obsidian's PDF view) | Shelf PDFs; a scanned PDF from its [Page text tab](#page-text-for-scanned-pdfs), without a highlight | Shelf PDFs | Shelf books |
 
 📝 and 🔖 work on every book open in Plain view, on the Shelf or not. A PDF gets them only when it's on the Shelf.
 
@@ -1442,12 +1448,23 @@ Ob Reader can keep what you think while you read, and help you sort your books:
 
 1. **Select some words** in a book in Plain view (an EPUB or a `.txt`), or on a page of a Shelf PDF.
 2. **A small 📝 shows by the words.** Click it (or press Ctrl+P and run **"New excerpt note from the selection"**).
-3. **A floating box** opens at the bottom of the tab, over the book: the quote at the top, and a place to type **your thought** under it. You can still turn pages and read while it's open.
-4. **Click ✈** (or press **Ctrl+Enter**). The note is made, and you stay in the book. A message says "Excerpt note made: …"; click the message to open the note.
+3. **A floating box** opens at the bottom of the tab, over the book. You can still turn pages and read while it's open.
+4. **Click ✈** (or press **Ctrl+Enter**). The note is made, and you stay in the book. A message says "Excerpt note made: …"; click the message to open the note in a new split on the right.
+
+```
+┌──────────────────────────────────────────── ⤢ ✕ ┐
+│ "the beginning of the quote … its last words"    │ ← the quote, on one line (the note gets all of it)
+│ ┌──────────────────────────────────────────────┐ │
+│ │ your thought…                                │ │ ← type here, or leave it empty
+│ └──────────────────────────────────────────────┘ │
+│ ◉ ● ● ●                                    [ ✈ ] │ ← the highlight's color; ✈ makes the note
+└──────────────────────────────────────────────────┘
+```
 
 The box's other buttons:
 
-- **⤢** makes the note and opens it in the right split, with the cursor at the end of your thought, to write more.
+- **The four dots** choose the highlight's color: yellow, red, blue or purple. The box starts with the color of the last note you made.
+- **⤢** makes the note and opens it in a new split on the right, with the cursor at the end of your thought, to write more.
 - **✕** (or **Esc**) closes the box. If you typed something, it asks "Discard your note?" first: **Keep writing** or **Discard**. Selecting other words and clicking 📝 asks the same. Closing the tab closes the box without asking.
 
 **A scanned PDF:** its pages are pictures, so you can't select words in the PDF. Read the page with [Page text](#page-text-for-scanned-pdfs) first, then select the words in the **Page text tab** → 📝. The note's place is "Page 12", and its link opens the PDF at that page.
@@ -1467,6 +1484,7 @@ The box's other buttons:
 ResourceName: Alice's Adventures in Wonderland
 ResourceLink: "[[Alice.epub]]"
 ResourcePlace: "Chapter III. A Caucus-Race and a Long Tale"
+HighlightColor: purple
 tags:
   - Fiction
 DateCreated: 2026-12-14T20:14
@@ -1484,25 +1502,105 @@ The Dodo wants to talk.
 | `ResourceName` | The book's Shown name |
 | `ResourceLink` | A link to the book file |
 | `ResourcePlace` | The Chapter the words are in, or "Page 40" in a PDF |
+| `HighlightColor` | The highlight's color: `yellow`, `red`, `blue` or `purple` (since 1.16.0; see [Highlights](#highlights)) |
 | `tags` | The book's tags when the note is made (see [Tags](#tags)) |
 | `DateCreated` | When the note was made |
 
-Under the properties come the quote, its link to the exact place, and your thought. **The note is yours:** change, move or rename it as you like. Ob Reader never changes it afterwards, except when you click ↻ in [Book details](#the-book-details-window) (it only adds tags).
+Under the properties come the quote, its link to the exact place, and your thought. **The note is yours:** change, move or rename it as you like.
+
+#### When Ob Reader changes a note
+
+Only when you click, and only in these three cases:
+
+- **A color dot** in the [small box](#the-small-box-click-a-highlight) of a highlight changes the note's `HighlightColor`. Obsidian may then also write other properties a little differently, for example without quotation marks; what they say stays the same.
+- **↻** in [Book details](#the-book-details-window) adds the book's tags to its notes. It only adds.
+- **🗑** in the small box of a highlight moves the note to the trash, after a question.
+
+### Highlights
+
+Since 1.16.0, **the words of your Excerpt notes have a color in the book**, each time you open it. You see at once what you noted, and a click on the words shows your thought.
+
+| Where | Highlights? |
+|---|---|
+| EPUB and `.txt` in Plain view | Yes |
+| PDFs on the Shelf | Yes, when the page has text you can select. A scan with a text layer (文字层, made by OCR) has it too |
+| Comics, and scanned PDFs without text | No: there are no words to paint |
+| The Reader | No: colors there show how well you know a Word |
+
+- **The highlight is the note.** Nothing is saved anywhere else, and your book file is never changed. Delete the note, and the color is gone. There's no highlight without a note.
+- **Notes you made before 1.16.0** are highlighted too, in yellow. Nothing in them is changed.
+- **The four colors** are yellow, red, blue and purple. What each one means is up to you. Choose one in the floating box when you make the note, or change it later in the small box.
+- **You can also change the color in the note:** write `yellow`, `red`, `blue` or `purple` after `HighlightColor:`. The book follows a moment later. No `HighlightColor`, or another word, gives yellow.
+
+#### The small box: click a highlight
+
+```
+┌────────────────────────────────────┐
+│ The Dodo wants to talk.            │ ← your thought
+│ 2026-12-14 20:14                   │ ← when you made the note
+│ ◉ ● ● ●                       ⤢ 🗑 │
+└────────────────────────────────────┘
+```
+
+- **A dot** changes the color at once, on the page and in the note.
+- **⤢** (Open note) opens the note in a new split on the right; the book stays where it is. If the note is open already, its tab comes to the front.
+- **🗑** (Delete note) asks "Delete this note?" first. **Delete** moves the whole note, your thought too, to the trash, as you set it in Obsidian (**Settings → Files and links**). To hide the colors and keep your notes, turn [Show highlights](#show-highlights-on-or-off) off.
+- **Two notes on the same words:** both are in the box, the newest first. **Three or more:** one line each; click a line to open that note, and again to close it.
+- **To close the box,** click somewhere else, click the same words again, or press **Esc**. It also closes when you turn the page or scroll.
+- **A link in highlighted words** still works as a link, and you can still select highlighted words for another note.
+
+#### Show highlights: on or off
+
+**Show highlights** is in three places, and it's one switch for all books and PDFs:
+
+- in a book's [Aa panel](#the-aa-panel-how-books-look);
+- in a Shelf PDF's top bar, under **Aa**;
+- in **Settings → Ob Reader → Plain view → Books**.
+
+Off hides the colors, and a click on those words does nothing. Your notes don't change, and a new note still gets its color.
+
+#### When words have no color
+
+Ob Reader checks that the words in the book are still the ones you selected. If it isn't sure, it paints nothing: better no color than a wrong one. Your note stays, and its link still opens the book.
+
+- **A `.txt` you've changed since:** the highlights after the change, in the same chapter, lose their color.
+- **Words over two pages of a PDF:** only the first page's part is painted.
+- **A note from the [Page text tab](#page-text-for-scanned-pdfs)** has no color: the page is a picture.
+- **The note needs** its `ResourceLink`, its `ResourcePlace` and the link under the quote. You can correct the quote itself; the color stays.
+- **Links you wrote yourself,** or made with another plugin, aren't highlighted.
+
+**PDFs and hidden parts of Obsidian.** To paint a PDF, Ob Reader reads the page in Obsidian's PDF view, which isn't part of what Obsidian offers plugins officially. If a later Obsidian update stops it, the colors are gone, and the PDF and your notes work as before.
+
+**With the plugin PDF++ also on,** both plugins paint, so words in a PDF can have a color twice.
 
 ### Links to the exact place
 
 The link under the quote opens the book at those words:
 
-- **A PDF:** the link is Obsidian's own, `[[Book.pdf#page=40&selection=…]]`. It opens the PDF at page 40 and Obsidian marks the words. It's the same link as Obsidian's "Copy link to selection", so it also works without Ob Reader. (Words over two pages: only the first page's part is marked.)
+- **A PDF:** the link has Obsidian's own form, `[[Book.pdf#page=40&selection=…&w=…]]`. It opens the PDF at page 40 and Obsidian marks the words, also without Ob Reader. The last part, `&w=` (since 1.16.0), is a short check value (校验值) for the [highlight](#when-words-have-no-color); Obsidian passes over it. (Words over two pages: only the first page's part is marked.)
 - **An EPUB or a `.txt`:** the link is Ob Reader's own, `[[Alice.epub#obr=…]]`. A click opens the book **in Plain view, at the words, selected**, also when the Reader is the view you used last. Without Ob Reader, the link only opens the file.
 - **A `.txt` you've changed since** (a line added at the top): the words may not be at the same place any more. The link opens near them, with the message "Couldn't find the exact words; opened near them."
-- **The note's `ResourceLink`** opens the book file, as any link to it does.
+- **The note's `ResourceLink`** is a link to the whole book: it opens the book where you stopped reading.
+
+#### Where a book's link opens
+
+Since 1.16.0, a book's link never takes the place of your note, so you can read with the book and the note side by side:
+
+| The book is… | A link to exact words | A link to the whole book |
+|---|---|---|
+| **open** | Its tab comes to the front and goes to the words | Its tab comes to the front and doesn't move |
+| **open in the Reader** | The same tab changes to Plain view, at the words; **🎓** takes you back to your place in the Reader | Its tab comes to the front and stays in the Reader |
+| **closed** | It opens beside the note, at the words | It opens beside the note, where you stopped reading |
+
+- It works in every note, for EPUBs, `.txt` books, comics and the PDFs on the Shelf. Links to anything else open as before.
+- **Ctrl+click** and Obsidian's own "Open in new tab", "Open to the right" and "Open in new window" do what they always did.
+- **With PDF++ also on,** the plugin that was loaded last decides how a link to a PDF opens.
 
 **PDF links and hidden parts of Obsidian.** To make a PDF's `selection=` link, Ob Reader reads the page's text pieces in Obsidian's PDF view. That isn't part of what Obsidian offers plugins officially, so a later Obsidian update may stop it. Then nothing breaks: **the notes are still made**, and their links go to the page only (`#page=40`).
 
 ### Book notes
 
-A **Book note** is a note about the whole book. Right-click a Book card → **New book note…** (or **New book note…** in [Book details](#the-book-details-window)). The same box opens over the Shelf, with the book's Shown name in place of a quote; ✈ is greyed until you type (⤢ works with nothing typed). The note is like an Excerpt note, without `ResourcePlace`, the quote and its link.
+A **Book note** is a note about the whole book. Right-click a Book card → **New book note…** (or **New book note…** in [Book details](#the-book-details-window)). The same box opens over the Shelf, with the book's Shown name in place of a quote; ✈ is greyed until you type (⤢ works with nothing typed), and there are no color dots. The note is like an Excerpt note, without `ResourcePlace`, `HighlightColor`, the quote and its link.
 
 ### Page bookmarks
 
@@ -1548,7 +1646,7 @@ Right-click a Book card → **Book details…** (not on a grey card).
 | **Group** | Its Group or "None", with **Change…** (see [Groups](#groups)) |
 | **Tags** | Chips with ✕ (click a name to move that tag to the front), the field to add one, and ↻ (see [Tags](#tags)) |
 | **Reading time, Reading progress, Learning time, Reader progress** | The same numbers as the card, with Show Reader progress off and on ("—" for none) |
-| **Notes** | "This book links with 3 notes": click the line to open the list (and again to fold it). Every note that links to the book: your Excerpt notes and Book notes, and any note where you linked the book yourself, newest first. Click one to open it (Ctrl+click: a new tab). |
+| **Notes** | "This book links with 3 notes": click the line to open the list (and again to fold it). Every note that links to the book: your Excerpt notes and Book notes, and any note where you linked the book yourself, newest first. Click one to open it in a new split on the right (Ctrl+click: a new tab). |
 | **New book note…** | Closes the window and opens the box for a [Book note](#book-notes). |
 
 Changes are saved at once; the Shelf shows them by itself.
@@ -1569,10 +1667,10 @@ Changes are saved at once; the Shelf shows them by itself.
 | `_Ob Reader/Audio/` | **Only the sound files you copied in** with From your computer… in the [Audio… box](#giving-a-book-its-audio), one folder per book. Made the first time you copy one. See [deleting copied audio](#sound-files-that-move-and-deleting-copied-audio). |
 | `_Ob Reader/.covers/` | **Small cover pictures** for the Shelf (WebP files of about 300 px, and a list, `covers.json`). The folder is hidden: Obsidian's file list doesn't show it. If you delete it, the covers are simply made again. The covers of [grey cards](#books-not-in-this-vault) stay, although their files aren't there. |
 | `_Ob Reader/Backups/` | **Daily backups** of the Vocabularies, the Reading log, `Word changes.csv` and `Files.json`, such as `English Vocabulary 2026-11-25.csv`, `German Vocabulary 2026-11-25.csv` and `Files 2026-11-25.json` (all in this one folder, also since the Vocabularies moved into `Vocabularies/`). The first save of a day makes that day's copy, and later saves that day never change it. Each file keeps its copies from the 7 most recent days you read (older ones are deleted). |
-| Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). |
+| Your **Excerpt notes and Book notes** | Written **only when you click ✈ or ⤢**, in Obsidian's folder for new notes (see [The note](#the-note)). Your [highlights](#highlights) are these notes: nothing about them is saved anywhere else. |
 | `Anki export English.csv`, `Anki export German.csv`, `Anki export Danish.csv` in your **Downloads** folder | Written **only when you click Export for Anki**, one file for the language you picked. Exporting again writes over it. If you have no Downloads folder, it goes into `_Ob Reader` instead. (Before 1.10.0, English's was `Anki export.csv`.) |
 
-Ob Reader writes nothing else among your notes, and changes a note only when you click ↻ in [Book details](#the-book-details-window). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`, the Meaning language `askAi.meaningLanguage`, the Anki export's language `ankiExportLanguage`, your choices on the Vocabulary page `vocabularyPage` and for Read aloud `readAloud`, the kinds of question you unticked `quickReview`, whether ☰ is open and how wide `contentsOpen` and `contentsWidth`, and for the safety stop each Vocabulary's last Word count `vocabularyWords`), and the Dictionaries in `dictionaries/` (only when you click Download).
+Ob Reader writes nothing else among your notes, and changes or deletes a note only on your click (see [When Ob Reader changes a note](#when-ob-reader-changes-a-note)). In the plugin's own folder (`.obsidian/plugins/ob-reader/`) it keeps your settings in `data.json` (with the audio speed, whether the Player bar shows, the Shelf's card size, filters `shelf.filters` and sort `shelf.sort`, the Meaning language `askAi.meaningLanguage`, the Anki export's language `ankiExportLanguage`, your choices on the Vocabulary page `vocabularyPage` and for Read aloud `readAloud`, the kinds of question you unticked `quickReview`, whether highlights show `books.showHighlights` and the color used last `highlightColor`, whether ☰ is open and how wide `contentsOpen` and `contentsWidth`, and for the safety stop each Vocabulary's last Word count `vocabularyWords`), and the Dictionaries in `dictionaries/` (only when you click Download).
 
 All the `.csv` files open in Excel, and Chinese, German and Danish letters (ä ö ü ß, æ ø å) show correctly. `Files.json` is a text file for Ob Reader (in the JSON format); you don't need to open it.
 
@@ -1602,7 +1700,7 @@ When you rename or move a Text, a book (or a folder) **inside Obsidian**, Ob Rea
 
 If you rename or move it **outside Obsidian** (in Windows Explorer), Ob Reader can't follow: the file opens like a new one, at its start, and a book asks its language again. The old record is kept for 30 days, then removed, **except for Shelf books**: their record is kept for good, as a grey card, until the file comes back (see [Books not in this vault](#books-not-in-this-vault)). The same for a file you delete: put it back from the trash within 30 days (a Shelf book: any time), and its Bookmark is back too.
 
-**Page bookmarks, tags and Groups follow too** (they're in `Files.json`). Links in your notes, Excerpt notes too, are updated by Obsidian itself when **Settings → Files and links → Automatically update internal links** is on.
+**Page bookmarks, tags and Groups follow too** (they're in `Files.json`). Links in your notes, Excerpt notes too, are updated by Obsidian itself when **Settings → Files and links → Automatically update internal links** is on. Your [highlights](#highlights) need these links, so keep it on.
 
 **Sound files follow too** (inside Obsidian), in every book's Audio list (see [Audiobooks](#sound-files-that-move-and-deleting-copied-audio)).
 
@@ -1797,7 +1895,7 @@ Ob Reader is written in TypeScript (`src/`). The build turns it into `main.js`.
 
 **The texts on screen** are in `src/texts/en.ts` (English) and `src/texts/zh.ts` (简体中文). TypeScript refuses to build if the two sets don't have the same texts, and `npm test` checks that no 简体中文 text is still the English one, except a short list such as "EPUB".
 
-**foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 5 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/books/foliate.ts` (and `src/books/cbz-loader.ts`, for zip.js) talks to it.
+**foliate-js**, the code that draws books and comics in Plain view, is copied into `src/vendor/foliate-js/` (at its commit `78914aef`), with 6 small edits. `src/vendor/foliate-js/FOLIATE-CHANGES.md` lists them; each changed line says "OB READER EDIT". Only `src/books/foliate.ts` (and `src/books/cbz-loader.ts`, for zip.js) talks to it.
 
 ### Making `dictionary-en-zh.tsv` again
 

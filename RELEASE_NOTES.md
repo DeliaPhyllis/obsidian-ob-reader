@@ -6,6 +6,34 @@
 
 What changed in each version, newest first. If a version needs something from you when you update, the README's [Installation](README.md#installation) part says so.
 
+## 1.16.0
+
+*2 January 2027 · Highlights*
+
+**[Highlights](README.md#highlights):** the words of your Excerpt notes now have a color in the book, each time you open it. Before, a note had a link to its words, but the book showed nothing.
+
+- **Where:** EPUB and `.txt` books in Plain view, and the PDFs on the Shelf, also a scan with a text layer. Not in the Reader, where colors show your Words' Statuses, and not in comics.
+- **Four colors:** yellow, red, blue and purple. The box for a new Excerpt note has four dots to choose one.
+- **Click a highlight** to see your thought in a small box. There you can change the color, open the note (⤢) or delete it (🗑, after a question).
+- **Show highlights** turns the colors on or off for all books and PDFs: in a book's Aa panel, under the new **Aa** in a Shelf PDF's top bar, and in Settings → Ob Reader → Plain view.
+
+**Opening books and notes** now leaves what you have open in its place:
+
+- **A book's link in a note** goes to the book's tab. If the book is closed, it opens beside the note (see [Where a book's link opens](README.md#where-a-books-link-opens)).
+- **A click on a Book card** opens the book in a new tab, and the Shelf stays open. If the book is open already, its tab comes to the front.
+- **A note** opens in a new split on the right, from Book details and from the message "Excerpt note made" too.
+
+**Also new:** the box for a new Excerpt note shows the quote on one line, its beginning and its end. The note still gets all of it.
+
+**Fixed:**
+
+- Coming back to the tab of a long EPUB no longer freezes Obsidian for some seconds.
+- Selecting a line of a poem with a triple-click now gives a link that keeps its exact words. This is for new notes: an older note made this way may have no highlight.
+
+**Not tested yet:** highlights in a PDF in a window of its own, and in a PDF with a password.
+
+**Your files:** the notes you have aren't changed; their words are shown in yellow. A new Excerpt note has one more line, `HighlightColor`, and its link to a PDF ends with a short check value (`&w=`). A click on another color changes that line in the note; Obsidian may then also write other properties a little differently, for example without quotation marks. `data.json` gets two values: whether highlights show (`showHighlights`, in `books`) and the color used last (`highlightColor`).
+
 ## 1.15.2
 
 *28 December 2026 · Fixing a Bubble is easier*
